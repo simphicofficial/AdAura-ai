@@ -9,7 +9,7 @@ Read the root [README](README.md) for the product overview, current development 
 1. Read the [progress tracker](docs/agent/PROGRESS.md) to find the next unstarted slice and its acceptance evidence.
 2. Find the exact FR in the [requirements register](docs/agent/REQUIREMENTS-TRACEABILITY.md), then read that feature in the [PRD](docs/agent/PRD.md). The [alignment register](docs/agent/ALIGNMENT.md) records owner amendments, source precedence and working defaults.
 3. Use the [technical plan](docs/agent/TECHNICAL-PLAN.md) for build sequence, runtime ownership and deployment. Use the [data and API contract](docs/agent/DATA-AND-API.md) for request shapes, tenancy, state and failure boundaries.
-4. For a user interaction open the [UI contract](docs/agent/UI-CONTRACT.md) and the corresponding [prototype](Adaura-Design-Prototype/index.html). For generation, approvals, publishing or optimization follow the [agent workflow](docs/agent/AGENT-WORKFLOW.md).
+4. For interface work, use the [design theme](design.md) for shared visual decisions and the [UI contract](docs/agent/UI-CONTRACT.md) for screen behavior. Compare the corresponding [prototype](Adaura-Design-Prototype/index.html) and update `design.md` whenever the shared theme changes. For generation, approvals, publishing or optimization follow the [agent workflow](docs/agent/AGENT-WORKFLOW.md).
 
 At the documentation baseline, this workspace contains the source handoff, a static prototype and these guides. The service paths and application commands in the technical plan are targets for scaffolding. Inspect the current checkout and its manifests before executing them. The prototype is a design fixture with its own historical QA records.
 

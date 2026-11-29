@@ -55,6 +55,7 @@ The first release is specified around the following workflow.
 | How the source documents and prototype were reconciled | [Source alignment and decisions](docs/agent/ALIGNMENT.md) and [requirements traceability](docs/agent/REQUIREMENTS-TRACEABILITY.md) |
 | Build sequence, deployment and verification | [Technical implementation plan](docs/agent/TECHNICAL-PLAN.md) |
 | Data ownership, endpoints and state transitions | [Data and API contract](docs/agent/DATA-AND-API.md) |
+| Product colors, typography, layouts and component states | [Design theme](design.md) |
 | Screen behavior, approvals and failure recovery | [UI contract](docs/agent/UI-CONTRACT.md) and [agent workflow](docs/agent/AGENT-WORKFLOW.md) |
 | Current milestone and evidence of completed work | [Progress tracker](docs/agent/PROGRESS.md) |
 
