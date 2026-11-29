@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AdAura architecture v3</title>
+<style>
+:root{--bg:#faf9f5;--fg:#1f1f1d;--mut:#5f5e5a;--box-sizing:border-box;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b19;--fg:#e8e6dc;--mut:#a8a69c}}
+:root[data-theme="dark"]{--bg:#1b1b19;--fg:#e8e6dc;--mut:#a8a69c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+h1{font-size:20px;margin:0 0 4px}p{margin:0 0 12px;color:var(--mut)}
+.wrap{overflow-x:auto;max-width:100%}
+</style></head><body>
+<h1>AdAura architecture v3</h1>
+<p>Amber boxes are new or changed in v3. Scroll sideways to see the whole diagram.</p>
+<div class="wrap"><pre class="mermaid">
+flowchart TB
+    subgraph Client ["Client"]
+        Web["Next.js on Vercel&lt;br/&gt;S-01 to S-41"]
+    end
+
+    subgraph Ext ["External services (timeouts + circuit breakers)"]
+        Clerk["Clerk"]
+        Paddle["Paddle"]
+        Meta["Meta Marketing API"]
+        Gemini["Gemini + Nano Banana"]
+    end
+
+    subgraph Api ["adaura-api process (Cloud Run, TLS at ingress)"]
+        direction TB
+        subgraph AuthLane ["Authenticated lane (FastAPI dependencies)"]
+            JWT["Clerk JWT verify"] --&gt; Ctx["RequestContext&lt;br/&gt;business_id + role from DB"] --&gt; Perm["Permission guard&lt;br/&gt;Owner | Editor | Viewer"] --&gt; Quota["Quota + read-only pre-check&lt;br/&gt;not a guarantee"]
+        end
+        subgraph PublicLane ["Public lane (no JWT, separate handlers)"]
+            HPaddle["Paddle webhook&lt;br/&gt;verify signature"]
+            HClerk["Clerk webhook&lt;br/&gt;verify signature"]
+            HOAuth["Meta OAuth callback&lt;br/&gt;check state, exchange code"]
+            Inbox["inbox_events&lt;br/&gt;save first, then ack, idempotent"]
+            HPaddle --&gt; Inbox
+            HClerk --&gt; Inbox
+        end
+        SSE["SSE endpoint&lt;br/&gt;event ids, replay, tenant check"]
+    end
+
+    subgraph Mods ["Domain modules (shared code, strict boundaries, imported by api and workers)"]
+        direction LR
+        IAM["M1, M2: Team, Meta connect,&lt;br/&gt;Brand profile"]
+        Plan["M3: Planner +&lt;br/&gt;Occasion engine"]
+        Creative["M4 to M6: Creative Studio&lt;br/&gt;+ Review facade"]
+        Camp["M9: Campaign core&lt;br/&gt;11-state lifecycle + outbox"]
+        Pub["M7: Publishing + Meta saga&lt;br/&gt;step records, check Meta state&lt;br/&gt;before any retry"]
+        Perf["M8: Analytics +&lt;br/&gt;Decline engine"]
+        Bill["M10: Billing + credit ledger&lt;br/&gt;atomic reserve (unique key),&lt;br/&gt;commit, refund"]
+    end
+
+    subgraph SchedP ["scheduler process (advisory lock or lease)"]
+        Cron["Taskiq cron&lt;br/&gt;unique job keys"]
+        Relay["Outbox relay + reconciler&lt;br/&gt;stuck jobs, stale reservations,&lt;br/&gt;ambiguous publishes"]
+    end
+
+    subgraph RedisP ["Redis (queues never evicted, cache evictable)"]
+        Q["Queues&lt;br/&gt;interactive | publish | batch&lt;br/&gt;consumers are idempotent"]
+        Cache["Cache&lt;br/&gt;provider rate limits"]
+        Wake["Pub/sub&lt;br/&gt;wake-up only"]
+    end
+
+    subgraph WorkersP ["adaura-worker pools (always-on CPU)"]
+        WInt["interactive&lt;br/&gt;LangGraph runner + AI steps"]
+        WPub["publish&lt;br/&gt;Meta saga"]
+        WBatch["batch&lt;br/&gt;metrics, scraper, digests"]
+    end
+
+    subgraph Adapters ["Thin adapters (ports in domain)"]
+        AI["ImageGenerator + TextGenerator&lt;br/&gt;Gemini, Nano Banana"]
+        MetaC["Meta client"]
+        PayC["Paddle client"]
+        Scr["Scraper (isolated)&lt;br/&gt;SSRF guard: no private IPs,&lt;br/&gt;no metadata, size + time limits"]
+    end
+
+    subgraph Data ["Supabase (same region, separate pools: api, worker, checkpoints)"]
+        PG[("Postgres, restricted app role + RLS&lt;br/&gt;domain tables, credit_ledger, outbox, inbox_events,&lt;br/&gt;idempotency_keys, progress_events,&lt;br/&gt;publish_operations, publish_steps")]
+        LG[("Schema langgraph&lt;br/&gt;checkpoints + retention")]
+        Vec[("pgvector&lt;br/&gt;brand + competitor embeddings")]
+        Store[("Object storage&lt;br/&gt;API-issued signed URLs,&lt;br/&gt;server-side path checks")]
+    end
+
+    subgraph Ops ["Cross-cutting"]
+        Secrets["Secret Manager&lt;br/&gt;app secrets, token key"]
+        DLQ["Dead-letter queue&lt;br/&gt;job id, reason, attempts"]
+        Obs["Logs, traces, alerts&lt;br/&gt;queue age, DLQ growth, stuck flows"]
+    end
+
+    Web --&gt;|"REST + SSE, direct to API"| JWT
+    Paddle --&gt;|"webhooks"| HPaddle
+    Clerk --&gt;|"webhooks"| HClerk
+    Meta --&gt;|"OAuth redirect"| HOAuth
+    Ctx --&gt; SSE
+    Quota --&gt; Mods
+    Inbox --&gt; Mods
+    HOAuth --&gt;|"store encrypted token"| IAM
+    Mods --&gt;|"one tx: state + outbox"| PG
+    SSE --&gt;|"replay events"| PG
+    Relay --&gt;|"read outbox, find stuck"| PG
+    Relay --&gt;|"enqueue"| Q
+    Cron --&gt;|"enqueue"| Q
+    Q --&gt; WInt
+    Q --&gt; WPub
+    Q --&gt; WBatch
+    Q -.-&gt;|"failed after retries"| DLQ
+    WInt --&gt;|"load resource, verify tenant"| Mods
+    WPub --&gt; Mods
+    WBatch --&gt; Mods
+    WInt &lt;--&gt;|"AsyncPostgresSaver"| LG
+    WInt --&gt;|"progress events"| PG
+    WInt -.-&gt;|"notify"| Wake
+    Wake -.-&gt;|"wake"| SSE
+    Mods --&gt; Adapters
+    AI -.-&gt; Cache
+    AI --&gt; Gemini
+    MetaC --&gt; Meta
+    PayC --&gt; Paddle
+    MetaC -.-&gt; Secrets
+    Mods --&gt; Vec
+    Mods --&gt; Store
+
+    classDef changed fill:#FAEEDA,stroke:#854F0B,color:#412402
+    class HPaddle,HClerk,HOAuth,Inbox,Quota,SSE,Bill,Pub,Relay,Cron,Q,Scr,Store,PG,DLQ,Obs,Secrets changed
+</pre></div>
+
+<!--claude-mermaid-runtime-begin:3477-->
+<style>.mermaid-diagram{margin-block:4px}.mermaid-diagram svg{display:block;margin:0 auto;max-width:100%;height:auto}</style>
+<script src="/_runtime/mermaid-11.16.1.min.js"></script>
+<script>(function(){
+var CFG={"palettes":{"light":{"surface":"#f4efe4","text":"#42392e","line":"#8a7f6d","border":"#7a6c52","bg":"#fffdf8"},"dark":{"surface":"#262b34","text":"#f2f3f5","line":"#a8adb8","border":"#9aa4b8","bg":"#1f232b"}}};
+if(typeof mermaid==='undefined')return;
+var pres=Array.prototype.slice.call(document.querySelectorAll('pre.mermaid')).filter(function(p){if(p.hasAttribute('data-claude-mermaid-claimed'))return false;p.setAttribute('data-claude-mermaid-claimed','1');return true;});
+if(!pres.length)return;
+var mq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
+var root=document.documentElement;
+var items=pres.map(function(pre){
+var mount=document.createElement('div');mount.className='mermaid-diagram';
+return {pre:pre,mount:mount,src:pre.textContent||''};
+});
+var seq=0;
+var renderGen=0;
+var lastKey='';
+function pageBg(fallback){
+var els=[document.body,document.documentElement];
+for(var i=0;i<els.length;i++){
+var c=els[i]&&getComputedStyle(els[i]).backgroundColor;
+if(c&&c!=='transparent'&&c!=='rgba(0, 0, 0, 0)')return c;
+}
+return fallback;
+}
+function render(){
+var theme=root.getAttribute('data-theme');
+var dark=theme==='dark'||(!!(mq&&mq.matches)&&theme!=='light');
+var pal=dark?CFG.palettes.dark:CFG.palettes.light;
+var bg=pageBg(pal.bg);
+var key=(dark?'d':'l')+'|'+bg;
+if(key===lastKey)return;
+lastKey=key;
+var gen=++renderGen;
+var font=getComputedStyle(document.body).fontFamily||'sans-serif';
+var nat={useMaxWidth:false};
+mermaid.initialize({
+startOnLoad:false,securityLevel:'strict',theme:'base',
+flowchart:nat,sequence:nat,er:nat,state:nat,class:nat,pie:nat,
+gantt:nat,journey:nat,timeline:nat,gitGraph:nat,mindmap:nat,xyChart:nat,
+quadrantChart:nat,sankey:nat,c4:nat,requirement:nat,block:nat,
+packet:nat,kanban:nat,architecture:nat,radar:nat,
+themeVariables:{background:bg,mainBkg:pal.surface,primaryColor:pal.surface,
+primaryTextColor:pal.text,lineColor:pal.line,primaryBorderColor:pal.border,
+nodeBorder:pal.border,clusterBorder:pal.border,edgeLabelBackground:bg,
+clusterBkg:'rgba(127,127,127,0.07)',titleColor:pal.text,
+darkMode:dark,rowOdd:bg,rowEven:'rgba(127,127,127,0.07)',
+attributeBackgroundColorOdd:bg,attributeBackgroundColorEven:'rgba(127,127,127,0.07)',
+fontSize:'16px',fontFamily:font},
+themeCSS:'.node rect, .node circle, .node polygon, .node path, .cluster rect { stroke-width: 2px; }'
+});
+items.forEach(function(it){
+var id='claude-mermaid-'+seq++;
+mermaid.render(id,it.src).then(function(r){
+if(gen!==renderGen)return;
+var prev=it.pre.previousElementSibling;
+if(prev&&prev.className==='mermaid-diagram'&&prev!==it.mount)return;
+it.mount.innerHTML=r.svg;
+if(!it.mount.parentNode)it.pre.parentNode.insertBefore(it.mount,it.pre);
+it.pre.style.display='none';
+},function(){
+var scratch=document.getElementById(id);
+if(scratch)scratch.parentNode.removeChild(scratch);
+scratch=document.getElementById('d'+id);
+if(scratch)scratch.parentNode.removeChild(scratch);
+if(gen!==renderGen)return;
+if(it.mount.parentNode)it.mount.parentNode.removeChild(it.mount);
+it.pre.style.display='';
+});
+});
+}
+render();
+if(mq&&mq.addEventListener)mq.addEventListener('change',render);
+if(typeof MutationObserver!=='undefined')new MutationObserver(render).observe(root,{attributes:true,attributeFilter:['data-theme']});
+})();</script>
+<!--claude-mermaid-runtime-end-->
+</body></html>

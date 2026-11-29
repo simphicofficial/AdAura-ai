@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AdAura · Design review</title>
+<style>
+@font-face{font-family:Instrument;src:url("../assets/InstrumentSans.ttf") format("truetype");font-weight:400 700;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;color:#172b2a;background:#f6f7f4;font:16px/1.55 Instrument,system-ui,sans-serif}
+main,header{max-width:1456px;margin:auto;padding-inline:clamp(16px,4vw,64px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:82px;border-bottom:1px solid #dce0db}
+header img{width:132px}a{color:#205a49;text-underline-offset:4px}header a{font-size:14px}h1,h2,h3,p{margin:0}
+h1{font-size:clamp(32px,4.3vw,60px);font-weight:600;line-height:1.1;letter-spacing:-.055em}
+h2{font-size:clamp(24px,2.5vw,35px);font-weight:600;letter-spacing:-.045em;line-height:1.15}
+h3{font-size:19px;letter-spacing:-.025em;line-height:1.3}p{color:#4c5c56}
+.intro{margin:34px 0 24px}.intro p{margin-top:9px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 12px}button{font:inherit;font-size:14px;font-weight:600;cursor:pointer;border:1px solid #c4cfc7;border-radius:8px;background:#fff;padding:9px 17px;color:#243e35;transition:background-color .16s,border-color .16s}
+button:hover{background:#e9f0e9}button[aria-pressed=true]{background:#173d32;border-color:#173d32;color:#fff}
+:focus-visible{outline:3px solid #3777c4;outline-offset:3px}
+figure{margin:0}.preview{display:block;background:#fff;border:1px solid #cbd4cc;border-radius:9px;overflow:hidden;box-shadow:0 3px 16px #1838240d}
+.preview img{width:100%;height:auto;display:block}
+figcaption{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0 15px}
+figcaption p{font-size:15px;max-width:82ch}.full{flex-shrink:0;font-weight:600;font-size:14px}
+.notes{padding:45px 0;border-top:1px solid #cfd7cd;display:grid;grid-template-columns:minmax(190px,.75fr) minmax(0,2.25fr);gap:36px}
+.notes p+p,.notes li+li{margin-top:12px}.notes ul,.notes ol{padding-left:1.2em;margin:0}.notes li{padding-left:5px;color:#43544c}.notes strong{color:#1c3127}
+.refs{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}.refs h3{margin-bottom:8px}.refs p{font-size:15px}.refs a{display:inline-block;margin-top:9px;font-size:14px}
+@media(max-width:760px){.notes{grid-template-columns:1fr;gap:16px;padding:28px 0}.refs{grid-template-columns:1fr}.intro{margin:24px 0}.full{align-self:flex-start}figcaption{flex-direction:column;align-items:start;gap:8px}button{padding:8px 12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none}}
+</style></head>
+<body><header><img src="../assets/adaura-logo-dark.svg" alt="AdAura"><a href="#plan">Implementation plan</a></header>
+<main><section class="intro"><h1>Workspace design review</h1><p>Compare three approaches to the campaign overview. Open a concept at full size to try its hover and focus states.</p></section>
+<nav aria-label="Compare workspace designs">
+<button data-view="operations" aria-pressed="true">Campaign Desk</button><button data-view="studio" aria-pressed="false">Creative Studio</button><button data-view="reporting" aria-pressed="false">Reporting Console</button><button data-view="current" aria-pressed="false">Current overview</button>
+</nav>
+<figure><figcaption><p id="summary" aria-live="polite">Campaign Desk pairs the campaign list with a selected campaign. You can see what needs attention while keeping the rest of the account in view.</p><a id="full" class="full" href="operations.html" target="_blank" rel="noopener">Open full-size concept ↗</a></figcaption><a id="picture-link" class="preview" href="operations.html" target="_blank" rel="noopener"><img id="preview" src="operations.png" width="1440" height="1000" alt="Campaign Desk dashboard concept"></a></figure>
+<section class="notes"><h2>What should lead?</h2><div>
+<p><strong>Campaign Desk is my recommendation for Overview.</strong> AdAura asks people to choose a model, check a fitting, approve content, and authorize publishing. A selected campaign with its status and next action in view makes those tasks easy to find. The narrower navigation leaves room for a list and its detail panel.</p>
+<p><strong>Creative Studio</strong> suits a team that opens AdAura to compare campaign imagery. Larger previews make a garment, crop, or lighting choice legible. This arrangement gives fewer campaigns simultaneous space and works particularly well for creative selection and content review.</p>
+<p><strong>Reporting Console</strong> suits a marketer checking results across placements. Metrics, date context, and trends occupy the prime space. It is the strongest fit for Performance, where comparing periods matters more than opening a draft.</p>
+</div></section>
+<section class="notes"><h2>Current layout</h2><ul>
+<li>At a 1440 × 1000 desktop viewport, the chart title begins at 382px and the campaign table heading at 791px. On a shorter laptop display, campaign rows fall below the fold. Give the campaign list first position in the proposed Desk layout.</li>
+<li>The overview presents a review count in the metrics, pending decisions beside the chart, and next steps in the campaign table. Group the selected campaign’s status, reason for attention, and action in one detail panel.</li>
+<li>The expanded sidebar uses 248px, while the top bar repeats the page location and includes prototype utilities. Keep workspace identity and navigation easy to find. Group demo and screen-library controls in secondary navigation.</li>
+<li>Table subtitles render at 10px. Reserve small text for incidental metadata and use 13–14px for placement, status, deadlines, and controls. Give the campaign name stronger contrast than its supporting detail.</li>
+</ul></section>
+<section class="notes"><h2>Product references</h2><div class="refs">
+<article><h3>HubSpot</h3><p>Its campaign index pairs a table with a right-side editor. AdAura can use the same spatial relationship for a campaign and its next approval.</p><a href="https://knowledge.hubspot.com/campaigns/manage-campaigns">Campaign management ↗</a></article>
+<article><h3>Google Ads</h3><p>Overview cards show period-specific metrics and performance changes. In AdAura, put the period and comparison beside the number or chart they describe.</p><a href="https://support.google.com/google-ads/answer/7321090?hl=en">Overview page ↗</a></article>
+<article><h3>Klaviyo</h3><p>Campaign calendar entries open additional message details. Use the same progression from a dated item to its campaign context in AdAura’s occasion calendar.</p><a href="https://help.klaviyo.com/hc/en-us/articles/14719736311067">Campaign calendar ↗</a></article>
+</div></section>
+<section class="notes" id="plan"><h2>Implementation plan</h2><ol>
+<li><strong>Agree on the home screen.</strong> Choose the first task users should see: act on a campaign, review creative, or compare results. Select a shell and accent palette from the concepts. Treat mockup data, filters, and controls as illustrative during this review.</li>
+<li><strong>Define component roles.</strong> Establish type sizes, a spacing scale, borders, focus rings, and semantic color tokens. In Campaign Desk, use graphite for navigation, emerald for the selected item and primary action, and amber for work awaiting attention. Keep a text label on each status.</li>
+<li><strong>Build a representative slice.</strong> Apply the direction to Overview, campaign brief, and Content review. Use a list for comparison, an inset panel for selected details, and a large image surface for creative decisions. Give each task area one prominent next action. Show row hover with a tint, selection with a persistent marker, and focus with a visible ring. Use 120–160ms color transitions and respect reduced motion.</li>
+<li><strong>Extend it to the remaining screens.</strong> Use the same shell, controls, and status language for setup, model selection, fitting, publishing, performance, calendar, team, and billing. Keep the four-step skippable onboarding and shared Brand profile fields. Use sample account data to verify that existing campaign actions still lead to the right step.</li>
+<li><strong>Verify the full journey.</strong> At desktop and laptop sizes, check the first campaign, its status, and next action together. On phones, stack campaign details under their context or open a dismissible detail view. Check touch and keyboard selection, chart values, contrast, reduced motion, retained drafts, approvals, and publishing recovery before refreshing the gallery and PDF.</li>
+</ol></section>
+</main>
+<script>
+const designs = {
+  operations: ['Campaign Desk','Campaign Desk pairs the campaign list with a selected campaign. You can see what needs attention while keeping the rest of the account in view.'],
+  studio: ['Creative Studio','Creative Studio gives campaign imagery the most space. The selected work and its review actions guide the page, with reporting in a supporting role.'],
+  reporting: ['Reporting Console','Reporting Console brings the reporting period, metric hierarchy, and placement trends to the foreground. Campaign details follow the account-level view.'],
+  current: ['Current overview','The existing overview at the same 1440 × 1000 viewport. Compare how much of the first screen is devoted to reporting, navigation, and campaign work.']
+};
+function showDesign(id) {
+  if (!Object.hasOwn(designs,id)) return;
+  const [name,description] = designs[id];
+  const destination = id === 'current' ? '../index.html#04-overview' : id + '.html';
+  document.querySelectorAll('[data-view]').forEach(button => button.setAttribute('aria-pressed',String(button.dataset.view === id)));
+  document.getElementById('summary').textContent = description;
+  const full = document.getElementById('full');
+  full.href = destination;
+  full.textContent = id === 'current' ? 'Open current overview ↗' : 'Open full-size concept ↗';
+  document.getElementById('picture-link').href = destination;
+  const preview = document.getElementById('preview');
+  preview.alt = name + ' desktop dashboard';
+  preview.src = id + '.png';
+}
+document.querySelector('nav').addEventListener('click',event=>{
+  const button=event.target.closest('[data-view]');
+  if(button) showDesign(button.dataset.view);
+});
+</script></body></html>

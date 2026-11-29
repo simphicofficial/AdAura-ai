@@ -1,0 +1,554 @@
+{
+  "date": "2026-11-25",
+  "checks": [
+    "Collapse preserves unsaved form fields and exposes the correct expanded state.",
+    "Collapsed preference survives navigation/reload; icon links retain accessible labels.",
+    "Navigation can be expanded with the keyboard.",
+    "Prototype boundaries remain available through the header disclosure.",
+    "All 15 screens fit 1280/1600 px in expanded and collapsed modes, with Instrument Sans and complete image assets.",
+    "Small-screen navigation expands and closes through its backdrop."
+  ],
+  "layout": [
+    {
+      "id": "01-authentication",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "02-onboarding",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "03-brand-profile",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "04-overview",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "05-campaign-brief",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "06-plan-approval",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "06a-fashion-model",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "06b-product-fitting",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "07-creative-studio",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "08-content-review",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "09-publishing",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "10-accounts-team",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "11-occasion-calendar",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "12-performance",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "13-billing",
+      "width": 1280,
+      "collapsed": false,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "01-authentication",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "02-onboarding",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "03-brand-profile",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "04-overview",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "05-campaign-brief",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "06-plan-approval",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "06a-fashion-model",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "06b-product-fitting",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "07-creative-studio",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "08-content-review",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "09-publishing",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "10-accounts-team",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "11-occasion-calendar",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "12-performance",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "13-billing",
+      "width": 1280,
+      "collapsed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "01-authentication",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "02-onboarding",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "03-brand-profile",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "04-overview",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "05-campaign-brief",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "06-plan-approval",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "06a-fashion-model",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "06b-product-fitting",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "07-creative-studio",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "08-content-review",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "09-publishing",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "10-accounts-team",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "11-occasion-calendar",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "12-performance",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "13-billing",
+      "width": 1600,
+      "collapsed": false,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "01-authentication",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "02-onboarding",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "03-brand-profile",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "04-overview",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "05-campaign-brief",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "06-plan-approval",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "06a-fashion-model",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "06b-product-fitting",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "07-creative-studio",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "08-content-review",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "09-publishing",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "10-accounts-team",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "11-occasion-calendar",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "12-performance",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    },
+    {
+      "id": "13-billing",
+      "width": 1600,
+      "collapsed": true,
+      "viewport": 1600,
+      "document": 1600,
+      "missing": [],
+      "font": "\"Instrument Sans\", Inter, system-ui, sans-serif"
+    }
+  ],
+  "errors": []
+}

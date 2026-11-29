@@ -1,0 +1,36 @@
+{
+  "theme": "enterprise-ui-v4",
+  "scope": "Text token pairs only, not a full accessibility certification",
+  "pairs": [
+    {
+      "name": "Primary text",
+      "foreground": "#18181b",
+      "background": "#ffffff",
+      "ratio": 17.72
+    },
+    {
+      "name": "Secondary text",
+      "foreground": "#71717a",
+      "background": "#ffffff",
+      "ratio": 4.83
+    },
+    {
+      "name": "Secondary on sidebar",
+      "foreground": "#71717a",
+      "background": "#f6f7f8",
+      "ratio": 4.51
+    },
+    {
+      "name": "Primary action",
+      "foreground": "#ffffff",
+      "background": "#176b50",
+      "ratio": 6.45
+    },
+    {
+      "name": "Input text",
+      "foreground": "#3f3f46",
+      "background": "#ffffff",
+      "ratio": 10.44
+    }
+  ]
+}

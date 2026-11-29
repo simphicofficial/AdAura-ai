@@ -1,0 +1,255 @@
+{
+  "date": "2026-10-21",
+  "checks": [
+    {
+      "name": "Direct navigation cannot bypass content approval.",
+      "result": "pass"
+    },
+    {
+      "name": "Plan approval advances to fashion-model selection.",
+      "result": "pass"
+    },
+    {
+      "name": "Missing model and fitting cannot be bypassed by direct studio/review navigation.",
+      "result": "pass"
+    },
+    {
+      "name": "Own-model upload and distinct product upload persist locally and advance through fitting to studio.",
+      "result": "pass"
+    },
+    {
+      "name": "AI model generation requires selection, reuses the product, and saves the selected fitting.",
+      "result": "pass"
+    },
+    {
+      "name": "Changing the model invalidates the old fitting and all publishing approvals.",
+      "result": "pass"
+    },
+    {
+      "name": "Insufficient credits blocks billable visual generation.",
+      "result": "pass"
+    },
+    {
+      "name": "Edited copy reaches review, with approval initially disabled.",
+      "result": "pass"
+    },
+    {
+      "name": "Content approval and final authorization are both required.",
+      "result": "pass"
+    },
+    {
+      "name": "Submission failure exposes the failed stage and safe retry guidance.",
+      "result": "pass"
+    },
+    {
+      "name": "Retry resumes to platform review, not immediately active delivery.",
+      "result": "pass"
+    },
+    {
+      "name": "Changing the selected visual revokes prior approval.",
+      "result": "pass"
+    },
+    {
+      "name": "Expired-account state has a recoverable reconnection flow.",
+      "result": "pass"
+    },
+    {
+      "name": "Edited budget and allocation appear in the proposal.",
+      "result": "pass"
+    },
+    {
+      "name": "Failed renewal exposes read-only access and a Paddle recovery handoff.",
+      "result": "pass"
+    },
+    {
+      "name": "Brand setup provides exactly three competitor references.",
+      "result": "pass"
+    },
+    {
+      "name": "Saved brand inputs survive a local reload.",
+      "result": "pass"
+    },
+    {
+      "name": "Campaign Desk keeps keyboard selection, detail content, search and status filters in sync.",
+      "result": "pass"
+    },
+    {
+      "name": "Key workspace screens fit 1280, 1440 and 1600 px laptop/desktop widths.",
+      "result": "pass"
+    },
+    {
+      "name": "Removing the product invalidates fitting and disables continuation.",
+      "result": "pass"
+    },
+    {
+      "name": "A fitting job cannot restore a stale result after its product input is removed.",
+      "result": "pass"
+    },
+    {
+      "name": "Product images supplied in the campaign brief carry into product fitting.",
+      "result": "pass"
+    },
+    {
+      "name": "Invalid files do not replace a valid model.",
+      "result": "pass"
+    },
+    {
+      "name": "Reset clears the new model, product and fitting state.",
+      "result": "pass"
+    },
+    {
+      "name": "No browser JavaScript exceptions during the tested flows.",
+      "result": "pass"
+    }
+  ],
+  "layout": [
+    {
+      "screen": "04-overview",
+      "width": 1280,
+      "viewport": 1280,
+      "document": 1280,
+      "missingImages": 0
+    },
+    {
+      "screen": "06a-fashion-model",
+      "width": 1280,
+      "viewport": 1280,
+      "document": 1280,
+      "missingImages": 0
+    },
+    {
+      "screen": "06b-product-fitting",
+      "width": 1280,
+      "viewport": 1280,
+      "document": 1280,
+      "missingImages": 0
+    },
+    {
+      "screen": "07-creative-studio",
+      "width": 1280,
+      "viewport": 1280,
+      "document": 1280,
+      "missingImages": 0
+    },
+    {
+      "screen": "08-content-review",
+      "width": 1280,
+      "viewport": 1280,
+      "document": 1280,
+      "missingImages": 0
+    },
+    {
+      "screen": "09-publishing",
+      "width": 1280,
+      "viewport": 1280,
+      "document": 1280,
+      "missingImages": 0
+    },
+    {
+      "screen": "11-occasion-calendar",
+      "width": 1280,
+      "viewport": 1280,
+      "document": 1280,
+      "missingImages": 0
+    },
+    {
+      "screen": "04-overview",
+      "width": 1440,
+      "viewport": 1440,
+      "document": 1440,
+      "missingImages": 0
+    },
+    {
+      "screen": "06a-fashion-model",
+      "width": 1440,
+      "viewport": 1440,
+      "document": 1440,
+      "missingImages": 0
+    },
+    {
+      "screen": "06b-product-fitting",
+      "width": 1440,
+      "viewport": 1440,
+      "document": 1440,
+      "missingImages": 0
+    },
+    {
+      "screen": "07-creative-studio",
+      "width": 1440,
+      "viewport": 1440,
+      "document": 1440,
+      "missingImages": 0
+    },
+    {
+      "screen": "08-content-review",
+      "width": 1440,
+      "viewport": 1440,
+      "document": 1440,
+      "missingImages": 0
+    },
+    {
+      "screen": "09-publishing",
+      "width": 1440,
+      "viewport": 1440,
+      "document": 1440,
+      "missingImages": 0
+    },
+    {
+      "screen": "11-occasion-calendar",
+      "width": 1440,
+      "viewport": 1440,
+      "document": 1440,
+      "missingImages": 0
+    },
+    {
+      "screen": "04-overview",
+      "width": 1600,
+      "viewport": 1600,
+      "document": 1600,
+      "missingImages": 0
+    },
+    {
+      "screen": "06a-fashion-model",
+      "width": 1600,
+      "viewport": 1600,
+      "document": 1600,
+      "missingImages": 0
+    },
+    {
+      "screen": "06b-product-fitting",
+      "width": 1600,
+      "viewport": 1600,
+      "document": 1600,
+      "missingImages": 0
+    },
+    {
+      "screen": "07-creative-studio",
+      "width": 1600,
+      "viewport": 1600,
+      "document": 1600,
+      "missingImages": 0
+    },
+    {
+      "screen": "08-content-review",
+      "width": 1600,
+      "viewport": 1600,
+      "document": 1600,
+      "missingImages": 0
+    },
+    {
+      "screen": "09-publishing",
+      "width": 1600,
+      "viewport": 1600,
+      "document": 1600,
+      "missingImages": 0
+    },
+    {
+      "screen": "11-occasion-calendar",
+      "width": 1600,
+      "viewport": 1600,
+      "document": 1600,
+      "missingImages": 0
+    }
+  ],
+  "errors": []
+}

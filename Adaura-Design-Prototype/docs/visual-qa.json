@@ -1,0 +1,145 @@
+{
+  "viewport": {
+    "width": 1600,
+    "height": 1100
+  },
+  "deviceScaleFactor": 1.5,
+  "errors": [],
+  "results": [
+    {
+      "id": "01-authentication",
+      "title": "Authentication",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1100,
+      "missingImages": [],
+      "overflow": []
+    },
+    {
+      "id": "02-onboarding",
+      "title": "Welcome & onboarding",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1100,
+      "missingImages": [],
+      "overflow": []
+    },
+    {
+      "id": "03-brand-profile",
+      "title": "Business & brand profile",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1450,
+      "missingImages": [],
+      "overflow": []
+    },
+    {
+      "id": "04-overview",
+      "title": "Campaign desk",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1567,
+      "missingImages": [],
+      "overflow": []
+    },
+    {
+      "id": "05-campaign-brief",
+      "title": "Guided campaign brief",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1556,
+      "missingImages": [],
+      "overflow": []
+    },
+    {
+      "id": "06-plan-approval",
+      "title": "Expanded plan approval",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1289,
+      "missingImages": [],
+      "overflow": []
+    },
+    {
+      "id": "06a-fashion-model",
+      "title": "Fashion model",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1187,
+      "missingImages": [],
+      "overflow": []
+    },
+    {
+      "id": "06b-product-fitting",
+      "title": "Product fitting",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1338,
+      "missingImages": [],
+      "overflow": []
+    },
+    {
+      "id": "07-creative-studio",
+      "title": "Visual & copy studio",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1734,
+      "missingImages": [],
+      "overflow": []
+    },
+    {
+      "id": "08-content-review",
+      "title": "Content review & pre-check",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1945,
+      "missingImages": [],
+      "overflow": []
+    },
+    {
+      "id": "09-publishing",
+      "title": "Preview, schedule & publish",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1352,
+      "missingImages": [],
+      "overflow": []
+    },
+    {
+      "id": "10-accounts-team",
+      "title": "Advertising accounts & team",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1172,
+      "missingImages": [],
+      "overflow": []
+    },
+    {
+      "id": "11-occasion-calendar",
+      "title": "Occasion calendar",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1189,
+      "missingImages": [],
+      "overflow": []
+    },
+    {
+      "id": "12-performance",
+      "title": "Performance & optimization",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1615,
+      "missingImages": [],
+      "overflow": []
+    },
+    {
+      "id": "13-billing",
+      "title": "Subscription & billing",
+      "width": 1600,
+      "bodyWidth": 1600,
+      "height": 1334,
+      "missingImages": [],
+      "overflow": []
+    }
+  ]
+}

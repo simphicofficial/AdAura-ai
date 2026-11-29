@@ -1,0 +1,142 @@
+{
+  "revision": "enterprise-ui-v4",
+  "basis": "shadcn/ui component patterns adapted to the existing HTML prototype",
+  "font": "Inter Variable — bundled locally",
+  "logicUnchanged": true,
+  "allControlsUnchanged": true,
+  "fontLoadedEverywhere": true,
+  "notes": "Screen composition and features are preserved. The explicit font change alters text metrics; pixel-identical geometry is not asserted.",
+  "results": [
+    {
+      "screen": "01-authentication",
+      "font": "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "interLoaded": true,
+      "controlsUnchanged": true,
+      "gridTemplates": []
+    },
+    {
+      "screen": "02-onboarding",
+      "font": "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "interLoaded": true,
+      "controlsUnchanged": true,
+      "gridTemplates": []
+    },
+    {
+      "screen": "03-brand-profile",
+      "font": "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "interLoaded": true,
+      "controlsUnchanged": true,
+      "gridTemplates": [
+        {
+          "classes": "main-aside",
+          "columns": "934px 338px"
+        }
+      ]
+    },
+    {
+      "screen": "04-overview",
+      "font": "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "interLoaded": true,
+      "controlsUnchanged": true,
+      "gridTemplates": [
+        {
+          "classes": "main-aside mb",
+          "columns": "907px 365px"
+        }
+      ]
+    },
+    {
+      "screen": "05-campaign-brief",
+      "font": "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "interLoaded": true,
+      "controlsUnchanged": true,
+      "gridTemplates": [
+        {
+          "classes": "aside-main",
+          "columns": "330px 942px"
+        }
+      ]
+    },
+    {
+      "screen": "06-plan-approval",
+      "font": "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "interLoaded": true,
+      "controlsUnchanged": true,
+      "gridTemplates": []
+    },
+    {
+      "screen": "07-creative-studio",
+      "font": "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "interLoaded": true,
+      "controlsUnchanged": true,
+      "gridTemplates": [
+        {
+          "classes": "visual-workbench",
+          "columns": "469.5px 132px"
+        }
+      ]
+    },
+    {
+      "screen": "08-content-review",
+      "font": "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "interLoaded": true,
+      "controlsUnchanged": true,
+      "gridTemplates": [
+        {
+          "classes": "main-aside",
+          "columns": "934px 338px"
+        }
+      ]
+    },
+    {
+      "screen": "09-publishing",
+      "font": "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "interLoaded": true,
+      "controlsUnchanged": true,
+      "gridTemplates": [
+        {
+          "classes": "aside-main",
+          "columns": "370px 902px"
+        }
+      ]
+    },
+    {
+      "screen": "10-accounts-team",
+      "font": "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "interLoaded": true,
+      "controlsUnchanged": true,
+      "gridTemplates": []
+    },
+    {
+      "screen": "11-occasion-calendar",
+      "font": "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "interLoaded": true,
+      "controlsUnchanged": true,
+      "gridTemplates": [
+        {
+          "classes": "main-aside",
+          "columns": "934px 338px"
+        }
+      ]
+    },
+    {
+      "screen": "12-performance",
+      "font": "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "interLoaded": true,
+      "controlsUnchanged": true,
+      "gridTemplates": [
+        {
+          "classes": "main-aside",
+          "columns": "934px 338px"
+        }
+      ]
+    },
+    {
+      "screen": "13-billing",
+      "font": "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "interLoaded": true,
+      "controlsUnchanged": true,
+      "gridTemplates": []
+    }
+  ]
+}

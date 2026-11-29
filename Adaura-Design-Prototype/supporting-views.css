@@ -1,0 +1,119 @@
+/* Authentication */
+[data-screen="01-authentication"] .auth { background: #f7f6f5; color: #27212e; }
+[data-screen="01-authentication"] .auth-visual { background: #292432; }
+[data-screen="01-authentication"] .auth-visual::before {
+  background-image: linear-gradient(180deg,#2720308f,transparent 38%,#231c2de6),url("assets/emerald-editorial.png");
+}
+[data-screen="01-authentication"] .auth-form-inner { background: #fff; border-color: #dcd7df; box-shadow: 0 8px 28px -22px #291e38a3; }
+[data-screen="01-authentication"] .auth-form h1 { color: #2b2432; font-size: 32px; }
+[data-screen="01-authentication"] .auth-form :is(.auth-note,.topline) { color: #62586a; font-size: 12px; }
+[data-screen="01-authentication"] .auth-form .eyebrow { color: #6e5e80; }
+
+/* Saved settings and their effect on subsequent campaign planning */
+[data-screen="03-brand-profile"] .profile-layout { grid-template-columns: minmax(0,1.72fr) minmax(245px,.82fr); }
+[data-screen="03-brand-profile"] .profile-index { grid-column: 2; grid-row: 1; background: #31283a; border-color: #342c3c; color: white; }
+[data-screen="03-brand-profile"] #brand-editor { grid-column: 1; grid-row: 1; border-color: #d9d4dd; }
+[data-screen="03-brand-profile"] .profile-cover { height: 128px; background-position: 50% 36%; }
+[data-screen="03-brand-profile"] .profile-index h2 { padding: 19px 22px 5px; color: white; font-size: 24px; }
+.profile-snapshot { padding: 7px 22px 17px; border-bottom: 1px solid #5d5266; }
+.profile-snapshot h3 { color: #e0d5ee; font-size: 13px; }
+.profile-snapshot dl { margin: 12px 0; }
+.profile-snapshot dl > div { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; padding: 5px 0; font-size: 13px; }
+.profile-snapshot dt { color: #dfd7e7; }
+.profile-snapshot dd { text-align: right; margin: 0; color: white; font-weight: 600; overflow-wrap: anywhere; }
+.profile-snapshot p { margin: 10px 0 0; font-size: 12px; color: #d0c7d8; }
+[data-screen="03-brand-profile"] .profile-index :is(button,a) { color: #f1eaf6; font-size: 13px; padding: 10px 22px; }
+[data-screen="03-brand-profile"] .profile-index a { border-color: #5d5266; padding-block: 15px; }
+[data-screen="03-brand-profile"] .profile-index :is(button,a):hover { background: #45384f; }
+[data-screen="03-brand-profile"] .profile-index :is(button,a):focus-visible { outline-offset: -3px; outline-color: #e5d3f9; }
+.profile-reference-note { font-size: 12px; margin: 14px 0 0; color: #62596b; }
+
+/* Permissions and subscription management */
+[data-screen="10-accounts-team"] .table-wrap { overflow-x: auto; }
+[data-screen="10-accounts-team"] table { min-width: 670px; }
+[data-screen="10-accounts-team"] td { font-size: 13px; }
+[data-screen="10-accounts-team"] :is(.subtitle,.inset .tiny,.table-wrap .tiny) { font-size: 12px; }
+[data-screen="10-accounts-team"] .platform-icon { color: #443854; background: #f1ecf7; border-color: #d8cde5; }
+[data-screen="10-accounts-team"] .inset { background: #fff; border-top: 3px solid #c4b1d5; }
+[data-screen="10-accounts-team"] .inset > .flex { color: #382c46; }
+[data-screen="13-billing"] .plan-card { padding: clamp(16px,1.7vw,25px); }
+[data-screen="13-billing"] .plan-card.featured { background: #32283c; color: #fff; border: 1px solid #362b40; box-shadow: none; }
+[data-screen="13-billing"] .plan-card.featured :is(h2,.price,.plan-feature) { color: #fff; }
+[data-screen="13-billing"] .plan-card.featured :is(.tiny,.price small,.plan-feature .icon) { color: #e1d4ee; }
+[data-screen="13-billing"] .plan-card.featured .line { background: #5d506b; }
+[data-screen="13-billing"] .plan-card.featured .badge { color: #442b5e; border-color: #dbcaec; background: #eee2fb; }
+[data-screen="13-billing"] .plan-card.featured .btn:disabled { background: #4c4057; border-color: #756781; color: #e1d5eb; opacity: 1; }
+[data-screen="13-billing"] .plan-feature, [data-screen="13-billing"] .usage-row small { font-size: 12px; }
+[data-screen="13-billing"] .usage-row .progress { background: #f0edf4; }
+[data-screen="13-billing"] .usage-row .progress span { background: #806697; }
+[data-screen="13-billing"] .usage-row .progress.gold span { background: #a3792c; }
+
+/* Calendar cells retain their weekday association, including when horizontally scrolled. */
+.calendar-scroll { max-width: 100%; overflow-x: auto; }
+.calendar-scroll:focus-visible { outline: 2px solid #8666a2; outline-offset: -2px; }
+.occasion-month { width: 100%; min-width: 510px; table-layout: fixed; border-collapse: collapse; }
+.occasion-month .cal-weekday { background: #f5f3f6; color: #675b70; font-size: 12px; font-weight: 600; padding: 9px 2px; text-align: center; }
+.occasion-month .cal-day { height: 83px; padding: 8px 5px; vertical-align: top; font-size: 13px; line-height: 1.35; color: #463c4c; border: 1px solid #e6e1e9; background: white; }
+.occasion-month .cal-day.dim { background: #faf9fa; color: #78717d; }
+.occasion-month .cal-day.today { background: #faf6ff; }
+.occasion-month .cal-day.today b { background: #675078; color: white; }
+.occasion-month .cal-day.selected { background: #f8f3fd; box-shadow: inset 0 0 0 1px #9c7cb5; }
+.occasion-month .cal-event { color: #473557; background: #eee6f8; border-left: 2px solid #9875b3; white-space: normal; overflow: visible; font-size: 11px; line-height: 1.25; }
+.occasion-month .cal-event.gold { color: #785117; background: #f9efda; border-color: #b78d47; }
+[data-screen="11-occasion-calendar"] .card:has(.occasion-month) .card-head { flex-wrap: wrap; gap: 10px; }
+[data-screen="11-occasion-calendar"] .card:has(.occasion-month) .legend { flex-wrap: wrap; }
+[data-screen="11-occasion-calendar"] .card:has(.occasion-month) .legend i { width: 7px; height: 7px; background: #9875b3; border: 0; }
+[data-screen="11-occasion-calendar"] .card:has(.occasion-month) .legend i.gold { background: #b78d47; }
+[data-screen="11-occasion-calendar"] .main-aside > aside > .card { background: #302738; border-color: #392d43; }
+[data-screen="11-occasion-calendar"] .main-aside > aside > .card .card-head { background: transparent; border-color: #5a4e63; }
+[data-screen="11-occasion-calendar"] .main-aside > aside > .card :is(h2,h3) { color: #fff; }
+[data-screen="11-occasion-calendar"] .main-aside > aside > .card :is(.eyebrow,.muted,.bullet-row small) { color: #dcd1e4; }
+[data-screen="11-occasion-calendar"] .main-aside > aside > .card .line { background: #594c65; }
+[data-screen="11-occasion-calendar"] .main-aside > aside > .card :is(.circle,.chip) { color: #362b43; background: #eee4f8; border-color: #d7c6e9; }
+[data-screen="11-occasion-calendar"] .main-aside > aside .btn.primary { background: #e4d3f6; color: #302436; border-color: #e4d3f6; }
+[data-screen="11-occasion-calendar"] .approval-item { flex-wrap: wrap; }
+[data-screen="11-occasion-calendar"] .approval-item > div { flex: 1 1 140px; }
+[data-screen="11-occasion-calendar"] .main-aside { grid-template-columns: minmax(0,1.8fr) minmax(255px,.85fr); }
+
+/* Model and garment preparation */
+:is([data-screen="06a-fashion-model"],[data-screen="06b-product-fitting"]) :is(.source-choice,.image-empty,.model-upload) { border-color: #d9d2e0; }
+[data-screen="06a-fashion-model"] .source-choice:hover { background: #f7f4fa; border-color: #af9bc1; }
+[data-screen="06a-fashion-model"] .source-choice.selected { background: #f5effb; color: #342b3a; box-shadow: inset 3px 0 #83629f; border-color: #a68cb9; }
+[data-screen="06a-fashion-model"] .selected :is(.source-icon,.choice-dot) { background: #e4d8ee; color: #55376c; border-color: #c8b1d9; }
+[data-screen="06a-fashion-model"] .source-choice small { color: #64576d; font-size: 12px; }
+:is([data-screen="06a-fashion-model"],[data-screen="06b-product-fitting"]) .model-upload { background: #f9f7fa; color: #655071; }
+:is([data-screen="06a-fashion-model"],[data-screen="06b-product-fitting"]) .model-upload:focus-within { outline-color: #905db0; }
+:is(.model-preview-card,.fit-result-card) { background: #31293a; border-color: #382c43; }
+:is(.model-preview-card,.fit-result-card) .card-head { background: transparent; border-color: #5e5069; }
+:is(.model-preview-card,.fit-result-card) :is(.card-head h2,.fit-checks h3,.preview-caption h3,.next-step strong) { color: #fff; }
+:is(.model-preview-card,.fit-result-card) :is(.prototype-note,.muted,.fit-checks span,.preview-caption p,.next-step p) { color: #ded4e5; }
+:is(.model-preview-card,.fit-result-card) .line { background: #5e5069; }
+:is(.model-preview-card,.fit-result-card) .image-empty { background: #f8f5fa; color: #574a60; border-color: #cfc2d8; }
+:is(.model-preview-card,.fit-result-card) .image-empty h3 { color: #3d3247; }
+:is(.model-preview-card,.fit-result-card) .image-empty p { color: #685c70; }
+:is(.model-preview-card,.fit-result-card) .next-step { background: #453a4d; border-color: #60526c; border-radius: 8px; padding: 12px; color: #e8deef; }
+:is(.model-preview-card,.fit-result-card) .next-step .step-num { color: #573e6c; background: #e5d5f2; }
+[data-screen="06a-fashion-model"] .model-candidate.selected { background: #f5edf9; border-color: #aa8ec2; box-shadow: inset 0 0 0 1px #a588b9; }
+[data-screen="06a-fashion-model"] .selected-check { background: #634778; color: white; }
+[data-screen="06a-fashion-model"] .candidate-caption { color: #382b41; }
+@media(max-width:1050px) {
+ [data-screen="03-brand-profile"] .profile-layout, [data-screen="11-occasion-calendar"] .main-aside { grid-template-columns: minmax(0,1fr); }
+ [data-screen="03-brand-profile"] #brand-editor, [data-screen="03-brand-profile"] .profile-index { grid-column: auto; grid-row: auto; }
+ [data-screen="03-brand-profile"] .profile-index { display: block; padding: 0; }
+ [data-screen="03-brand-profile"] .profile-index h2 { display: block; }
+ [data-screen="03-brand-profile"] .profile-index .profile-cover { display: none; }
+ [data-screen="03-brand-profile"] .profile-index :is(button,a) { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 9px 13px; }
+ [data-screen="03-brand-profile"] .profile-index a { margin: 0; border: 0; }
+ [data-screen="03-brand-profile"] .profile-snapshot dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1px 24px; }
+}
+@media(max-width:700px) {
+ [data-screen="03-brand-profile"] .profile-snapshot dl { display: block; }
+ [data-screen="13-billing"] .card .between, [data-screen="11-occasion-calendar"] .card .between { flex-wrap: wrap; gap: 8px; }
+ [data-screen="11-occasion-calendar"] .card-head .flex { flex-wrap: wrap; }
+ [data-screen="01-authentication"] .auth-visual { min-height: 190px; }
+ [data-screen="01-authentication"] .auth-visual .visual-content { padding: 28px 0 0; }
+ [data-screen="01-authentication"] .auth-form { padding-inline: 18px; }
+}
+.profile-snapshot .snapshot-palette-title { margin-top: 14px; }
+.snapshot-palette { display: flex; gap: 5px; margin: 8px 0 14px; }
+.snapshot-palette span { width: 25px; height: 18px; border: 1px solid #ffffff6b; border-radius: 4px; }
