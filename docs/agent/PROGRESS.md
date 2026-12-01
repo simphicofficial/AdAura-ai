@@ -1,8 +1,8 @@
 # AdAura implementation progress
 
-**Baseline reviewed 30 November 2026.** The planning handoff is complete. The supplied prototype runs locally with simulated interactions. No production application scaffold, tracked migration history, worker runtime, deployment configuration, connected provider environment or production acceptance results were present in the supplied workspace. All application milestones below begin at **Planned**.
+**Updated 2 December 2026.** P0 has two standalone app roots. `client/` holds Next.js and its generated API types. `api/` holds FastAPI, LangGraph, Taskiq workers and Supabase Cloud migrations. See the [setup and verification commands](../../README.md#run-the-application).
 
-**Next actionable slice is P0.** Create the web/API workspace, local database and Redis development stack, a health endpoint, typed client and CI smoke check. In parallel, establish whether the team's Meta test assets can exercise both feeds and whether its Paddle sandbox can demonstrate hosted plan changes. Record the accounts' capabilities and redacted results here.
+**Next actionable slice is the rest of P0.** Select a Supabase Cloud test project and verify restricted-role access, readiness and worker receipt replay. Choose an AWS or Google Cloud runtime for FastAPI and the long-running workers. Collect feasibility evidence for Meta, Clerk, Gemini and Paddle. Introduce tenant fixtures, durable job state, outbox relay and scheduler as their owning services are built.
 
 ## Handoff inventory
 
@@ -20,7 +20,7 @@ Use **Planned**, **In progress**, **Blocked**, **Implemented** or **Verified**. 
 
 | Milestone | Status | Depends on | Evidence needed to mark verified |
 | --- | --- | --- | --- |
-| P0 · Foundation and provider feasibility | Planned | Workspace and authorized test credentials for provider probes | Clean setup, web → API health request and checked-in lockfiles. Record actual Meta, Clerk, Gemini and Paddle capabilities independently of local fixture coverage. |
+| P0 · Foundation and provider feasibility | In progress | Workspace and authorized test credentials for provider probes | [Web, API and worker foundation](../../README.md#workspace-layout). Local verification is recorded below. Provider feasibility remains open. |
 | P1 · Identity, tenant isolation and quota foundation | Planned | P0 | Two organizations with different roles for the same user. Signed sync, revocation, RLS isolation, ledger/slot concurrency, outbox, replay and test entitlement. |
 | P2 · Brand, occasion calendar and planning | Planned | P1 | Partial brand resume, complete immutable draft snapshot, optional competitor failure, guided/fast launch, regional lunar override and G1 resume. |
 | P3 · Model, product, creative and review | Planned | P2 | Both creative modes, billed job restart, 3–5 visuals and ≥2 copy variants, review/restore/invalidation and G2. |
@@ -48,5 +48,8 @@ Use **Planned**, **In progress**, **Blocked**, **Implemented** or **Verified**. 
 | 2026-11-30 | Repository setup | Initialized the local Git repository on `main`, added the [project README](../../README.md) and documented its ongoing maintenance in the [repository guide](../../AGENTS.md). | Begin the P0 application scaffold. |
 | 2026-11-30 | Initial GitHub handoff | Configured the [GitHub repository](https://github.com/simphicofficial/AdAura-ai) as `origin` and added clone instructions for the prototype and specifications. The local Python tooling cache is excluded from version control. | Begin P0 from the shared repository. |
 | 2026-11-30 | Product design theme | Documented the [shared theme](../../design.md) from the prototype styles and the Campaign Desk and Creative Studio screens. | Use the guide when porting the prototype into Next.js. |
+| 2026-12-02 | P0 scaffold · Codex · prerequisite for FR-119–126 | Local Windows integration. Installed and verified the Next.js app and Python service. OpenAPI generation, drift check, TypeScript, ESLint, Ruff, mypy and production build passed. Two browser tests covered live API liveness, keyboard retry and an unavailable API. | Continue the product flow with P1 identity and tenant context after the remaining P0 checks. |
+| 2026-12-02 | P0 worker and configuration · Codex · D9 | Local Redis integration. Nine backend unit tests and the Redis/Taskiq/LangGraph integration test passed. Publish and batch consumers were observed on their own streams. With Redis reachable and cloud credentials absent, the running API returned 200 on liveness and 503 on readiness. | Three cloud tests await a designated project for role isolation, full readiness and replay of a persisted receipt. |
+| 2026-12-02 | P0 app roots · Codex · D10 | Windows verification from [client/](../../client) and [api/](../../api). Both locked installs, the OpenAPI comparison, client and API lint and type checks, the production frontend build, nine API unit tests, a native Redis worker test and both Chrome tests passed. The [CI definition](../../.github/workflows/foundation.yml) now runs each app from its own root. | Select the backend hosting service and a Supabase Cloud test project. Three cloud tests were skipped and the hosting configuration awaits deployment. |
 
 For each implementation update, add **date, milestone + FR IDs, owner, code or change reference, environment, command/test or redacted receipt, observed result, open issue and next action**. Label evidence as fixture, local integration, provider sandbox or authorized live observation. A provider access blocker may keep an FR open even when its local recovery tests pass.

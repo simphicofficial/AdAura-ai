@@ -1,0 +1,48 @@
+[project]
+name = "adaura-backend"
+version = "0.1.0"
+description = "AdAura API and background workers"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "langgraph>=1,<2",
+    "psycopg[binary,pool]>=3.2,<4",
+    "pydantic-settings>=2.7,<3",
+    "redis>=5,<8",
+    "taskiq>=0.12,<0.13",
+    "taskiq-redis>=1,<2",
+    "uvicorn>=0.34,<1",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28,<1",
+    "mypy>=1.14,<3",
+    "pytest>=8,<10",
+    "ruff>=0.11,<1",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.11,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+module-name = "adaura"
+
+[tool.ruff]
+line-length = 100
+src = ["."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.mypy]
+python_version = "3.12"
+check_untyped_defs = true
+disallow_untyped_defs = true
+warn_unused_ignores = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: exercises real Redis; database cases require opt-in Supabase Cloud test credentials"]

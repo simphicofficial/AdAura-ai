@@ -1,0 +1,43 @@
+from pathlib import Path
+from typing import Annotated
+from urllib.parse import parse_qs, urlsplit
+
+from pydantic import AfterValidator, Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def validate_database_url(value: SecretStr) -> SecretStr:
+    """Require an encrypted connection to a Supabase Cloud database or pooler."""
+    url = urlsplit(value.get_secret_value())
+    host = url.hostname or ""
+    if url.scheme not in {"postgres", "postgresql"} or not (
+        host.endswith(".pooler.supabase.com")
+        or (host.startswith("db.") and host.endswith(".supabase.co"))
+    ):
+        raise ValueError("Use the database connection URI for your Supabase Cloud project.")
+    if parse_qs(url.query).get("sslmode") not in (["require"], ["verify-ca"], ["verify-full"]):
+        raise ValueError("The Supabase connection needs an explicit TLS sslmode.")
+    return value
+
+
+CloudDatabaseUrl = Annotated[SecretStr, AfterValidator(validate_database_url)]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=Path(__file__).resolve().parents[1] / ".env",
+        env_prefix="ADAURA_",
+        env_ignore_empty=True,
+        hide_input_in_errors=True,
+        extra="ignore",
+    )
+    redis_url: SecretStr = SecretStr("redis://127.0.0.1:6379/0")
+
+
+class ApiSettings(Settings):
+    database_url: CloudDatabaseUrl | None = None
+
+
+class WorkerSettings(Settings):
+    worker_database_url: CloudDatabaseUrl | None = None
+    queue_prefix: str = Field(default="adaura", pattern=r"^[a-zA-Z0-9_-]{1,80}$")

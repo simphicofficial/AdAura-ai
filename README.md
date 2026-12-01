@@ -2,7 +2,61 @@
 
 AdAura is a campaign workspace for small and medium-sized fashion businesses in Pakistan. It is designed to take a merchant from a product photograph and a campaign idea to a reviewed, scheduled single-image ad on Facebook Feed, Instagram Feed, or both. AI helps prepare the plan, visuals and copy. The business decides what goes live, when it runs and how much it spends.
 
-**Project status:** The interactive design prototype and implementation specifications are available. Production development starts with the web application, API and background worker foundation. [Implementation progress](docs/agent/PROGRESS.md)
+**Project status.** The Next.js app in `client/` and the FastAPI service and Taskiq workers in `api/` install and run independently. The app's home page checks the API over HTTP. Explore the campaign experience in the prototype. [Implementation progress](docs/agent/PROGRESS.md)
+
+## Run the application
+
+Start the two apps in separate terminals from the repository root. The status page and API liveness endpoint work without database credentials or Redis.
+
+**FastAPI** uses Python 3.12 and uv 0.13.11.
+
+```sh
+cd api
+uv sync --frozen
+uv run --frozen uvicorn adaura.api.main:app --reload --reload-dir adaura --loop asyncio:SelectorEventLoop
+```
+
+On Windows, if this checkout already has uv under `api/.tools/bin`, use `./.tools/bin/uv.exe` in place of `uv` from inside `api/`.
+
+**Next.js** uses Node.js 24 and pnpm 11.25.0.
+
+```sh
+cd client
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+The [Next.js app](http://127.0.0.1:3000) checks FastAPI at `http://127.0.0.1:8000` by default. FastAPI serves [interactive API docs](http://127.0.0.1:8000/docs), [liveness](http://127.0.0.1:8000/health) and [readiness](http://127.0.0.1:8000/ready). Readiness returns HTTP 503 until Supabase Cloud Postgres and Redis are reachable.
+
+### Supabase Cloud and background workers
+
+1. Apply the [ordered migration](api/supabase/migrations) to a dedicated Supabase Cloud test project with its migration identity. Provision logins for the restricted roles `adaura_api` and `adaura_worker`.
+2. Copy [the API example](api/.env.example) to `api/.env`. Set `ADAURA_DATABASE_URL` and `ADAURA_WORKER_DATABASE_URL` to the corresponding TLS connection strings. Use the direct or session-pooler endpoint from the project's **Connect** dialog. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
+3. Set `ADAURA_REDIS_URL` to a development Redis endpoint. From `api/`, start a consumer with `uv run --frozen python -m adaura.workers.run interactive`. Use `publish` and `batch` to start the other consumers in their own processes. Run `uv run --frozen python -m adaura.workers.smoke` to exercise Redis and LangGraph. Add `--persist` to verify a receipt in the configured cloud project.
+
+## Workspace layout
+
+| Path | Responsibility |
+| --- | --- |
+| [client/](client) | Next.js App Router, feature UI, assets, browser tests and a standalone pnpm lockfile. `src/server/` contains the typed HTTP client and generated TypeScript types. |
+| [api/](api) | FastAPI, the shared Python domain and adapters, LangGraph workflows, Taskiq workers, Supabase migrations, tests and a standalone uv lockfile. |
+
+## Deployment
+
+For Vercel, select `client` as the **Root Directory** and use the Next.js preset and Node.js 24. Set `ADAURA_API_ORIGIN` to the deployed FastAPI HTTPS origin and `ENABLE_EXPERIMENTAL_COREPACK=1` to use the pinned pnpm version. The client build uses the checked-in API types. [Vercel build settings](https://vercel.com/docs/builds/configure-a-build) · [Client environment example](client/.env.example)
+
+The backend hosting decision is open between AWS and Google Cloud. The platform will run the FastAPI server and the Taskiq consumers as separate processes from `api/`. Python dependencies come from `uv.lock`. Redis and Supabase Cloud keep their own endpoints.
+
+## Validate the scaffold
+
+| Folder | Command |
+| --- | --- |
+| `client/` | Run `pnpm api:check`, `pnpm lint`, `pnpm typecheck` and `pnpm build`. |
+| `client/` | Start FastAPI and build the client first. Run `pnpm exec playwright install chromium`, then `pnpm test:e2e`. |
+| `api/` | Run `uv run --frozen ruff check adaura tests`, `uv run --frozen mypy adaura` and `uv run --frozen pytest -m 'not integration'`. |
+| `api/` | Run `uv run --frozen pytest -m integration` against the development Redis endpoint. For cloud checks, also configure both test-project database URLs and set `ADAURA_RUN_CLOUD_TESTS=1`. |
+
+After changing an API route, run `uv run --frozen python -m adaura.api.export_openapi ../client/openapi.json` from `api/`, then `pnpm api:generate` from `client/`. The [CI workflow](.github/workflows/foundation.yml) checks the exported schema and generated types along with the app builds and tests.
 
 ## Explore the prototype
 
@@ -37,7 +91,7 @@ The first release is specified around the following workflow.
 | Reporting and optimization | Inspect spend, reach, clicks and performance changes. Review evidence before replacing a live ad or moving budget. An estimated return-on-ad-spend scenario combines merchant-entered sales assumptions with reported ad spend. |
 | Billing and usage | Manage subscription allowances, generation credits, campaign slots and connected account limits. The first release targets Paddle sandbox checkout and billing. |
 
-## Planned architecture
+## Target architecture
 
 | Layer | Technology and responsibility |
 | --- | --- |

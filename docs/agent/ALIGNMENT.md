@@ -21,7 +21,7 @@ The scope Word package has ZIP checksum mismatches on seven embedded PNGs (the G
 
 | Topic | Evidence and implementation decision |
 | --- | --- |
-| Backend, hosting and vectors | Scope lists Nest.js plus FastAPI, EC2, and pgvector/Pinecone alternatives. Owner specifies FastAPI as the main backend. Use architecture v3 for Next.js on Vercel, FastAPI on Cloud Run, continuously running workers, Supabase Storage and pgvector. Clerk owns sessions. Redis carries Taskiq jobs, wakeups and short-lived operational data. |
+| Backend, hosting and vectors | Scope lists Nest.js plus FastAPI, EC2, and pgvector/Pinecone alternatives. Owner specifies Next.js on Vercel and a separate FastAPI service with continuously running workers. AWS and Google Cloud are under consideration for the Python processes. Use Supabase Storage and pgvector. Clerk owns sessions. Redis carries Taskiq jobs, wakeups and short-lived operational data. |
 | Queue name | “Task ID” in the brief corresponds to **Taskiq** in the architecture scheduler. A job ID identifies an individual execution. Taskiq + Redis, LangGraph and Postgres have separate responsibilities. |
 | Integration and placement | FRS §§1–2 / FR-007 narrow broad platform language to Meta (Facebook). On 30 November the owner explicitly extended the release to Facebook Feed **and Instagram Feed through one Meta integration**. These are the two allowed placements across planning, preview, targeting, publishing and reporting (D1). |
 | Numbering and removed features | The prototype cites an earlier 135-item inventory with FR-104 absent. The final numbering is consecutive, FR-104 is CPC, and current FR-040 is product image upload. Omit the retired occasion-fit score, separate campaign duplication, concurrent copy experiments and second review-stage media plan/schedule/budget. Keep fast-launch prefills, occasion timing/hashtags, one quality score per item, general hashtags and supported-format headlines. |
@@ -44,6 +44,10 @@ On 30 November 2026 the owner selected the two feed placements and conditional f
 | D3 · Return estimate | Use unit price, user-entered estimated units attributable to this campaign, gross margin, and same-period Meta spend. Display scenario ROAS and estimated contribution after ad spend with their input sources. Sales value requires an explicit sales-volume assumption. Margin affects contribution. Observed conversion tracking is outside the v1 data contract. | FR-115–116, Performance form and labels. [ROAS calculation](https://support.google.com/google-ads/answer/6268637?hl=en), [revenue and conversions](https://support.google.com/google-ads/answer/10040034?hl=en) |
 
 ## Working decisions for implementation
+
+**D9 · Supabase Cloud · Owner decision, 2 December 2026.** Use Supabase Cloud for development and verification that needs Postgres. The P0 web and API run without database credentials. Keep reviewed migrations in source control and apply them to a selected cloud project. Redis remains the Taskiq queue service. This updates the database setup and acceptance environment in the [technical plan](TECHNICAL-PLAN.md).
+
+**D10 · App roots and hosting · Owner decision, 2 December 2026.** Keep Next.js in `client/` and FastAPI plus workers in `api/`, each with its own dependency lockfile. Use `client/` as the Vercel project root. Defer backend deployment configuration until AWS or Google Cloud is selected. The current scaffold uses native process entry points.
 
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.
 

@@ -1,0 +1,90 @@
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("/brand/InstrumentSans.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --canvas: #f8f7f6;
+  --ink: #26212d;
+  --muted: #625b69;
+  --line: #dedbe2;
+  --plum: #282331;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: "Instrument Sans", Inter, system-ui, sans-serif;
+}
+
+.content-width {
+  width: min(calc(100% - 40px), 64rem);
+  margin-inline: auto;
+}
+
+.brand-bar {
+  background: var(--plum);
+  padding-block: 16px;
+}
+
+.brand-bar img { display: block; }
+.workspace { padding-block: clamp(28px, 5vw, 64px); }
+
+h1 {
+  font-size: clamp(1.875rem, 3.2vw, 2.6875rem);
+  letter-spacing: -.04em;
+  font-weight: 650;
+  margin: 0 0 24px;
+}
+
+.status-card {
+  max-width: 36rem;
+  background: #fff;
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: 0 2px 6px rgb(40 35 49 / 4%);
+}
+
+.status-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+h2 { font-size: 1.25rem; margin: 0; }
+.status-card p { color: var(--muted); line-height: 1.5; margin: 14px 0; }
+.status-card form { margin-top: 22px; }
+
+.status-badge {
+  background: #f0edf2;
+  border-radius: 20px;
+  padding: 5px 11px;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.connected { background: #e8f3eb; color: #285e3b; }
+.unavailable { background: #f9ebe0; color: #7d411d; }
+
+button {
+  background: var(--plum);
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 16px;
+  font: 600 .875rem/1.4 "Instrument Sans", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+button:hover { background: #413749; }
+button:focus-visible { outline: 2px solid #8257aa; outline-offset: 3px; }

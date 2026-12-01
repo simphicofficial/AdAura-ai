@@ -1,3 +1,25 @@
 # Local Python packages used during prototype asset preparation
 /Adaura-Design-Prototype/tools/.python/
 __pycache__/
+
+# Installed dependencies, build output and local test tooling
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+playwright-report/
+test-results/
+.venv/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.uv-cache/
+.tools/
+/.local/
+/api/supabase/.temp/
+/api/supabase/.branches/
+
+# Local environment overrides
+.env
+.env.*
+!.env.example

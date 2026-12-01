@@ -1,0 +1,57 @@
+name: Foundation
+
+on: [push, pull_request]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: client/.node-version
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: client/package.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.11"
+          python-version: "3.12"
+      - run: pnpm install --frozen-lockfile
+        working-directory: client
+      - run: uv sync --frozen
+        working-directory: api
+      - name: Check API contract and Python
+        working-directory: api
+        run: |
+          uv run --frozen python -m adaura.api.export_openapi "$RUNNER_TEMP/openapi.json"
+          diff -u ../client/openapi.json "$RUNNER_TEMP/openapi.json"
+          uv run --frozen ruff check adaura tests
+          uv run --frozen mypy adaura
+          uv run --frozen pytest -m 'not integration'
+      - name: Check and build Next.js
+        working-directory: client
+        run: |
+          pnpm api:check
+          pnpm lint
+          pnpm typecheck
+          pnpm build
+      - name: Verify the worker with Redis
+        working-directory: api
+        env:
+          ADAURA_REDIS_URL: redis://127.0.0.1:16379/0
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y redis-server
+          redis-server --bind 127.0.0.1 --port 16379 --save '' --daemonize yes
+          redis-cli -p 16379 ping
+          uv run --frozen pytest -m integration
+      - name: Verify Next.js against FastAPI
+        run: |
+          pnpm --dir client exec playwright install --with-deps chromium
+          uv run --frozen --directory api uvicorn adaura.api.main:app --port 8000 &
+          api_pid=$!
+          trap 'kill "$api_pid"' EXIT
+          curl --fail --silent --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
+          pnpm --dir client test:e2e
