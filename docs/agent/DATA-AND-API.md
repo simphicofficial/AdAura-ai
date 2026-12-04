@@ -59,6 +59,31 @@ Use predictable machine-readable errors with `code`, safe `message`, `request_id
 
 Errors use the standard envelope. `field_errors` maps a field to its message for 422 `incomplete` and `invalid_input`. A 409 `stale_revision` carries `current_revision`.
 
+## Competitor references and jobs (FR-018, FR-021–023)
+
+These replace `POST /brand/references/refresh` in the API surface table.
+
+**`GET /v1/brand/references`** (any member) returns `{references, max_references: 3, can_edit}`. Each reference has `id`, `url`, `position` (1–3), `status` (`pending`, `ready` or `failed`), `failure_reason`, `failure_message`, `retrieved_at`, `job_id` and, when ready, a short `excerpt`. The possible `failure_reason` values are `timeout`, `unreachable`, `blocked_address`, `robots_disallowed`, `not_html`, `too_large` and `http_error`.
+
+**`PUT /v1/brand/references`** (Owner or Editor) takes `{urls}` with at most three entries and replaces the whole set. Before the limit is checked, URLs are normalized: the default scheme is `https`, the host is lowercased and the fragment dropped. Duplicates collapse.
+- An unchanged URL keeps its row and status.
+- A new URL is inserted as `pending` and queues one retrieval job.
+- A missing URL is soft-removed.
+- **Errors.** A fourth URL returns 422 `invalid_input`. A non-public or malformed URL returns 422 `invalid_url` with `field_errors["urls.<i>"]`. A Viewer gets 403. A concurrent overflow caught by the database returns 409 `too_many`.
+
+**`POST /v1/brand/references/{id}/retry`** (Owner or Editor) works only from `failed`, otherwise 409 `not_retryable`. An unknown ID or another business's ID returns 404.
+
+**`GET /v1/jobs/{id}`** (any member) returns `{id, kind, status, attempt, description, user_message, created_at, finished_at}`. A job of another business returns 404.
+
+**Retrieval path:**
+1. The save transaction writes the site, a `jobs` row and an `outbox` row with the operation key `brand.retrieve_reference:<site>:<job>`.
+2. The relay claims the row and sends it to the `batch` pool.
+3. The worker marks the job `running`, ignores a job that is already finished (replays), and fetches outside any transaction.
+4. In one transaction the worker then either appends a `reference_documents` row (final URL, title, text of at most 20,000 characters, SHA-256, fetcher version) and sets the site to `ready`, or sets `failed` with a reason.
+5. `progress_events` records the start and finish.
+
+**Brand context.** `PostgresBrandContextReader.load(business_id, version=None)` gives workers the brand version snapshot plus the latest document of each current `ready` site. Competitor text is marked `untrusted` and must stay in a data-only prompt section. Pending and failed sites are absent.
+
 ## Lifecycle and external effects
 
 | From | Event | To |

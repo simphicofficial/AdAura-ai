@@ -59,6 +59,16 @@ On 30 November 2026 the owner selected conditional fitting and delegated the ret
 
 **D15 · Brand onboarding backend · Owner decision, 5 December 2026 · FR-016–020.** The first brand slice covers the profile only: guided setup with skip and resume, brand attributes, edit and versioning. Setup state (`not_started`, `deferred`, `complete`) and the resume step live on `brand_profiles`, not a separate onboarding table. The approximate monthly budget is **required** for a complete profile (FR-017 and the UI contract), so the prototype's optional budget is corrected. Competitor references and retrieval (FR-021–023) wait for the job plumbing in P1b. The campaign brand snapshot and the slot check belong to `POST /campaigns`. Website or social "brand resume" has no source requirement and stays out of scope until the owner adds one. Contract: [brand profile](DATA-AND-API.md).
 
+**D16 · Competitor references and minimal job plumbing · Owner decision, 5 December 2026 · FR-018, FR-021–023.** This supersedes the wait in D15: the owner chose to finish onboarding now with a minimal relay and jobs, text-only storage and the FR-018 brand-context reader.
+- **References.** They live in `reference_sites` and append-only `reference_documents`. The set is replaced as a whole, with 0–3 URLs. Partial unique indexes enforce the cap of three in the database. A removed site is soft-deleted so its documents keep their source.
+- **Fetching.** Only public `http(s)` addresses on ports 80 and 443 are fetched. The worker re-checks every resolved and redirected address and connects only to public IPs. robots.txt is honoured. Limits are 10 s, 2 MiB, three redirects and HTML only.
+- **Failure.** A failed retrieval is terminal until a person retries it, and brand context simply omits it (FR-023).
+- **Storage.** Text only: there is no embedding column until P3.
+- **Jobs and relay.** `jobs` and `outbox` rows are written in the same transaction as the save. `adaura.workers.relay` drains the outbox into the Taskiq pool named on the row. It runs as its own process for now, which D12 places in the scheduler process. It can move there unchanged.
+- **Not yet built.** SSE, the reconciler and credit holds remain P1b.
+
+Contract: [references and jobs](DATA-AND-API.md#competitor-references-and-jobs-fr-018-fr-021023).
+
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.
 
 | Key | Default and verification |

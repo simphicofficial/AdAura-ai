@@ -1,5 +1,5 @@
 # Local stack that mirrors the deployed process split: one API process and one worker process
-# per pool (interactive, publish, batch), plus a local Redis for Taskiq. Postgres is always
+# per pool (interactive, publish, batch), the outbox relay, plus a local Redis for Taskiq. Postgres is always
 # Supabase Cloud: the settings reject any other database. Set ADAURA_DATABASE_URL and
 # ADAURA_WORKER_DATABASE_URL (and the Clerk values) in api/.env, which is git-ignored.
 #   docker compose up --build
@@ -48,5 +48,12 @@ services:
   adaura-worker-batch:
     <<: *adaura
     command: ["python", "-m", "adaura.workers.run", "batch"]
+    healthcheck:
+      disable: true
+
+  # Drains the transactional outbox into the Taskiq pools. Safe to run more than one.
+  adaura-relay:
+    <<: *adaura
+    command: ["python", "-m", "adaura.workers.relay"]
     healthcheck:
       disable: true

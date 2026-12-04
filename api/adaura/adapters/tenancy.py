@@ -97,6 +97,18 @@ class PostgresMemberStore:
 
 
 @asynccontextmanager
+async def business_transaction(
+    pool: AsyncConnectionPool, business_id: UUID
+) -> AsyncIterator[AsyncConnection]:
+    """A worker transaction scoped to one business. No user: workers act for the business."""
+    async with pool.connection() as conn, conn.transaction():
+        await conn.execute(
+            "select set_config('adaura.business_id', %s, true)", (str(business_id),)
+        )
+        yield conn
+
+
+@asynccontextmanager
 async def tenant_transaction(
     pool: AsyncConnectionPool, member: Member
 ) -> AsyncIterator[AsyncConnection]:
