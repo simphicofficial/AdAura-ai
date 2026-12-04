@@ -6,9 +6,14 @@ from time import monotonic
 from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
+from adaura.adapters.clerk_directory import ClerkBackendDirectory
 from adaura.adapters.postgres import database_pool
+from adaura.adapters.tenancy import PostgresMemberStore
+from adaura.api.dependencies.auth import identity_config
+from adaura.api.errors import install_error_handlers
 from adaura.api.routes.health import router as health_router
 from adaura.settings import ApiSettings
 
@@ -18,9 +23,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = ApiSettings()
     async with AsyncExitStack() as resources:
         app.state.postgres = None
+        app.state.members = None
         if settings.database_url:
             pool = database_pool(settings.database_url.get_secret_value())
             app.state.postgres = await resources.enter_async_context(pool)
+            app.state.members = PostgresMemberStore(app.state.postgres)
+        app.state.identity = identity_config(settings)
+        app.state.clerk_directory = (
+            ClerkBackendDirectory(settings.clerk_secret_key.get_secret_value())
+            if settings.clerk_secret_key
+            else None
+        )
         redis = Redis.from_url(
             settings.redis_url.get_secret_value(), socket_connect_timeout=2, socket_timeout=2
         )
@@ -29,6 +42,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="AdAura API", version="0.1.0", lifespan=lifespan)
+install_error_handlers(app)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ApiSettings().clerk_authorized_parties,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "Last-Event-ID"],
+    expose_headers=["X-Request-ID", "Retry-After"],
+)
 app.include_router(health_router)
 
 
