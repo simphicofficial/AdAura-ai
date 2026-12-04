@@ -34,6 +34,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/brand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Brand */
+        get: operations["get_brand_v1_brand_get"];
+        /** Save Brand */
+        put: operations["save_brand_v1_brand_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -106,6 +124,73 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * BrandFieldsModel
+         * @description Every field is optional so a partial draft can be saved and resumed.
+         */
+        "BrandFieldsModel-Input": {
+            /** Accent Color */
+            accent_color?: string | null;
+            /** Brand Name */
+            brand_name?: string | null;
+            /** Brand Voice */
+            brand_voice?: string | null;
+            copy_language?: components["schemas"]["CopyLanguage"] | null;
+            /** Fashion Category */
+            fashion_category?: string | null;
+            /** Monthly Budget */
+            monthly_budget?: number | string | null;
+            /** Primary Market */
+            primary_market?: string | null;
+            /** Product Description */
+            product_description?: string | null;
+            /** Target Audience */
+            target_audience?: string | null;
+            visual_treatment?: components["schemas"]["VisualTreatment"] | null;
+        };
+        /**
+         * BrandFieldsModel
+         * @description Every field is optional so a partial draft can be saved and resumed.
+         */
+        "BrandFieldsModel-Output": {
+            /** Accent Color */
+            accent_color?: string | null;
+            /** Brand Name */
+            brand_name?: string | null;
+            /** Brand Voice */
+            brand_voice?: string | null;
+            copy_language?: components["schemas"]["CopyLanguage"] | null;
+            /** Fashion Category */
+            fashion_category?: string | null;
+            /** Monthly Budget */
+            monthly_budget?: string | null;
+            /** Primary Market */
+            primary_market?: string | null;
+            /** Product Description */
+            product_description?: string | null;
+            /** Target Audience */
+            target_audience?: string | null;
+            visual_treatment?: components["schemas"]["VisualTreatment"] | null;
+        };
+        /** BrandResponse */
+        BrandResponse: {
+            /** Can Edit */
+            can_edit: boolean;
+            fields: components["schemas"]["BrandFieldsModel-Output"];
+            /** Is Complete */
+            is_complete: boolean;
+            /** Missing Fields */
+            missing_fields: string[];
+            /** Return Step */
+            return_step: number | null;
+            /** Revision */
+            revision: number;
+            setup_state: components["schemas"]["SetupState"];
+            /** Updated At */
+            updated_at: string | null;
+            /** Version */
+            version: number;
+        };
         /** BusinessOut */
         BusinessOut: {
             /**
@@ -116,6 +201,11 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * CopyLanguage
+         * @enum {string}
+         */
+        CopyLanguage: "english" | "urdu" | "roman_urdu";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -206,6 +296,25 @@ export interface components {
              */
             role: "owner" | "editor" | "viewer";
         };
+        /** SaveBrandRequest */
+        SaveBrandRequest: {
+            /**
+             * Action
+             * @default save
+             * @enum {string}
+             */
+            action: "save" | "skip" | "finish";
+            /** Expected Revision */
+            expected_revision: number;
+            fields?: components["schemas"]["BrandFieldsModel-Input"];
+            /** Return Step */
+            return_step?: number | null;
+        };
+        /**
+         * SetupState
+         * @enum {string}
+         */
+        SetupState: "not_started" | "deferred" | "complete";
         /** UserOut */
         UserOut: {
             /** Display Name */
@@ -231,6 +340,11 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * VisualTreatment
+         * @enum {string}
+         */
+        VisualTreatment: "studio" | "lifestyle" | "promotional";
     };
     responses: never;
     parameters: never;
@@ -285,6 +399,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"];
+                };
+            };
+        };
+    };
+    get_brand_v1_brand_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandResponse"];
+                };
+            };
+        };
+    };
+    save_brand_v1_brand_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveBrandRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

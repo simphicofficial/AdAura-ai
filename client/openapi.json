@@ -1,6 +1,323 @@
 {
   "components": {
     "schemas": {
+      "BrandFieldsModel-Input": {
+        "description": "Every field is optional so a partial draft can be saved and resumed.",
+        "properties": {
+          "accent_color": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9A-Fa-f]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accent Color"
+          },
+          "brand_name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Name"
+          },
+          "brand_voice": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Voice"
+          },
+          "copy_language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CopyLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fashion_category": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fashion Category"
+          },
+          "monthly_budget": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Budget"
+          },
+          "primary_market": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Market"
+          },
+          "product_description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Description"
+          },
+          "target_audience": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Audience"
+          },
+          "visual_treatment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisualTreatment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "BrandFieldsModel",
+        "type": "object"
+      },
+      "BrandFieldsModel-Output": {
+        "description": "Every field is optional so a partial draft can be saved and resumed.",
+        "properties": {
+          "accent_color": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9A-Fa-f]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accent Color"
+          },
+          "brand_name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Name"
+          },
+          "brand_voice": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Voice"
+          },
+          "copy_language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CopyLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fashion_category": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fashion Category"
+          },
+          "monthly_budget": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Budget"
+          },
+          "primary_market": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Market"
+          },
+          "product_description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Description"
+          },
+          "target_audience": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Audience"
+          },
+          "visual_treatment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisualTreatment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "BrandFieldsModel",
+        "type": "object"
+      },
+      "BrandResponse": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/BrandFieldsModel-Output"
+          },
+          "is_complete": {
+            "title": "Is Complete",
+            "type": "boolean"
+          },
+          "missing_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Fields",
+            "type": "array"
+          },
+          "return_step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Step"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "setup_state": {
+            "$ref": "#/components/schemas/SetupState"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fields",
+          "setup_state",
+          "return_step",
+          "missing_fields",
+          "is_complete",
+          "revision",
+          "version",
+          "can_edit",
+          "updated_at"
+        ],
+        "title": "BrandResponse",
+        "type": "object"
+      },
       "BusinessOut": {
         "properties": {
           "id": {
@@ -19,6 +336,15 @@
         ],
         "title": "BusinessOut",
         "type": "object"
+      },
+      "CopyLanguage": {
+        "enum": [
+          "english",
+          "urdu",
+          "roman_urdu"
+        ],
+        "title": "CopyLanguage",
+        "type": "string"
       },
       "HTTPValidationError": {
         "properties": {
@@ -234,6 +560,55 @@
         "title": "RoleChangeRequest",
         "type": "object"
       },
+      "SaveBrandRequest": {
+        "properties": {
+          "action": {
+            "default": "save",
+            "enum": [
+              "save",
+              "skip",
+              "finish"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "expected_revision": {
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/BrandFieldsModel-Input"
+          },
+          "return_step": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Step"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "title": "SaveBrandRequest",
+        "type": "object"
+      },
+      "SetupState": {
+        "enum": [
+          "not_started",
+          "deferred",
+          "complete"
+        ],
+        "title": "SetupState",
+        "type": "string"
+      },
       "UserOut": {
         "properties": {
           "display_name": {
@@ -311,6 +686,15 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "VisualTreatment": {
+        "enum": [
+          "studio",
+          "lifestyle",
+          "promotional"
+        ],
+        "title": "VisualTreatment",
+        "type": "string"
       }
     }
   },
@@ -369,6 +753,66 @@
         "summary": "Readiness",
         "tags": [
           "operations"
+        ]
+      }
+    },
+    "/v1/brand": {
+      "get": {
+        "operationId": "get_brand_v1_brand_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Brand",
+        "tags": [
+          "brand"
+        ]
+      },
+      "put": {
+        "operationId": "save_brand_v1_brand_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBrandRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Brand",
+        "tags": [
+          "brand"
         ]
       }
     },
