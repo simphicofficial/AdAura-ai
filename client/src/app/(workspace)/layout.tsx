@@ -1,13 +1,12 @@
 import { OrganizationSwitcher, UserButton } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import Image from "next/image";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { clerkConfigured } from "@/features/identity/clerk-config";
-import { NavDrawer } from "@/features/identity/nav-drawer";
+import { NavDrawer, NavLink } from "@/features/identity/nav-drawer";
 
-const upcoming = ["Brand profile", "Campaigns", "Creative Studio", "Performance", "Billing"];
+const upcoming = ["Campaigns", "Creative Studio", "Performance", "Billing"];
 
 export default async function WorkspaceLayout({ children }: Readonly<{ children: ReactNode }>) {
   if (!clerkConfigured()) {
@@ -29,9 +28,10 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
         <nav aria-label="Workspace">
           <ul className="nav-list">
             <li>
-              <Link href="/desk" className="nav-item current" aria-current="page">
-                Campaign desk
-              </Link>
+              <NavLink href="/desk">Campaign desk</NavLink>
+            </li>
+            <li>
+              <NavLink href="/brand">Brand profile</NavLink>
             </li>
             {upcoming.map((item) => (
               <li key={item}>

@@ -11,7 +11,7 @@ const me = {
   user: { id: "usr_stub", email: "e2e.owner+clerk_test@example.com", display_name: "E2E Owner" },
   business: { id: "biz_stub", name: "Stub Business" },
   role: "owner",
-  capabilities: ["view_workspace", "manage_team_accounts_billing"],
+  capabilities: ["view_workspace", "edit_brand_and_drafts", "manage_team_accounts_billing"],
 };
 const members = {
   members: [
@@ -26,6 +26,56 @@ const members = {
     },
   ],
 };
+
+// A small in-memory brand profile that follows the API's save rules: revision check, skip,
+// and finish only when every required field is present. POST /__stub/brand-reset clears it.
+const requiredBrand = [
+  "brand_name", "fashion_category", "product_description", "target_audience", "primary_market",
+  "copy_language", "brand_voice", "visual_treatment", "monthly_budget",
+];
+const emptyBrand = () => ({ fields: {}, setup_state: "not_started", return_step: null, revision: 0, version: 0 });
+let brand = emptyBrand();
+
+function brandView() {
+  const missing = requiredBrand.filter((name) => !brand.fields[name]);
+  return {
+    ...brand,
+    fields: { ...brand.fields },
+    missing_fields: missing,
+    is_complete: brand.setup_state === "complete",
+    can_edit: true,
+    updated_at: null,
+  };
+}
+
+function saveBrand(request, response) {
+  let raw = "";
+  request.on("data", (chunk) => (raw += chunk));
+  request.on("end", () => {
+    const body = JSON.parse(raw || "{}");
+    if (body.expected_revision !== brand.revision) {
+      return send(response, 409, { code: "stale_revision", message: "Changed.", request_id: "stub", current_revision: brand.revision });
+    }
+    const merged = { ...brand.fields };
+    for (const [key, value] of Object.entries(body.fields ?? {})) {
+      if (value === null || value === "") delete merged[key];
+      else merged[key] = value;
+    }
+    const missing = requiredBrand.filter((name) => !merged[name]);
+    if (body.action === "finish" && missing.length > 0) {
+      const field_errors = Object.fromEntries(missing.map((name) => [name, "This field is required."]));
+      return send(response, 422, { code: "incomplete", message: "Complete the required brand details first.", request_id: "stub", field_errors });
+    }
+    brand = {
+      fields: merged,
+      setup_state: body.action === "finish" ? "complete" : body.action === "skip" ? "deferred" : brand.setup_state === "not_started" ? "deferred" : brand.setup_state,
+      return_step: body.action === "skip" ? (body.return_step ?? 1) : null,
+      revision: brand.revision + 1,
+      version: brand.version + 1,
+    };
+    return send(response, 200, brandView());
+  });
+}
 
 function send(response, status, body) {
   response.writeHead(status, { "Content-Type": "application/json" });
@@ -51,6 +101,13 @@ createServer((request, response) => {
           request_id: "stub",
         })
       : send(response, 200, me);
+  }
+  if (request.method === "POST" && path === "/__stub/brand-reset") {
+    brand = emptyBrand();
+    return send(response, 200, { ok: true });
+  }
+  if (path === "/v1/brand") {
+    return request.method === "PUT" ? saveBrand(request, response) : send(response, 200, brandView());
   }
   if (path === "/v1/members") return send(response, 200, members);
   return send(response, 404, { code: "not_found", message: "Not found.", request_id: "stub" });
