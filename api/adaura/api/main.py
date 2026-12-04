@@ -10,11 +10,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
 from adaura.adapters.clerk_directory import ClerkBackendDirectory
+from adaura.adapters.clerk_inbox import PostgresClerkInbox
 from adaura.adapters.postgres import database_pool
 from adaura.adapters.tenancy import PostgresMemberStore
 from adaura.api.dependencies.auth import identity_config
 from adaura.api.errors import install_error_handlers
 from adaura.api.routes.health import router as health_router
+from adaura.api.routes.webhooks import router as webhooks_router
 from adaura.settings import ApiSettings
 
 
@@ -24,14 +26,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with AsyncExitStack() as resources:
         app.state.postgres = None
         app.state.members = None
+        app.state.clerk_inbox = None
         if settings.database_url:
             pool = database_pool(settings.database_url.get_secret_value())
             app.state.postgres = await resources.enter_async_context(pool)
             app.state.members = PostgresMemberStore(app.state.postgres)
+            app.state.clerk_inbox = PostgresClerkInbox(app.state.postgres)
         app.state.identity = identity_config(settings)
         app.state.clerk_directory = (
             ClerkBackendDirectory(settings.clerk_secret_key.get_secret_value())
             if settings.clerk_secret_key
+            else None
+        )
+        app.state.clerk_webhook_secret = (
+            settings.clerk_webhook_secret.get_secret_value()
+            if settings.clerk_webhook_secret
             else None
         )
         redis = Redis.from_url(
@@ -51,6 +60,7 @@ app.add_middleware(
     expose_headers=["X-Request-ID", "Retry-After"],
 )
 app.include_router(health_router)
+app.include_router(webhooks_router)
 
 
 @app.middleware("http")
