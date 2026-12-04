@@ -30,7 +30,7 @@ The [Next.js app](http://127.0.0.1:3000) checks FastAPI at `http://127.0.0.1:800
 
 ### Supabase Cloud and background workers
 
-1. Apply the [ordered migration](api/supabase/migrations) to a dedicated Supabase Cloud test project with its migration identity. Provision logins for the restricted roles `adaura_api` and `adaura_worker`.
+1. Apply the [ordered migrations](api/supabase/migrations) to a dedicated Supabase Cloud test project with its migration identity. The files use the versions recorded in the project's migration history, and `tests/unit/test_migrations.py` pins that order. They create the `adaura` schema for identity, runtime and billing records with row-level security. The shared test project `AdAura` already has all five applied. Provision logins for the restricted roles `adaura_api` and `adaura_worker`.
 2. Copy [the API example](api/.env.example) to `api/.env`. Set `ADAURA_DATABASE_URL` and `ADAURA_WORKER_DATABASE_URL` to the corresponding TLS connection strings. Use the direct or session-pooler endpoint from the project's **Connect** dialog. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
 3. Set `ADAURA_REDIS_URL` to a development Redis endpoint. From `api/`, start a consumer with `uv run --frozen python -m adaura.workers.run interactive`. Use `publish` and `batch` to start the other consumers in their own processes. Run `uv run --frozen python -m adaura.workers.smoke` to exercise Redis and LangGraph. Add `--persist` to verify a receipt in the configured cloud project.
 

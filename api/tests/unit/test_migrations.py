@@ -1,0 +1,19 @@
+import re
+from pathlib import Path
+
+MIGRATIONS = Path(__file__).resolve().parents[2] / "supabase" / "migrations"
+
+# Versions recorded in supabase_migrations.schema_migrations on the AdAura test project.
+APPLIED_CLOUD_VERSIONS = [
+    "20261204082013",
+    "20261204082053",
+    "20261204082129",
+    "20261204082203",
+    "20261204082627",
+]
+
+
+def test_migration_files_match_cloud_history_order() -> None:
+    files = sorted(path.name for path in MIGRATIONS.glob("*.sql"))
+    assert all(re.fullmatch(r"\d{14}_[a-z_]+\.sql", name) for name in files), files
+    assert [name[:14] for name in files] == APPLIED_CLOUD_VERSIONS
