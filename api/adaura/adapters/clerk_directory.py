@@ -65,6 +65,11 @@ def to_membership(raw: Any) -> ClerkMembership:
     )
 
 
+def is_not_found(error: Exception) -> bool:
+    """Clerk answers 404 for an unknown or deleted organization or user."""
+    return getattr(error, "status_code", None) == 404
+
+
 class ClerkBackendDirectory:
     def __init__(self, secret_key: str, timeout_ms: int = 5000) -> None:
         self._secret_key = secret_key
@@ -82,6 +87,8 @@ class ClerkBackendDirectory:
                     timeout_ms=self._timeout_ms,
                 )
         except Exception as error:
+            if is_not_found(error):
+                return None
             raise ClerkDirectoryError(type(error).__name__) from error
         return to_membership(page.data[0]) if page.data else None
 

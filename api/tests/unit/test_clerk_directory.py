@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
-from adaura.adapters.clerk_directory import to_membership
+from adaura.adapters.clerk_directory import is_not_found, to_membership
 
 MS = 1_764_806_400_000  # 2025-12-04T00:00:00Z
 
@@ -33,3 +33,16 @@ def test_non_email_identifier_and_missing_names() -> None:
     membership = to_membership(raw_membership("+923001234567", None, None))
     assert membership.email is None
     assert membership.display_name is None
+
+
+class FakeSdkError(Exception):
+    def __init__(self, status_code: int) -> None:
+        super().__init__(f"HTTP {status_code}")
+        self.status_code = status_code
+
+
+def test_unknown_organization_means_no_membership() -> None:
+    """Clerk answers 404 for a deleted or unknown organization: that is 'not a member'."""
+    assert is_not_found(FakeSdkError(404))
+    assert not is_not_found(FakeSdkError(500))
+    assert not is_not_found(TimeoutError())

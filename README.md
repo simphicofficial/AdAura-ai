@@ -88,7 +88,7 @@ The API verifies Clerk session tokens offline and enables sign-in only when both
 | `GET /v1/members` | Any member | The active business's team, read through row-level security. |
 | `PATCH /v1/members/{membership_id}` | Owner | Changes a role in Clerk with `expected_revision`. Another business's ID returns 404, a stale revision 409 `stale_revision`, and demoting the last Owner 409 `last_owner`. |
 
-Clerk roles must be `org:owner`, `org:editor` and `org:viewer`. Any other role, including Clerk's default `org:admin`, is refused with 403 `role_unmapped` (decision D13).
+Clerk roles must be `org:owner`, `org:editor` and `org:viewer`. Any other role, including Clerk's default `org:admin`, is refused with 403 `role_unmapped` (decision D13). The development instance is configured this way: its default role set holds only these three roles, the creator role is `org:owner` and the default role is `org:viewer`. For Next.js, put `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in the git-ignored `client/.env.local`.
 
 ## Product capabilities
 
