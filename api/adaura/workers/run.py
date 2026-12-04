@@ -14,6 +14,8 @@ from adaura.workers.brokers import brokers
 async def serve(pool_name: str) -> None:
     if pool_name == "interactive":
         from adaura.workers import tasks  # noqa: F401 -- register tasks before listening
+    elif pool_name == "batch":
+        from adaura.workers import batch_tasks  # noqa: F401 -- register tasks before listening
     broker = brokers[pool_name]
     broker.is_worker_process = True
     stopped = asyncio.Event()

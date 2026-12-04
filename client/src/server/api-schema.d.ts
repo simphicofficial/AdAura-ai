@@ -52,6 +52,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/brand/references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List References */
+        get: operations["list_references_v1_brand_references_get"];
+        /** Save References */
+        put: operations["save_references_v1_brand_references_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/brand/references/{reference_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Reference */
+        post: operations["retry_reference_v1_brand_references__reference_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job */
+        get: operations["get_job_v1_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -206,6 +258,11 @@ export interface components {
          * @enum {string}
          */
         CopyLanguage: "english" | "urdu" | "roman_urdu";
+        /**
+         * FailureReason
+         * @enum {string}
+         */
+        FailureReason: "timeout" | "unreachable" | "blocked_address" | "robots_disallowed" | "not_html" | "too_large" | "http_error";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -224,6 +281,35 @@ export interface components {
              */
             status: "ok";
         };
+        /** JobResponse */
+        JobResponse: {
+            /** Attempt */
+            attempt: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            status: components["schemas"]["JobStatus"];
+            /** User Message */
+            user_message: string | null;
+        };
+        /**
+         * JobStatus
+         * @enum {string}
+         */
+        JobStatus: "queued" | "running" | "waiting_for_decision" | "retrying" | "succeeded" | "failed";
         /** MeResponse */
         MeResponse: {
             business: components["schemas"]["BusinessOut"];
@@ -286,6 +372,45 @@ export interface components {
              */
             status: "ready" | "unavailable";
         };
+        /** ReferenceOut */
+        ReferenceOut: {
+            /** Excerpt */
+            excerpt: string | null;
+            /** Failure Message */
+            failure_message: string | null;
+            failure_reason: components["schemas"]["FailureReason"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Job Id */
+            job_id: string | null;
+            /** Position */
+            position: number;
+            /** Retrieved At */
+            retrieved_at: string | null;
+            status: components["schemas"]["ReferenceStatus"];
+            /** Url */
+            url: string;
+        };
+        /**
+         * ReferenceStatus
+         * @enum {string}
+         */
+        ReferenceStatus: "pending" | "ready" | "failed";
+        /** ReferencesResponse */
+        ReferencesResponse: {
+            /** Can Edit */
+            can_edit: boolean;
+            /**
+             * Max References
+             * @default 3
+             */
+            max_references: number;
+            /** References */
+            references: components["schemas"]["ReferenceOut"][];
+        };
         /** RoleChangeRequest */
         RoleChangeRequest: {
             /** Expected Revision */
@@ -309,6 +434,11 @@ export interface components {
             fields?: components["schemas"]["BrandFieldsModel-Input"];
             /** Return Step */
             return_step?: number | null;
+        };
+        /** SaveReferencesRequest */
+        SaveReferencesRequest: {
+            /** Urls */
+            urls: string[];
         };
         /**
          * SetupState
@@ -443,6 +573,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BrandResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_references_v1_brand_references_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferencesResponse"];
+                };
+            };
+        };
+    };
+    save_references_v1_brand_references_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveReferencesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferencesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_reference_v1_brand_references__reference_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job_v1_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobResponse"];
                 };
             };
             /** @description Validation Error */

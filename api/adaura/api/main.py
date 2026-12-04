@@ -12,7 +12,9 @@ from redis.asyncio import Redis
 from adaura.adapters.brand import PostgresBrandStore
 from adaura.adapters.clerk_directory import ClerkBackendDirectory
 from adaura.adapters.clerk_inbox import PostgresClerkInbox
+from adaura.adapters.jobs import PostgresJobStore
 from adaura.adapters.postgres import database_pool
+from adaura.adapters.references import PostgresReferenceStore
 from adaura.adapters.team import PostgresTeamStore
 from adaura.adapters.tenancy import PostgresMemberStore
 from adaura.api.dependencies.auth import identity_config
@@ -20,6 +22,8 @@ from adaura.api.errors import install_error_handlers
 from adaura.api.routes.brand import router as brand_router
 from adaura.api.routes.health import router as health_router
 from adaura.api.routes.identity import router as identity_router
+from adaura.api.routes.jobs import router as jobs_router
+from adaura.api.routes.references import router as references_router
 from adaura.api.routes.webhooks import router as webhooks_router
 from adaura.settings import ApiSettings
 
@@ -33,6 +37,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.clerk_inbox = None
         app.state.team = None
         app.state.brand = None
+        app.state.references = None
+        app.state.jobs = None
         if settings.database_url:
             pool = database_pool(settings.database_url.get_secret_value())
             app.state.postgres = await resources.enter_async_context(pool)
@@ -40,6 +46,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             app.state.clerk_inbox = PostgresClerkInbox(app.state.postgres)
             app.state.team = PostgresTeamStore(app.state.postgres)
             app.state.brand = PostgresBrandStore(app.state.postgres)
+            app.state.references = PostgresReferenceStore(app.state.postgres)
+            app.state.jobs = PostgresJobStore(app.state.postgres)
         app.state.identity = identity_config(settings)
         app.state.clerk_directory = (
             ClerkBackendDirectory(settings.clerk_secret_key.get_secret_value())
@@ -70,6 +78,8 @@ app.add_middleware(
 app.include_router(health_router)
 app.include_router(identity_router)
 app.include_router(brand_router)
+app.include_router(references_router)
+app.include_router(jobs_router)
 app.include_router(webhooks_router)
 
 

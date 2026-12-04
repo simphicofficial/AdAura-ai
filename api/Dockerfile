@@ -2,6 +2,7 @@
 # One image for every Python process in the architecture (docs/AdAura architecture.html):
 #   adaura-api     Cloud Run, TLS at ingress           -> default command (uvicorn)
 #   adaura-worker  always-on pools, one process each   -> python -m adaura.workers.run <pool>
+#   adaura-relay   always-on outbox relay to Taskiq    -> python -m adaura.workers.relay
 # Build from this folder:  docker build -t adaura-api .
 # No secret is baked in: every ADAURA_* setting arrives as an environment variable, supplied by
 # Google Secret Manager in a deployed environment.
