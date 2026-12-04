@@ -1,0 +1,52 @@
+# Local stack that mirrors the deployed process split: one API process and one worker process
+# per pool (interactive, publish, batch), plus a local Redis for Taskiq. Postgres is always
+# Supabase Cloud: the settings reject any other database. Set ADAURA_DATABASE_URL and
+# ADAURA_WORKER_DATABASE_URL (and the Clerk values) in api/.env, which is git-ignored.
+#   docker compose up --build
+
+x-adaura: &adaura
+  build: .
+  image: adaura-api:local
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    # Overrides any Redis URL in .env so the containers reach the local Redis service.
+    ADAURA_REDIS_URL: redis://redis:6379/0
+  depends_on:
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  adaura-api:
+    <<: *adaura
+    ports:
+      - "8000:8080"
+
+  adaura-worker-interactive:
+    <<: *adaura
+    command: ["python", "-m", "adaura.workers.run", "interactive"]
+    healthcheck:
+      disable: true
+
+  adaura-worker-publish:
+    <<: *adaura
+    command: ["python", "-m", "adaura.workers.run", "publish"]
+    healthcheck:
+      disable: true
+
+  adaura-worker-batch:
+    <<: *adaura
+    command: ["python", "-m", "adaura.workers.run", "batch"]
+    healthcheck:
+      disable: true

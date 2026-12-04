@@ -1,0 +1,17 @@
+# Secrets and local state must never enter an image.
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.uv-cache/
+# Not needed at runtime: tests run in CI, migrations are applied with the Supabase CLI.
+tests/
+supabase/
+Dockerfile
+.dockerignore
+compose.yaml
