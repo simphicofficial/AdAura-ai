@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from adaura.domain.identity.clerk_events import (
+    EPOCH,
     MembershipProjection,
     OrganizationProjection,
     UserProjection,
@@ -84,10 +85,14 @@ def test_membership_created_projects_user_org_and_membership() -> None:
     ]
 
 
-def test_membership_deleted_projects_only_removal() -> None:
+def test_membership_deleted_records_removal_even_before_creation() -> None:
+    """User and business are inserted only if missing (epoch time never overwrites real data),
+    so the removal tombstone is always written and a late .created cannot revive access."""
     calls = to_projection(event("organizationMembership.deleted", membership_data()))
     assert calls == [
-        MembershipProjection("orgmem_1", "org_1", "user_A", None, at(T_EVENT), deleted=True)
+        UserProjection("user_A", "ayesha@example.test", "Ayesha Khan", EPOCH, deleted=False),
+        OrganizationProjection("org_1", "Noor Threads", EPOCH, deleted=False),
+        MembershipProjection("orgmem_1", "org_1", "user_A", None, at(T_EVENT), deleted=True),
     ]
 
 

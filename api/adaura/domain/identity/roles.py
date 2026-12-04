@@ -62,3 +62,10 @@ def capabilities(role: MemberRole) -> frozenset[Capability]:
 
 def can(role: MemberRole, capability: Capability) -> bool:
     return capability in _GRANTS[role]
+
+
+_RANK = {MemberRole.VIEWER: 0, MemberRole.EDITOR: 1, MemberRole.OWNER: 2}
+
+
+def least_privileged(first: MemberRole, second: MemberRole) -> MemberRole:
+    return first if _RANK[first] <= _RANK[second] else second

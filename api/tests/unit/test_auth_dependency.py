@@ -146,7 +146,7 @@ def test_resolved_member_is_returned(clerk_keys: ClerkTestKeys, make_token: Make
     assert body == {"business_id": str(found.business_id), "role": "editor"}
 
 
-def test_local_role_wins_over_token_claim(
+def test_lower_local_role_wins_over_token_claim(
     clerk_keys: ClerkTestKeys, make_token: MakeToken, caplog: pytest.LogCaptureFixture
 ) -> None:
     found = member(MemberRole.VIEWER)
@@ -157,6 +157,18 @@ def test_local_role_wins_over_token_claim(
         )
     assert (status, body["role"]) == (200, "viewer")
     assert "role_claim_mismatch" in caplog.text
+
+
+def test_lower_token_role_wins_over_stale_local_role(
+    clerk_keys: ClerkTestKeys, make_token: MakeToken
+) -> None:
+    """Demoted in the Clerk dashboard; the webhook has not landed yet (D13)."""
+    found = member(MemberRole.OWNER)
+    status, body, _ = call(
+        probe_client(clerk_keys, FakeStore(found=found), FakeDirectory()),
+        make_token(org_role="editor"),
+    )
+    assert (status, body["role"]) == (200, "editor")
 
 
 def test_first_login_reconciles_from_clerk(

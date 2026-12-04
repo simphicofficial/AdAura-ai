@@ -15,6 +15,10 @@ from adaura.domain.identity.roles import MemberRole, UnmappedRole, map_clerk_rol
 
 logger = logging.getLogger("adaura.identity")
 
+# Projection time for rows inserted only to anchor a removal: older than any real Clerk
+# timestamp, so the next genuine event always overwrites them.
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
 
 @dataclass(frozen=True)
 class UserProjection:
@@ -86,8 +90,17 @@ def _membership(data: dict[str, Any], deleted: bool, event_at: datetime) -> list
     org = data["organization"]
     user = data["public_user_data"]
     ids = (str(data["id"]), str(org["id"]), str(user["user_id"]))
+    identifier = user.get("identifier")
+    email = identifier if identifier and "@" in identifier else None
+    display_name = _name(user.get("first_name"), user.get("last_name"))
     if deleted:
-        return [MembershipProjection(*ids, None, event_at, deleted=True)]
+        # Anchor the user and business (insert-if-missing) so the removal is always recorded,
+        # even when it arrives before the membership's creation.
+        return [
+            UserProjection(ids[2], email, display_name, EPOCH, deleted=False),
+            OrganizationProjection(ids[1], str(org.get("name") or ""), EPOCH, deleted=False),
+            MembershipProjection(*ids, None, event_at, deleted=True),
+        ]
 
     updated_at = _at(int(data["updated_at"]))
     try:
@@ -96,12 +109,11 @@ def _membership(data: dict[str, Any], deleted: bool, event_at: datetime) -> list
         # Fail closed: a role AdAura does not know grants nothing.
         logger.warning("role_unmapped clerk_org_id=%s role=%s", ids[1], data.get("role"))
         role = None
-    identifier = user.get("identifier")
     return [
         UserProjection(
             ids[2],
-            identifier if identifier and "@" in identifier else None,
-            _name(user.get("first_name"), user.get("last_name")),
+            email,
+            display_name,
             # A membership carries no user timestamp; its own time is a safe lower bound.
             updated_at,
             deleted=False,

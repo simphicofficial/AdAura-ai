@@ -7,7 +7,7 @@ webhook that has not arrived yet.
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from fastapi import Request
 
@@ -15,7 +15,7 @@ from adaura.adapters.clerk_directory import ClerkDirectory, ClerkDirectoryError
 from adaura.adapters.clerk_tokens import SessionTokenError, verify_session_token
 from adaura.adapters.tenancy import Member, MemberStore
 from adaura.api.errors import ApiError
-from adaura.domain.identity.roles import UnmappedRole, map_clerk_role
+from adaura.domain.identity.roles import UnmappedRole, least_privileged, map_clerk_role
 from adaura.settings import ApiSettings
 
 logger = logging.getLogger("adaura.identity")
@@ -97,13 +97,15 @@ async def current_member(request: Request) -> Member:
         member = await _reconcile(request, store, session.clerk_user_id, org_id)
 
     if member.role is not claimed_role:
-        # The local mirror is authoritative; a token can carry a role changed moments ago.
+        # Either side can be stale: the token for up to its lifetime after an AdAura change,
+        # the mirror until a webhook lands after a Clerk dashboard change. Grant the lower (D13).
         logger.warning(
             "role_claim_mismatch business_id=%s local=%s claim=%s",
             member.business_id,
             member.role.value,
             claimed_role.value,
         )
+        member = replace(member, role=least_privileged(member.role, claimed_role))
     return member
 
 

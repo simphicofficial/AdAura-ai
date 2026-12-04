@@ -76,8 +76,10 @@ class PostgresTeamStore:
     async def active_owner_count(self, member: Member) -> int:
         async with tenant_transaction(self._pool, member) as conn:
             cursor = await conn.execute(
-                "select count(*) from adaura.memberships"
-                " where business_id = %s and role = 'owner' and state = 'active'",
+                "select count(*) from adaura.memberships m"
+                " join adaura.users u on u.id = m.user_id"
+                " where m.business_id = %s and m.role = 'owner' and m.state = 'active'"
+                " and u.deleted_at is null",
                 (member.business_id,),
             )
             row = await cursor.fetchone()
