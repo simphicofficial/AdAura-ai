@@ -2,7 +2,7 @@
 
 AdAura is a campaign workspace for small and medium-sized fashion businesses in Pakistan. It is designed to take a merchant from a product photograph and a campaign idea to a reviewed, scheduled single-image ad on Facebook Feed. AI helps prepare the plan, visuals and copy. The business decides what goes live, when it runs and how much it spends.
 
-**Project status.** The Next.js app in `client/` and the FastAPI service and Taskiq workers in `api/` install and run independently. The app has Clerk sign-in, business selection and a workspace shell whose Campaign desk shows the active business, your role and the team; Owners can change roles there. The API verifies Clerk session tokens, resolves the active business and role, ingests signed Clerk webhooks and serves `/v1/me` and `/v1/members`. Campaign screens are not built yet. Explore the campaign experience in the prototype. [Implementation progress](docs/agent/PROGRESS.md)
+**Project status.** The Next.js app in `client/` and the FastAPI service and Taskiq workers in `api/` install and run independently. The app has Clerk sign-in, business selection and a workspace shell whose Campaign desk shows the active business, your role and the team; Owners can change roles there. The API verifies Clerk session tokens, resolves the active business and role, ingests signed Clerk webhooks and serves `/v1/me` and `/v1/members`. The brand-profile API (`GET`/`PUT /v1/brand`, FR-016–020) is applied to the shared test project and unit-tested; its cloud tests have not been run yet. The app has the four-step brand setup (`/onboarding`), the Brand profile editor (`/brand`) and a setup card on the desk; they are typechecked, linted and built but not yet exercised in a browser. Campaign screens are not built yet. Explore the campaign experience in the prototype. [Implementation progress](docs/agent/PROGRESS.md)
 
 ## Run the application
 
@@ -39,13 +39,13 @@ pnpm dev
 | Path | Responsibility |
 | --- | --- |
 | [client/](client) | Next.js App Router, feature UI, assets, browser tests and a standalone pnpm lockfile. `src/server/` contains the typed HTTP client and generated TypeScript types. Folders in `src/features/` use the same module names as the API domain. |
-| [api/](api) | FastAPI, the shared Python domain and adapters, LangGraph workflows, Taskiq workers, Supabase migrations, tests and a standalone uv lockfile. `adaura/domain/` has one package per architecture module: `identity` (M1 team, roles and Meta connections), `brand` (M2), `planning` (M3 planner and occasion engine), `creative` (M4–M6), `publishing` (M7 Meta saga), `performance` (M8), `campaigns` (M9 campaign core: lifecycle, outbox, jobs and notifications) and `billing` (M10). These packages are empty until their milestone starts. |
+| [api/](api) | FastAPI, the shared Python domain and adapters, LangGraph workflows, Taskiq workers, Supabase migrations, tests and a standalone uv lockfile. `adaura/domain/` has one package per architecture module: `identity` (M1 team, roles and Meta connections), `brand` (M2), `planning` (M3 planner and occasion engine), `creative` (M4–M6), `publishing` (M7 Meta saga), `performance` (M8), `campaigns` (M9 campaign core: lifecycle, outbox, jobs and notifications) and `billing` (M10). `identity` and `brand` hold code. The other packages are empty until their milestone starts. |
 
 ## Deployment
 
 For Vercel, select `client` as the **Root Directory** and use the Next.js preset and Node.js 24. Set `ADAURA_API_ORIGIN` to the deployed FastAPI HTTPS origin and `ENABLE_EXPERIMENTAL_COREPACK=1` to use the pinned pnpm version. The client build uses the checked-in API types. [Vercel build settings](https://vercel.com/docs/builds/configure-a-build) · [Client environment example](client/.env.example)
 
-The backend runs on Google Cloud. Following the [architecture diagram](docs/AdAura%20architecture.html), Cloud Run serves the FastAPI API with TLS at ingress, and the Taskiq consumers and scheduler run as separate always-on processes from `api/`. The repository has no Google Cloud deployment configuration yet. Python dependencies come from `uv.lock`. Redis and Supabase Cloud keep their own endpoints.
+The backend runs on Google Cloud. Following the [architecture diagram](docs/AdAura%20architecture.html), Cloud Run serves the FastAPI API with TLS at ingress, and the Taskiq consumers and scheduler run as separate always-on processes from `api/`. [`api/Dockerfile`](api/Dockerfile) builds one image for every Python process: the default command is the API (`adaura-api`, uvicorn on `PORT`, 8080 by default) and each worker pool runs the same image with `python -m adaura.workers.run interactive|publish|batch`. The image holds no secrets and no tests; every `ADAURA_*` setting comes from the environment (Secret Manager when deployed). Build it with `docker build -t adaura-api api`. [`api/compose.yaml`](api/compose.yaml) runs the API, the three pools and a local Redis with `docker compose up --build` from `api/`, reading `api/.env`; Postgres is still Supabase Cloud. The repository has no Cloud Run service definition, always-on worker host or scheduler yet. CI builds the image and checks `/health`. Python dependencies come from `uv.lock`. Redis and Supabase Cloud keep their own endpoints.
 
 ## Validate the scaffold
 
@@ -54,6 +54,7 @@ The backend runs on Google Cloud. Following the [architecture diagram](docs/AdAu
 | `client/` | Run `pnpm api:check`, `pnpm lint`, `pnpm typecheck` and `pnpm build`. |
 | `client/` | Start FastAPI and build the client first. Run `pnpm exec playwright install chromium`, then `pnpm test:e2e`. The status and signed-out tests run without Clerk keys. With keys in `client/.env.local`, the identity tests also sign up, sign in, sign out, switch business, check Viewer limits and recover a pending membership against the Clerk development instance; FastAPI must then trust `http://localhost:3107` and `:3109` in `ADAURA_CLERK_AUTHORIZED_PARTIES`. [Fixtures](client/tests/e2e/fixtures/identity.md) |
 | `api/` | Run `uv run --frozen ruff check adaura tests`, `uv run --frozen mypy adaura` and `uv run --frozen pytest -m 'not integration'`. |
+| `api/` | Run `docker build -t adaura-api .` and `docker run --rm -p 8080:8080 adaura-api`, then request `http://localhost:8080/health`. |
 | `api/` | Run `uv run --frozen pytest -m integration` against the development Redis endpoint. For cloud checks, also configure both test-project database URLs and set `ADAURA_RUN_CLOUD_TESTS=1`. |
 
 After changing an API route, run `uv run --frozen python -m adaura.api.export_openapi ../client/openapi.json` from `api/`, then `pnpm api:generate` from `client/`. The [CI workflow](.github/workflows/foundation.yml) checks the exported schema and generated types along with the app builds and tests.
@@ -87,6 +88,10 @@ The API verifies Clerk session tokens offline and enables sign-in only when both
 | `GET /v1/me` | Any member | The user, the business from the token's active organization, the role and its capabilities. |
 | `GET /v1/members` | Any member | The active business's team, read through row-level security. |
 | `PATCH /v1/members/{membership_id}` | Owner | Changes a role in Clerk with `expected_revision`. Another business's ID returns 404, a stale revision 409 `stale_revision`, and demoting the last Owner 409 `last_owner`. |
+| `GET /v1/brand` | Any member | The business's brand profile, `setup_state` (`not_started`, `deferred`, `complete`), the step to resume, `missing_fields`, `revision`, `version` and `can_edit`. A business with nothing saved returns revision 0 with its name prefilled. |
+| `PUT /v1/brand` | Owner, Editor | Saves a partial draft (`action: save`), skips setup and records `return_step` (`skip`), or completes it (`finish`). Send `expected_revision`. Viewer 403 `forbidden`, stale revision 409 `stale_revision` with `current_revision`, `finish` with missing required fields 422 `incomplete`, malformed input 422 `invalid_input`. Each content change appends a row to `brand_versions`. A complete profile cannot lose a required field. |
+
+Validation failures return `field_errors` keyed by field in the usual `{code, message, request_id}` envelope. Brand migration `20261204182917_brand_foundation.sql` creates `brand_profiles` and `brand_versions`; it is applied to the `AdAura` Supabase Cloud test project. `test_brand_cloud.py` has not been run yet because it needs the `adaura_api` URL in `api/.env`.
 
 Clerk roles must be `org:owner`, `org:editor` and `org:viewer`. Any other role, including Clerk's default `org:admin`, is refused with 403 `role_unmapped` (decision D13). The development instance is configured this way: its default role set holds only these three roles, the creator role is `org:owner` and the default role is `org:viewer`. For Next.js, put `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in the git-ignored `client/.env.local`. [Client example](client/.env.example)
 
@@ -96,6 +101,8 @@ Clerk roles must be `org:owner`, `org:editor` and `org:viewer`. Any other role, 
 | --- | --- |
 | `/sign-in`, `/sign-up` | Clerk's sign-in and sign-up forms in the AdAura split layout: an editorial panel states what the workspace does, and the form sits on the canvas with AdAura's own heading. Sign-up shows a three-step setup tracker (account, business, brand profile). Both go to `/desk` afterwards. |
 | `/select-business` | Step 2 of setup: Clerk's organization-selection task, beside a panel explaining that each business has its own team and what Owner, Editor and Viewer can do. A signed-in user with no active business lands here. The brand-profile step (FR-016–018) is shown as next but is built in P2. |
+| `/onboarding` | Four-step brand setup outside the workspace shell (brand essentials, audience, creative direction, budget). **Continue** and **Back** save the step; **Skip for now** saves the draft and records the step to resume; **Finish setup** needs every required field and otherwise returns to the first step with a gap. A Viewer is sent back to the desk and a completed profile to `/brand`. Competitor references (FR-021–023) are not offered yet. |
+| `/brand` | The stored brand profile on one page with a snapshot panel and a version number. Owners and Editors save with a confirmation; a Viewer sees the fields disabled. A stale save shows a Reload link. |
 | `/desk` | Workspace shell with the business switcher, user menu and navigation drawer (a Menu button at 700 px and below). Shows the business, role badge, capabilities and team. An Owner changes a role with **Save role**; the API enforces the Owner check, revision and last-Owner rule. A membership still syncing shows **Finishing setup for this business** with Retry. If the API rejects a valid Clerk session (for example, an untrusted origin), the desk says so instead of redirecting. |
 
 Without both Clerk keys the app still runs (CI does this): `/status` works, and the sign-in screens say **Sign-in is not configured**. `src/proxy.ts` only attaches the Clerk session. The workspace layout, the desk page and the role-change server action each check the session and active business themselves.
@@ -135,7 +142,7 @@ The first release is specified around the following workflow.
 | Product colors, typography, layouts and component states | [Design theme](design.md) |
 | Screen behavior, approvals and failure recovery | [UI contract](docs/agent/UI-CONTRACT.md) and [agent workflow](docs/agent/AGENT-WORKFLOW.md) |
 | Current milestone and evidence of completed work | [Progress tracker](docs/agent/PROGRESS.md) |
-| Task-by-task plan for the next slice (identity and tenancy, not yet implemented) | [P1a implementation plan](docs/superpowers/plans/2026-12-04-p1a-identity-and-tenancy.md) |
+| Task-by-task plan for the identity and tenancy slice (P1a, implemented) | [P1a implementation plan](docs/superpowers/plans/2026-12-04-p1a-identity-and-tenancy.md) |
 
 ## Contributing
 

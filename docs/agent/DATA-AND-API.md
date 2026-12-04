@@ -51,6 +51,14 @@ Proposed prefix is `/v1`. In the table, `/campaigns/{campaign_id}` is shortened 
 
 Use predictable machine-readable errors with `code`, safe `message`, `request_id`, optional field errors and current version where appropriate. Distinguish `401` expired session, `403` forbidden capability/read-only, `404` inaccessible resource, `409` stale state/idempotency/quota conflict, `422` invalid input and `429` rate limit. Report provider failures against the accepted operation using safe messages and retry guidance. Cache authenticated responses only under their full tenant and access scope.
 
+## Brand profile contract (FR-016–020)
+
+`GET /v1/brand` returns `{fields, setup_state, return_step, missing_fields, is_complete, revision, version, can_edit, updated_at}`. `fields` holds `brand_name`, `fashion_category`, `product_description`, `target_audience`, `primary_market`, `copy_language` (`english`, `urdu`, `roman_urdu`), `brand_voice`, `visual_treatment` (`studio`, `lifestyle`, `promotional`), `accent_color` (`#RRGGBB`) and `monthly_budget` (decimal, currency from the launch configuration). A business with no saved profile returns `setup_state: not_started`, `revision: 0` and its name in `brand_name`.
+
+`PUT /v1/brand` takes `{fields (partial), action: save | skip | finish, return_step (1–4), expected_revision}`. A blank text value clears a field. `skip` stores the draft as `deferred` with the resume step. `finish` requires every field in `missing_fields` to be present (the accent color stays optional) and sets `complete`; a complete profile rejects any save that would remove a required value. Owner and Editor may write, and the first save needs `expected_revision: 0`. The update is a compare-and-set on `revision`, so two concurrent saves cannot both win. A save that changes content increments `version` and appends an immutable `brand_versions` snapshot, which a campaign will reference when it is created (FR-020). Every save writes an `audit_log` row.
+
+Errors use the standard envelope. `field_errors` maps a field to its message for 422 `incomplete` and `invalid_input`. A 409 `stale_revision` carries `current_revision`.
+
 ## Lifecycle and external effects
 
 | From | Event | To |
