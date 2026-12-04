@@ -10,7 +10,8 @@ export default function SignUpPage() {
     <AuthShell
       eyebrow="Start your workspace"
       title="Create your account."
-      lead="Use your work email. You will set up your business next."
+      lead="Use your work email. Next you will name your business, then add your brand profile."
+      step="account"
       aside={{ prompt: "Already have an account?", label: "Sign in", href: "/sign-in" }}
     >
       <SignUp appearance={clerkFormAppearance} signInUrl="/sign-in" fallbackRedirectUrl="/desk" />

@@ -114,48 +114,135 @@ button.secondary {
 }
 button.secondary:hover { background: #f4f2f6; }
 
-/* Authentication: photo left, form right (screens/01-authentication.png). */
-.auth-page { display: grid; grid-template-columns: 52fr 48fr; min-height: 100vh; }
-.auth-visual { position: relative; overflow: hidden; background: var(--plum); }
-.auth-photo { object-fit: cover; object-position: center 20%; }
+/* Authentication and onboarding: editorial panel left, form right. */
+.auth-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; }
+.auth-visual {
+  position: sticky; top: 0; height: 100vh; overflow: hidden; background: var(--plum);
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: clamp(32px, 4vw, 56px) clamp(32px, 4.5vw, 72px);
+}
+.auth-photo { object-fit: cover; object-position: center 18%; }
 .auth-visual::after {
   content: ""; position: absolute; inset: 0;
-  background: linear-gradient(180deg, rgb(40 35 49 / 0%) 55%, rgb(40 35 49 / 72%) 100%);
+  background:
+    linear-gradient(180deg, rgb(40 35 49 / 55%) 0%, rgb(40 35 49 / 0%) 22%),
+    linear-gradient(180deg, rgb(40 35 49 / 0%) 38%, rgb(40 35 49 / 88%) 78%, rgb(40 35 49 / 96%) 100%);
 }
-.auth-wordmark { position: absolute; top: 56px; left: clamp(32px, 5vw, 80px); z-index: 1; }
-.auth-tagline {
-  position: absolute; left: clamp(32px, 5vw, 80px); bottom: clamp(40px, 7vh, 96px); z-index: 1;
-  margin: 0; color: #fff; font-weight: 650; letter-spacing: -.04em;
-  font-size: clamp(2.25rem, 4vw, 4rem);
+.auth-wordmark, .auth-story { position: relative; z-index: 1; }
+.auth-story { color: #fff; max-width: 30rem; }
+.auth-headline {
+  margin: 0 0 18px; font-weight: 650; letter-spacing: -.04em; line-height: 1.05;
+  font-size: clamp(2rem, 3.2vw, 3.25rem);
 }
+.auth-story-lead { margin: 0 0 22px; color: rgb(255 255 255 / 82%); line-height: 1.55; font-size: .9375rem; }
+.auth-points { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.auth-points li {
+  position: relative; padding-left: 26px; font-size: .9375rem; line-height: 1.45; color: rgb(255 255 255 / 88%);
+}
+.auth-points li::before {
+  content: ""; position: absolute; left: 0; top: .2em; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--lilac) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4.5 8.2 2.3 2.3 4.7-5' fill='none' stroke='%23282331' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat;
+}
+.auth-preview {
+  width: min(100%, 17.5rem); margin-bottom: 28px; padding: 16px 18px;
+  background: rgb(255 255 255 / 94%); color: var(--ink); border-radius: 11px;
+  box-shadow: 0 18px 40px rgb(20 16 26 / 35%);
+}
+.auth-preview-head { display: flex; align-items: center; gap: 8px; font-size: .75rem; color: var(--muted); }
+.auth-preview-dot { width: 8px; height: 8px; border-radius: 50%; background: #c98a2b; }
+.auth-preview-status { margin: 6px 0 10px; font-weight: 650; font-size: 1rem; letter-spacing: -.01em; }
+.auth-preview-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 7px 0; border-top: 1px solid var(--line); font-size: .8125rem;
+}
+.auth-preview-tick { color: #285e3b; font-weight: 600; }
+.auth-preview-wait { color: var(--violet); font-weight: 600; }
+.auth-roles { margin: 0; display: grid; gap: 10px; }
+.auth-roles div {
+  display: grid; grid-template-columns: 5.5rem 1fr; gap: 12px; align-items: baseline;
+  padding: 12px 14px; border-radius: 11px;
+  background: rgb(255 255 255 / 10%); border: 1px solid rgb(255 255 255 / 16%);
+  backdrop-filter: blur(6px);
+}
+.auth-roles dt { font-weight: 650; font-size: .875rem; }
+.auth-roles dd { margin: 0; font-size: .8125rem; line-height: 1.45; color: rgb(255 255 255 / 82%); }
+
 .auth-main {
-  position: relative; display: grid; place-items: center;
-  padding: 96px clamp(20px, 5vw, 64px) 48px;
+  display: flex; flex-direction: column; min-height: 100vh;
+  padding: clamp(24px, 3vw, 40px) clamp(20px, 5vw, 72px);
 }
-.auth-aside { position: absolute; top: 40px; right: clamp(20px, 4vw, 64px); margin: 0; color: var(--muted); font-size: .875rem; }
+.auth-header { display: flex; align-items: center; justify-content: flex-end; gap: 16px; min-height: 36px; }
+.auth-aside { margin: 0; color: var(--muted); font-size: .875rem; }
 .auth-aside a { color: var(--ink); font-weight: 600; text-decoration: none; }
 .auth-aside a:hover { text-decoration: underline; }
-.auth-column {
-  width: min(100%, 27rem);
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  box-shadow: 0 2px 6px rgb(40 35 49 / 4%);
-  padding: clamp(24px, 3vw, 40px);
-}
+.auth-column { width: min(100%, 25rem); margin: auto; padding-block: 40px; }
 .auth-column h1 { margin-bottom: 10px; }
-.auth-lead { margin: 0 0 20px; color: var(--muted); }
-.auth-privacy { margin: 20px 0 0; text-align: center; color: var(--muted); font-size: .8125rem; }
-.auth-wordmark-compact { display: none; margin-bottom: 24px; }
-.clerk-root, .clerk-card-box { width: 100%; box-shadow: none; border: 0; }
-.clerk-card { box-shadow: none; border: 0; padding: 0; background: transparent; }
-.clerk-hidden { display: none; }
-.clerk-footer { background: transparent; }
+.auth-lead { margin: 0 0 28px; color: var(--muted); line-height: 1.5; }
+.auth-footer {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  color: var(--muted); font-size: .8125rem;
+}
+.auth-wordmark-compact { display: none; margin-right: auto; }
 
-@media (max-width: 900px) {
+.onboarding-steps { margin-bottom: 32px; }
+.onboarding-steps ol {
+  list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+}
+.onboarding-step { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 3px solid var(--line); }
+.onboarding-step.done { border-color: var(--lilac); }
+.onboarding-step.current { border-color: var(--violet); }
+.onboarding-marker {
+  display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  font-size: .75rem; font-weight: 650; border: 1px solid var(--line); color: var(--muted); background: #fff;
+}
+.onboarding-step.done .onboarding-marker { background: var(--lilac); border-color: var(--lilac); color: var(--plum); }
+.onboarding-step.current .onboarding-marker { background: var(--violet); border-color: var(--violet); color: #fff; }
+.onboarding-text { display: grid; gap: 2px; }
+.onboarding-label { font-size: .8125rem; font-weight: 600; color: var(--ink); }
+.onboarding-step.next .onboarding-label { color: var(--muted); }
+.onboarding-detail { font-size: .75rem; color: var(--muted); }
+
+/* Clerk form controls, kept in step with design.md. */
+.clerk-root, .clerk-card-box { width: 100%; max-width: none; box-shadow: none; border: 0; border-radius: 0; }
+.clerk-card { box-shadow: none; border: 0; padding: 0; background: transparent; gap: 24px; }
+.clerk-hidden { display: none; }
+.clerk-footer { background: transparent; padding: 0; margin-top: 4px; }
+.clerk-footer > * { padding-inline: 0; }
+/* Later steps (email code, password, recovery) keep Clerk's own heading: it says what to do next. */
+.auth-form .cl-signIn-root .clerk-card:not(.cl-signIn-start) .clerk-hidden,
+.auth-form .cl-signUp-root .clerk-card:not(.cl-signUp-start) .clerk-hidden {
+  display: flex; padding: 16px 0 0; border-top: 1px solid var(--line); text-align: left; align-items: flex-start;
+}
+.auth-form .cl-headerTitle { font-size: 1.0625rem; font-weight: 650; letter-spacing: -.01em; }
+.auth-form .cl-headerSubtitle { color: var(--muted); }
+/* The choose-organization task pads its form for a standalone card; here it shares the column. */
+.auth-form .cl-formContainer { padding: 0; }
+.auth-form .clerk-label { font-size: .875rem; font-weight: 600; color: var(--ink); }
+.auth-form .clerk-input {
+  min-height: 44px; padding-inline: 12px; font-size: .875rem;
+  border-radius: 8px; box-shadow: 0 0 0 1px var(--line); background: #fff;
+}
+.auth-form .clerk-input:hover { box-shadow: 0 0 0 1px #c9c3d0; }
+.auth-form .clerk-input:focus { box-shadow: 0 0 0 2px var(--focus); }
+.auth-form .clerk-primary {
+  min-height: 44px; font-size: .875rem; font-weight: 600;
+  background: var(--plum); box-shadow: none; border-radius: 8px;
+}
+.auth-form .clerk-primary:hover { background: #413749; }
+.auth-form .clerk-social {
+  min-height: 44px; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); background: #fff;
+}
+.auth-form .clerk-social:hover { background: #f4f2f6; }
+
+@media (max-width: 960px) {
   .auth-page { grid-template-columns: 1fr; }
   .auth-visual { display: none; }
+  .auth-header { justify-content: space-between; }
   .auth-wordmark-compact { display: block; }
+}
+@media (max-width: 520px) {
+  .onboarding-detail { display: none; }
+  .auth-aside { font-size: .8125rem; text-align: right; }
 }
 
 /* Workspace shell: 236 px plum sidebar, white top bar. */

@@ -13,10 +13,17 @@ export const metadata: Metadata = {
 const appearance = {
   variables: {
     colorPrimary: "var(--plum)",
+    colorPrimaryForeground: "#ffffff",
     colorForeground: "var(--ink)",
     colorMutedForeground: "var(--muted)",
     colorBackground: "#ffffff",
+    colorInput: "#ffffff",
+    colorInputForeground: "var(--ink)",
+    colorBorder: "var(--line)",
+    colorRing: "var(--focus)",
+    colorDanger: "#a3361f",
     fontFamily: '"Instrument Sans", Inter, system-ui, sans-serif',
+    fontSize: "0.875rem",
     borderRadius: "8px",
   },
 };

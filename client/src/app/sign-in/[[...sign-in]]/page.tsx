@@ -8,9 +8,9 @@ export const metadata: Metadata = { title: "Sign in" };
 export default function SignInPage() {
   return (
     <AuthShell
-      eyebrow="Welcome to your workspace"
+      eyebrow="AdAura campaign workspace"
       title="Welcome back."
-      lead="Sign in to manage your campaigns."
+      lead="Sign in to review, approve and track your campaigns."
       aside={{ prompt: "New to AdAura?", label: "Create an account", href: "/sign-up" }}
     >
       <SignIn appearance={clerkFormAppearance} signUpUrl="/sign-up" fallbackRedirectUrl="/desk" />

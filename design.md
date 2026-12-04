@@ -29,6 +29,10 @@ Give work areas **20–34 px** of desktop padding. Standard cards have an **11 p
 - **Status and focus.** Pair green, amber and red badges with explicit labels such as “Active” or “Awaiting approval.” Show a visible keyboard focus ring. The shared outline is 2 px **#8257AA** with a 3 px offset. Preserve accessible icon names in the collapsed rail and respect reduced-motion preferences.
 - **Photography.** Use close crops for campaign thumbnails and portrait images for comparing creative variants. In the fitting view, contain the image so the merchant can inspect the garment from neckline to hem. [Product fitting](Adaura-Design-Prototype/screens/06b-product-fitting.png)
 
+## Authentication and setup
+
+Sign-in, sign-up and business setup use a two-column layout. The left half holds the editorial photograph under a plum gradient, with the light wordmark, a large headline and short supporting points. The right half holds the form directly on the canvas, with no card. The column is 25 rem wide and the page heading comes from AdAura, not Clerk. Clerk inputs and buttons are 44 px high with an 8 px radius. Below 960 px the photograph is hidden and the dark wordmark moves into the header. New accounts see a three-step tracker: a 3 px bar above each step, violet for the current step, lilac with a check for completed steps and the divider colour for upcoming ones. [Auth shell](client/src/features/identity/auth-shell.tsx)
+
 ## Maintaining the theme
 
 Update this file in the same change as a shared visual decision. Record the value, its purpose and a representative screen. The active palette is in the final “Approved Campaign Desk palette” block of the [shared stylesheet](Adaura-Design-Prototype/design-system.css). The [Desk layout](Adaura-Design-Prototype/desk.css), [campaign views](Adaura-Design-Prototype/campaign-views.css) and [supporting views](Adaura-Design-Prototype/supporting-views.css) supply screen-specific treatments. The [UI contract](docs/agent/UI-CONTRACT.md) covers screen behavior and acceptance checks.

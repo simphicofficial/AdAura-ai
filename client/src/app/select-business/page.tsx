@@ -9,9 +9,11 @@ export const metadata: Metadata = { title: "Choose a business" };
 export default function SelectBusinessPage() {
   return (
     <AuthShell
-      eyebrow="One more step"
+      eyebrow="Set up your business"
       title="Choose your business."
-      lead="Each business has its own team, brand and campaigns. You can switch later."
+      lead="Create a business, or open one you have been invited to. You can switch between businesses at any time."
+      step="business"
+      visual="business"
     >
       <TaskChooseOrganization appearance={clerkFormAppearance} redirectUrlComplete="/desk" />
     </AuthShell>

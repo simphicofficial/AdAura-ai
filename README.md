@@ -94,8 +94,8 @@ Clerk roles must be `org:owner`, `org:editor` and `org:viewer`. Any other role, 
 
 | Route | Behavior |
 | --- | --- |
-| `/sign-in`, `/sign-up` | Clerk's sign-in and sign-up forms in the AdAura split layout. Both go to `/desk` afterwards. |
-| `/select-business` | Clerk's organization-selection task. A signed-in user with no active business lands here. |
+| `/sign-in`, `/sign-up` | Clerk's sign-in and sign-up forms in the AdAura split layout: an editorial panel states what the workspace does, and the form sits on the canvas with AdAura's own heading. Sign-up shows a three-step setup tracker (account, business, brand profile). Both go to `/desk` afterwards. |
+| `/select-business` | Step 2 of setup: Clerk's organization-selection task, beside a panel explaining that each business has its own team and what Owner, Editor and Viewer can do. A signed-in user with no active business lands here. The brand-profile step (FR-016–018) is shown as next but is built in P2. |
 | `/desk` | Workspace shell with the business switcher, user menu and navigation drawer (a Menu button at 700 px and below). Shows the business, role badge, capabilities and team. An Owner changes a role with **Save role**; the API enforces the Owner check, revision and last-Owner rule. A membership still syncing shows **Finishing setup for this business** with Retry. If the API rejects a valid Clerk session (for example, an untrusted origin), the desk says so instead of redirecting. |
 
 Without both Clerk keys the app still runs (CI does this): `/status` works, and the sign-in screens say **Sign-in is not configured**. `src/proxy.ts` only attaches the Clerk session. The workspace layout, the desk page and the role-change server action each check the session and active business themselves.
