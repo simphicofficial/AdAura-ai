@@ -1,6 +1,6 @@
 # AdAura
 
-AdAura is a campaign workspace for small and medium-sized fashion businesses in Pakistan. It is designed to take a merchant from a product photograph and a campaign idea to a reviewed, scheduled single-image ad on Facebook Feed, Instagram Feed, or both. AI helps prepare the plan, visuals and copy. The business decides what goes live, when it runs and how much it spends.
+AdAura is a campaign workspace for small and medium-sized fashion businesses in Pakistan. It is designed to take a merchant from a product photograph and a campaign idea to a reviewed, scheduled single-image ad on Facebook Feed. AI helps prepare the plan, visuals and copy. The business decides what goes live, when it runs and how much it spends.
 
 **Project status.** The Next.js app in `client/` and the FastAPI service and Taskiq workers in `api/` install and run independently. The app's home page checks the API over HTTP. Explore the campaign experience in the prototype. [Implementation progress](docs/agent/PROGRESS.md)
 
@@ -38,14 +38,14 @@ The [Next.js app](http://127.0.0.1:3000) checks FastAPI at `http://127.0.0.1:800
 
 | Path | Responsibility |
 | --- | --- |
-| [client/](client) | Next.js App Router, feature UI, assets, browser tests and a standalone pnpm lockfile. `src/server/` contains the typed HTTP client and generated TypeScript types. |
-| [api/](api) | FastAPI, the shared Python domain and adapters, LangGraph workflows, Taskiq workers, Supabase migrations, tests and a standalone uv lockfile. |
+| [client/](client) | Next.js App Router, feature UI, assets, browser tests and a standalone pnpm lockfile. `src/server/` contains the typed HTTP client and generated TypeScript types. Folders in `src/features/` use the same module names as the API domain. |
+| [api/](api) | FastAPI, the shared Python domain and adapters, LangGraph workflows, Taskiq workers, Supabase migrations, tests and a standalone uv lockfile. `adaura/domain/` has one package per architecture module: `identity` (M1 team, roles and Meta connections), `brand` (M2), `planning` (M3 planner and occasion engine), `creative` (M4–M6), `publishing` (M7 Meta saga), `performance` (M8), `campaigns` (M9 campaign core: lifecycle, outbox, jobs and notifications) and `billing` (M10). These packages are empty until their milestone starts. |
 
 ## Deployment
 
 For Vercel, select `client` as the **Root Directory** and use the Next.js preset and Node.js 24. Set `ADAURA_API_ORIGIN` to the deployed FastAPI HTTPS origin and `ENABLE_EXPERIMENTAL_COREPACK=1` to use the pinned pnpm version. The client build uses the checked-in API types. [Vercel build settings](https://vercel.com/docs/builds/configure-a-build) · [Client environment example](client/.env.example)
 
-The backend hosting decision is open between AWS and Google Cloud. The platform will run the FastAPI server and the Taskiq consumers as separate processes from `api/`. Python dependencies come from `uv.lock`. Redis and Supabase Cloud keep their own endpoints.
+The backend runs on Google Cloud. Following the [architecture diagram](docs/AdAura%20architecture.html), Cloud Run serves the FastAPI API with TLS at ingress, and the Taskiq consumers and scheduler run as separate always-on processes from `api/`. The repository has no Google Cloud deployment configuration yet. Python dependencies come from `uv.lock`. Redis and Supabase Cloud keep their own endpoints.
 
 ## Validate the scaffold
 
@@ -87,7 +87,7 @@ The first release is specified around the following workflow.
 | Team and brand | Work in a business-specific workspace with Owner, Editor and Viewer roles. Save the brand's audience, language, visual style and budget. Each campaign keeps the brand context it started with. |
 | Campaign planning | Build a guided brief or prefill one from past work. Use a regional occasion calendar to plan around events such as Eid, then review the proposed audience, dates, placements and budget. |
 | Creative Studio | Choose a product-only composition or show the garment on an uploaded or AI-generated model. Model-led ads require an accepted fitting. Generate 3–5 visual options and at least two copy variants, then edit, compare and restore versions. |
-| Review and publishing | Review each item's quality score, explanation and suggested improvement. Preview every selected feed placement and authorize the exact account, creative, schedule and spend before submission through Meta. |
+| Review and publishing | Review each item's quality score, explanation and suggested improvement. Preview the ad as it will appear in Facebook Feed and authorize the exact account, creative, schedule and spend before submission through Meta. |
 | Reporting and optimization | Inspect spend, reach, clicks and performance changes. Review evidence before replacing a live ad or moving budget. An estimated return-on-ad-spend scenario combines merchant-entered sales assumptions with reported ad spend. |
 | Billing and usage | Manage subscription allowances, generation credits, campaign slots and connected account limits. The first release targets Paddle sandbox checkout and billing. |
 
@@ -99,7 +99,8 @@ The first release is specified around the following workflow.
 | API and identity | FastAPI handles commands, authorization and progress streams. Clerk Organizations manages sign-in and memberships. AdAura keeps its own user, business and role records in Supabase. |
 | Data and media | Supabase Postgres stores campaign versions, approvals, credit balances and publishing history. Private Storage holds product and campaign images. pgvector supports retrieval of relevant brand context. |
 | AI and background work | LangGraph coordinates generation, review and human approval. Taskiq workers process jobs through Redis. Gemini text and image models provide copy and visual generation. |
-| External services | One Meta Marketing API integration serves both feeds and retrieves reporting data. Paddle handles subscription and credit purchases in its sandbox. |
+| Hosting | Next.js on Vercel. FastAPI, the Taskiq worker pools and the scheduler on Google Cloud. |
+| External services | One Meta Marketing API integration publishes to Facebook Feed and retrieves reporting data. Paddle handles subscription and credit purchases in its sandbox. |
 
 ## Documentation
 

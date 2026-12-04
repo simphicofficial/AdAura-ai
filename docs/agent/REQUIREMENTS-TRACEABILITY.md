@@ -4,18 +4,18 @@ Use this register to find the test that demonstrates a requirement. Each deliver
 
 The source of the numbered obligations is the [final functional requirements specification](../AdAura_FRS_v2_3_Final%28withRevision%29.docx). The [revised scope](../AdAura_fyp_scope_document-final_with_revision_history.docx) supplies objectives BO-1 to BO-8, features FE-1 onward within each module, limitations LI-1 to LI-10 and the academic work breakdown. Qualify an FE with its module, since the numbers restart. The folder contains a scope and an FRS. It contains no separately titled SRS. The [prototype design history](../../Adaura-Design-Prototype/docs/requirements-and-design.md) cites an older 135-requirement draft and an apparent missing FR-104. Use the v2.3 identifiers below for code, tickets and acceptance.
 
-**Owner amendment D1, 30 November 2026.** The original FRS §2 specifies Meta (Facebook) only. The owner expanded the executable release baseline to **Facebook Feed and Instagram Feed**, both single-image paid placements through one Meta integration. The source text and its original IDs remain available for academic traceability. The acceptance tests below include both placements and their separate identity, eligibility, rendition, preview and status requirements. [Alignment decisions](ALIGNMENT.md)
+**Owner decision D1, revised 4 December 2026.** FRS §2 specifies Meta (Facebook) only. The release baseline is a single-image paid ad on **Facebook Feed** through one Meta integration. A 30 November amendment adding Instagram Feed was withdrawn. The acceptance tests below cover Facebook Feed only. [Alignment decisions](ALIGNMENT.md)
 
 ## Objectives and the release demonstration
 
 | Scope objective | Demonstration |
 | --- | --- |
 | BO-1 Unified campaign operation for fashion SMEs | A business owner completes onboarding, creates a campaign, approves it and sees its status and results in one desktop browser session. |
-| BO-2 Structured plan | Given a garment, brand and objective, review Facebook Feed and Instagram Feed recommendations, dates, posting schedule and budget. Change one element and approve the saved revision. |
-| BO-3 Product visuals | Upload a garment, inspect model presentation, scenes, brand styling, text overlay and renditions for both approved feed placements. |
+| BO-2 Structured plan | Given a garment, brand and objective, review the Facebook Feed recommendation, dates, posting schedule and budget. Change one element and approve the saved revision. |
+| BO-3 Product visuals | Upload a garment, inspect model presentation, scenes, brand styling, text overlay and renditions for the Facebook Feed placement. |
 | BO-4 Copy | Request language- and tone-appropriate copy for a placement, compare variants, edit and restore a version. |
 | BO-5 Quality review | Show each item’s score, reason and single suggestion, accept one revision and require a person to approve the result. |
-| BO-6 Direct connection and delivery | With an eligible Meta ad account, preview, confirm, submit or schedule to Facebook Feed and Instagram Feed, then reconcile resource identifiers and status. Keep integration testimony distinct from fixture evidence. |
+| BO-6 Direct connection and delivery | With an eligible Meta ad account, preview, confirm, submit or schedule to Facebook Feed, then reconcile resource identifiers and status. Keep integration testimony distinct from fixture evidence. |
 | BO-7 Performance improvement | Review dated measurements, inspect a decline and its evidence, generate a replacement and approve it before submission. |
 | BO-8 Metered subscriptions | In Paddle sandbox, activate a plan, use monthly credits, purchase persistent top-ups, enforce campaign/account caps and recover from failed renewal. |
 
@@ -45,7 +45,7 @@ Scope M1 FE-4–5. Exercise the OAuth callback, account discovery, selection and
 | FR-007 | Authorize Meta | An authorized member begins and completes the Meta authorization flow for the ad account. A callback with mismatched authorization state fails without creating a connection. |
 | FR-008 | Discover accounts | Following consent, display the accounts the provider returns, including a useful empty result if none are accessible. |
 | FR-009 | Select an account | Select one of two discovered accounts. Only the chosen account is associated with the active business. |
-| FR-010 | Check permissions | Remove a required grant or the required Instagram publishing identity and attempt its dependent operation. The operation fails before a provider mutation. |
+| FR-010 | Check permissions | Remove a required grant or the required Facebook Page permission and attempt its dependent operation. The operation fails before a provider mutation. |
 | FR-011 | Connection metadata | After selection, read back platform, external ID, name, currency, timezone and status from the business connection. |
 | FR-012 | Detect expired grants | Simulate expired or revoked authorization. The account is marked as requiring reconnection and the user is informed. |
 | FR-013 | Reconnect | Reconnect the same external ID under an authorized session. The existing connection and its history remain addressable. |
@@ -75,7 +75,7 @@ Scope BO-2, §7 and M9 FE-3–4. The planner owns initial media, timing and spen
 | --- | --- | --- |
 | FR-024 | Initiate a campaign | Select the promoted product and an objective. Resume the resulting draft under the same business. |
 | FR-025 | Generate a brief | Supply brand, product, audience and goal. Validate the structured brief and show how it reflects the supplied fields. |
-| FR-026 | Platform recommendation | Exercise Facebook Feed alone, Instagram Feed alone and both selected. The planner recommends only supported and eligible paid single-image placements. |
+| FR-026 | Platform recommendation | The planner recommends only the supported Facebook Feed single-image placement. Verify that no other placement can be selected. |
 | FR-027 | Timeline and schedule | Verify both a campaign timeline and proposed posting dates or cadence in the generated brief. |
 | FR-028 | Proposed allocation | Verify that the brief includes a budget allocation for the planned Meta campaign and its approved placements. |
 | FR-029 | Editable before approval | Change the generated campaign fields including schedule and allocation, save them and approve that precise revision. |
@@ -109,7 +109,7 @@ Scope BO-3 and M4 FE-1–5. Use fashion product images, the campaign and brand s
 | FR-043 | Scene replacement | Replace a neutral product background with the scene specified by the campaign and inspect garment fidelity. |
 | FR-044 | Three treatments | Request studio, lifestyle and promotional treatments and inspect a representative output for each. |
 | FR-045 | Brand styling | Set recognizable brand preferences and verify the generation input and output across multiple variants. |
-| FR-046 | Feed renditions | Export renditions for Facebook Feed and Instagram Feed. Measure actual width, height and aspect ratio against the enabled format profile. |
+| FR-046 | Feed renditions | Export renditions for Facebook Feed. Measure actual width, height and aspect ratio against the enabled format profile. |
 | FR-047 | Three to five variants | A new generation request returns 3–5 selectable visual variants inclusive. Exercise both configured boundaries. |
 | FR-048 | Select a visual | Select one result, reload, and confirm review uses that exact version. |
 | FR-049 | Regenerate one visual | Regenerate a single unsuitable variant. Other variants remain available and the replacement has a distinct version. |
@@ -121,7 +121,7 @@ Scope BO-4 and M5 FE-1–7. General hashtags and headlines are explicit v2.3 add
 
 | FRS ID | Behavior | Acceptance evidence to collect |
 | --- | --- | --- |
-| FR-051 | Captions | Generate and display captions for the selected Facebook Feed and Instagram Feed placements. |
+| FR-051 | Captions | Generate and display captions for the Facebook Feed placement. |
 | FR-052 | Product descriptions | Generate a description referencing the promoted fashion product. |
 | FR-053 | General hashtags | Without an occasion, generate hashtags relevant to the product, brand and objective. |
 | FR-054 | Headlines | For placements supporting a headline, generate headline copy and map it only to the supported field. |
@@ -172,7 +172,7 @@ Scope M7 FE-1–4. Distinguish final user confirmation, an accepted API submissi
 | FR-078 | Create confirmed single-image resources | With an eligible connection and approved single-image creative, confirm on the final review screen. Verify resources are created only after confirmation. |
 | FR-079 | Campaign budget | Submit daily and lifetime budget cases. Compare provider amounts, currency and type to the approved allocation. |
 | FR-080 | Audience and geography | Read submitted targeting and verify audience and geography match the approved brief. |
-| FR-081 | Placements | Test Facebook Feed alone, Instagram Feed alone and both together. Compare the provider's effective placement selection with exactly what was approved. |
+| FR-081 | Placements | Submit to Facebook Feed. Compare the provider's effective placement with the approved Facebook Feed placement and verify that no other placement is enabled. |
 | FR-082 | Submit prepared resources | Capture the controlled provider submission for the approved assets and settings and reconcile its result. |
 | FR-083 | External IDs | After each successful resource creation, read its provider ID back against the correct organization, campaign and attempt. |
 | FR-084 | Submission outcome | Exercise success and provider rejection. Show confirmation or failure and useful sanitized provider error information. |
@@ -182,7 +182,7 @@ Scope M7 FE-1–4. Distinguish final user confirmation, an accepted API submissi
 | FR-088 | Ad account timezone | Choose an account timezone different from the browser timezone. Verify the exact provider timestamps for the user's local schedule. |
 | FR-089 | Future start | Submit a supported scheduled-start case and confirm the provider start time and subsequent scheduled display. |
 | FR-090 | Campaign lifecycle display | Exercise and display Draft, Review, Submitting, Submitted, Platform Review, Scheduled, Active, Paused, Rejected, Failed and Completed. Reconcile delivery states with provider observations. |
-| FR-091 | Placement preview | Before confirmation, inspect a preview for each selected feed with its eligible identity, image and copy. Change the selection and verify a refreshed preview. |
+| FR-091 | Placement preview | Before confirmation, inspect the Facebook Feed preview with its eligible Page, image and copy. Change the image or copy and verify a refreshed preview. |
 
 ### 4.11 Campaign management
 
@@ -259,7 +259,7 @@ Scope BO-8, §7 and M10 FE-1–7. The organization owns the entitlement. Use Pad
 | FR-130 | Activation and monthly grant | A verified successful payment activates the selected tier and grants monthly credits. Re-deliver the event and verify one grant. |
 | FR-131 | Monthly consumption | Complete a billable operation and reconcile the monthly ledger against the active allocation. |
 | FR-132 | Campaign slots | Exercise campaign creation and the configured release condition. Compare slot counts to the tier cap. |
-| FR-133 | Connected account slots | Link an eligible Meta ad account supporting both feeds and verify it counts once. Reconcile the organization’s connected account count to its tier cap. |
+| FR-133 | Connected account slots | Link an eligible Meta ad account with a Facebook Page and verify it counts once. Reconcile the organization’s connected account count to its tier cap. |
 | FR-134 | One-time top-ups | Buy a separate top-up in sandbox. Consume monthly credits first and carry the unspent top-up through cycle renewal without expiry. |
 | FR-135 | Server-enforced quotas | Exhaust generation balance, campaign slots and account capacity separately. Their corresponding mutations are refused, including simultaneous last-slot or last-credit requests. |
 | FR-136 | Usage screen | Compare plan, monthly usage/allocation, top-up balance, campaign and account usage/limits, renewal date and billing status with persisted records. |
@@ -280,7 +280,7 @@ Numbers in the middle column are current **v2.3** FR numbers. A business objecti
 | M4 Visuals | FE-1 → 040–042. FE-2 → 046. FE-3 → 045, 050. FE-4 → 047–049. FE-5 → 043–044. | BO-3 includes on-model product presentation. |
 | M5 Copy | FE-1 → 039, 051–056, 058. Current FE-2 → 057. FE-3 → 062–064. FE-4 → 059. FE-5 → 061. FE-6 → 060. FE-7 → 065. | The previous FE-2 for concurrent experiments was removed. User choice among variants remains. FR-054 is a team-approved addition. |
 | M6 Review | FE-1 → 069–071. FE-2 → 073–074. FE-3 → 075–076. FE-4 → 072. FE-5 → 027. FE-6 → 028–029. FE-7 → 025–029. | FR-077 requires human approval. FE-5–7 are satisfied by the approved plan under the FRS revision decision. Content review does not generate a second schedule, allocation or media plan. |
-| M7 Publishing | FE-1 → 066–068. FE-2 → 078–086, 090. FE-3 → 087–089. FE-4 → 091. | Direct submission of a supported single-image ad requires confirmation for the selected Facebook and/or Instagram feed. |
+| M7 Publishing | FE-1 → 066–068. FE-2 → 078–086, 090. FE-3 → 087–089. FE-4 → 091. | Direct submission of a supported single-image ad requires confirmation for Facebook Feed. |
 | M8 Performance | FE-1 → 096–107. FE-2 → 109–112. FE-3 → 108. FE-4 → 115–116. FE-5 → 117–118. FE-6 → 113–114. | Reviews apply to replacements. Budget comparisons can occur between eligible campaigns on the single supported platform. |
 | M9 Coordination and UI | FE-1 → 092–095, 119–123. FE-2 → 092–093, 127. FE-3 → 031. FE-4 → 032. FE-5 → 123–126. FE-6 → 092–095, 127. | Fast launch prefills from brand/history and still requires human approval. |
 | M10 Billing | FE-1 → 128–130, 137. FE-2 → 131–133, 136. FE-3 → 134. FE-4 → 135. FE-5 → 140. FE-6 → 138. FE-7 → 139. | Billing is functional in Paddle test mode. Limits and credits apply to the organization. |
@@ -302,7 +302,7 @@ Historical ID numbers in the FRS §3 prose were reused during the v2.3 renumberi
 | Scope ID | Implementation and verification consequence |
 | --- | --- |
 | LI-1 Fashion only | Use fashion garments and a fashion-business brief for end-to-end acceptance. |
-| LI-2 Selected networks | FRS §2 originally named Facebook only. Owner amendment D1 allows Facebook Feed and Instagram Feed through Meta. Verify every other destination and unsupported format is excluded from publication. |
+| LI-2 Selected networks | FRS §2 names Meta (Facebook) only. D1 limits publication to Facebook Feed. Verify every other destination and unsupported format is excluded from publication. |
 | LI-3 Visual fidelity | Include fine embroidery, transparent material and layered garments in visual UAT. The reviewer must be able to inspect and regenerate an unsuitable variant. |
 | LI-4 Language model limitations | Examine copy for product facts, language and voice. Keep editing and explicit approval available. |
 | LI-5 Advisory scoring | Expose a reason and one improvement. A good score cannot authorize publication. |
@@ -320,6 +320,6 @@ FR-034, FR-110, FR-115, FR-117 and FR-128–140 rely on product or configuration
 
 The proposal names Air University as sponsor, the supervisor and FYP committee as reviewers, and fashion SMEs as intended users. Its 38-row work breakdown includes system and integration tests (task 26), issue capture and correction (27–28), platform configuration (31), third-party integration verification (32), user acceptance and demo preparation (33), final report (36) and supervisor evaluation (37). Attach actual outcomes and outstanding external approvals to the release evidence. The academic materials contain no scoring rubric or fixed numerical pass mark.
 
-The textual WBS groups analysis/planning (25 days), design (35), development (150), testing (35), deployment (25), and completion/documentation (20). The Gantt spans March 2026 through April 2027. Its zero-percent rows and internal date differences make it a historical plan. The textual work-division table and WBS assign M1, M9, M10 and backend to Faizan Siddique, M2, M3, M5 and UI design to M Hayat Ishfaq, and M4, M6, M7, M8 and frontend to Syed M Saleh. The stakeholder table assigns publishing to Hayat and the Gantt assigns billing to Saleh. Confirm individual assignments with the team if named ownership is needed.
+The textual WBS groups analysis/planning (25 days), design (35), development (150), testing (35), deployment (25), and completion/documentation (20). The Gantt spans March 2026 through April 2027. Its zero-percent rows and internal date differences make it a historical plan.
 
 The six older scope wireframes cover onboarding, campaign planning, ad creation, media planning, publishing and analytics. Multi-network media plans, organic post examples and platform comparison panels in those illustrations must be interpreted against FRS §2 and the final prototype. Scope tables and figures provide historical evidence. Use the progress record for actual delivery.
