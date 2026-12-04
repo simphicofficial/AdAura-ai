@@ -33,7 +33,19 @@ FR-006 (connection dashboard) needs Meta connections, which D12 places in `domai
 - **Runtime roles:** `adaura_api` and `adaura_worker` exist with `rolcanlogin = false` and `rolbypassrls = false`. They need login credentials before the API can connect (Task 2).
 - **Vercel:** No project is linked to `simphicofficial/AdAura-ai`.
 - **Inbox ownership:** the applied `runtime_foundation` migration assigns `inbox_events`, outbox, jobs and notifications to the M9 campaign core (`domain/campaigns`), which matches D12. In P1a the Clerk route writes the inbox row inline and `domain/identity` owns only the projection. P1b moves the generic inbox write into `domain/campaigns` when Paddle needs it.
-- **Connectors in this session:** Supabase and Vercel are connected. **Clerk and Context7 are not loaded in this session.** Before Tasks 3, 6 and 9, confirm the version-specific Clerk API names marked ⚠ against current Clerk docs. Use Context7 if it is reconnected, otherwise clerk.com/docs.
+- **Connectors:** Supabase, Vercel, Clerk and Context7 are connected. Context7 library IDs: `/clerk/clerk-docs`, `/clerk/javascript`, `/clerk/clerk-sdk-python`. Items still marked ⚠ (package versions, `@clerk/testing` helpers, the Python backend SDK membership call) were not yet verified. Check each with Context7 at the start of its task and remove the marker.
+- **Clerk application `AdAura`** (`app_3N04TT6lzoEBsNaPHRIPJ5NHTQP`) has a development instance only (`ins_3N04TWZglxMYmYTT6Oh7fpDtj43`). Instance config read on 4 December 2026:
+  - Organizations are on and `force_organization_selection` is on.
+  - **`creator_role` is `org:admin`.** Only the default role set exists.
+  - Email is required at sign-up. Password is on and required (minimum 15 characters, HIBP check). Email codes are also offered for sign-in.
+  - Google sign-in is on with shared development credentials.
+  - Organization slugs are off. Members per organization: 5 max.
+  - Session maximum lifetime is 7 days with no idle timeout.
+  - The webhook configuration is not visible through the connector.
+- **Confirmed from Clerk docs (Context7, 4 December 2026):**
+  - Session token v2 carries `sub`, `sid`, `iss`, `exp`, `nbf`, `iat`, `azp` (omitted when `Origin` is empty), `v: 2` and `sts`. The active organization is in `o: {id, rol, slg, per, fpm}`, and **`rol` has no `org:` prefix** (for example `"owner"`).
+  - When organization selection is forced, a session without a chosen organization has **`sts: "pending"`** (the `choose-organization` session task). Next.js `auth()` treats pending sessions as signed out by default (`treatPendingAsSignedOut: true`).
+  - Next.js uses `clerkMiddleware()` from `@clerk/nextjs/server` in **`proxy.ts`**. Every route is public until protected.
 
 Existing schema contract this plan consumes (read from the cloud project):
 
@@ -55,7 +67,7 @@ trigger adaura.protect_last_owner on memberships
 
 Each item needs the owner's account. Record the date and outcome in the progress evidence log.
 
-1. **Clerk development instance.** Enable Organizations and turn off personal accounts, so a session must choose an organization. Create custom roles `org:owner`, `org:editor` and `org:viewer`. Set the creator role to `org:owner` and the default member role to `org:viewer`, and remove or leave `org:admin`/`org:member` unassigned. Keep session token claims on **v2** so `o.id` and `o.rol` are present.
+1. **Clerk development instance `AdAura`.** Organizations and forced organization selection are already on. **Still to do (blocks Tasks 9–10):** create custom roles `org:owner`, `org:editor` and `org:viewer` (Dashboard → Organizations → Roles & Permissions). Change the creator role from `org:admin` to `org:owner`, set the default member role to `org:viewer`, and leave `org:admin`/`org:member` unassigned. Until this is done, every new creator's token carries `rol: "admin"` and the API correctly refuses it with `role_unmapped`. Keep session token claims on **v2**. Optionally turn off Google sign-in, since FR-001 only requires email and password. Afterwards, re-read `organization_settings` with the Clerk connector and record the result.
 2. **Keys** in `client/.env.local` and `api/.env` (never committed): `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `ADAURA_CLERK_SECRET_KEY`, `ADAURA_CLERK_JWT_KEY` (PEM from **API keys → Show JWT public key**), `ADAURA_CLERK_ISSUER` (Frontend API URL), `ADAURA_CLERK_WEBHOOK_SECRET`.
 3. **Webhook endpoint** `POST {api-origin}/v1/webhooks/clerk` subscribed to `user.*`, `organization.*` and `organizationMembership.*`. Local delivery needs a tunnel to `127.0.0.1:8000`. Automated tests sign their own fixtures with the Svix library.
 4. **Runtime role passwords** (Task 2). The owner sets them in the Supabase SQL editor. Claude does not handle these passwords.
@@ -64,7 +76,7 @@ Each item needs the owner's account. Record the date and outcome in the progress
 
 - Role names are **Owner, Editor, Viewer** everywhere (UI, API, Clerk mapping). Never Admin/Analyst.
 - Clerk role key → local role: `org:owner`→`owner`, `org:editor`→`editor`, `org:viewer`→`viewer`. **Any other value fails closed (403 `role_unmapped`).**
-- A personal session (no active organization) gets no business data: 403 `organization_required`.
+- A personal session (no active organization) or a pending session (`sts: "pending"`) gets no business data: 403 `organization_required`.
 - Error body: `{"code": str, "message": str, "request_id": str}`. Status codes: `401` missing or expired session, `403` forbidden or no organization, `404` resource in another business **identical to** an unknown ID, `409` stale or pending state, `422` invalid input.
 - API prefix `/v1`. UTC timestamps. Clerk IDs are strings. Local IDs are UUIDs.
 - Browser never receives database credentials, the Clerk secret key or privileged Supabase keys.
@@ -122,18 +134,20 @@ Each item needs the owner's account. Record the date and outcome in the progress
 
 **Interfaces:**
 - Produces: `class ClerkSettings` fields on `ApiSettings`: `clerk_jwt_key: SecretStr | None`, `clerk_issuer: str | None`, `clerk_authorized_parties: list[str] = ["http://127.0.0.1:3000"]`, `clerk_secret_key: SecretStr | None`, `clerk_webhook_secret: SecretStr | None`.
-- Produces: `@dataclass(frozen=True) class VerifiedSession: clerk_user_id: str; session_id: str; clerk_org_id: str | None; org_role: str | None; expires_at: datetime`
+- Produces: `@dataclass(frozen=True) class VerifiedSession: clerk_user_id: str; session_id: str; clerk_org_id: str | None; org_role: str | None; pending: bool; expires_at: datetime`. `pending` is `sts == "pending"`. A pending session has no usable organization, so `clerk_org_id` and `org_role` are `None` whenever `pending` is true.
 - Produces: `class SessionTokenError(Exception): code: Literal["session_invalid", "session_expired"]`
 - Produces: `def verify_session_token(token: str, *, public_key_pem: str, issuer: str, authorized_parties: Sequence[str], leeway_s: int = 5) -> VerifiedSession`
 
-- [ ] **Step 1: Write the failing tests** in `test_clerk_tokens.py`. Claims use the v2 shape `{"sub","sid","iss","azp","exp","nbf","iat","v":2,"o":{"id","rol","slg"}}` ⚠:
-  - `test_valid_token_returns_session`: asserts `clerk_user_id == "user_A"`, `clerk_org_id == "org_1"`, `org_role == "owner"`.
+- [ ] **Step 1: Write the failing tests** in `test_clerk_tokens.py`. Claims use the confirmed v2 shape `{"sub","sid","iss","azp","exp","nbf","iat","v":2,"sts","o":{"id","rol","per"}}` (no `slg`, because slugs are off):
+  - `test_valid_token_returns_session`: with `o.rol = "owner"`, asserts `clerk_user_id == "user_A"`, `clerk_org_id == "org_1"`, `org_role == "owner"` and `pending is False`.
   - `test_personal_session_has_no_org`: without the `o` claim, `clerk_org_id is None`.
+  - `test_pending_session_has_no_org`: `sts = "pending"` (even with an `o` claim present) gives `pending is True`, `clerk_org_id is None` and `org_role is None`.
+  - `test_missing_azp_is_accepted`: without the `azp` claim, verification succeeds, because Clerk omits it when `Origin` is empty.
   - `test_expired_token_raises_session_expired`: `exp = now - 60` raises code `"session_expired"`.
   - `test_not_yet_valid_raises_session_invalid`: `nbf = now + 60`.
   - `test_wrong_issuer_rejected`, `test_unlisted_azp_rejected`, `test_tampered_signature_rejected`, `test_hs256_alg_rejected` (only RS256 is accepted).
 - [ ] **Step 2:** `uv run --frozen pytest tests/unit/test_clerk_tokens.py -v` → FAIL (module missing).
-- [ ] **Step 3:** Implement with `jwt.decode(token, key, algorithms=["RS256"], issuer=issuer, options={"require": ["exp","nbf","sub","sid","iss"]}, leeway=leeway_s)`. Check `azp` against `authorized_parties` only when the claim is present. Normalize `o.rol` by stripping a leading `org:`.
+- [ ] **Step 3:** Implement with `jwt.decode(token, key, algorithms=["RS256"], issuer=issuer, options={"require": ["exp","nbf","sub","sid","iss"]}, leeway=leeway_s)`. Check `azp` against `authorized_parties` only when the claim is present. Normalize `o.rol` by stripping a leading `org:` defensively. Clerk sends it without the prefix, but webhooks and the backend API use `org:`-prefixed keys.
 - [ ] **Step 4:** Rerun → PASS. Run `ruff check` and `mypy adaura` → clean.
 - [ ] **Step 5: Commit** `"Verify Clerk session tokens in FastAPI"`.
 
@@ -176,6 +190,7 @@ Each item needs the owner's account. Record the date and outcome in the progress
   - `test_missing_bearer_is_401_session_required`
   - `test_expired_token_is_401_session_expired`
   - `test_personal_session_is_403_organization_required`
+  - `test_pending_session_is_403_organization_required` (`sts = "pending"`, the choose-organization task is not yet done)
   - `test_unmapped_role_claim_is_403_role_unmapped`
   - `test_resolved_member_is_returned`. The role comes **from the local membership**, not the token. When they differ, the local role wins and a log line `role_claim_mismatch` is emitted.
   - `test_first_login_reconciles_from_clerk`. Resolve returns None, the directory returns a membership, the projection runs (fake records the three `project_clerk_*` calls) and the Member is returned.
@@ -257,10 +272,10 @@ Each item needs the owner's account. Record the date and outcome in the progress
 **Files:**
 - Modify: `client/package.json`, `client/pnpm-lock.yaml` (add `@clerk/nextjs` ⚠ latest that supports Next 16; dev: `@clerk/testing`)
 - Modify: `client/.env.example` (`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up`)
-- Create: `client/src/proxy.ts` ⚠ Next 16 renamed `middleware.ts` to `proxy.ts`. Use `clerkMiddleware` and `createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)", "/status"])`, with `auth.protect()` for everything else.
+- Create: `client/src/proxy.ts`, using `clerkMiddleware` from `@clerk/nextjs/server` with Clerk's documented `config.matcher`. Public routes are `createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)", "/select-business(.*)", "/status"])`, and every other route calls `await auth.protect()`. `/select-business` must be public because Clerk treats a pending session as signed out. The workspace layout repeats the check (Clerk's guidance is to check in each protected resource, not only in the proxy).
 - Modify: `client/src/app/layout.tsx` (wrap in `<ClerkProvider>` with appearance variables from `design.md`. Move the current status page to `/status`.)
 - Create: `client/src/app/sign-in/[[...sign-in]]/page.tsx`, `client/src/app/sign-up/[[...sign-up]]/page.tsx`. These are split-panel pages matching `screens/01-authentication.png`: plum brand panel left, Clerk `<SignIn/>`/`<SignUp/>` right.
-- Create: `client/src/app/select-business/page.tsx`. It uses `<OrganizationList hidePersonal afterSelectOrganizationUrl="/desk" afterCreateOrganizationUrl="/desk"/>` ⚠, or Clerk's `choose-organization` session task if the instance uses it.
+- Create: `client/src/app/select-business/page.tsx`, rendering `<TaskChooseOrganization redirectUrlComplete="/desk"/>`. Register it in the root layout as `<ClerkProvider taskUrls={{ "choose-organization": "/select-business" }}>`. The instance forces organization selection, so this session task is how a new user creates or picks their first business. Later switching uses `<OrganizationSwitcher/>` in the shell.
 - Create: `client/src/app/(workspace)/layout.tsx`. The sidebar (236 px, plum) holds the wordmark, nav placeholders and the empty ad-accounts state (FR-006 deferred). The top bar holds `<OrganizationSwitcher hidePersonal afterSelectOrganizationUrl="/desk"/>` and `<UserButton/>`. When `auth()` has no `orgId`, redirect to `/select-business`.
 - Create: `client/src/app/(workspace)/desk/page.tsx`, which calls `/v1/me` and shows business name, role badge (text plus color) and capabilities. The 409 `membership_pending` result renders "Finishing setup for this business" with a keyboard-focusable **Retry** button.
 - Modify: `client/src/server/api.ts`. `getApiClient()` becomes `async`, reads `(await auth()).getToken()` and sets `Authorization: Bearer`. A 401 redirects to `/sign-in`, a 403 `organization_required` redirects to `/select-business`.
