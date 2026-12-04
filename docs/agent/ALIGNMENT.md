@@ -53,6 +53,8 @@ On 30 November 2026 the owner selected conditional fitting and delegated the ret
 
 **D12 · Module layout · Owner decision, 4 December 2026.** Follow the domain modules in [architecture v3](../AdAura%20architecture.html). `domain/identity` owns M1 team, roles and Meta connections. `domain/brand` owns M2. `domain/planning` owns the M3 planner and occasion engine. `domain/creative` owns M4–M6. `domain/publishing` owns the M7 Meta saga. `domain/performance` owns M8. `domain/campaigns` owns the M9 campaign core: the 11-state lifecycle, outbox, jobs, progress events and notifications. `domain/billing` owns M10. SSE stays in the API layer and the outbox relay runs in the scheduler process. Client feature folders use the same names.
 
+**D13 · Clerk role keys · Working default, 4 December 2026 · FR-004, FR-005.** Clerk Organization roles are `org:owner`, `org:editor` and `org:viewer`, mapped to AdAura's Owner, Editor and Viewer. Any other role, including Clerk's defaults `org:admin` and `org:member`, fails closed with 403 `role_unmapped` and is mirrored as a removed membership. The local membership mirror is authoritative over the token's `o.rol` claim, so a role changed moments ago applies before the token refreshes. Personal accounts stay disabled: every request needs an active organization. The owner still has to create the three roles in the Clerk development instance and set the creator role to `org:owner`.
+
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.
 
 | Key | Default and verification |

@@ -2,7 +2,7 @@
 
 AdAura is a campaign workspace for small and medium-sized fashion businesses in Pakistan. It is designed to take a merchant from a product photograph and a campaign idea to a reviewed, scheduled single-image ad on Facebook Feed. AI helps prepare the plan, visuals and copy. The business decides what goes live, when it runs and how much it spends.
 
-**Project status.** The Next.js app in `client/` and the FastAPI service and Taskiq workers in `api/` install and run independently. The app's home page checks the API over HTTP. Explore the campaign experience in the prototype. [Implementation progress](docs/agent/PROGRESS.md)
+**Project status.** The Next.js app in `client/` and the FastAPI service and Taskiq workers in `api/` install and run independently. The app's home page checks the API over HTTP. The API verifies Clerk session tokens, resolves the active business and role, ingests signed Clerk webhooks and serves `/v1/me` and `/v1/members`; the sign-in screens are not built yet. Explore the campaign experience in the prototype. [Implementation progress](docs/agent/PROGRESS.md)
 
 ## Run the application
 
@@ -77,6 +77,18 @@ Start at **Campaign Desk**, open a campaign brief, and follow it through plan ap
 ![Campaign Desk showing the campaign list and the selected campaign’s details](Adaura-Design-Prototype/screens/04-overview.png)
 
 </details>
+
+### Sign-in with Clerk (API)
+
+The API verifies Clerk session tokens offline and enables sign-in only when both `ADAURA_CLERK_JWT_KEY` (the instance's PEM public key) and `ADAURA_CLERK_ISSUER` (its Frontend API URL) are set in `api/.env`. Without them, identity routes return 503 `identity_unavailable`. Set `ADAURA_CLERK_SECRET_KEY` to let the API look up a membership that has not arrived by webhook yet and to change roles in Clerk. Set `ADAURA_CLERK_WEBHOOK_SECRET` and point a Clerk webhook endpoint at `POST /v1/webhooks/clerk` for `user.*`, `organization.*` and `organizationMembership.*` events. [API example](api/.env.example)
+
+| Endpoint | Who | Result |
+| --- | --- | --- |
+| `GET /v1/me` | Any member | The user, the business from the token's active organization, the role and its capabilities. |
+| `GET /v1/members` | Any member | The active business's team, read through row-level security. |
+| `PATCH /v1/members/{membership_id}` | Owner | Changes a role in Clerk with `expected_revision`. Another business's ID returns 404, a stale revision 409 `stale_revision`, and demoting the last Owner 409 `last_owner`. |
+
+Clerk roles must be `org:owner`, `org:editor` and `org:viewer`. Any other role, including Clerk's default `org:admin`, is refused with 403 `role_unmapped` (decision D13).
 
 ## Product capabilities
 
