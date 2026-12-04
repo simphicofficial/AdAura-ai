@@ -36,6 +36,13 @@ class Settings(BaseSettings):
 
 class ApiSettings(Settings):
     database_url: CloudDatabaseUrl | None = None
+    # Clerk development or production instance. The JWT key is the PEM public key from
+    # Dashboard > API keys; the issuer is the instance's Frontend API URL.
+    clerk_jwt_key: SecretStr | None = None
+    clerk_issuer: str | None = None
+    clerk_authorized_parties: list[str] = ["http://127.0.0.1:3000", "http://localhost:3000"]
+    clerk_secret_key: SecretStr | None = None
+    clerk_webhook_secret: SecretStr | None = None
 
 
 class WorkerSettings(Settings):
