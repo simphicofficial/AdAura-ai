@@ -19,7 +19,7 @@ export function ApiStatusCard({ state }: { state: ApiState }) {
       </div>
       <p>{detail}</p>
       {state !== "checking" && (
-        <form action="/" method="get">
+        <form action="/status" method="get">
           <button type="submit">Check connection again</button>
         </form>
       )}

@@ -1,7 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
-const host = "127.0.0.1";
-const apiOrigin = process.env.ADAURA_API_ORIGIN ?? `http://${host}:8000`;
+// Next.js forwards proxied requests to "localhost", so the web server must listen there.
+const host = "localhost";
+const apiOrigin = process.env.ADAURA_API_ORIGIN ?? "http://127.0.0.1:8000";
 
 function webServer(port: number, origin: string) {
   return {
@@ -20,6 +21,6 @@ export default defineConfig({
   webServer: [
     webServer(3107, apiOrigin),
     // Port 1 is blocked by Fetch, so this instance always exercises the failure state.
-    webServer(3108, `http://${host}:1`),
+    webServer(3108, "http://127.0.0.1:1"),
   ],
 });

@@ -2,11 +2,11 @@
 
 AdAura is a campaign workspace for small and medium-sized fashion businesses in Pakistan. It is designed to take a merchant from a product photograph and a campaign idea to a reviewed, scheduled single-image ad on Facebook Feed. AI helps prepare the plan, visuals and copy. The business decides what goes live, when it runs and how much it spends.
 
-**Project status.** The Next.js app in `client/` and the FastAPI service and Taskiq workers in `api/` install and run independently. The app's home page checks the API over HTTP. The API verifies Clerk session tokens, resolves the active business and role, ingests signed Clerk webhooks and serves `/v1/me` and `/v1/members`; the sign-in screens are not built yet. Explore the campaign experience in the prototype. [Implementation progress](docs/agent/PROGRESS.md)
+**Project status.** The Next.js app in `client/` and the FastAPI service and Taskiq workers in `api/` install and run independently. The app has Clerk sign-in, business selection and a workspace shell whose Campaign desk shows the active business, your role and the team; Owners can change roles there. The API verifies Clerk session tokens, resolves the active business and role, ingests signed Clerk webhooks and serves `/v1/me` and `/v1/members`. Campaign screens are not built yet. Explore the campaign experience in the prototype. [Implementation progress](docs/agent/PROGRESS.md)
 
 ## Run the application
 
-Start the two apps in separate terminals from the repository root. The status page and API liveness endpoint work without database credentials or Redis.
+Start the two apps in separate terminals from the repository root. The `/status` page and API liveness endpoint work without database credentials, Redis or Clerk keys.
 
 **FastAPI** uses Python 3.12 and uv 0.13.11.
 
@@ -26,7 +26,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-The [Next.js app](http://127.0.0.1:3000) checks FastAPI at `http://127.0.0.1:8000` by default. FastAPI serves [interactive API docs](http://127.0.0.1:8000/docs), [liveness](http://127.0.0.1:8000/health) and [readiness](http://127.0.0.1:8000/ready). Readiness returns HTTP 503 until Supabase Cloud Postgres and Redis are reachable.
+`pnpm dev` binds to `localhost`, so open the [Next.js app](http://localhost:3000) by that name; a server bound only to `127.0.0.1` makes Next's internal proxy fail with HTTP 500. Signed out, `/` and `/desk` redirect to `/sign-in`. The app calls FastAPI at `http://127.0.0.1:8000` by default (`ADAURA_API_ORIGIN`), and [the status page](http://localhost:3000/status) checks it over HTTP. FastAPI serves [interactive API docs](http://127.0.0.1:8000/docs), [liveness](http://127.0.0.1:8000/health) and [readiness](http://127.0.0.1:8000/ready). Readiness returns HTTP 503 until Supabase Cloud Postgres and Redis are reachable.
 
 ### Supabase Cloud and background workers
 
@@ -52,7 +52,7 @@ The backend runs on Google Cloud. Following the [architecture diagram](docs/AdAu
 | Folder | Command |
 | --- | --- |
 | `client/` | Run `pnpm api:check`, `pnpm lint`, `pnpm typecheck` and `pnpm build`. |
-| `client/` | Start FastAPI and build the client first. Run `pnpm exec playwright install chromium`, then `pnpm test:e2e`. |
+| `client/` | Start FastAPI and build the client first. Run `pnpm exec playwright install chromium`, then `pnpm test:e2e`. The status and signed-out sign-in tests pass with or without Clerk keys. |
 | `api/` | Run `uv run --frozen ruff check adaura tests`, `uv run --frozen mypy adaura` and `uv run --frozen pytest -m 'not integration'`. |
 | `api/` | Run `uv run --frozen pytest -m integration` against the development Redis endpoint. For cloud checks, also configure both test-project database URLs and set `ADAURA_RUN_CLOUD_TESTS=1`. |
 
@@ -88,7 +88,17 @@ The API verifies Clerk session tokens offline and enables sign-in only when both
 | `GET /v1/members` | Any member | The active business's team, read through row-level security. |
 | `PATCH /v1/members/{membership_id}` | Owner | Changes a role in Clerk with `expected_revision`. Another business's ID returns 404, a stale revision 409 `stale_revision`, and demoting the last Owner 409 `last_owner`. |
 
-Clerk roles must be `org:owner`, `org:editor` and `org:viewer`. Any other role, including Clerk's default `org:admin`, is refused with 403 `role_unmapped` (decision D13). The development instance is configured this way: its default role set holds only these three roles, the creator role is `org:owner` and the default role is `org:viewer`. For Next.js, put `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in the git-ignored `client/.env.local`.
+Clerk roles must be `org:owner`, `org:editor` and `org:viewer`. Any other role, including Clerk's default `org:admin`, is refused with 403 `role_unmapped` (decision D13). The development instance is configured this way: its default role set holds only these three roles, the creator role is `org:owner` and the default role is `org:viewer`. For Next.js, put `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in the git-ignored `client/.env.local`. [Client example](client/.env.example)
+
+### Sign-in screens (Next.js)
+
+| Route | Behavior |
+| --- | --- |
+| `/sign-in`, `/sign-up` | Clerk's sign-in and sign-up forms in the AdAura split layout. Both go to `/desk` afterwards. |
+| `/select-business` | Clerk's organization-selection task. A signed-in user with no active business lands here. |
+| `/desk` | Workspace shell with the business switcher, user menu and navigation drawer (a Menu button at 700 px and below). Shows the business, role badge, capabilities and team. An Owner changes a role with **Save role**; the API enforces the Owner check, revision and last-Owner rule. A membership still syncing shows **Finishing setup for this business** with Retry. |
+
+Without both Clerk keys the app still runs (CI does this): `/status` works, and the sign-in screens say **Sign-in is not configured**. `src/proxy.ts` only attaches the Clerk session. The workspace layout, the desk page and the role-change server action each check the session and active business themselves.
 
 ## Product capabilities
 

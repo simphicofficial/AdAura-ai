@@ -3,9 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@11.25.0",
-  "engines": { "node": ">=24 <25" },
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1",
+    "dev": "next dev --hostname localhost",
     "build": "next build",
     "start": "next start",
     "lint": "eslint . --max-warnings 0",
@@ -15,6 +17,7 @@
     "api:check": "node scripts/generate-api-types.mjs --check"
   },
   "dependencies": {
+    "@clerk/nextjs": "7.10.13",
     "next": "16.4.6",
     "openapi-fetch": "0.17.0",
     "react": "19.3.1",
