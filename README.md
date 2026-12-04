@@ -113,6 +113,7 @@ The first release is specified around the following workflow.
 | Product colors, typography, layouts and component states | [Design theme](design.md) |
 | Screen behavior, approvals and failure recovery | [UI contract](docs/agent/UI-CONTRACT.md) and [agent workflow](docs/agent/AGENT-WORKFLOW.md) |
 | Current milestone and evidence of completed work | [Progress tracker](docs/agent/PROGRESS.md) |
+| Task-by-task plan for the next slice (identity and tenancy, not yet implemented) | [P1a implementation plan](docs/superpowers/plans/2026-12-04-p1a-identity-and-tenancy.md) |
 
 ## Contributing
 
