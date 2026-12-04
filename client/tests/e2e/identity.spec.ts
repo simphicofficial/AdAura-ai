@@ -1,0 +1,140 @@
+import { expect, test } from "@playwright/test";
+import { deleteUser, findUserByEmail } from "./support/clerk-admin";
+import {
+  clerkTestsEnabled,
+  enterCode,
+  loadFixtures,
+  setupClerkTestingToken,
+  signInTo,
+} from "./support/identity";
+
+// FR-001 to FR-005 against the Clerk development instance and the running FastAPI service.
+test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
+test.describe.configure({ mode: "serial" });
+
+const stubApi = "http://127.0.0.1:8109";
+const strongPassword = "Linen-Lawn-Season-2026!";
+
+test.beforeEach(async ({ page }) => {
+  await setupClerkTestingToken({ page });
+});
+
+test.describe("FR-001 sign-up", () => {
+  const email = `e2e.signup.${Date.now()}+clerk_test@example.com`;
+
+  test.afterAll(async () => {
+    const user = await findUserByEmail(email);
+    if (user) await deleteUser(user.id);
+  });
+
+  test("weak password shows a field error", async ({ page }) => {
+    await page.goto("/sign-up");
+    await page.getByLabel("Email address").fill(`weak.${email}`);
+    await page.getByLabel("Password", { exact: true }).fill("short");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+
+    await expect(page.locator("#error-password")).toContainText(/characters|password/i);
+    await expect(page).toHaveURL(/\/sign-up/);
+  });
+
+  test("sign up with email and password lands on business creation", async ({ page }) => {
+    await page.goto("/sign-up");
+    await page.getByLabel("Email address").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(strongPassword);
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await enterCode(page);
+
+    await expect(page).toHaveURL(/\/select-business/);
+    await expect(page.getByRole("heading", { level: 1, name: "Choose your business." })).toBeVisible();
+  });
+});
+
+test("FR-002 signed-out deep link to /desk redirects to sign-in and returns after sign-in", async ({ page }) => {
+  const { owner, businessA } = loadFixtures();
+  await page.goto("/desk");
+  await expect(page).toHaveURL(/\/sign-in\?redirect_url=.*desk/);
+
+  await page.getByLabel("Email address").fill(owner.email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await enterCode(page);
+
+  // Clerk may ask which business to open first; the owner belongs to two.
+  const chooser = page.getByRole("button", { name: new RegExp(businessA.name) });
+  await page.waitForURL(/\/(desk|select-business)/);
+  if (page.url().includes("/select-business")) {
+    await chooser.click();
+  }
+  await expect(page).toHaveURL(/\/desk$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("FR-003 sign out returns to sign-in and /desk is no longer reachable", async ({ page }) => {
+  const { owner, businessA } = loadFixtures();
+  await signInTo(page, owner.email, businessA.id);
+  await expect(page.getByRole("heading", { level: 1, name: businessA.name })).toBeVisible();
+
+  await page.getByRole("button", { name: "Open user menu" }).click();
+  await page.getByRole("dialog", { name: "Account panel" }).getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+
+  await page.goto("/desk");
+  await expect(page).toHaveURL(/\/sign-in/);
+});
+
+test("FR-004 org switch shows the other business and its role", async ({ page }) => {
+  const { owner, businessA, businessB } = loadFixtures();
+  await signInTo(page, owner.email, businessA.id);
+  await expect(page.getByRole("heading", { level: 1, name: businessA.name })).toBeVisible();
+  await expect(page.locator(".desk-heading .role-badge")).toHaveText("Owner");
+
+  await page.getByRole("button", { name: "Open organization switcher" }).click();
+  await page.locator(".cl-organizationSwitcherPopoverCard").getByText(businessB.name).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: businessB.name })).toBeVisible();
+  await expect(page.locator(".desk-heading .role-badge")).toHaveText("Viewer");
+});
+
+test("FR-005 viewer does not see team management actions", async ({ page }) => {
+  const { owner, businessA, businessB } = loadFixtures();
+
+  await signInTo(page, owner.email, businessA.id);
+  await expect(page.getByRole("button", { name: "Save role" }).first()).toBeVisible();
+
+  await page.evaluate((organization) => window.Clerk!.setActive({ organization }), businessB.id);
+  await page.goto("/desk");
+  await expect(page.getByRole("heading", { level: 1, name: businessB.name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Team" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save role" })).toHaveCount(0);
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+});
+
+test("keyboard reaches the sign-in form and opens the business switcher", async ({ page }) => {
+  const { owner, businessA, businessB } = loadFixtures();
+  await page.goto("/sign-in");
+  const email = page.getByLabel("Email address");
+  await expect(email).toBeVisible();
+  for (let step = 0; step < 15 && !(await email.evaluate((node) => node === document.activeElement)); step++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(email).toBeFocused();
+
+  await signInTo(page, owner.email, businessA.id);
+  const switcher = page.getByRole("button", { name: "Open organization switcher" });
+  await expect(switcher).toBeVisible();
+  await switcher.focus();
+  await expect(switcher).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(businessB.name)).toBeVisible();
+});
+
+test("membership pending shows retry and recovers", async ({ page, request }) => {
+  const { owner, businessA } = loadFixtures();
+  // Port 3109 talks to the stub API, which answers 409 membership_pending until told otherwise.
+  await request.post(`${stubApi}/__stub/pending`);
+  await signInTo(page, owner.email, businessA.id, "http://localhost:3109");
+
+  await expect(page.getByRole("heading", { name: "Finishing setup for this business" })).toBeVisible();
+  await request.post(`${stubApi}/__stub/ready`);
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Stub Business" })).toBeVisible();
+});

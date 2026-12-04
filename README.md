@@ -52,7 +52,7 @@ The backend runs on Google Cloud. Following the [architecture diagram](docs/AdAu
 | Folder | Command |
 | --- | --- |
 | `client/` | Run `pnpm api:check`, `pnpm lint`, `pnpm typecheck` and `pnpm build`. |
-| `client/` | Start FastAPI and build the client first. Run `pnpm exec playwright install chromium`, then `pnpm test:e2e`. The status and signed-out sign-in tests pass with or without Clerk keys. |
+| `client/` | Start FastAPI and build the client first. Run `pnpm exec playwright install chromium`, then `pnpm test:e2e`. The status and signed-out tests run without Clerk keys. With keys in `client/.env.local`, the identity tests also sign up, sign in, sign out, switch business, check Viewer limits and recover a pending membership against the Clerk development instance; FastAPI must then trust `http://localhost:3107` and `:3109` in `ADAURA_CLERK_AUTHORIZED_PARTIES`. [Fixtures](client/tests/e2e/fixtures/identity.md) |
 | `api/` | Run `uv run --frozen ruff check adaura tests`, `uv run --frozen mypy adaura` and `uv run --frozen pytest -m 'not integration'`. |
 | `api/` | Run `uv run --frozen pytest -m integration` against the development Redis endpoint. For cloud checks, also configure both test-project database URLs and set `ADAURA_RUN_CLOUD_TESTS=1`. |
 
@@ -96,7 +96,7 @@ Clerk roles must be `org:owner`, `org:editor` and `org:viewer`. Any other role, 
 | --- | --- |
 | `/sign-in`, `/sign-up` | Clerk's sign-in and sign-up forms in the AdAura split layout. Both go to `/desk` afterwards. |
 | `/select-business` | Clerk's organization-selection task. A signed-in user with no active business lands here. |
-| `/desk` | Workspace shell with the business switcher, user menu and navigation drawer (a Menu button at 700 px and below). Shows the business, role badge, capabilities and team. An Owner changes a role with **Save role**; the API enforces the Owner check, revision and last-Owner rule. A membership still syncing shows **Finishing setup for this business** with Retry. |
+| `/desk` | Workspace shell with the business switcher, user menu and navigation drawer (a Menu button at 700 px and below). Shows the business, role badge, capabilities and team. An Owner changes a role with **Save role**; the API enforces the Owner check, revision and last-Owner rule. A membership still syncing shows **Finishing setup for this business** with Retry. If the API rejects a valid Clerk session (for example, an untrusted origin), the desk says so instead of redirecting. |
 
 Without both Clerk keys the app still runs (CI does this): `/status` works, and the sign-in screens say **Sign-in is not configured**. `src/proxy.ts` only attaches the Clerk session. The workspace layout, the desk page and the role-change server action each check the session and active business themselves.
 

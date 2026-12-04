@@ -33,6 +33,10 @@ const problems: Record<string, { title: string; detail: string }> = {
     title: "You are no longer a member of this business",
     detail: "Switch to another business, or ask an Owner to invite you again.",
   },
+  session_rejected: {
+    title: "The campaign API did not accept your session",
+    detail: "Sign out and sign in again. If this keeps happening, the API may not trust this site's address.",
+  },
   identity_unavailable: {
     title: "Sign-in is not configured for the API",
     detail: "Set the Clerk keys and database URL for the FastAPI service, then try again.",

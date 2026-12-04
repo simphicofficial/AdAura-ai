@@ -1,8 +1,16 @@
+import { existsSync } from "node:fs";
 import { defineConfig } from "@playwright/test";
+
+// The identity tests read the same Clerk keys as the app. CI passes them as secrets instead.
+if (existsSync(".env.local")) {
+  process.loadEnvFile(".env.local");
+}
+process.env.CLERK_PUBLISHABLE_KEY ??= process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
 // Next.js forwards proxied requests to "localhost", so the web server must listen there.
 const host = "localhost";
 const apiOrigin = process.env.ADAURA_API_ORIGIN ?? "http://127.0.0.1:8000";
+const stubApiPort = 8109;
 
 function webServer(port: number, origin: string) {
   return {
@@ -14,13 +22,25 @@ function webServer(port: number, origin: string) {
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // The desk waits on FastAPI, which reaches Supabase Cloud and, on a first login, Clerk.
+  expect: { timeout: 15_000 },
   use: {
     baseURL: `http://${host}:3107`,
     channel: process.env.PLAYWRIGHT_CHANNEL,
   },
+  projects: [
+    { name: "setup", testMatch: /global\.setup\.ts/ },
+    { name: "app", dependencies: ["setup"] },
+  ],
   webServer: [
     webServer(3107, apiOrigin),
     // Port 1 is blocked by Fetch, so this instance always exercises the failure state.
     webServer(3108, "http://127.0.0.1:1"),
+    {
+      command: `node tests/e2e/support/stub-api.mjs ${stubApiPort}`,
+      url: `http://127.0.0.1:${stubApiPort}/health`,
+    },
+    // Talks to the stub API, whose first /v1/me answers 409 membership_pending.
+    webServer(3109, `http://127.0.0.1:${stubApiPort}`),
   ],
 });

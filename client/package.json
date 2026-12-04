@@ -25,6 +25,7 @@
     "server-only": "0.0.1"
   },
   "devDependencies": {
+    "@clerk/testing": "2.3.11",
     "@playwright/test": "1.65.0",
     "@types/node": "24.19.2",
     "@types/react": "19.3.0",

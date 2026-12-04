@@ -11,7 +11,9 @@ export const metadata: Metadata = { title: "Campaign desk" };
 type SearchParams = Promise<{ team_error?: string; team_saved?: string }>;
 
 function routeFailure(failure: ApiFailure) {
-  if (failure.status === 401) redirect("/sign-in");
+  // The layout already found a Clerk session, so redirecting a 401 to /sign-in would loop
+  // (Clerk sends a signed-in visitor straight back here). Explain the rejection instead.
+  if (failure.status === 401) return <WorkspaceProblem code="session_rejected" />;
   if (failure.code === "organization_required") redirect("/select-business");
   return failure.code === "membership_pending" ? (
     <MembershipPending />

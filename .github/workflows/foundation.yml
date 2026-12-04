@@ -32,6 +32,9 @@ jobs:
           uv run --frozen pytest -m 'not integration'
       - name: Check and build Next.js
         working-directory: client
+        env:
+          # Empty when the repository has no Clerk secrets: the app then builds without Clerk.
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.E2E_CLERK_PUBLISHABLE_KEY }}
         run: |
           pnpm api:check
           pnpm lint
@@ -48,7 +51,28 @@ jobs:
           redis-cli -p 16379 ping
           uv run --frozen pytest -m integration
       - name: Verify Next.js against FastAPI
+        env:
+          E2E_CLERK_PUBLISHABLE_KEY: ${{ secrets.E2E_CLERK_PUBLISHABLE_KEY }}
+          E2E_CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}
+          E2E_CLERK_JWT_KEY: ${{ secrets.E2E_CLERK_JWT_KEY }}
+          E2E_CLERK_ISSUER: ${{ secrets.E2E_CLERK_ISSUER }}
+          E2E_DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
+          E2E_REDIS_URL: ${{ secrets.E2E_REDIS_URL }}
         run: |
+          # The identity tests need the Clerk development instance and the Supabase Cloud test
+          # project. Without those secrets they skip and print "Clerk e2e skipped: secrets not configured".
+          if [ -n "$E2E_CLERK_SECRET_KEY" ] && [ -n "$E2E_DATABASE_URL" ]; then
+            export NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="$E2E_CLERK_PUBLISHABLE_KEY"
+            export CLERK_SECRET_KEY="$E2E_CLERK_SECRET_KEY"
+            export ADAURA_CLERK_SECRET_KEY="$E2E_CLERK_SECRET_KEY"
+            export ADAURA_CLERK_JWT_KEY="$E2E_CLERK_JWT_KEY"
+            export ADAURA_CLERK_ISSUER="$E2E_CLERK_ISSUER"
+            export ADAURA_DATABASE_URL="$E2E_DATABASE_URL"
+            export ADAURA_REDIS_URL="$E2E_REDIS_URL"
+            export ADAURA_CLERK_AUTHORIZED_PARTIES='["http://localhost:3107","http://localhost:3109"]'
+          else
+            echo "Clerk e2e skipped: secrets not configured"
+          fi
           pnpm --dir client exec playwright install --with-deps chromium
           uv run --frozen --directory api uvicorn adaura.api.main:app --port 8000 &
           api_pid=$!

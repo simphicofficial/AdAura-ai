@@ -9,6 +9,7 @@ next-env.d.ts
 *.tsbuildinfo
 playwright-report/
 test-results/
+client/playwright/.clerk/
 .venv/
 .ruff_cache/
 .mypy_cache/
