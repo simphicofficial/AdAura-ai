@@ -59,7 +59,7 @@ def two_members(api_url: str) -> Iterator[tuple[str, Member, Member]]:
         assert found_a is not None and found_b is not None
         return found_a, found_b
 
-    member_a, member_b = asyncio.run(seed())
+    member_a, member_b = asyncio.run(seed(), loop_factory=asyncio.SelectorEventLoop)
     yield api_url, member_a, member_b
     # Test rows stay as removed tombstones: runtime roles cannot delete identity records.
     removed = datetime.now(UTC)
@@ -72,7 +72,7 @@ def two_members(api_url: str) -> Iterator[tuple[str, Member, Member]]:
                     (item.clerk_org_id, item.org_name, removed),
                 )
 
-    asyncio.run(tombstone())
+    asyncio.run(tombstone(), loop_factory=asyncio.SelectorEventLoop)
 
 
 def test_tenant_transaction_scopes_rls(two_members: tuple[str, Member, Member]) -> None:
@@ -101,7 +101,7 @@ def test_tenant_transaction_scopes_rls(two_members: tuple[str, Member, Member]) 
                 cursor = await conn.execute("select current_setting('adaura.business_id', true)")
                 assert (await cursor.fetchone()) in {("",), (None,)}
 
-    asyncio.run(check())
+    asyncio.run(check(), loop_factory=asyncio.SelectorEventLoop)
 
 
 def test_no_public_function_execute(api_url: str) -> None:

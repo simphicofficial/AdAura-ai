@@ -90,7 +90,9 @@ class PostgresClerkInbox:
                 "insert into adaura.inbox_events"
                 " (provider, provider_event_id, event_type, occurred_at, payload)"
                 " values ('clerk', %s, %s, %s, %s)"
-                " on conflict (provider, provider_event_id) do nothing",
+                # No conflict target: naming (provider, provider_event_id) needs SELECT on
+                # them, which the API role lacks. The only other unique key is a random id.
+                " on conflict do nothing",
                 (event_id, event_type, occurred_at, Jsonb(payload)),
             )
             await apply_projections(conn, calls)

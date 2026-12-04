@@ -60,9 +60,9 @@ def tenants() -> Iterator[tuple[str, Tenants]]:
         pytest.fail("Cloud checks require ADAURA_DATABASE_URL.")
     api_url = url.get_secret_value()
     seeded = build_tenants()
-    asyncio.run(seed(api_url, seeded))
+    asyncio.run(seed(api_url, seeded), loop_factory=asyncio.SelectorEventLoop)
     yield api_url, seeded
-    asyncio.run(tombstone(api_url, seeded))
+    asyncio.run(tombstone(api_url, seeded), loop_factory=asyncio.SelectorEventLoop)
 
 
 def run_api(url: str, tenants: Tenants, keys: ClerkTestKeys, call: Call) -> SeededDirectory:
@@ -81,7 +81,7 @@ def run_api(url: str, tenants: Tenants, keys: ClerkTestKeys, call: Call) -> Seed
             async with httpx.AsyncClient(transport=transport, base_url="http://api") as client:
                 await call(client)
 
-    asyncio.run(go())
+    asyncio.run(go(), loop_factory=asyncio.SelectorEventLoop)
     return directory
 
 

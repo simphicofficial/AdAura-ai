@@ -95,7 +95,7 @@ def test_webhook_delivery_converges(api_url: str) -> None:
                 )
                 await conn.commit()
 
-    asyncio.run(scenario())
+    asyncio.run(scenario(), loop_factory=asyncio.SelectorEventLoop)
 
 
 def test_api_role_cannot_read_inbox(api_url: str) -> None:
@@ -135,7 +135,7 @@ def test_removal_before_creation_does_not_revive(api_url: str) -> None:
             assert found is None
             await _tombstone_org(pool, f"org_hook_{suffix}")
 
-    asyncio.run(scenario())
+    asyncio.run(scenario(), loop_factory=asyncio.SelectorEventLoop)
 
 
 def test_stale_organization_update_after_delete_is_ignored(api_url: str) -> None:
@@ -163,7 +163,7 @@ def test_stale_organization_update_after_delete_is_ignored(api_url: str) -> None
             async with pool.connection() as conn:
                 assert await resolve_member(conn, f"user_hook_{suffix}", org_id) is None
 
-    asyncio.run(scenario())
+    asyncio.run(scenario(), loop_factory=asyncio.SelectorEventLoop)
 
 
 def test_membership_before_user_keeps_newer_email(api_url: str) -> None:
@@ -193,7 +193,7 @@ def test_membership_before_user_keeps_newer_email(api_url: str) -> None:
             assert profile.email == f"{suffix}@example.test"
             await _tombstone_org(pool, org_id)
 
-    asyncio.run(scenario())
+    asyncio.run(scenario(), loop_factory=asyncio.SelectorEventLoop)
 
 
 def test_deleted_user_is_not_counted_as_owner(api_url: str) -> None:
@@ -220,4 +220,4 @@ def test_deleted_user_is_not_counted_as_owner(api_url: str) -> None:
             assert await PostgresTeamStore(pool).active_owner_count(member) == 1
             await _tombstone_org(pool, org_id)
 
-    asyncio.run(scenario())
+    asyncio.run(scenario(), loop_factory=asyncio.SelectorEventLoop)
