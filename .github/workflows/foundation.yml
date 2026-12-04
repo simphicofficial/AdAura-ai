@@ -36,7 +36,8 @@ jobs:
           docker build --tag adaura-api:ci .
           docker run --detach --name adaura-api-ci --publish 18080:8080 adaura-api:ci
           trap 'docker logs adaura-api-ci; docker rm --force adaura-api-ci' EXIT
-          curl --fail --silent --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:18080/health
+          # Docker accepts the connection before uvicorn listens, so a reset must be retried too.
+          curl --fail --silent --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:18080/health
           # The worker entry point imports from the same image.
           docker run --rm adaura-api:ci python -m adaura.workers.run --help
       - name: Check and build Next.js
