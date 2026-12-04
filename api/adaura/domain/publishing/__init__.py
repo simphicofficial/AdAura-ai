@@ -1,1 +1,1 @@
-"""Campaign lifecycle, Meta publishing and versioned release approvals."""
+"""M7: Meta publishing saga, step records and remote mappings."""

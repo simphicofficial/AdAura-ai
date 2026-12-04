@@ -1,8 +1,8 @@
 # AdAura implementation progress
 
-**Updated 2 December 2026.** P0 has two standalone app roots. `client/` holds Next.js and its generated API types. `api/` holds FastAPI, LangGraph, Taskiq workers and Supabase Cloud migrations. See the [setup and verification commands](../../README.md#run-the-application).
+**Updated 4 December 2026.** P0 has two standalone app roots. `client/` holds Next.js and its generated API types. `api/` holds FastAPI, LangGraph, Taskiq workers and Supabase Cloud migrations. See the [setup and verification commands](../../README.md#run-the-application).
 
-**Next actionable slice is the rest of P0.** Select a Supabase Cloud test project and verify restricted-role access, readiness and worker receipt replay. Choose an AWS or Google Cloud runtime for FastAPI and the long-running workers. Collect feasibility evidence for Meta, Clerk, Gemini and Paddle. Introduce tenant fixtures, durable job state, outbox relay and scheduler as their owning services are built.
+**Next actionable slice is the rest of P0.** Select a Supabase Cloud test project and verify restricted-role access, readiness and worker receipt replay. Prepare the Google Cloud runtime for FastAPI, the long-running workers and the scheduler. Collect feasibility evidence for Meta, Clerk, Gemini and Paddle. Introduce tenant fixtures, durable job state, outbox relay and scheduler as their owning services are built.
 
 ## Handoff inventory
 
@@ -16,7 +16,7 @@
 
 ## Delivery board
 
-Use **Planned**, **In progress**, **Blocked**, **Implemented** or **Verified**. Implemented means code exists. Verified requires a linked test or observed integration result. Split a milestone row by FR range when its parts reach different states. The source module assignments and Gantt are historical. Assign an individual owner and due date when work begins.
+Use **Planned**, **In progress**, **Blocked**, **Implemented** or **Verified**. Implemented means code exists. Verified requires a linked test or observed integration result. Split a milestone row by FR range when its parts reach different states. The source module assignments and Gantt are historical.
 
 | Milestone | Status | Depends on | Evidence needed to mark verified |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ Use **Planned**, **In progress**, **Blocked**, **Implemented** or **Verified**. 
 | P1 · Identity, tenant isolation and quota foundation | Planned | P0 | Two organizations with different roles for the same user. Signed sync, revocation, RLS isolation, ledger/slot concurrency, outbox, replay and test entitlement. |
 | P2 · Brand, occasion calendar and planning | Planned | P1 | Partial brand resume, complete immutable draft snapshot, optional competitor failure, guided/fast launch, regional lunar override and G1 resume. |
 | P3 · Model, product, creative and review | Planned | P2 | Both creative modes, billed job restart, 3–5 visuals and ≥2 copy variants, review/restore/invalidation and G2. |
-| P4 · Meta connections, publishing and recovery | Planned | P1, P3 | OAuth discovery/reconnect, both selected identities, three placement selections, preview and G3, timezone schedule, duplicate submit, partial remote success and reconciliation. |
+| P4 · Meta connections, publishing and recovery | Planned | P1, P3 | OAuth discovery/reconnect, Facebook Page eligibility, Facebook Feed preview and G3, timezone schedule, duplicate submit, partial remote success and reconciliation. |
 | P5 · Reporting and approved optimization | Planned | P4 or recorded provider fixtures for independent build | Missing/zero metrics, dated totals vs breakdowns, labeled scenario, decline threshold boundaries, weekly digest, failed replacement and two-sided budget readback at G4/G5. |
 | P6 · Billing and entitlements end to end | Planned | P1 plus implemented quota consumers | Confirmed sandbox purchase, monthly grant, monthly-first top-up, duplicate/out-of-order webhook, failed renewal/read-only/recovery, portal and capacity recommendation. |
 | P7 · Integrated release evidence | Planned | P0–P6 | Two-tenant full journey; replay after restart; accessibility and operational recovery checks; acceptance result per FR; actual provider restrictions and outstanding defects listed. |
@@ -33,7 +33,7 @@ Use **Planned**, **In progress**, **Blocked**, **Implemented** or **Verified**. 
 
 | Dependency | Current evidence | Next evidence to collect |
 | --- | --- | --- |
-| Meta app, ad accounts, actor identities, permissions and review | No provider access demonstrated | In a designated test setup, verify discovery, Facebook Page/Instagram identity eligibility, per-feed preview and a paused submission. Record Graph version, effective placements, IDs redacted, and which review/delivery transitions were observed. |
+| Meta app, ad accounts, actor identities, permissions and review | No provider access demonstrated | In a designated test setup, verify discovery, Facebook Page eligibility, the Facebook Feed preview and a paused submission. Record Graph version, effective placements, IDs redacted, and which review/delivery transitions were observed. |
 | Paddle sandbox | Scope specifies test mode. No connected catalog is evidenced. | Confirm price IDs and available portal actions, including FR-139 hosted plan switching. Capture signed payment and renewal events and reconcile balances. If portal switching is unavailable, record the exact dependency against FR-139. |
 | Clerk and Supabase | Architecture and data contract documented | Validate chosen Clerk org roles, claim shape, server-side session lookup, webhook replay, private Storage, RLS under the runtime connection pool and restore access in the target test project. |
 | Generation and pricing policy | Gemini text/image families specified. Final provider model IDs and commercial values unverified. | Configure a tested model pair, allowed operations, rate card and sandbox catalog. Compare a fitted garment with its source, check brand language and review cost per deliverable. Confirm operating defaults before production use. |
@@ -51,5 +51,6 @@ Use **Planned**, **In progress**, **Blocked**, **Implemented** or **Verified**. 
 | 2026-12-02 | P0 scaffold · Codex · prerequisite for FR-119–126 | Local Windows integration. Installed and verified the Next.js app and Python service. OpenAPI generation, drift check, TypeScript, ESLint, Ruff, mypy and production build passed. Two browser tests covered live API liveness, keyboard retry and an unavailable API. | Continue the product flow with P1 identity and tenant context after the remaining P0 checks. |
 | 2026-12-02 | P0 worker and configuration · Codex · D9 | Local Redis integration. Nine backend unit tests and the Redis/Taskiq/LangGraph integration test passed. Publish and batch consumers were observed on their own streams. With Redis reachable and cloud credentials absent, the running API returned 200 on liveness and 503 on readiness. | Three cloud tests await a designated project for role isolation, full readiness and replay of a persisted receipt. |
 | 2026-12-02 | P0 app roots · Codex · D10 | Windows verification from [client/](../../client) and [api/](../../api). Both locked installs, the OpenAPI comparison, client and API lint and type checks, the production frontend build, nine API unit tests, a native Redis worker test and both Chrome tests passed. The [CI definition](../../.github/workflows/foundation.yml) now runs each app from its own root. | Select the backend hosting service and a Supabase Cloud test project. Three cloud tests were skipped and the hosting configuration awaits deployment. |
+| 2026-12-04 | Owner decisions D1, D10–D12 · P0 | Documentation and module-layout change. Phase 1 limited to Facebook Feed (D1 revised); Google Cloud confirmed for API, workers and scheduler (D10); Taskiq + Redis final (D11); domain packages follow architecture v3, adding `api/adaura/domain/campaigns` and `client/src/features/campaigns` for the M9 campaign core (D12). Module ownership assignments removed from the agent docs. From `api/`: `ruff check`, `mypy adaura` and `pytest -m 'not integration'` (9 passed). No route changes, so OpenAPI is unchanged. | Provision the Google Cloud runtime and select the Supabase Cloud test project. |
 
 For each implementation update, add **date, milestone + FR IDs, owner, code or change reference, environment, command/test or redacted receipt, observed result, open issue and next action**. Label evidence as fixture, local integration, provider sandbox or authorized live observation. A provider access blocker may keep an FR open even when its local recovery tests pass.
