@@ -542,3 +542,34 @@ button.small { padding: 6px 12px; font-size: .8125rem; }
 .proposal-actions { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
 button.lilac { background: var(--lilac); color: var(--plum); }
 button.lilac:hover { background: #dccaf2; }
+
+/* Expanded plan and G1 (FR-025 to FR-030). */
+.page-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.page-heading h1 { margin: 0; }
+.plan-idea { background: #f5eefc; border: 1px solid #e3d5f3; border-radius: 11px; padding: clamp(20px, 3vw, 32px); margin-bottom: 20px; }
+.plan-idea h2 { font-size: clamp(1.5rem, 3vw, 2.25rem); margin: 4px 0 8px; }
+.plan-idea p { margin: 0 0 6px; max-width: 46rem; }
+.plan-version { font-size: .8125rem; font-weight: 600; color: var(--focus); }
+.plan-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+.plan-strong { font-weight: 600; color: var(--ink) !important; margin: 0 0 4px; }
+.phase-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 12px; }
+.phase-list p { margin: 0; font-size: .875rem; }
+.chips { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.chips li { background: #f0edf2; border-radius: 8px; padding: 4px 10px; font-size: .8125rem; font-weight: 600; }
+.proposal-panel .chips li { background: rgb(255 255 255 / 10%); color: #fff; }
+.plan-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 20px; margin: 20px 0; }
+.plan-footer { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 20px; margin-bottom: 24px; }
+.plan-footer h2 { margin: 0 0 4px; font-size: 1rem; }
+.plan-footer p { margin: 0; }
+.decision { display: grid; gap: 12px; justify-items: end; }
+.decision-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.decision-changes { width: min(100%, 28rem); }
+.decision-changes summary { cursor: pointer; font-size: .875rem; font-weight: 600; text-align: right; }
+.decision-changes summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.decision-changes form { margin-top: 12px; }
+.history-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font-size: .875rem; }
+.history-rows ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+
+@media (max-width: 1020px) {
+  .plan-columns { grid-template-columns: 1fr; }
+}
