@@ -31,7 +31,7 @@ async def postgres_ready(pool: AsyncConnectionPool | None) -> bool:
     if pool is None:
         return False
     try:
-        async with asyncio.timeout(3), pool.connection() as connection:
+        async with asyncio.timeout(5), pool.connection() as connection:
             await connection.execute("select 1")
         return True
     except (PostgresError, PoolTimeout, TimeoutError, OSError):
