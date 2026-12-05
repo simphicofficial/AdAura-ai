@@ -10,4 +10,6 @@ paths = [
 regexes = [
   '''whsec_dGVzdHNlY3JldHRlc3RzZWNyZXQ=''',
   '''pri_sandbox_[a-z0-9_]+''',
+  # Dummy Stripe-shaped key in the log redaction test (api/tests/unit/test_logging.py).
+  '''sk_test_abcdefghijklmnop''',
 ]

@@ -69,7 +69,7 @@ jobs:
       - name: Gitleaks (full history)
         run: |
           docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 \
-            detect --source /repo --redact --no-banner --config /repo/.gitleaks.toml
+            detect --source /repo --redact --no-banner --verbose --config /repo/.gitleaks.toml
 
   zap-api-scan:
     runs-on: ubuntu-latest
@@ -84,7 +84,7 @@ jobs:
         working-directory: api
         run: |
           uv sync --frozen
-          uv run --frozen uvicorn tests.zap_app:app --host 127.0.0.1 --port 8000 &
+          uv run --frozen uvicorn tests.zap_app:app --host 127.0.0.1 --port 8000 --no-access-log > "$RUNNER_TEMP/api.log" 2>&1 &
           curl --fail --silent --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
       - name: OWASP ZAP API scan
         run: |
@@ -93,6 +93,13 @@ jobs:
           docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
             zap-api-scan.py -t http://127.0.0.1:8000/openapi.json -f openapi \
               -c rules.tsv -r zap-report.html -J zap-report.json
+      - name: Fail on unexpected server errors
+        # Data routes answer 503 without a database (rule 100000 is ignored for that reason).
+        # Any other 5xx, such as an unhandled exception, fails the scan.
+        run: |
+          jq -R -c 'fromjson? | select(.logger == "adaura.http" and .status >= 500 and .status != 503)' "$RUNNER_TEMP/api.log" > unexpected.jsonl
+          if [ -s unexpected.jsonl ]; then cat unexpected.jsonl; exit 1; fi
+          echo "No unexpected 5xx responses."
       - uses: actions/upload-artifact@v4
         if: always()
         with:

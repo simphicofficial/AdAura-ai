@@ -1,1 +1,2 @@
 10049	IGNORE	(Storable and Cacheable Content: informational for an API)
+100000	IGNORE	(Server Error: the unit scan has no database, so data routes answer 503 by design. The workflow fails on any other 5xx in the API access log.)

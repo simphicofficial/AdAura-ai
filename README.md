@@ -11,7 +11,7 @@ AdAura is a campaign workspace for small and medium-sized fashion businesses in 
 - Credit and slot functions on the sandbox test catalog.
 - Invitations and member removal.
 - Notifications and a server-sent event stream.
-- Security CI: dependency audits, Semgrep, CodeQL, gitleaks, an OWASP ZAP scan and an endpoint security matrix.
+- Security CI: dependency audits, Semgrep, CodeQL, gitleaks, an OWASP ZAP scan (which also fails on any unexpected 5xx) and an endpoint security matrix.
 
 Gemini, Meta and Paddle have no accounts yet. Campaign screens and campaign APIs are not built yet. Explore the campaign experience in the prototype. [Implementation progress](docs/agent/PROGRESS.md)
 

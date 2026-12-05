@@ -38,7 +38,7 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | **T** Duplicate command or retried POST | `Idempotency-Key` gives one effect per key. The request hash detects a reused key; an in-progress row has a takeover timeout | `test_idempotency.py` |
 | **D** Request flooding | Redis sliding window per user, business and bucket (D20); SSE limited to 5 streams per user | `test_guards.py`, `test_events_stream.py` |
 | **I** Secrets or PII in logs | `JsonFormatter` redacts bearer tokens, JWTs, signed-URL parameters, provider keys, DSN passwords, emails and secret-named keys. The access log records the route template, never the raw path or query | `test_logging.py`, `test_app_factory.py` |
-| **I** Responses cached by intermediaries | `/v1/*` responses carry `Cache-Control: no-store`, plus nosniff, `DENY`, CSP `default-src 'none'` and HSTS | `test_app_factory.py`, ZAP scan |
+| **I** Responses cached by intermediaries | `/v1/*` responses carry `Cache-Control: no-store`, plus nosniff, `DENY`, CSP `default-src 'none'`, `Cross-Origin-Resource-Policy: same-origin` and HSTS | `test_app_factory.py`, ZAP scan |
 | **R** Who approved or changed what | `audit_log`, approvals that record the actor and the role at the time of the decision (P2) | **open**: P2 |
 
 ### 2. Provider → API
@@ -90,5 +90,5 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 
 - **Rate-limit fail-open.** A Redis outage removes throttling until it recovers. Availability is preferred, and the outage is logged.
 - **SSE authorization at connect.** A stream is authorized once. Membership is then rechecked every 60 s and the stream is capped at 15 minutes. Clerk tokens live 60 s, so closing at token expiry would reconnect every minute.
-- **Coverage limit of the unit ZAP scan.** CI scans the real middleware and validation without data, so data routes answer 503. The authenticated scan against seeded data is P7.
+- **Coverage limit of the unit ZAP scan.** CI scans the real middleware and validation without data, so data routes answer 503 and ZAP's generic server-error rule is ignored. The job instead fails on any other 5xx in the API's access log. The authenticated scan against seeded data is P7.
 - **Provider adapters are fixture-only** until accounts exist (D17). Evidence is labeled `fixture`.
