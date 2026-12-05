@@ -82,7 +82,7 @@ Use **Planned**, **In progress**, **Blocked**, **Implemented** or **Verified**. 
 
 **Local checks:** Ruff (with `S` and `BLE`), mypy, `lint-imports` (3 contracts kept), and `pytest -m 'not integration'`: 309 passed. Coverage is 75.9% overall and 97% domain branch. pip-audit found no known vulnerabilities. Semgrep (`p/python`, `p/owasp-top-ten` and the custom rules) found nothing.
 
-**CI fixes (PR #6):** gitleaks flagged the dummy `sk_test_` value in the log redaction test, which is now allowlisted, and the scan prints redacted findings. ZAP warned on the 503s that data routes return by design and on a `same-site` Cross-Origin-Resource-Policy. The header is now `same-origin`, and the scan fails on any other 5xx in the API log. The OpenAPI export is in sync, the client types were regenerated and `tsc` passed.
+**CI fixes (PR #6):** gitleaks flagged the dummy `sk_test_` value in the log redaction test, which is now allowlisted, and the scan prints redacted findings. ZAP warned on the 503s that data routes return by design and on a `same-site` Cross-Origin-Resource-Policy. The header is now `same-origin`, and the scan fails on any other 5xx in the API log. A later fix starts the ZAP target from the venv, because a background `uv run` held the uv cache lock and failed the setup-uv post step. `foundation.yml` now has read-only token permissions. Dependabot groups `taskiq`, `taskiq-redis` and `redis`, and takes only patch updates of the Python image. The OpenAPI export is in sync, the client types were regenerated and `tsc` passed.
 
 **Cloud (runtime roles, Upstash):** `pytest -m integration` passed 32/32.
 - The end-to-end retrieval test failed once when example.com timed out, then passed on rerun.

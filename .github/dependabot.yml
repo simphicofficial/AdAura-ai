@@ -5,6 +5,9 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # taskiq-redis follows taskiq and redis-py releases; bumping one alone cannot resolve.
+      queue-stack:
+        patterns: [taskiq, taskiq-redis, redis]
       python-minor:
         update-types: [minor, patch]
   - package-ecosystem: npm
@@ -18,6 +21,10 @@ updates:
     directory: /api
     schedule:
       interval: weekly
+    ignore:
+      # The Python version (3.12) is a project decision; take only patch images automatically.
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]
   - package-ecosystem: github-actions
     directory: /
     schedule:

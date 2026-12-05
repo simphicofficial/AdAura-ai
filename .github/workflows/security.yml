@@ -84,7 +84,10 @@ jobs:
         working-directory: api
         run: |
           uv sync --frozen
-          uv run --frozen uvicorn tests.zap_app:app --host 127.0.0.1 --port 8000 --no-access-log > "$RUNNER_TEMP/api.log" 2>&1 &
+          # Run from the venv, not `uv run`: a background uv process would hold the uv cache
+          # lock and make the setup-uv post step time out.
+          .venv/bin/uvicorn tests.zap_app:app --host 127.0.0.1 --port 8000 --no-access-log > "$RUNNER_TEMP/api.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/api.pid"
           curl --fail --silent --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
       - name: OWASP ZAP API scan
         run: |
@@ -100,6 +103,9 @@ jobs:
           jq -R -c 'fromjson? | select(.logger == "adaura.http" and .status >= 500 and .status != 503)' "$RUNNER_TEMP/api.log" > unexpected.jsonl
           if [ -s unexpected.jsonl ]; then cat unexpected.jsonl; exit 1; fi
           echo "No unexpected 5xx responses."
+      - name: Stop the API
+        if: always()
+        run: kill "$(cat "$RUNNER_TEMP/api.pid")" 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
