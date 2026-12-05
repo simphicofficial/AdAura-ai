@@ -480,3 +480,23 @@ button.small { padding: 6px 12px; font-size: .8125rem; }
 @media (max-width: 1020px) {
   .desk-campaigns { grid-template-columns: 1fr; }
 }
+
+/* Campaign creation and brief (FR-024 to FR-032). */
+.campaign-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem); gap: 20px; align-items: start; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.card-head h2 { margin: 0; }
+.campaign-form { display: grid; gap: 18px; }
+.choice-field { border: 0; padding: 0; margin: 0; }
+.choice-field legend { font-size: .875rem; font-weight: 600; margin-bottom: 6px; }
+.choice { display: flex; align-items: center; gap: 8px; font-size: .875rem; padding: 4px 0; }
+.choice input { width: 18px; height: 18px; accent-color: var(--focus); }
+.choice input:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.placement-line { display: flex; gap: 12px; align-items: baseline; font-size: .875rem; }
+.placement-line .eyebrow { margin: 0; }
+.blocked { display: grid; gap: 14px; justify-items: start; }
+.guide-list { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 10px; font-size: .875rem; color: var(--muted); }
+.guide-list strong { color: var(--ink); }
+
+@media (max-width: 1020px) {
+  .campaign-layout { grid-template-columns: 1fr; }
+}

@@ -298,7 +298,7 @@ export function routeP2(method, path, query, body, headers, ctx) {
 
   // Campaigns (FR-024, FR-030, FR-032, FR-092–095)
   if (path === "/v1/campaigns/prefill" && method === "GET") {
-    const last = state.campaigns[0];
+    const last = [...state.campaigns].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0];
     return { status: 200, body: {
       name: null, objective: last?.objective ?? null, product_name: last?.product_name ?? null,
       product_description: last?.product_description ?? null, presentation_mode: last?.presentation_mode ?? "on_model",
