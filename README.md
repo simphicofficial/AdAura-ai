@@ -50,7 +50,7 @@ pnpm dev
 | Path | Responsibility |
 | --- | --- |
 | [client/](client) | Next.js App Router, feature UI, assets, browser tests and a standalone pnpm lockfile. `src/server/` contains the typed HTTP client and generated TypeScript types. Folders in `src/features/` use the same module names as the API domain. |
-| [api/](api) | FastAPI, the shared Python domain and adapters, LangGraph workflows, Taskiq workers, Supabase migrations, tests and a standalone uv lockfile. `adaura/domain/` has one package per architecture module: `identity` (M1 team, roles and Meta connections), `brand` (M2), `planning` (M3 planner and occasion engine), `creative` (M4–M6), `publishing` (M7 Meta saga), `performance` (M8), `campaigns` (M9 campaign core: lifecycle, outbox, jobs and notifications) and `billing` (M10). `identity` and `brand` hold code, and `campaigns` holds the job states used by the outbox relay. The other packages are empty until their milestone starts. |
+| [api/](api) | FastAPI, the shared Python domain and adapters, LangGraph workflows, Taskiq workers, Supabase migrations, tests and a standalone uv lockfile. `adaura/domain/` has one package per architecture module: `identity` (M1 team, roles and Meta connections), `brand` (M2), `planning` (M3 planner and occasion engine), `creative` (M4–M6), `publishing` (M7 Meta saga), `performance` (M8), `campaigns` (M9 campaign core: lifecycle, outbox, jobs and notifications) and `billing` (M10). `identity`, `brand`, `planning` (plans, drafting, occasions and lunar dates), `campaigns` (lifecycle, campaign rules, the guide and job states) and `billing` hold code. `creative`, `publishing` and `performance` are empty until their milestones start. |
 
 ## Deployment
 
@@ -65,7 +65,7 @@ The backend runs on Google Cloud. Following the [architecture diagram](docs/AdAu
 | `client/` | Run `pnpm api:check`, `pnpm lint`, `pnpm typecheck` and `pnpm build`. |
 | `client/` | Start FastAPI and build the client first. Run `pnpm exec playwright install chromium`, then `pnpm test:e2e`. The status and signed-out tests run without Clerk keys. With keys in `client/.env.local`, the identity tests also sign up, sign in, sign out, switch business, check Viewer limits and recover a pending membership against the Clerk development instance; FastAPI must then trust `http://localhost:3107` and `:3109` in `ADAURA_CLERK_AUTHORIZED_PARTIES`. [Fixtures](client/tests/e2e/fixtures/identity.md) |
 | `api/` | Run `uv run --frozen ruff check adaura tests` (includes the Ruff security rules), `uv run --frozen mypy adaura` and `uv run --frozen lint-imports` (the domain stays free of adapters and transport). |
-| `api/` | Run `uv run --frozen pytest -m 'not integration' --cov=adaura --cov-branch`. This covers unit, Hypothesis property (`tests/property`) and endpoint security matrix (`tests/security`) tests. CI requires 90% domain branch coverage and at least 74% overall. |
+| `api/` | Run `uv run --frozen pytest -m 'not integration' --cov=adaura --cov-branch`. This covers unit, Hypothesis property (`tests/property`) and endpoint security matrix (`tests/security`) tests. CI requires 90% domain branch coverage and at least 77% overall. |
 | `api/` | Run `docker build -t adaura-api .` and `docker run --rm -p 8080:8080 adaura-api`, then request `http://localhost:8080/health`. |
 | `api/` | Run `uv run --frozen pytest -m integration` against the development Redis endpoint. For cloud checks, also configure both test-project database URLs and set `ADAURA_RUN_CLOUD_TESTS=1`. |
 
@@ -185,6 +185,7 @@ The first release is specified around the following workflow.
 | Current milestone and evidence of completed work | [Progress tracker](docs/agent/PROGRESS.md) |
 | Trust boundaries, threats and the tests that prove each control | [Threat model](docs/agent/THREAT-MODEL.md) |
 | Task-by-task plan for the identity and tenancy slice (P1a, implemented) | [P1a implementation plan](docs/superpowers/plans/2026-12-04-p1a-identity-and-tenancy.md) |
+| Plan for product images and creative inputs, and the outline of the rest of P3 (P3.1, proposed) | [P3.1 plan](docs/superpowers/plans/2026-12-05-p3-1-product-images.md) |
 
 ## Contributing
 
