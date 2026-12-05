@@ -423,3 +423,60 @@ button.small { padding: 6px 12px; font-size: .8125rem; }
 .reference-url { font-weight: 600; color: var(--ink) !important; font-size: .875rem; word-break: break-all; }
 .reference-actions { display: flex; align-items: center; gap: 10px; }
 .references-form { display: grid; gap: 14px; margin-top: 8px; }
+
+/* Campaign desk (FR-092, FR-093): register, inspector and occasion reminder. */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.muted { color: var(--muted); }
+.desk-create { margin-left: auto; }
+.desk-campaigns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem); gap: 20px; align-items: start; margin-bottom: 24px; }
+.desk-side { display: grid; gap: 20px; }
+.register-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.register-head h2 { margin: 0; }
+.register-search input {
+  min-height: 40px; width: min(100%, 16rem); padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px;
+  font: 400 .875rem/1.4 "Instrument Sans", system-ui, sans-serif; color: var(--ink); background: #fff;
+}
+.register-search input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.register-tabs { display: flex; gap: 20px; margin: 16px 0 0; border-bottom: 1px solid var(--line); }
+.register-tabs a { padding: 10px 0; color: var(--muted); text-decoration: none; font-size: .875rem; font-weight: 600; border-bottom: 2px solid transparent; }
+.register-tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--focus); }
+.register-tabs a:focus-visible, .campaign-name:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.register-empty { padding: 28px 0 8px; display: grid; gap: 12px; justify-items: start; }
+.register-empty p { margin: 0; }
+.table-scroll { overflow-x: auto; }
+.campaign-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.campaign-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: .8125rem; padding: 12px 10px; border-bottom: 1px solid var(--line); }
+.campaign-table td { padding: 14px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.campaign-table tr.selected td { background: #f5eefc; }
+.campaign-table tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--focus); }
+.campaign-name { display: block; font-weight: 600; color: var(--ink); text-decoration: none; }
+.campaign-name:hover { text-decoration: underline; }
+.campaign-sub { display: block; color: var(--muted); font-size: .75rem; margin-top: 2px; }
+.next-cell { text-align: right; white-space: nowrap; }
+.register-foot { margin: 14px 0 0; font-size: .8125rem; }
+.inspector {
+  background: var(--plum-panel); color: #fff; border-radius: 11px; padding: clamp(20px, 3vw, 28px);
+  display: grid; gap: 12px; align-content: start;
+}
+.inspector h2 { color: #fff; margin: 0; font-size: clamp(1.25rem, 2vw, 1.75rem); }
+.inspector h3 { color: #fff; margin: 8px 0 0; font-size: .9375rem; }
+.inspector p, .inspector .eyebrow { color: #d8d0e0; margin: 0; }
+.inspector-facts { margin: 0; display: grid; gap: 8px; }
+.inspector-facts div { display: flex; justify-content: space-between; gap: 12px; font-size: .875rem; border-bottom: 1px solid rgb(255 255 255 / 10%); padding-bottom: 8px; }
+.inspector-facts dt { color: #d8d0e0; }
+.inspector-facts dd { margin: 0; font-weight: 600; text-align: right; }
+.inspector-next { font-size: .875rem; }
+.button-link.inverse { background: var(--lilac); color: var(--plum); text-align: center; }
+.button-link.inverse:hover { background: #dccaf2; }
+.text-link.inverse { color: #fff; }
+.history-list { margin: 0; padding-left: 18px; font-size: .8125rem; color: #d8d0e0; display: grid; gap: 4px; }
+.occasion-card { background: #fbf8ee; }
+.occasion-card p { margin: 0 0 6px; }
+.occasion-card-name { font-weight: 600; color: var(--ink) !important; font-size: 1rem; }
+
+@media (max-width: 1020px) {
+  .desk-campaigns { grid-template-columns: 1fr; }
+}
