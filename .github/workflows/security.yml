@@ -27,7 +27,7 @@ jobs:
         run: |
           uv export --frozen --all-groups --no-emit-project --format requirements-txt > "$RUNNER_TEMP/requirements.txt"
           uvx pip-audit==2.9.0 --strict --disable-pip --requirement "$RUNNER_TEMP/requirements.txt"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: client/.node-version
       - uses: pnpm/action-setup@v6
