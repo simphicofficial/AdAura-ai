@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
 from adaura.adapters.brand import PostgresBrandStore
+from adaura.adapters.campaigns import PostgresCampaignStore
 from adaura.adapters.clerk_directory import ClerkBackendDirectory
 from adaura.adapters.clerk_inbox import PostgresClerkInbox
 from adaura.adapters.entitlements import PostgresEntitlementStore
@@ -27,6 +28,7 @@ from adaura.adapters.tenancy import PostgresMemberStore
 from adaura.api.dependencies.auth import identity_config
 from adaura.api.errors import install_error_handlers
 from adaura.api.routes.brand import router as brand_router
+from adaura.api.routes.campaigns import router as campaigns_router
 from adaura.api.routes.events import StreamConfig
 from adaura.api.routes.events import router as events_router
 from adaura.api.routes.health import router as health_router
@@ -47,6 +49,7 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
         app.state.clerk_inbox = None
         app.state.team = None
         app.state.brand = None
+        app.state.campaigns = None
         app.state.references = None
         app.state.jobs = None
         app.state.entitlements = None
@@ -61,6 +64,7 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
             app.state.clerk_inbox = PostgresClerkInbox(app.state.postgres)
             app.state.team = PostgresTeamStore(app.state.postgres)
             app.state.brand = PostgresBrandStore(app.state.postgres)
+            app.state.campaigns = PostgresCampaignStore(app.state.postgres)
             app.state.references = PostgresReferenceStore(app.state.postgres)
             app.state.jobs = PostgresJobStore(app.state.postgres)
             app.state.entitlements = PostgresEntitlementStore(app.state.postgres)
@@ -101,8 +105,8 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
 
 
 ROUTERS: tuple[APIRouter, ...] = (
-    health_router, identity_router, brand_router, references_router, jobs_router,
-    webhooks_router, workspace_router, events_router,
+    health_router, identity_router, brand_router, campaigns_router, references_router,
+    jobs_router, webhooks_router, workspace_router, events_router,
 )
 
 

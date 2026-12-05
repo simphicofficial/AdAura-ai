@@ -104,6 +104,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Campaigns
+         * @description The business's campaigns, newest change first (FR-092).
+         */
+        get: operations["list_campaigns"];
+        put?: never;
+        /**
+         * Create Campaign
+         * @description Create a draft from the complete brand (FR-024). Send ``Idempotency-Key``.
+         */
+        post: operations["create_campaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/prefill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Campaign Prefill
+         * @description Fast-launch suggestions from the brand and the latest campaign (FR-032).
+         */
+        get: operations["get_campaign_prefill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Campaign
+         * @description Full campaign detail with its brand snapshot and status history (FR-093).
+         */
+        get: operations["get_campaign"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Campaign
+         * @description Edit the fields the campaign's status allows (FR-095).
+         */
+        patch: operations["update_campaign"];
+        trace?: never;
+    };
     "/v1/events": {
         parameters: {
             query?: never;
@@ -386,6 +454,120 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** CampaignCreate */
+        CampaignCreate: {
+            /** Name */
+            name: string;
+            objective: components["schemas"]["Objective"];
+            presentation_mode: components["schemas"]["PresentationMode"];
+            /** Product Description */
+            product_description?: string | null;
+            /** Product Name */
+            product_name: string;
+        };
+        /** CampaignDetail */
+        CampaignDetail: {
+            /** Brand Version */
+            brand_version: number;
+            /**
+             * Brand Version Id
+             * Format: uuid
+             */
+            brand_version_id: string;
+            /** Can Edit */
+            can_edit: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /** Editable Fields */
+            editable_fields: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            objective: components["schemas"]["Objective"];
+            presentation_mode: components["schemas"]["PresentationMode"];
+            /** Product Description */
+            product_description: string | null;
+            /** Product Name */
+            product_name: string;
+            /** Revision */
+            revision: number;
+            /** Stage */
+            stage: string;
+            status: components["schemas"]["CampaignStatus"];
+            /** Status History */
+            status_history: components["schemas"]["StatusChangeOut"][];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string | null;
+        };
+        /**
+         * CampaignEdit
+         * @description Only the fields sent are changed. A blank description clears it.
+         */
+        CampaignEdit: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Name */
+            name?: string | null;
+            objective?: components["schemas"]["Objective"] | null;
+            presentation_mode?: components["schemas"]["PresentationMode"] | null;
+            /** Product Description */
+            product_description?: string | null;
+            /** Product Name */
+            product_name?: string | null;
+        };
+        /** CampaignPage */
+        CampaignPage: {
+            /** Campaigns */
+            campaigns: components["schemas"]["CampaignSummary"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * CampaignStatus
+         * @enum {string}
+         */
+        CampaignStatus: "draft" | "review" | "submitting" | "submitted" | "platform_review" | "scheduled" | "active" | "paused" | "rejected" | "failed" | "completed";
+        /** CampaignSummary */
+        CampaignSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            objective: components["schemas"]["Objective"];
+            presentation_mode: components["schemas"]["PresentationMode"];
+            /** Product Name */
+            product_name: string;
+            /** Revision */
+            revision: number;
+            /** Stage */
+            stage: string;
+            status: components["schemas"]["CampaignStatus"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /**
          * CopyLanguage
          * @enum {string}
@@ -575,6 +757,12 @@ export interface components {
             /** Notifications */
             notifications: components["schemas"]["NotificationOut"][];
         };
+        /**
+         * Objective
+         * @description D25 working default: a subset of Meta's outcome objectives for a single-image Feed ad.
+         * @enum {string}
+         */
+        Objective: "awareness" | "traffic" | "engagement" | "sales";
         /** PlanOut */
         PlanOut: {
             /** Code */
@@ -592,6 +780,30 @@ export interface components {
              */
             write_mode: "full" | "read_only";
         };
+        /** PrefillOut */
+        PrefillOut: {
+            /** Based On Campaign Id */
+            based_on_campaign_id: string | null;
+            /** Brand Complete */
+            brand_complete: boolean;
+            /** Name */
+            name: string | null;
+            objective: components["schemas"]["Objective"] | null;
+            presentation_mode: components["schemas"]["PresentationMode"] | null;
+            /** Product Description */
+            product_description: string | null;
+            /** Product Name */
+            product_name: string | null;
+            /** Sources */
+            sources: {
+                [key: string]: "brand" | "history";
+            };
+        };
+        /**
+         * PresentationMode
+         * @enum {string}
+         */
+        PresentationMode: "on_model" | "product_only";
         /** Readiness */
         Readiness: {
             /** Postgres */
@@ -677,6 +889,18 @@ export interface components {
          * @enum {string}
          */
         SetupState: "not_started" | "deferred" | "complete";
+        /** StatusChangeOut */
+        StatusChangeOut: {
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /** Changed By */
+            changed_by: string | null;
+            from_status: components["schemas"]["CampaignStatus"] | null;
+            to_status: components["schemas"]["CampaignStatus"];
+        };
         /** UsageOut */
         UsageOut: {
             /** Campaign Slots */
@@ -952,6 +1176,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReferenceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_campaigns: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["CampaignStatus"] | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_campaign_prefill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrefillOut"];
+                };
+            };
+        };
+    };
+    get_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDetail"];
                 };
             };
             /** @description Validation Error */

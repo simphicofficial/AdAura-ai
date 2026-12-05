@@ -57,6 +57,12 @@ ENDPOINT_POLICY: dict[str, Policy] = {
     "save_references": Policy("member", EDIT, writable=True, bucket=WRITE),
     "retry_reference": Policy("member", EDIT, writable=True, bucket=WRITE,
                               tenant_ids=("reference_id",)),
+    "create_campaign": Policy("member", EDIT, writable=True, bucket=WRITE),
+    "list_campaigns": Policy("member", bucket=READ),
+    "get_campaign_prefill": Policy("member", EDIT, bucket=READ),
+    "get_campaign": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "update_campaign": Policy("member", EDIT, writable=True, bucket=WRITE,
+                              tenant_ids=("campaign_id",)),
     "get_job": Policy("member", bucket=READ, tenant_ids=("job_id",)),
     "get_workspace": Policy("member", bucket=READ),
     "get_billing_usage": Policy("member", bucket=READ),
@@ -117,8 +123,8 @@ class ReadOnly:
         raise AssertionError("usage read")
 
 
-STORES = ("members", "team", "brand", "references", "jobs", "invitations", "notifications",
-          "events", "idempotency", "clerk_directory", "clerk_inbox")
+STORES = ("members", "team", "brand", "campaigns", "references", "jobs", "invitations",
+          "notifications", "events", "idempotency", "clerk_directory", "clerk_inbox")
 
 
 def client_for(role: MemberRole | None, read_only: bool = False) -> TestClient:

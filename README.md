@@ -13,7 +13,7 @@ AdAura is a campaign workspace for small and medium-sized fashion businesses in 
 - Notifications and a server-sent event stream.
 - Security CI: dependency audits, Semgrep, CodeQL, gitleaks, an OWASP ZAP scan (which also fails on any unexpected 5xx) and an endpoint security matrix.
 
-Gemini, Meta and Paddle have no accounts yet. Campaign screens and campaign APIs are not built yet. Explore the campaign experience in the prototype. [Implementation progress](docs/agent/PROGRESS.md)
+Gemini, Meta and Paddle have no accounts yet. Campaign records are available through the API (P2.1): drafts that take a slot and keep their brand version, list and detail reads, fast-launch suggestions, and edits limited by status. Occasions, planning and approvals come next, and campaign screens are not built yet. Explore the campaign experience in the prototype. [Implementation progress](docs/agent/PROGRESS.md)
 
 ## Run the application
 
@@ -105,6 +105,11 @@ The API verifies Clerk session tokens offline and enables sign-in only when both
 | `GET /v1/brand/references` | Any member | Up to three competitor websites with `status` (`pending`, `ready`, `failed`), a plain-language failure reason, the retrieval job ID and a text excerpt. |
 | `PUT /v1/brand/references` | Owner, Editor | Replaces the set with 0–3 public URLs and queues one background retrieval per new URL. A fourth URL returns 422 `invalid_input`; a private, local or malformed address returns 422 `invalid_url` keyed `urls.<i>`. |
 | `POST /v1/brand/references/{id}/retry` | Owner, Editor | Queues a failed retrieval again. Any other status returns 409 `not_retryable`. |
+| `POST /v1/campaigns` | Owner, Editor | Creates a Draft from the complete brand and takes a campaign slot. It needs an `Idempotency-Key`. An incomplete brand returns 409 `brand_incomplete`, and no free slot 409 `no_capacity`. |
+| `GET /v1/campaigns` | Any member | The business's campaigns, newest change first. Filter by `status`, and page with `cursor` and `limit` (up to 100). |
+| `GET /v1/campaigns/prefill` | Owner, Editor | Fast-launch suggestions from the brand and the latest campaign, with the source of each value. Nothing is saved. |
+| `GET /v1/campaigns/{id}` | Any member | Detail with the brand version it was created from, the status history, `editable_fields` and `can_edit`. |
+| `PATCH /v1/campaigns/{id}` | Owner, Editor | Edits the fields the status allows and needs `expected_revision`. A stale revision returns 409 `stale_revision`, and a field the status locks returns 409 `not_editable`. |
 | `GET /v1/jobs/{id}` | Any member | Status, attempt and a plain-language message for a background job of the active business. |
 | `DELETE /v1/members/{membership_id}?expected_revision=n` | Owner | Removes a member in Clerk, then mirrors the removal. The last Owner cannot be removed (409 `last_owner`). |
 | `GET`, `POST /v1/invitations`; `DELETE /v1/invitations/{id}` | Owner | Lists, sends and revokes Clerk invitations. `POST` needs an `Idempotency-Key` header. A repeat replays the first answer. |

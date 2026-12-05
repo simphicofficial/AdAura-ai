@@ -337,6 +337,339 @@
         "title": "BusinessOut",
         "type": "object"
       },
+      "CampaignCreate": {
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name",
+            "type": "string"
+          },
+          "objective": {
+            "$ref": "#/components/schemas/Objective"
+          },
+          "presentation_mode": {
+            "$ref": "#/components/schemas/PresentationMode"
+          },
+          "product_description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Description"
+          },
+          "product_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Product Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "objective",
+          "product_name",
+          "presentation_mode"
+        ],
+        "title": "CampaignCreate",
+        "type": "object"
+      },
+      "CampaignDetail": {
+        "properties": {
+          "brand_version": {
+            "title": "Brand Version",
+            "type": "integer"
+          },
+          "brand_version_id": {
+            "format": "uuid",
+            "title": "Brand Version Id",
+            "type": "string"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "uuid",
+            "title": "Created By",
+            "type": "string"
+          },
+          "editable_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Editable Fields",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "objective": {
+            "$ref": "#/components/schemas/Objective"
+          },
+          "presentation_mode": {
+            "$ref": "#/components/schemas/PresentationMode"
+          },
+          "product_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Description"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CampaignStatus"
+          },
+          "status_history": {
+            "items": {
+              "$ref": "#/components/schemas/StatusChangeOut"
+            },
+            "title": "Status History",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "objective",
+          "product_name",
+          "presentation_mode",
+          "status",
+          "stage",
+          "revision",
+          "updated_at",
+          "product_description",
+          "brand_version_id",
+          "brand_version",
+          "created_by",
+          "updated_by",
+          "created_at",
+          "editable_fields",
+          "can_edit",
+          "status_history"
+        ],
+        "title": "CampaignDetail",
+        "type": "object"
+      },
+      "CampaignEdit": {
+        "description": "Only the fields sent are changed. A blank description clears it.",
+        "properties": {
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Objective"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "presentation_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PresentationMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "product_description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Description"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "title": "CampaignEdit",
+        "type": "object"
+      },
+      "CampaignPage": {
+        "properties": {
+          "campaigns": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignSummary"
+            },
+            "title": "Campaigns",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "campaigns",
+          "next_cursor"
+        ],
+        "title": "CampaignPage",
+        "type": "object"
+      },
+      "CampaignStatus": {
+        "enum": [
+          "draft",
+          "review",
+          "submitting",
+          "submitted",
+          "platform_review",
+          "scheduled",
+          "active",
+          "paused",
+          "rejected",
+          "failed",
+          "completed"
+        ],
+        "title": "CampaignStatus",
+        "type": "string"
+      },
+      "CampaignSummary": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "objective": {
+            "$ref": "#/components/schemas/Objective"
+          },
+          "presentation_mode": {
+            "$ref": "#/components/schemas/PresentationMode"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CampaignStatus"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "objective",
+          "product_name",
+          "presentation_mode",
+          "status",
+          "stage",
+          "revision",
+          "updated_at"
+        ],
+        "title": "CampaignSummary",
+        "type": "object"
+      },
       "CopyLanguage": {
         "enum": [
           "english",
@@ -807,6 +1140,17 @@
         "title": "NotificationsResponse",
         "type": "object"
       },
+      "Objective": {
+        "description": "D25 working default: a subset of Meta's outcome objectives for a single-image Feed ad.",
+        "enum": [
+          "awareness",
+          "traffic",
+          "engagement",
+          "sales"
+        ],
+        "title": "Objective",
+        "type": "string"
+      },
       "PlanOut": {
         "properties": {
           "code": {
@@ -857,6 +1201,110 @@
         ],
         "title": "PlanOut",
         "type": "object"
+      },
+      "PrefillOut": {
+        "properties": {
+          "based_on_campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Based On Campaign Id"
+          },
+          "brand_complete": {
+            "title": "Brand Complete",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Objective"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "presentation_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PresentationMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "product_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Description"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
+          "sources": {
+            "additionalProperties": {
+              "enum": [
+                "brand",
+                "history"
+              ],
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "objective",
+          "product_name",
+          "product_description",
+          "presentation_mode",
+          "sources",
+          "based_on_campaign_id",
+          "brand_complete"
+        ],
+        "title": "PrefillOut",
+        "type": "object"
+      },
+      "PresentationMode": {
+        "enum": [
+          "on_model",
+          "product_only"
+        ],
+        "title": "PresentationMode",
+        "type": "string"
       },
       "Readiness": {
         "properties": {
@@ -1099,6 +1547,48 @@
         ],
         "title": "SetupState",
         "type": "string"
+      },
+      "StatusChangeOut": {
+        "properties": {
+          "changed_at": {
+            "format": "date-time",
+            "title": "Changed At",
+            "type": "string"
+          },
+          "changed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By"
+          },
+          "from_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to_status": {
+            "$ref": "#/components/schemas/CampaignStatus"
+          }
+        },
+        "required": [
+          "from_status",
+          "to_status",
+          "changed_by",
+          "changed_at"
+        ],
+        "title": "StatusChangeOut",
+        "type": "object"
       },
       "UsageOut": {
         "properties": {
@@ -1527,6 +2017,243 @@
         "summary": "Retry Reference",
         "tags": [
           "brand"
+        ]
+      }
+    },
+    "/v1/campaigns": {
+      "get": {
+        "description": "The business's campaigns, newest change first (FR-092).",
+        "operationId": "list_campaigns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CampaignStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Campaigns",
+        "tags": [
+          "campaigns"
+        ]
+      },
+      "post": {
+        "description": "Create a draft from the complete brand (FR-024). Send ``Idempotency-Key``.",
+        "operationId": "create_campaign",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Campaign",
+        "tags": [
+          "campaigns"
+        ]
+      }
+    },
+    "/v1/campaigns/prefill": {
+      "get": {
+        "description": "Fast-launch suggestions from the brand and the latest campaign (FR-032).",
+        "operationId": "get_campaign_prefill",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrefillOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Campaign Prefill",
+        "tags": [
+          "campaigns"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}": {
+      "get": {
+        "description": "Full campaign detail with its brand snapshot and status history (FR-093).",
+        "operationId": "get_campaign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Campaign",
+        "tags": [
+          "campaigns"
+        ]
+      },
+      "patch": {
+        "description": "Edit the fields the campaign's status allows (FR-095).",
+        "operationId": "update_campaign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Campaign",
+        "tags": [
+          "campaigns"
         ]
       }
     },

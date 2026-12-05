@@ -143,6 +143,47 @@ Billing errors from the definer functions map as follows:
 
 All of them serialize on the business's `quota_usage` row.
 
+## Campaign records (P2.1 · FR-020, FR-024, FR-030, FR-032, FR-092, FR-093, FR-095)
+
+**Table `adaura.campaigns`.**
+- Fields: name, objective (`awareness`, `traffic`, `engagement`, `sales`; D25), product name and optional description, and presentation mode (`on_model`, `product_only`).
+- State: `status` (the 11 lifecycle states), `stage`, `revision`, and `created_by`/`updated_by` memberships.
+- Brand snapshot: `brand_version_id` is fixed at creation through a composite foreign key `(business_id, brand_version_id)`. A later brand edit reaches only campaigns created after it (FR-020).
+
+**Creation.** `POST /v1/campaigns` needs `Idempotency-Key` and an Owner or Editor in full write mode. One transaction:
+1. Reads the business's current brand version. If setup is not complete, it returns 409 `brand_incomplete`.
+2. Takes a campaign slot through `allocate_slot`. If no slot is free, it returns 409 `no_capacity`.
+3. Inserts the Draft and writes the audit row. A trigger records the first status-history row.
+
+A billing refusal is stored for the key, so a repeat replays it.
+
+**Reads.**
+- `GET /v1/campaigns` returns newest change first. It filters by `status` and pages with an opaque cursor over `(updated_at, id)`, up to 100 per page. A malformed cursor returns 422 `invalid_cursor`.
+- `GET /v1/campaigns/{id}` adds the brand version, the status history, `editable_fields` and `can_edit`. A foreign ID returns 404, the same as an unknown one.
+- `GET /v1/campaigns/prefill` (Owner, Editor) suggests fast-launch values (FR-032) and saves nothing:
+  - From the brand: the name (`{brand} {Month YYYY}`) and the product description.
+  - From the latest campaign: objective, product and mode.
+  - It also returns `sources` per field and `brand_complete`.
+
+**Edits.** `PATCH /v1/campaigns/{id}` changes only the fields sent and requires `expected_revision`. The check order is:
+1. Role: 403 `forbidden`.
+2. Revision: 409 `stale_revision` with `current_revision`.
+3. A cleared required field: 422 `required`.
+4. An unknown value: 422 `invalid_value`.
+5. A field the status does not allow: 409 `not_editable` with `status` and `field_errors`.
+
+Which fields each status allows (FR-095):
+- **Draft and Review:** every field. A material change in Review returns the campaign to Draft.
+- **After Review:** only the name.
+- **Completed:** nothing.
+
+An unchanged edit writes nothing.
+
+**Database guards.** The API role may insert and update only the listed columns. It cannot delete, change the business or brand version, or write history.
+- **Insert trigger:** `guard_campaign_write` takes the creator from the transaction context. It sets the revision and timestamps on insert.
+- **Update trigger:** it refuses a status move outside `campaign_transition_allowed`, which is the same table as `domain/campaigns/lifecycle.py` and is checked by a unit test.
+- **Status history:** `record_campaign_status` appends a history row for every status change and releases the slot on Completed (D5).
+
 ## Lifecycle and external effects
 
 | From | Event | To |

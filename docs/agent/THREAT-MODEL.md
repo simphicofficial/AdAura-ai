@@ -39,7 +39,7 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | **D** Request flooding | Redis sliding window per user, business and bucket (D20); SSE limited to 5 streams per user | `test_guards.py`, `test_events_stream.py` |
 | **I** Secrets or PII in logs | `JsonFormatter` redacts bearer tokens, JWTs, signed-URL parameters, provider keys, DSN passwords, emails and secret-named keys. The access log records the route template, never the raw path or query | `test_logging.py`, `test_app_factory.py` |
 | **I** Responses cached by intermediaries | `/v1/*` responses carry `Cache-Control: no-store`, plus nosniff, `DENY`, CSP `default-src 'none'`, `Cross-Origin-Resource-Policy: same-origin` and HSTS | `test_app_factory.py`, ZAP scan |
-| **R** Who approved or changed what | `audit_log`, approvals that record the actor and the role at the time of the decision (P2) | **open**: P2 |
+| **R** Who approved or changed what | `audit_log`, approvals that record the actor and the role at the time of the decision (P2) | Campaign creates and edits are audited, and status history records the actor (P2.1). Approvals: **open**, P2.3 |
 
 ### 2. Provider → API
 
@@ -59,6 +59,10 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | **T** Tenant context leaking across pooled connections | `set_config(..., true)` is transaction-local (Semgrep `adaura-tenant-context-must-be-transaction-local`) | Cloud two-tenant tests |
 | **E** Direct ledger or usage writes | Runtime roles lost insert and update on `credit_ledger`, `credit_reservations` and `quota_usage`. Changes go only through definer functions that lock `quota_usage` | Cloud `test_platform_cloud.py::test_runtime_roles_cannot_write_the_ledger` |
 | **T** Overspending in a race | `reserve_credits` and `allocate_slot` serialize on the business's `quota_usage` row | Cloud race tests (20 concurrent reservations for the last credit, and concurrent claims on the last slot) |
+| **T** Campaign tampering outside the API (reassigning a business or brand snapshot, forging the creator, skipping lifecycle states, deleting) | Column grants allow only the listed fields. `guard_campaign_write` takes the creator from the transaction context and checks every status move against `campaign_transition_allowed`. No delete grant | `test_campaigns_cloud.py::test_the_database_refuses_what_the_api_never_sends`; `test_campaign_lifecycle.py` checks that the SQL and domain transition tables match |
+| **R** Rewriting a campaign's status history | `campaign_status_history` is select-only for the runtime roles and written only by the definer trigger | Same cloud test (insert refused) |
+| **T** Two drafts taking the last campaign slot | `allocate_slot` runs in the creating transaction and serializes on `quota_usage` | Cloud race: 20 concurrent creates, exactly one wins |
+| **E** Test-only entitlement grants | `adaura_test_ops` may only execute `grant_test_entitlement`. It has no table reads and no `bypassrls`, and its login is enabled only on the test project (D26) | Verified on the test project: reads and `allocate_slot` denied |
 
 ### 4. Workers and scheduler
 

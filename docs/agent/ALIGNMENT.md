@@ -124,6 +124,10 @@ A change inserts a new version; rows are never edited. Test entitlements are gra
 - **Event streams.** A stream is authorized when it connects. Membership is then rechecked every 60 s, and the stream closes after 15 minutes with `event: closed` and reason `reconnect`. Closing at Clerk token expiry would reconnect every 60 s.
 - **Invitations.** Acceptance and expiry are derived on read: a pending invitation becomes accepted when its email is an active member, and expired after 30 days. No invitation webhook is needed.
 
+**D25 · Campaign objectives and editable fields · Working default, 5 December 2026 · FR-024, FR-030, FR-095.** The objectives are `awareness`, `traffic`, `engagement` and `sales`, which map to Meta's outcome-based objectives at publishing time (P4). Presentation modes are `on_model` and `product_only`. Draft and Review allow every field, and a material change in Review returns the campaign to Draft. After Review only the name can change, and a Completed campaign cannot change. Adding an objective is a migration plus a domain change.
+
+**D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
+
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.
 
 | Key | Default and verification |
