@@ -39,5 +39,6 @@ async def test_a_failing_tick_does_not_stop_the_others() -> None:
     assert ticks[0].due == 10.0  # retried next interval, not in a tight loop
 
 
-def test_default_ticks_cover_reconcile_and_purge() -> None:
-    assert {t.name for t in default_ticks()} == {"reconcile_jobs", "purge_keys"}
+def test_default_ticks_cover_reconcile_purge_and_occasion_alerts() -> None:
+    assert {t.name for t in default_ticks()} == {"reconcile_jobs", "purge_keys",
+                                                 "occasion_alerts"}

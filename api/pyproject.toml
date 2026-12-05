@@ -20,6 +20,7 @@ dependencies = [
     "svix>=2.11,<3",
     "taskiq>=0.13,<0.14",
     "taskiq-redis>=1.2.4,<2",
+    "tzdata>=2026.1",
     "uvicorn>=0.34,<1",
 ]
 

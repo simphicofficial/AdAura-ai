@@ -184,6 +184,44 @@ An unchanged edit writes nothing.
 - **Update trigger:** it refuses a status move outside `campaign_transition_allowed`, which is the same table as `domain/campaigns/lifecycle.py` and is checked by a unit test.
 - **Status history:** `record_campaign_status` appends a history row for every status change and releases the slot on Completed (D5).
 
+## Occasion calendar (P2.2 · FR-033–038, groundwork for FR-039 · D6, D27, D28)
+
+**Catalog.** `adaura.occasions` is shared and read-only for the runtime roles. It stores date rules, and `domain/planning/occasions.py` turns them into dated occurrences for a window. The rule kinds are:
+- `fixed`: a month and day.
+- `nth_weekday`: for example, the second Sunday of May.
+- `lunar`: the tabular `islamic-civil` calendar with the Friday epoch (D6), in `domain/planning/lunar.py`. Its fixture is 1 Shawwal 1447 = 20 March 2026.
+- `maintained`: dates listed per year, for calendars that cannot be calculated here, such as Diwali and Holi.
+- `season`: a recurring range, which may cross the new year.
+
+Each lunar occurrence is keyed by its Hijri year (`1447`); every other occurrence by its Gregorian year. The v1 catalog has 18 entries (D27).
+
+**Business settings (D28).** `business_settings` holds the region (`PK`, `IN`, `BD`) and an IANA timezone.
+- Without a row, the business uses PK and `Asia/Karachi` at revision 0.
+- `PATCH /v1/business` (Owner) compares `expected_revision`.
+- A trigger checks the timezone against `pg_timezone_names` and takes the actor from the transaction context.
+
+**Reading.** `GET /v1/occasions` takes `from`, `to` and an optional `region`.
+- **Window:** at most 400 days. A bad window returns 422 `invalid_window`.
+- **Today:** the business's local date. Days remaining are 0 on the day, and a range in progress is `ongoing`.
+- **Timing advice (FR-037):** deterministic, with a suggested start, ads per week and tone. The phases are "Set the direction", then "Build momentum" in the final week, then "Occasion day". The plan is `compressed` when the lead time has already passed.
+- **Hashtags:** the occasion's own tags plus one brand tag, which is groundwork for FR-039.
+
+**Writes (Owner, Editor).**
+- **Custom occasions** (`business_occasions`) are limited to 200 per business, with creates serialized per business. A range spans at most 120 days, with up to 5 hashtags.
+- **Overrides** (`occasion_overrides`):
+  - One per business, occasion and occurrence, at most 3 days from the estimate. A database check enforces the limit as well.
+  - Only lunar and maintained occasions can be adjusted.
+  - The stored estimate is the server's calculation, never a client value.
+- Creates, deletes, overrides and settings changes are written to `audit_log`.
+
+**Alerts (FR-038).** A scheduler tick runs `scan_occasion_alerts` every hour:
+1. It walks business IDs through the worker-only `businesses_for_occasion_alerts`.
+2. Inside each business's transaction, it finds occurrences starting 0–14 days after that business's local date.
+3. It records each one in `occasion_alerts`, which is unique per business, occasion, occurrence and kind.
+4. For each new alert, it notifies every active Owner and Editor (`occasion_upcoming`).
+
+Running the scan again sends nothing new. Deleting a custom occasion removes its alerts.
+
 ## Lifecycle and external effects
 
 | From | Event | To |

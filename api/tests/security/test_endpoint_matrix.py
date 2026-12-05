@@ -63,6 +63,16 @@ ENDPOINT_POLICY: dict[str, Policy] = {
     "get_campaign": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
     "update_campaign": Policy("member", EDIT, writable=True, bucket=WRITE,
                               tenant_ids=("campaign_id",)),
+    "get_business_settings": Policy("member", bucket=READ),
+    "update_business_settings": Policy("member", TEAM, writable=True, bucket=WRITE),
+    "list_occasions": Policy("member", bucket=READ),
+    "create_occasion": Policy("member", EDIT, writable=True, bucket=WRITE),
+    "delete_occasion": Policy("member", EDIT, writable=True, bucket=WRITE,
+                              tenant_ids=("occasion_id",)),
+    "set_occasion_override": Policy("member", EDIT, writable=True, bucket=WRITE,
+                                    tenant_ids=("occasion_id",)),
+    "clear_occasion_override": Policy("member", EDIT, writable=True, bucket=WRITE,
+                                      tenant_ids=("occasion_id",)),
     "get_job": Policy("member", bucket=READ, tenant_ids=("job_id",)),
     "get_workspace": Policy("member", bucket=READ),
     "get_billing_usage": Policy("member", bucket=READ),
@@ -123,8 +133,8 @@ class ReadOnly:
         raise AssertionError("usage read")
 
 
-STORES = ("members", "team", "brand", "campaigns", "references", "jobs", "invitations",
-          "notifications", "events", "idempotency", "clerk_directory", "clerk_inbox")
+STORES = ("members", "team", "brand", "campaigns", "occasions", "references", "jobs",
+          "invitations", "notifications", "events", "idempotency", "clerk_directory", "clerk_inbox")
 
 
 def client_for(role: MemberRole | None, read_only: bool = False) -> TestClient:

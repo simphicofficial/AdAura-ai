@@ -7,8 +7,9 @@ Ticks run in-process and are safe to repeat: each one only moves work toward a c
 - relay            every pass         outbox -> Taskiq pools
 - reconcile_jobs   every minute       requeue or fail jobs whose attempt died or message was lost
 - purge_keys       every hour         drop expired idempotency keys
+- occasion_alerts  every hour         14-day occasion alerts on each business's local date
 
-Later milestones add their own ticks (insights, digests, occasion alerts, publish reconcile).
+Later milestones add their own ticks (insights, digests, publish reconcile).
 
 Run: python -m adaura.workers.scheduler
 """
@@ -30,6 +31,7 @@ from psycopg_pool import AsyncConnectionPool
 from adaura.adapters.jobs import requeue_stalled
 from adaura.adapters.postgres import database_pool
 from adaura.adapters.tenancy import business_transaction
+from adaura.workers.occasions import scan_occasion_alerts
 from adaura.workers.relay import BATCH_SIZE, PostgresOutbox, relay_once, taskiq_sender
 
 log = logging.getLogger("adaura.scheduler")
@@ -96,6 +98,7 @@ def default_ticks() -> list[Periodic]:
     return [
         Periodic("reconcile_jobs", 60.0, reconcile_jobs),
         Periodic("purge_keys", 3600.0, purge_idempotency_keys),
+        Periodic("occasion_alerts", 3600.0, scan_occasion_alerts),
     ]
 
 

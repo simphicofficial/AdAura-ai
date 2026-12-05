@@ -337,6 +337,76 @@
         "title": "BusinessOut",
         "type": "object"
       },
+      "BusinessSettingsEdit": {
+        "properties": {
+          "expected_revision": {
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Region"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "title": "BusinessSettingsEdit",
+        "type": "object"
+      },
+      "BusinessSettingsOut": {
+        "properties": {
+          "local_date": {
+            "format": "date",
+            "title": "Local Date",
+            "type": "string"
+          },
+          "region": {
+            "$ref": "#/components/schemas/Region"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "boolean"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "region",
+          "timezone",
+          "revision",
+          "saved",
+          "local_date"
+        ],
+        "title": "BusinessSettingsOut",
+        "type": "object"
+      },
       "CampaignCreate": {
         "properties": {
           "name": {
@@ -1151,6 +1221,370 @@
         "title": "Objective",
         "type": "string"
       },
+      "OccasionCreate": {
+        "properties": {
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "hashtags": {
+            "items": {
+              "maxLength": 41,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "lead_days": {
+            "default": 14,
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Lead Days",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Region"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "starts_on"
+        ],
+        "title": "OccasionCreate",
+        "type": "object"
+      },
+      "OccasionPage": {
+        "properties": {
+          "occasions": {
+            "items": {
+              "$ref": "#/components/schemas/OccurrenceOut"
+            },
+            "title": "Occasions",
+            "type": "array"
+          },
+          "region": {
+            "$ref": "#/components/schemas/Region"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "window_end": {
+            "format": "date",
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "format": "date",
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "region",
+          "timezone",
+          "today",
+          "window_start",
+          "window_end",
+          "occasions"
+        ],
+        "title": "OccasionPage",
+        "type": "object"
+      },
+      "OccurrenceOut": {
+        "properties": {
+          "adjustable": {
+            "title": "Adjustable",
+            "type": "boolean"
+          },
+          "custom": {
+            "title": "Custom",
+            "type": "boolean"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "days_remaining": {
+            "title": "Days Remaining",
+            "type": "integer"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "estimated_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Date"
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "lead_days": {
+            "title": "Lead Days",
+            "type": "integer"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "occasion_id": {
+            "format": "uuid",
+            "title": "Occasion Id",
+            "type": "string"
+          },
+          "occurrence": {
+            "title": "Occurrence",
+            "type": "string"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/Region"
+            },
+            "title": "Regions",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "fixed",
+              "estimate",
+              "maintained",
+              "override",
+              "custom",
+              "season"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "upcoming",
+              "today",
+              "ongoing",
+              "past"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "timing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tone": {
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occasion_id",
+          "custom",
+          "key",
+          "name",
+          "kind",
+          "source",
+          "occurrence",
+          "date",
+          "end_date",
+          "estimated_date",
+          "method",
+          "regions",
+          "hashtags",
+          "lead_days",
+          "tone",
+          "note",
+          "days_remaining",
+          "status",
+          "adjustable",
+          "timing"
+        ],
+        "title": "OccurrenceOut",
+        "type": "object"
+      },
+      "OverrideIn": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "occurrence": {
+            "pattern": "^[0-9]{4}$",
+            "title": "Occurrence",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occurrence",
+          "date"
+        ],
+        "title": "OverrideIn",
+        "type": "object"
+      },
+      "OverrideOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "estimated_date": {
+            "format": "date",
+            "title": "Estimated Date",
+            "type": "string"
+          },
+          "occasion_id": {
+            "format": "uuid",
+            "title": "Occasion Id",
+            "type": "string"
+          },
+          "occurrence": {
+            "title": "Occurrence",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occasion_id",
+          "occurrence",
+          "date",
+          "estimated_date"
+        ],
+        "title": "OverrideOut",
+        "type": "object"
+      },
+      "PhaseOut": {
+        "properties": {
+          "focus": {
+            "title": "Focus",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "label",
+          "focus"
+        ],
+        "title": "PhaseOut",
+        "type": "object"
+      },
       "PlanOut": {
         "properties": {
           "code": {
@@ -1457,6 +1891,15 @@
         "title": "ReferencesResponse",
         "type": "object"
       },
+      "Region": {
+        "enum": [
+          "PK",
+          "IN",
+          "BD"
+        ],
+        "title": "Region",
+        "type": "string"
+      },
       "RoleChangeRequest": {
         "properties": {
           "expected_revision": {
@@ -1588,6 +2031,43 @@
           "changed_at"
         ],
         "title": "StatusChangeOut",
+        "type": "object"
+      },
+      "TimingOut": {
+        "properties": {
+          "ads_per_week": {
+            "title": "Ads Per Week",
+            "type": "integer"
+          },
+          "compressed": {
+            "title": "Compressed",
+            "type": "boolean"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/PhaseOut"
+            },
+            "title": "Phases",
+            "type": "array"
+          },
+          "suggested_start": {
+            "format": "date",
+            "title": "Suggested Start",
+            "type": "string"
+          },
+          "tone": {
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "suggested_start",
+          "ads_per_week",
+          "tone",
+          "compressed",
+          "phases"
+        ],
+        "title": "TimingOut",
         "type": "object"
       },
       "UsageOut": {
@@ -2017,6 +2497,68 @@
         "summary": "Retry Reference",
         "tags": [
           "brand"
+        ]
+      }
+    },
+    "/v1/business": {
+      "get": {
+        "description": "Region and timezone used for occasions and days remaining (D28).",
+        "operationId": "get_business_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Business Settings",
+        "tags": [
+          "occasions"
+        ]
+      },
+      "patch": {
+        "description": "Owner changes the region or timezone. Send ``expected_revision`` (0 for defaults).",
+        "operationId": "update_business_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessSettingsEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Business Settings",
+        "tags": [
+          "occasions"
         ]
       }
     },
@@ -2719,6 +3261,266 @@
         "summary": "Mark Notification Read",
         "tags": [
           "workspace"
+        ]
+      }
+    },
+    "/v1/occasions": {
+      "get": {
+        "description": "Occurrences in the window, earliest first (FR-033\u2013037).",
+        "operationId": "list_occasions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Region"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OccasionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Occasions",
+        "tags": [
+          "occasions"
+        ]
+      },
+      "post": {
+        "description": "Add a custom occasion (FR-035). Send ``Idempotency-Key``.",
+        "operationId": "create_occasion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OccasionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OccurrenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Occasion",
+        "tags": [
+          "occasions"
+        ]
+      }
+    },
+    "/v1/occasions/{occasion_id}": {
+      "delete": {
+        "description": "Remove a custom occasion. Catalog occasions cannot be removed.",
+        "operationId": "delete_occasion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "occasion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Occasion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Occasion",
+        "tags": [
+          "occasions"
+        ]
+      }
+    },
+    "/v1/occasions/{occasion_id}/override": {
+      "delete": {
+        "description": "Return to the estimate for one occurrence.",
+        "operationId": "clear_occasion_override",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "occasion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Occasion Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "occurrence",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}$",
+              "title": "Occurrence",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear Occasion Override",
+        "tags": [
+          "occasions"
+        ]
+      },
+      "put": {
+        "description": "Set this business's planning date for one occurrence (FR-034).",
+        "operationId": "set_occasion_override",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "occasion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Occasion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverrideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverrideOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Occasion Override",
+        "tags": [
+          "occasions"
         ]
       }
     },

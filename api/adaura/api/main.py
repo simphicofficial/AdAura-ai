@@ -19,6 +19,7 @@ from adaura.adapters.invitations import PostgresInvitationStore
 from adaura.adapters.jobs import PostgresJobStore
 from adaura.adapters.logging import configure_logging
 from adaura.adapters.notifications import PostgresNotificationStore
+from adaura.adapters.occasions import PostgresOccasionStore
 from adaura.adapters.postgres import database_pool
 from adaura.adapters.rate_limit import RedisRateLimiter, RedisStreamSlots
 from adaura.adapters.references import PostgresReferenceStore
@@ -34,6 +35,7 @@ from adaura.api.routes.events import router as events_router
 from adaura.api.routes.health import router as health_router
 from adaura.api.routes.identity import router as identity_router
 from adaura.api.routes.jobs import router as jobs_router
+from adaura.api.routes.occasions import router as occasions_router
 from adaura.api.routes.references import router as references_router
 from adaura.api.routes.webhooks import router as webhooks_router
 from adaura.api.routes.workspace import router as workspace_router
@@ -50,6 +52,7 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
         app.state.team = None
         app.state.brand = None
         app.state.campaigns = None
+        app.state.occasions = None
         app.state.references = None
         app.state.jobs = None
         app.state.entitlements = None
@@ -65,6 +68,7 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
             app.state.team = PostgresTeamStore(app.state.postgres)
             app.state.brand = PostgresBrandStore(app.state.postgres)
             app.state.campaigns = PostgresCampaignStore(app.state.postgres)
+            app.state.occasions = PostgresOccasionStore(app.state.postgres)
             app.state.references = PostgresReferenceStore(app.state.postgres)
             app.state.jobs = PostgresJobStore(app.state.postgres)
             app.state.entitlements = PostgresEntitlementStore(app.state.postgres)
@@ -105,7 +109,8 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
 
 
 ROUTERS: tuple[APIRouter, ...] = (
-    health_router, identity_router, brand_router, campaigns_router, references_router,
+    health_router, identity_router, brand_router, campaigns_router, occasions_router,
+    references_router,
     jobs_router, webhooks_router, workspace_router, events_router,
 )
 

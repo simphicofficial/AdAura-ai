@@ -104,6 +104,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Business Settings
+         * @description Region and timezone used for occasions and days remaining (D28).
+         */
+        get: operations["get_business_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Business Settings
+         * @description Owner changes the region or timezone. Send ``expected_revision`` (0 for defaults).
+         */
+        patch: operations["update_business_settings"];
+        trace?: never;
+    };
     "/v1/campaigns": {
         parameters: {
             query?: never;
@@ -339,6 +363,74 @@ export interface paths {
         patch: operations["mark_notification_read"];
         trace?: never;
     };
+    "/v1/occasions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Occasions
+         * @description Occurrences in the window, earliest first (FR-033–037).
+         */
+        get: operations["list_occasions"];
+        put?: never;
+        /**
+         * Create Occasion
+         * @description Add a custom occasion (FR-035). Send ``Idempotency-Key``.
+         */
+        post: operations["create_occasion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/occasions/{occasion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Occasion
+         * @description Remove a custom occasion. Catalog occasions cannot be removed.
+         */
+        delete: operations["delete_occasion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/occasions/{occasion_id}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Occasion Override
+         * @description Set this business's planning date for one occurrence (FR-034).
+         */
+        put: operations["set_occasion_override"];
+        post?: never;
+        /**
+         * Clear Occasion Override
+         * @description Return to the estimate for one occurrence.
+         */
+        delete: operations["clear_occasion_override"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/webhooks/clerk": {
         parameters: {
             query?: never;
@@ -453,6 +545,29 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** BusinessSettingsEdit */
+        BusinessSettingsEdit: {
+            /** Expected Revision */
+            expected_revision: number;
+            region?: components["schemas"]["Region"] | null;
+            /** Timezone */
+            timezone?: string | null;
+        };
+        /** BusinessSettingsOut */
+        BusinessSettingsOut: {
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
+            region: components["schemas"]["Region"];
+            /** Revision */
+            revision: number;
+            /** Saved */
+            saved: boolean;
+            /** Timezone */
+            timezone: string;
         };
         /** CampaignCreate */
         CampaignCreate: {
@@ -763,6 +878,147 @@ export interface components {
          * @enum {string}
          */
         Objective: "awareness" | "traffic" | "engagement" | "sales";
+        /** OccasionCreate */
+        OccasionCreate: {
+            /** Ends On */
+            ends_on?: string | null;
+            /** Hashtags */
+            hashtags?: string[];
+            /**
+             * Lead Days
+             * @default 14
+             */
+            lead_days: number;
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            region?: components["schemas"]["Region"] | null;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+        };
+        /** OccasionPage */
+        OccasionPage: {
+            /** Occasions */
+            occasions: components["schemas"]["OccurrenceOut"][];
+            region: components["schemas"]["Region"];
+            /** Timezone */
+            timezone: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /**
+             * Window End
+             * Format: date
+             */
+            window_end: string;
+            /**
+             * Window Start
+             * Format: date
+             */
+            window_start: string;
+        };
+        /** OccurrenceOut */
+        OccurrenceOut: {
+            /** Adjustable */
+            adjustable: boolean;
+            /** Custom */
+            custom: boolean;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Days Remaining */
+            days_remaining: number;
+            /** End Date */
+            end_date: string | null;
+            /** Estimated Date */
+            estimated_date: string | null;
+            /** Hashtags */
+            hashtags: string[];
+            /** Key */
+            key: string | null;
+            /** Kind */
+            kind: string;
+            /** Lead Days */
+            lead_days: number;
+            /** Method */
+            method: string | null;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Occasion Id
+             * Format: uuid
+             */
+            occasion_id: string;
+            /** Occurrence */
+            occurrence: string;
+            /** Regions */
+            regions: components["schemas"]["Region"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "fixed" | "estimate" | "maintained" | "override" | "custom" | "season";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "upcoming" | "today" | "ongoing" | "past";
+            timing: components["schemas"]["TimingOut"] | null;
+            /** Tone */
+            tone: string;
+        };
+        /** OverrideIn */
+        OverrideIn: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Occurrence */
+            occurrence: string;
+        };
+        /** OverrideOut */
+        OverrideOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Estimated Date
+             * Format: date
+             */
+            estimated_date: string;
+            /**
+             * Occasion Id
+             * Format: uuid
+             */
+            occasion_id: string;
+            /** Occurrence */
+            occurrence: string;
+        };
+        /** PhaseOut */
+        PhaseOut: {
+            /** Focus */
+            focus: string;
+            /** Label */
+            label: string;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+        };
         /** PlanOut */
         PlanOut: {
             /** Code */
@@ -855,6 +1111,11 @@ export interface components {
             /** References */
             references: components["schemas"]["ReferenceOut"][];
         };
+        /**
+         * Region
+         * @enum {string}
+         */
+        Region: "PK" | "IN" | "BD";
         /** RoleChangeRequest */
         RoleChangeRequest: {
             /** Expected Revision */
@@ -900,6 +1161,22 @@ export interface components {
             changed_by: string | null;
             from_status: components["schemas"]["CampaignStatus"] | null;
             to_status: components["schemas"]["CampaignStatus"];
+        };
+        /** TimingOut */
+        TimingOut: {
+            /** Ads Per Week */
+            ads_per_week: number;
+            /** Compressed */
+            compressed: boolean;
+            /** Phases */
+            phases: components["schemas"]["PhaseOut"][];
+            /**
+             * Suggested Start
+             * Format: date
+             */
+            suggested_start: string;
+            /** Tone */
+            tone: string;
         };
         /** UsageOut */
         UsageOut: {
@@ -1176,6 +1453,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReferenceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_business_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessSettingsOut"];
+                };
+            };
+        };
+    };
+    update_business_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BusinessSettingsEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessSettingsOut"];
                 };
             };
             /** @description Validation Error */
@@ -1652,6 +1982,167 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["NotificationOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_occasions: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                region?: components["schemas"]["Region"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OccasionPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_occasion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OccasionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OccurrenceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_occasion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                occasion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_occasion_override: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                occasion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverrideOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_occasion_override: {
+        parameters: {
+            query: {
+                occurrence: string;
+            };
+            header?: never;
+            path: {
+                occasion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

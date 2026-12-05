@@ -21,6 +21,8 @@ APPLIED_CLOUD_VERSIONS = [
     "20261205115359",
     # P2.1 campaign records, applied 2026-12-05.
     "20261205134622",
+    # P2.2 occasions, applied 2026-12-05.
+    "20261205154923",
 ]
 
 

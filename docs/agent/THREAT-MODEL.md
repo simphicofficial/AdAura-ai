@@ -63,6 +63,8 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | **R** Rewriting a campaign's status history | `campaign_status_history` is select-only for the runtime roles and written only by the definer trigger | Same cloud test (insert refused) |
 | **T** Two drafts taking the last campaign slot | `allocate_slot` runs in the creating transaction and serializes on `quota_usage` | Cloud race: 20 concurrent creates, exactly one wins |
 | **E** Test-only entitlement grants | `adaura_test_ops` may only execute `grant_test_entitlement`. It has no table reads and no `bypassrls`, and its login is enabled only on the test project (D26) | Verified on the test project: reads and `allocate_slot` denied |
+| **T** Changing the shared occasion catalog, or another business's override or custom occasion | The catalog is select-only for the runtime roles. Overrides, custom occasions and settings are under RLS on the business context; column grants leave the author and revision to triggers. Overrides are limited to 3 days by a check constraint | `test_occasions_cloud.py` (catalog writes, forged author, out-of-range override, bad timezone refused; override and custom occasion isolation across two businesses) |
+| **S/I** Forged or cross-tenant occasion alerts | Only `adaura_worker` inserts alerts and notifications, inside one business's transaction. The scan lists businesses through a definer function that returns IDs only | `test_occasions_cloud.py::test_the_alert_scan_notifies_planners_once` (Owner and Editor notified once, Viewer and business B not) |
 
 ### 4. Workers and scheduler
 

@@ -126,6 +126,17 @@ A change inserts a new version; rows are never edited. Test entitlements are gra
 
 **D25 · Campaign objectives and editable fields · Working default, 5 December 2026 · FR-024, FR-030, FR-095.** The objectives are `awareness`, `traffic`, `engagement` and `sales`, which map to Meta's outcome-based objectives at publishing time (P4). Presentation modes are `on_model` and `product_only`. Draft and Review allow every field, and a material change in Review returns the campaign to Draft. After Review only the name can change, and a Completed campaign cannot change. Adding an objective is a migration plus a domain change.
 
+**D27 · Occasion catalog and timing rules · Working default, 5 December 2026 · FR-033–039.** Catalog v1 has 18 entries.
+- **Lunar:** Ramadan start, Chand Raat, Eid-ul-Fitr, Eid-ul-Adha and Eid Milad-un-Nabi.
+- **Fixed dates:** New Year, Valentine's Day, 11.11, each country's Independence Day and Pohela Boishakh.
+- **Rule-based dates:** Mother's Day and Black/White Friday.
+- **Maintained:** Diwali and Holi for 2026–2027. These dates need yearly review.
+- **Seasons:** winter wedding season and summer lawn season.
+
+Each entry has a lead time, a tone and hashtags. Lunar dates are labeled estimates, and a business override may move one occurrence by up to 3 days. Timing advice is a fixed rule, not model output: start `lead_days` before the occasion; run 2, 3, 5 or 7 ads a week at more than 21, up to 21, up to 7 and up to 3 days remaining; mark the plan compressed once the lead time has passed. Windows span at most 400 days, a business may have 200 custom occasions, and alerts go out 14 days ahead to active Owners and Editors. Changing the catalog is a new migration, which raises `catalog_version`.
+
+**D28 · Business region and timezone · Working default, 5 December 2026 · FR-033–038.** Each business has a market region (`PK`, `IN`, `BD`) and an IANA timezone, which default to PK and `Asia/Karachi`. Only the Owner changes them. The values live in `business_settings`, apart from the Clerk-mirrored `businesses` row. A connected Meta ad account's timezone may later be offered as a suggestion (P4), but it never changes the setting on its own.
+
 **D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
 
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.
