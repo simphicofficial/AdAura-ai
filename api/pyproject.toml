@@ -16,10 +16,10 @@ dependencies = [
     "psycopg[binary,pool]>=3.2,<4",
     "pydantic-settings>=2.7,<3",
     "pyjwt[crypto]>=2.15,<3",
-    "redis>=5,<8",
+    "redis>=8,<9",
     "svix>=2.11,<3",
-    "taskiq>=0.12,<0.13",
-    "taskiq-redis>=1,<2",
+    "taskiq>=0.13,<0.14",
+    "taskiq-redis>=1.2.4,<2",
     "uvicorn>=0.34,<1",
 ]
 
