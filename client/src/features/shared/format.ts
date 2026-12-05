@@ -1,0 +1,43 @@
+/** Display helpers shared by the campaign, planning and occasion screens. */
+
+/** Minor units and an ISO currency code, shown without decimals: 6000000 PKR → "PKR 60,000". */
+export function formatMoney(minor: number, currency: string): string {
+  return new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(minor / 100);
+}
+
+/** An ISO date (YYYY-MM-DD) as "23 Oct 2026", read in UTC so the day never shifts. */
+export function formatDay(iso: string): string {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${iso.slice(0, 10)}T00:00:00Z`),
+  );
+}
+
+export function daysLabel(days: number): string {
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days > 1) return `In ${days} days`;
+  if (days === -1) return "Yesterday";
+  return `${-days} days ago`;
+}
+
+/** Whole units typed in a form, as minor units for the API. Null when blank or invalid. */
+export function toMinor(value: FormDataEntryValue | null): number | null {
+  const text = String(value ?? "").replace(/,/g, "").trim();
+  if (!text) return null;
+  const number = Number(text);
+  return Number.isFinite(number) && number > 0 ? Math.round(number * 100) : null;
+}
+
+export const objectiveLabels: Record<string, string> = {
+  awareness: "Awareness",
+  traffic: "Traffic",
+  engagement: "Engagement",
+  sales: "Sales",
+};
+
+export const presentationLabels: Record<string, string> = {
+  on_model: "On a model",
+  product_only: "Product only",
+};
+
+export const PLACEMENT = "Facebook Feed · single image";
