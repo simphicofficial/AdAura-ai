@@ -7,7 +7,7 @@
 # No secret is baked in: every ADAURA_* setting arrives as an environment variable, supplied by
 # Google Secret Manager in a deployed environment.
 
-FROM ghcr.io/astral-sh/uv:0.13.11 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
 
 FROM python:3.12-slim-bookworm AS build
 COPY --from=uv /uv /usr/local/bin/uv
