@@ -196,6 +196,74 @@ export interface paths {
         patch: operations["update_campaign"];
         trace?: never;
     };
+    "/v1/campaigns/{campaign_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Decision
+         * @description Approve or reject the exact plan version reviewed (G1, FR-030, FR-031).
+         */
+        post: operations["record_decision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Plans
+         * @description Plan versions, newest first, and the decisions taken on them (FR-029–031).
+         */
+        get: operations["list_plans"];
+        put?: never;
+        /**
+         * Start Plan
+         * @description Ask for a plan draft (FR-025–028). Holds one credit until the plan is stored.
+         */
+        post: operations["start_plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/plans/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Plan
+         * @description One plan version with its fingerprint, which a G1 decision must quote.
+         */
+        get: operations["get_plan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit Plan
+         * @description Edit the latest plan (FR-029). ``version`` must be the latest version.
+         */
+        patch: operations["edit_plan"];
+        trace?: never;
+    };
     "/v1/events": {
         parameters: {
             query?: never;
@@ -469,6 +537,45 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ApprovalOut */
+        ApprovalOut: {
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            /**
+             * Decided By
+             * Format: uuid
+             */
+            decided_by: string;
+            /** Decision */
+            decision: string;
+            /** Feedback */
+            feedback: string | null;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Gate */
+            gate: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Role At Decision */
+            role_at_decision: string;
+            /** Standing */
+            standing: boolean;
+            /** Superseded At */
+            superseded_at: string | null;
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            /** Target Version */
+            target_version: number;
+        };
         /**
          * BrandFieldsModel
          * @description Every field is optional so a partial draft can be saved and resumed.
@@ -535,6 +642,56 @@ export interface components {
             updated_at: string | null;
             /** Version */
             version: number;
+        };
+        /** BriefOut */
+        BriefOut: {
+            /** Audience */
+            audience: string;
+            budget: components["schemas"]["BudgetBody"];
+            /** Days */
+            days: number;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            /** Hashtags */
+            hashtags: string[];
+            /** Key Message */
+            key_message: string;
+            /** Objective */
+            objective: string;
+            occasion: components["schemas"]["OccasionOut"] | null;
+            /** Phases */
+            phases: components["schemas"]["PhaseBody"][];
+            /** Placement */
+            placement: string;
+            /** Rationale */
+            rationale: string;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /** Tone */
+            tone: string;
+            /** Total Minor */
+            total_minor: number;
+        };
+        /** BudgetBody */
+        BudgetBody: {
+            /** Amount Minor */
+            amount_minor: number;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "PKR" | "INR" | "BDT" | "USD";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "daily" | "lifetime";
         };
         /** BusinessOut */
         BusinessOut: {
@@ -603,6 +760,7 @@ export interface components {
             created_by: string;
             /** Editable Fields */
             editable_fields: string[];
+            guide: components["schemas"]["GuideOut"];
             /**
              * Id
              * Format: uuid
@@ -688,11 +846,64 @@ export interface components {
          * @enum {string}
          */
         CopyLanguage: "english" | "urdu" | "roman_urdu";
+        /** DecisionBody */
+        DecisionBody: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "rejected";
+            /** Feedback */
+            feedback?: string | null;
+            /** Fingerprint */
+            fingerprint: string;
+            /**
+             * Gate
+             * @enum {string}
+             */
+            gate: "g1" | "g2" | "g3" | "g4" | "g5";
+            /** Target Version */
+            target_version: number;
+        };
+        /** DecisionOut */
+        DecisionOut: {
+            approval: components["schemas"]["ApprovalOut"];
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Stage */
+            stage: string;
+        };
         /**
          * FailureReason
          * @enum {string}
          */
         FailureReason: "timeout" | "unreachable" | "blocked_address" | "robots_disallowed" | "not_html" | "too_large" | "http_error";
+        /**
+         * GuideOut
+         * @description Guided mode (FR-031): every stage, what it needs and the next action.
+         */
+        GuideOut: {
+            /** Next Action */
+            next_action: string;
+            /** Stages */
+            stages: components["schemas"]["GuideStageOut"][];
+        };
+        /** GuideStageOut */
+        GuideStageOut: {
+            /** Explanation */
+            explanation: string;
+            /** Key */
+            key: string;
+            /** Required Inputs */
+            required_inputs: string[];
+            /** State */
+            state: string;
+            /** Title */
+            title: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -900,6 +1111,25 @@ export interface components {
              */
             starts_on: string;
         };
+        /** OccasionOut */
+        OccasionOut: {
+            /** Custom */
+            custom: boolean;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Name */
+            name: string;
+            /**
+             * Occasion Id
+             * Format: uuid
+             */
+            occasion_id: string;
+            /** Occurrence */
+            occurrence: string;
+        };
         /** OccasionPage */
         OccasionPage: {
             /** Occasions */
@@ -1007,6 +1237,30 @@ export interface components {
             /** Occurrence */
             occurrence: string;
         };
+        /** PhaseBody */
+        PhaseBody: {
+            /** Ads Per Week */
+            ads_per_week: number;
+            /** Allocation Minor */
+            allocation_minor: number;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            /**
+             * Focus
+             * @default
+             */
+            focus: string;
+            /** Name */
+            name: string;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+        };
         /** PhaseOut */
         PhaseOut: {
             /** Focus */
@@ -1019,22 +1273,88 @@ export interface components {
              */
             on: string;
         };
-        /** PlanOut */
-        PlanOut: {
-            /** Code */
-            code: string | null;
-            /** Name */
-            name: string | null;
+        /** PlanAccepted */
+        PlanAccepted: {
             /**
-             * Source
-             * @enum {string}
+             * Job Id
+             * Format: uuid
              */
-            source: "test_override" | "subscription" | "none";
+            job_id: string;
+            /** Stage */
+            stage: string;
+        };
+        /**
+         * PlanEdit
+         * @description Only the fields sent change. Objective, occasion and placement come from the campaign.
+         */
+        PlanEdit: {
+            /** Audience */
+            audience?: string | null;
+            budget?: components["schemas"]["BudgetBody"] | null;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Hashtags */
+            hashtags?: string[] | null;
+            /** Key Message */
+            key_message?: string | null;
+            /** Phases */
+            phases?: components["schemas"]["PhaseBody"][] | null;
+            /** Starts On */
+            starts_on?: string | null;
+            /** Tone */
+            tone?: string | null;
+        };
+        /** PlanList */
+        PlanList: {
+            /** Decisions */
+            decisions: components["schemas"]["ApprovalOut"][];
+            /** Versions */
+            versions: components["schemas"]["PlanSummary"][];
+        };
+        /**
+         * PlanStart
+         * @description Every field is optional guidance for the draft.
+         */
+        PlanStart: {
+            /** Budget Kind */
+            budget_kind?: ("daily" | "lifetime") | null;
+            /** Budget Minor */
+            budget_minor?: number | null;
+            /** Currency */
+            currency?: ("PKR" | "INR" | "BDT" | "USD") | null;
+            /** Notes */
+            notes?: string | null;
+            /** Occasion Id */
+            occasion_id?: string | null;
+            /** Occurrence */
+            occurrence?: string | null;
+            /** Starts On */
+            starts_on?: string | null;
+        };
+        /** PlanSummary */
+        PlanSummary: {
             /**
-             * Write Mode
-             * @enum {string}
+             * Created At
+             * Format: date-time
              */
-            write_mode: "full" | "read_only";
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Fingerprint */
+            fingerprint: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model */
+            model: string | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /** Source */
+            source: string;
+            /** Version */
+            version: number;
         };
         /** PrefillOut */
         PrefillOut: {
@@ -1190,7 +1510,7 @@ export interface components {
             connected_accounts_used: number;
             /** Monthly Credits */
             monthly_credits: number;
-            plan: components["schemas"]["PlanOut"];
+            plan: components["schemas"]["adaura__api__routes__workspace__PlanOut"];
             /** Top Up Credits */
             top_up_credits: number;
         };
@@ -1250,6 +1570,53 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /** PlanOut */
+        adaura__api__routes__planning__PlanOut: {
+            brief: components["schemas"]["BriefOut"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Fingerprint */
+            fingerprint: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Input Refs */
+            input_refs: {
+                [key: string]: unknown;
+            };
+            /** Model */
+            model: string | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /** Source */
+            source: string;
+            /** Version */
+            version: number;
+        };
+        /** PlanOut */
+        adaura__api__routes__workspace__PlanOut: {
+            /** Code */
+            code: string | null;
+            /** Name */
+            name: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "test_override" | "subscription" | "none";
+            /**
+             * Write Mode
+             * @enum {string}
+             */
+            write_mode: "full" | "read_only";
         };
     };
     responses: never;
@@ -1658,6 +2025,175 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampaignDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_decision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_plans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["adaura__api__routes__planning__PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["adaura__api__routes__planning__PlanOut"];
                 };
             };
             /** @description Validation Error */

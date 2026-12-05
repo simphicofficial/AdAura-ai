@@ -39,6 +39,7 @@ READ = Bucket.READ
 WRITE = Bucket.WRITE
 TEAM = Capability.MANAGE_TEAM_ACCOUNTS_BILLING
 EDIT = Capability.EDIT_BRAND_AND_DRAFTS
+APPROVE = Capability.APPROVE_PLAN_AND_CONTENT
 
 ENDPOINT_POLICY: dict[str, Policy] = {
     "health": Policy("public"),
@@ -62,6 +63,13 @@ ENDPOINT_POLICY: dict[str, Policy] = {
     "get_campaign_prefill": Policy("member", EDIT, bucket=READ),
     "get_campaign": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
     "update_campaign": Policy("member", EDIT, writable=True, bucket=WRITE,
+                              tenant_ids=("campaign_id",)),
+    "start_plan": Policy("member", EDIT, writable=True, bucket=Bucket.GENERATION,
+                         tenant_ids=("campaign_id",)),
+    "list_plans": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "get_plan": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "edit_plan": Policy("member", EDIT, writable=True, bucket=WRITE, tenant_ids=("campaign_id",)),
+    "record_decision": Policy("member", APPROVE, writable=True, bucket=Bucket.DECISION,
                               tenant_ids=("campaign_id",)),
     "get_business_settings": Policy("member", bucket=READ),
     "update_business_settings": Policy("member", TEAM, writable=True, bucket=WRITE),
@@ -133,7 +141,7 @@ class ReadOnly:
         raise AssertionError("usage read")
 
 
-STORES = ("members", "team", "brand", "campaigns", "occasions", "references", "jobs",
+STORES = ("members", "team", "brand", "campaigns", "occasions", "plans", "references", "jobs",
           "invitations", "notifications", "events", "idempotency", "clerk_directory", "clerk_inbox")
 
 

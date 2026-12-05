@@ -42,6 +42,7 @@ from adaura.domain.campaigns.campaigns import (
     plan_edit,
     prefill,
 )
+from adaura.domain.campaigns.guide import guide
 from adaura.domain.campaigns.lifecycle import CampaignStatus
 from adaura.domain.identity.roles import Capability, can
 
@@ -91,6 +92,21 @@ class CampaignSummary(BaseModel):
     updated_at: datetime
 
 
+class GuideStageOut(BaseModel):
+    key: str
+    title: str
+    explanation: str
+    required_inputs: list[str]
+    state: str
+
+
+class GuideOut(BaseModel):
+    """Guided mode (FR-031): every stage, what it needs and the next action."""
+
+    stages: list[GuideStageOut]
+    next_action: str
+
+
 class CampaignDetail(CampaignSummary):
     product_description: str | None
     brand_version_id: UUID
@@ -101,6 +117,7 @@ class CampaignDetail(CampaignSummary):
     editable_fields: list[str]
     can_edit: bool
     status_history: list[StatusChangeOut]
+    guide: GuideOut
 
 
 class CampaignPage(BaseModel):
@@ -127,6 +144,7 @@ _REFUSALS: dict[str, tuple[int, str]] = {
     "invalid_cursor": (422, "The page cursor is not valid. Start from the first page."),
     "required": (422, "These fields cannot be empty."),
     "invalid_value": (422, "These fields have a value that is not allowed."),
+    "plan_in_progress": (409, "A plan is being drafted. Change these fields when it is ready."),
 }
 
 
@@ -187,6 +205,17 @@ def _detail(c: Campaign, member: Member, history: list[StatusChange]) -> Campaig
         editable_fields=fields,
         can_edit=bool(fields),
         status_history=[StatusChangeOut(**vars(h)) for h in history],
+        guide=_guide(c),
+    )
+
+
+def _guide(c: Campaign) -> GuideOut:
+    found = guide(c.stage, c.inputs.presentation_mode.value)
+    return GuideOut(
+        stages=[GuideStageOut(key=s.key, title=s.title, explanation=s.explanation,
+                              required_inputs=list(s.required_inputs), state=s.state)
+                for s in found.stages],
+        next_action=found.next_action,
     )
 
 

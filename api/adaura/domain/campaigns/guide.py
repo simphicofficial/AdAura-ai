@@ -1,0 +1,70 @@
+"""Guided mode (FR-031): each stage of a campaign, what it needs and what to do next.
+
+The campaign's ``stage`` drives the guide (D29): ``brief`` → ``planning`` → ``plan_review`` →
+``creative_input``. Later stages (content review, publishing) appear as upcoming until their
+milestones add them.
+"""
+
+from dataclasses import dataclass
+from typing import Literal
+
+StageState = Literal["done", "current", "upcoming"]
+
+
+@dataclass(frozen=True)
+class GuideStage:
+    key: str
+    title: str
+    explanation: str
+    required_inputs: tuple[str, ...]
+    state: StageState
+
+
+@dataclass(frozen=True)
+class Guide:
+    stages: tuple[GuideStage, ...]
+    next_action: str
+
+
+_STAGES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
+    ("brief", "Campaign brief",
+     "Name the campaign and choose its objective, product and how it is shown.",
+     ("name", "objective", "product_name", "presentation_mode")),
+    ("planning", "Plan",
+     "AdAura drafts the audience, message, dates, posting cadence and budget split. You can "
+     "add an occasion, a start date or a budget first.",
+     ()),
+    ("plan_review", "Approve the plan",
+     "An Owner or Editor reviews the plan, edits it if needed and approves that exact version.",
+     ("approval",)),
+    ("creative_input", "Creative inputs",
+     "Add the product image. For an on-model campaign, choose a model and accept a fitting.",
+     ("product_image",)),
+    ("content_review", "Approve the content",
+     "Review the generated images and copy, then approve the selection.", ("approval",)),
+    ("publish", "Publish",
+     "The Owner confirms the Facebook Feed preview, account, budget and schedule.",
+     ("meta_connection", "approval")),
+)
+
+# Where each campaign stage sits in the list above.
+_POSITION = {"brief": 1, "planning": 1, "plan_review": 2, "creative_input": 3}
+
+_NEXT = {
+    "brief": "Generate a plan.",
+    "planning": "The plan is being drafted. It appears here when it is ready.",
+    "plan_review": "Review the plan, edit it if needed, then approve or ask for a new draft.",
+    "creative_input": "Add your product image. This step opens in the next release.",
+}
+
+
+def guide(stage: str, presentation_mode: str) -> Guide:
+    current = _POSITION.get(stage, 0)
+    stages = []
+    for index, (key, title, explanation, inputs) in enumerate(_STAGES):
+        if key == "creative_input" and presentation_mode == "on_model":
+            inputs = (*inputs, "model", "fitting")
+        state: StageState = ("done" if index < current else
+                             "current" if index == current else "upcoming")
+        stages.append(GuideStage(key, title, explanation, inputs, state))
+    return Guide(tuple(stages), _NEXT.get(stage, "Continue with the current stage."))

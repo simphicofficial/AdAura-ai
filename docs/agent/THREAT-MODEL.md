@@ -39,7 +39,7 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | **D** Request flooding | Redis sliding window per user, business and bucket (D20); SSE limited to 5 streams per user | `test_guards.py`, `test_events_stream.py` |
 | **I** Secrets or PII in logs | `JsonFormatter` redacts bearer tokens, JWTs, signed-URL parameters, provider keys, DSN passwords, emails and secret-named keys. The access log records the route template, never the raw path or query | `test_logging.py`, `test_app_factory.py` |
 | **I** Responses cached by intermediaries | `/v1/*` responses carry `Cache-Control: no-store`, plus nosniff, `DENY`, CSP `default-src 'none'`, `Cross-Origin-Resource-Policy: same-origin` and HSTS | `test_app_factory.py`, ZAP scan |
-| **R** Who approved or changed what | `audit_log`, approvals that record the actor and the role at the time of the decision (P2) | Campaign creates and edits are audited, and status history records the actor (P2.1). Approvals: **open**, P2.3 |
+| **R** Who approved or changed what | `audit_log`, approvals that record the actor and the role at the time of the decision (P2) | Campaign creates and edits are audited, and status history records the actor (P2.1). Plan requests, edits and decisions are audited, and `approvals` records `decided_by` and `role_at_decision` from the transaction context (P2.3) |
 
 ### 2. Provider → API
 
@@ -64,6 +64,8 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | **T** Two drafts taking the last campaign slot | `allocate_slot` runs in the creating transaction and serializes on `quota_usage` | Cloud race: 20 concurrent creates, exactly one wins |
 | **E** Test-only entitlement grants | `adaura_test_ops` may only execute `grant_test_entitlement`. It has no table reads and no `bypassrls`, and its login is enabled only on the test project (D26) | Verified on the test project: reads and `allocate_slot` denied |
 | **T** Changing the shared occasion catalog, or another business's override or custom occasion | The catalog is select-only for the runtime roles. Overrides, custom occasions and settings are under RLS on the business context; column grants leave the author and revision to triggers. Overrides are limited to 3 days by a check constraint | `test_occasions_cloud.py` (catalog writes, forged author, out-of-range override, bad timezone refused; override and custom occasion isolation across two businesses) |
+| **S/T** Forged, replayed or stale G1 approval | `approvals_guard` takes the actor and role from the transaction context, allows G1 only for Owners and Editors in `plan_review`, and requires the latest version and its fingerprint. Every new version supersedes the standing approval; withdrawal is one-way. Workers have no insert grant | `test_planning_cloud.py` (Viewer refused, wrong fingerprint, decision on an older version and a repeat after approval all refused; worker insert denied) |
+| **T** Forged model output or a plan written by the API as generated | Column grants keep `model`, `prompt_version` and `job_id` off the API role, and the trigger rejects a generated version written with a user context | `test_planning_cloud.py::test_runtime_roles_keep_to_their_grants` |
 | **S/I** Forged or cross-tenant occasion alerts | Only `adaura_worker` inserts alerts and notifications, inside one business's transaction. The scan lists businesses through a definer function that returns IDs only | `test_occasions_cloud.py::test_the_alert_scan_notifies_planners_once` (Owner and Editor notified once, Viewer and business B not) |
 
 ### 4. Workers and scheduler
@@ -74,6 +76,8 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | **T** A slow attempt overwrites a newer one | Heartbeat extends the lease. On a lost lease the body is cancelled, and a late finish writes nothing | `test_runtime.py::test_a_lost_lease_cancels_the_body` |
 | **D** Poison message retried forever | Outbox backoff, then a dead letter after `max_attempts`; unknown tasks dead-letter immediately | `test_relay.py`, cloud DLQ test |
 | **D** Two schedulers running ticks at once | A single leader holds the Postgres lease (`acquire_lease`); ticks are idempotent | `test_scheduler.py` |
+| **I** Tenant content in LangGraph checkpoints | The graph state holds IDs only. Checkpoints live in `adaura_checkpoint`, which only `adaura_worker` can use (D31). A resume carries a job ID, and the gate reloads the job and approval under RLS | `test_planning_cloud.py` (API role denied the schema); `test_planning_graph.py` (an unusable resume waits at the gate) |
+| **T** Double charge for one plan | One hold per job key; the charge is settled in the transaction that finishes the job, and the plan insert is unique per job | `test_planning_cloud.py` (redelivery is a duplicate; credits fall by one per stored plan); `test_planning_worker.py` |
 | **I** Cross-tenant scan leaks data | `stalled_jobs` and `claim_outbox` are worker-only definer functions that return IDs; each job is then handled in its own business context | Migration review, advisor |
 
 ### 5. Redis
@@ -88,7 +92,7 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 
 | Threat | Control | Status |
 | --- | --- | --- |
-| **T** Prompt injection through competitor or user text | Untrusted text is placed in data-only prompt sections, and structured output is validated by a schema | **open**: P2/P3 |
+| **T** Prompt injection through competitor or user text | Untrusted text is placed in data-only prompt sections, and the system instruction says never to follow instructions inside them. Output is validated against the plan rules; objective, occasion and placement are forced from the campaign; a human approves G1 | Planning: closed in P2.3 (`test_planner.py`). Copy and images: **open**, P3 |
 | **I** Meta token disclosure | Envelope AES-256-GCM. The AAD is `business|connection|purpose`. The API cannot select the credentials; only the worker decrypts | **open**: P4 |
 | **T** Duplicate external effect after a timeout | A step is persisted before each call, followed by a readback search and reconciler. An ambiguous step is never re-created | **open**: P4 |
 

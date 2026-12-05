@@ -143,3 +143,20 @@ def test_a_naive_cursor_time_is_refused() -> None:
     naive = encode_cursor(Cursor(NOW.replace(tzinfo=None) + timedelta(0), uuid4()))
     with pytest.raises(CampaignRefused, match="invalid_cursor"):
         decode_cursor(naive)
+
+
+@pytest.mark.parametrize("stage", ["plan_review", "creative_input"])
+def test_a_material_edit_after_planning_withdraws_the_plan_approval(stage: str) -> None:
+    current = replace(campaign(), stage=stage)
+    plan = plan_edit(current, {"product_name": "Shawl"}, 3, MemberRole.EDITOR)
+    assert plan.stage == "brief" and plan.withdraw_approvals is True
+    renamed = plan_edit(current, {"name": "New name"}, 3, MemberRole.EDITOR)
+    assert renamed.stage == stage and renamed.withdraw_approvals is False
+
+
+def test_a_material_edit_waits_while_a_plan_is_drafted() -> None:
+    current = replace(campaign(), stage="planning")
+    with pytest.raises(CampaignRefused, match="plan_in_progress") as refused:
+        plan_edit(current, {"objective": "awareness", "name": "x"}, 3, MemberRole.EDITOR)
+    assert refused.value.fields == ("objective",)
+    assert plan_edit(current, {"name": "Renamed"}, 3, MemberRole.EDITOR).stage == "planning"

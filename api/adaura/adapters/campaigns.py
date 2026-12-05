@@ -217,17 +217,25 @@ class PostgresCampaignStore:
                 "update adaura.campaigns set name = %s,"
                 " objective = %s::adaura.campaign_objective, product_name = %s,"
                 " product_description = %s, presentation_mode = %s::adaura.presentation_mode,"
-                " status = %s::adaura.campaign_status"
+                " status = %s::adaura.campaign_status, stage = %s"
                 " where id = %s and revision = %s returning id",
                 (inputs.name, inputs.objective.value, inputs.product_name,
                  inputs.product_description, inputs.presentation_mode.value, plan.status.value,
-                 campaign_id, expected_revision),
+                 plan.stage, campaign_id, expected_revision),
             )
             if await cursor.fetchone() is None:
                 raise CampaignRefused("stale_revision")
+            if plan.withdraw_approvals:
+                # The plan no longer matches the campaign: its approval stops standing (FR-095).
+                await conn.execute(
+                    "update adaura.approvals set superseded_at = now()"
+                    " where business_id = %s and campaign_id = %s and superseded_at is null",
+                    (member.business_id, campaign_id),
+                )
             campaign = await _fetch(conn, campaign_id)
             assert campaign is not None
             await _audit(conn, member, "campaign.updated", campaign_id,
                          {"fields": list(plan.changed), "status": plan.status.value,
-                          "revision": campaign.revision})
+                          "stage": plan.stage, "revision": campaign.revision,
+                          "approvals_withdrawn": plan.withdraw_approvals})
         return campaign

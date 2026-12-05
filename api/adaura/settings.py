@@ -53,3 +53,8 @@ class ApiSettings(Settings):
 
 class WorkerSettings(Settings):
     worker_database_url: CloudDatabaseUrl | None = None
+    # Planner (D17). "off" fails planning jobs with a clear message; "fixture" drafts plans
+    # deterministically for local runs and tests; "gemini" calls the Gemini API with the key.
+    ai_provider: Literal["off", "fixture", "gemini"] = "off"
+    gemini_api_key: SecretStr | None = None
+    gemini_text_model: str = Field(default="gemini-2.5-flash", pattern=r"^[a-z0-9.\-]{1,80}$")

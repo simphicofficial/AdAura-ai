@@ -222,6 +222,35 @@ Each lunar occurrence is keyed by its Hijri year (`1447`); every other occurrenc
 
 Running the scan again sends nothing new. Deleting a custom occasion removes its alerts.
 
+## Planning and G1 (P2.3 · FR-025–031, FR-095 · D29–D31)
+
+**Tables.**
+- `plan_versions`: immutable. Each row has a version number per campaign (set by a trigger), `source` (`generated` or `edited`), the plan document, its dates, budget and currency, and a sha256 `fingerprint` of the canonical document. A generated row also records `model`, `prompt_version`, `input_refs` and `job_id`. `placement` is constrained to `facebook_feed`.
+- `approvals`: the gate, target version, fingerprint, decision, feedback, the actor, `role_at_decision` and `superseded_at`. A unique index allows one standing approval per campaign and gate.
+
+**Writers.**
+- The API inserts edited versions and decisions. Its column grants leave out `model`, `prompt_version` and `job_id`.
+- The worker inserts generated versions, which the trigger requires to have no acting user. A redelivered job writes its plan once, because the index is unique on `job_id`.
+- `approvals_guard` checks the role (G1/G2: Owner or Editor; G3–G5: Owner), the `plan_review` stage, the latest version and the fingerprint. It raises `AD007` (role) or `AD006` (stale), which the API maps to 403 `forbidden` and 409 `stale_version`.
+- A withdrawal (`superseded_at`) is one-way.
+
+**Commands.**
+
+| Route | Who | Behavior |
+| --- | --- | --- |
+| `POST /v1/campaigns/{id}/plans` | Owner, Editor | 202 with `job_id`. Optional hints: `occasion_id`, `occurrence`, `starts_on`, `budget_minor`, `budget_kind`, `currency`, `notes`. Needs `Idempotency-Key`. Allowed from `brief` or `plan_review`, or from `planning` when the previous job has ended. In one transaction it locks the campaign, enqueues an interactive `planning.generate` job, holds one credit under `plan.generate:{job}` and sets the stage to `planning`. Errors: 409 `plan_in_progress`, 409 `not_plannable` with `stage`, 422 `unknown_occasion`, 409 `insufficient_credits`, 403 `read_only`. |
+| `GET /v1/campaigns/{id}/plans` | Any member | Versions, newest first (up to 50), and the decisions on them, with `standing`. |
+| `GET /v1/campaigns/{id}/plans/{version}` | Any member | The plan in full: dates, `days`, budget and `total_minor`, phases, hashtags, occasion, rationale, `fingerprint` and `input_refs`. |
+| `PATCH /v1/campaigns/{id}/plans/{version}` | Owner, Editor | Edits the latest version while the campaign is in `plan_review`. The editable fields are audience, key message, tone, dates, budget, phases and hashtags. The result is validated and stored as a new `edited` version; an unchanged result returns the current one. Errors: 409 `stale_version` with `current_version`, 409 `not_reviewable`, 422 `invalid_plan` with `field_errors`. |
+| `POST /v1/campaigns/{id}/decisions` | Owner, Editor (G1) | `{gate, target_version, fingerprint, decision, feedback}`. Needs `Idempotency-Key`. `approved` sets the stage to `creative_input`; `rejected` holds a credit and sets it to `planning`. Either way a `planning.resume` job continues the thread. Gates other than G1 return 409 `gate_unavailable` until their milestones. |
+
+`GET /v1/campaigns/{id}` adds `guide`: each stage with its explanation, required inputs and state, plus the next action (FR-031).
+
+**Worker (`adaura.planning.advance`, interactive pool, 3 attempts).** The campaign's planning thread is a `workflow_runs` row with LangGraph checkpoints in `adaura_checkpoint` (D31). The graph is `plan_brief → gate_g1 → awaiting_creative_input`; a rejection or a new request loops back to `plan_brief`.
+- **Inputs.** The draft reads the campaign, its brand snapshot version, the latest text of competitor references, the business's local date and region, the occasion occurrence (lead time, tone, hashtags), reviewer feedback and the previous plan. All text goes to the model in data-only sections.
+- **Charging.** The job closes in one transaction with the charge and the stage. It charges one credit if it stored a plan, otherwise 0, and moves `planning → plan_review`.
+- **Failure.** Throttling and transient errors retry with backoff. A final failure releases the hold, returns the campaign to where it came from, and puts the thread back at G1 when a reviewable plan exists.
+
 ## Lifecycle and external effects
 
 | From | Event | To |

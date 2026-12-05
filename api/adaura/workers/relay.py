@@ -23,6 +23,7 @@ from psycopg_pool import AsyncConnectionPool
 from taskiq import AsyncBroker
 from taskiq.kicker import AsyncKicker
 
+from adaura.adapters.planning import ADVANCE_TASK
 from adaura.adapters.postgres import database_pool
 from adaura.adapters.references import RETRIEVE_TASK
 
@@ -30,7 +31,7 @@ log = logging.getLogger("adaura.relay")
 
 # Task names the relay may send, and the pool each belongs to. Anything else is dead-lettered:
 # a typo must not reach a consumer that would ignore it.
-ROUTES: dict[str, str] = {RETRIEVE_TASK: "batch"}
+ROUTES: dict[str, str] = {RETRIEVE_TASK: "batch", ADVANCE_TASK: "interactive"}
 BATCH_SIZE = 50
 IDLE_SECONDS = 1.0
 

@@ -54,7 +54,12 @@ LIVE_EDITABLE = frozenset({"name"})
 REQUIRED_FIELDS = frozenset({"name", "objective", "product_name", "presentation_mode"})
 
 RefusalCode = Literal["forbidden", "stale_revision", "not_editable", "brand_incomplete",
-                      "invalid_cursor", "required", "invalid_value"]
+                      "invalid_cursor", "required", "invalid_value", "plan_in_progress"]
+
+# Stages that hold a plan or its approval. A material edit there sends the campaign back to
+# the brief and withdraws the G1 approval (FR-095, D29); during drafting it waits.
+PLANNED_STAGES = frozenset({"plan_review", "creative_input"})
+DRAFTING_STAGE = "planning"
 
 
 class CampaignRefused(Exception):
@@ -95,6 +100,8 @@ class EditPlan:
     inputs: CampaignInputs
     status: CampaignStatus
     changed: tuple[str, ...]
+    stage: str = "brief"
+    withdraw_approvals: bool = False
 
 
 _ENUMS: dict[str, type[StrEnum]] = {"objective": Objective,
@@ -168,11 +175,19 @@ def plan_edit(
     if blocked:
         raise CampaignRefused("not_editable", blocked, current.status)
 
+    material = bool(MATERIAL_FIELDS.intersection(changed))
+    if material and current.stage == DRAFTING_STAGE:
+        raise CampaignRefused("plan_in_progress", tuple(n for n in changed
+                                                        if n in MATERIAL_FIELDS))
     inputs = replace(current.inputs, **{name: proposed[name] for name in changed})
     status = current.status
-    if status is CampaignStatus.REVIEW and MATERIAL_FIELDS.intersection(changed):
+    if status is CampaignStatus.REVIEW and material:
         status = CampaignStatus.DRAFT
-    return EditPlan(inputs, status, changed)
+    stage = current.stage
+    withdraw = material and stage in PLANNED_STAGES
+    if withdraw:
+        stage = "brief"
+    return EditPlan(inputs, status, changed, stage, withdraw)
 
 
 # --- Fast launch (FR-032) -------------------------------------------------------------------

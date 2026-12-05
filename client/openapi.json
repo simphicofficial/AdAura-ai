@@ -1,6 +1,93 @@
 {
   "components": {
     "schemas": {
+      "ApprovalOut": {
+        "properties": {
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decided_by": {
+            "format": "uuid",
+            "title": "Decided By",
+            "type": "string"
+          },
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "gate": {
+            "title": "Gate",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "role_at_decision": {
+            "title": "Role At Decision",
+            "type": "string"
+          },
+          "standing": {
+            "title": "Standing",
+            "type": "boolean"
+          },
+          "superseded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded At"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_version": {
+            "title": "Target Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "gate",
+          "target_id",
+          "target_version",
+          "fingerprint",
+          "decision",
+          "feedback",
+          "decided_by",
+          "role_at_decision",
+          "decided_at",
+          "superseded_at",
+          "standing"
+        ],
+        "title": "ApprovalOut",
+        "type": "object"
+      },
       "BrandFieldsModel-Input": {
         "description": "Every field is optional so a partial draft can be saved and resumed.",
         "properties": {
@@ -318,6 +405,132 @@
         "title": "BrandResponse",
         "type": "object"
       },
+      "BriefOut": {
+        "properties": {
+          "audience": {
+            "title": "Audience",
+            "type": "string"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/BudgetBody"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "ends_on": {
+            "format": "date",
+            "title": "Ends On",
+            "type": "string"
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "key_message": {
+            "title": "Key Message",
+            "type": "string"
+          },
+          "objective": {
+            "title": "Objective",
+            "type": "string"
+          },
+          "occasion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OccasionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/PhaseBody"
+            },
+            "title": "Phases",
+            "type": "array"
+          },
+          "placement": {
+            "title": "Placement",
+            "type": "string"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          },
+          "tone": {
+            "title": "Tone",
+            "type": "string"
+          },
+          "total_minor": {
+            "title": "Total Minor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "objective",
+          "audience",
+          "key_message",
+          "tone",
+          "starts_on",
+          "ends_on",
+          "days",
+          "budget",
+          "total_minor",
+          "phases",
+          "hashtags",
+          "occasion",
+          "rationale",
+          "placement"
+        ],
+        "title": "BriefOut",
+        "type": "object"
+      },
+      "BudgetBody": {
+        "properties": {
+          "amount_minor": {
+            "maximum": 1000000000000.0,
+            "minimum": 1.0,
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "currency": {
+            "enum": [
+              "PKR",
+              "INR",
+              "BDT",
+              "USD"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "daily",
+              "lifetime"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_minor",
+          "currency",
+          "kind"
+        ],
+        "title": "BudgetBody",
+        "type": "object"
+      },
       "BusinessOut": {
         "properties": {
           "id": {
@@ -483,6 +696,9 @@
             "title": "Editable Fields",
             "type": "array"
           },
+          "guide": {
+            "$ref": "#/components/schemas/GuideOut"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -567,7 +783,8 @@
           "created_at",
           "editable_fields",
           "can_edit",
-          "status_history"
+          "status_history",
+          "guide"
         ],
         "title": "CampaignDetail",
         "type": "object"
@@ -749,6 +966,82 @@
         "title": "CopyLanguage",
         "type": "string"
       },
+      "DecisionBody": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "approved",
+              "rejected"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "gate": {
+            "enum": [
+              "g1",
+              "g2",
+              "g3",
+              "g4",
+              "g5"
+            ],
+            "title": "Gate",
+            "type": "string"
+          },
+          "target_version": {
+            "minimum": 1.0,
+            "title": "Target Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gate",
+          "target_version",
+          "fingerprint",
+          "decision"
+        ],
+        "title": "DecisionBody",
+        "type": "object"
+      },
+      "DecisionOut": {
+        "properties": {
+          "approval": {
+            "$ref": "#/components/schemas/ApprovalOut"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approval",
+          "job_id",
+          "stage"
+        ],
+        "title": "DecisionOut",
+        "type": "object"
+      },
       "FailureReason": {
         "enum": [
           "timeout",
@@ -761,6 +1054,64 @@
         ],
         "title": "FailureReason",
         "type": "string"
+      },
+      "GuideOut": {
+        "description": "Guided mode (FR-031): every stage, what it needs and the next action.",
+        "properties": {
+          "next_action": {
+            "title": "Next Action",
+            "type": "string"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/GuideStageOut"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stages",
+          "next_action"
+        ],
+        "title": "GuideOut",
+        "type": "object"
+      },
+      "GuideStageOut": {
+        "properties": {
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "required_inputs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Inputs",
+            "type": "array"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "explanation",
+          "required_inputs",
+          "state"
+        ],
+        "title": "GuideStageOut",
+        "type": "object"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1294,6 +1645,41 @@
         "title": "OccasionCreate",
         "type": "object"
       },
+      "OccasionOut": {
+        "properties": {
+          "custom": {
+            "title": "Custom",
+            "type": "boolean"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "occasion_id": {
+            "format": "uuid",
+            "title": "Occasion Id",
+            "type": "string"
+          },
+          "occurrence": {
+            "title": "Occurrence",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occasion_id",
+          "custom",
+          "occurrence",
+          "name",
+          "date"
+        ],
+        "title": "OccasionOut",
+        "type": "object"
+      },
       "OccasionPage": {
         "properties": {
           "occasions": {
@@ -1561,6 +1947,53 @@
         "title": "OverrideOut",
         "type": "object"
       },
+      "PhaseBody": {
+        "properties": {
+          "ads_per_week": {
+            "maximum": 14.0,
+            "minimum": 1.0,
+            "title": "Ads Per Week",
+            "type": "integer"
+          },
+          "allocation_minor": {
+            "maximum": 1000000000000.0,
+            "minimum": 1.0,
+            "title": "Allocation Minor",
+            "type": "integer"
+          },
+          "ends_on": {
+            "format": "date",
+            "title": "Ends On",
+            "type": "string"
+          },
+          "focus": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Focus",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "starts_on",
+          "ends_on",
+          "ads_per_week",
+          "allocation_minor"
+        ],
+        "title": "PhaseBody",
+        "type": "object"
+      },
       "PhaseOut": {
         "properties": {
           "focus": {
@@ -1585,55 +2018,328 @@
         "title": "PhaseOut",
         "type": "object"
       },
-      "PlanOut": {
+      "PlanAccepted": {
         "properties": {
-          "code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Code"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "source": {
-            "enum": [
-              "test_override",
-              "subscription",
-              "none"
-            ],
-            "title": "Source",
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
             "type": "string"
           },
-          "write_mode": {
-            "enum": [
-              "full",
-              "read_only"
-            ],
-            "title": "Write Mode",
+          "stage": {
+            "title": "Stage",
             "type": "string"
           }
         },
         "required": [
-          "code",
-          "name",
-          "source",
-          "write_mode"
+          "job_id",
+          "stage"
         ],
-        "title": "PlanOut",
+        "title": "PlanAccepted",
+        "type": "object"
+      },
+      "PlanEdit": {
+        "description": "Only the fields sent change. Objective, occasion and placement come from the campaign.",
+        "properties": {
+          "audience": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "hashtags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hashtags"
+          },
+          "key_message": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Message"
+          },
+          "phases": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PhaseBody"
+                },
+                "maxItems": 6,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phases"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
+          "tone": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tone"
+          }
+        },
+        "title": "PlanEdit",
+        "type": "object"
+      },
+      "PlanList": {
+        "properties": {
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalOut"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/PlanSummary"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "versions",
+          "decisions"
+        ],
+        "title": "PlanList",
+        "type": "object"
+      },
+      "PlanStart": {
+        "description": "Every field is optional guidance for the draft.",
+        "properties": {
+          "budget_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "daily",
+                  "lifetime"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Kind"
+          },
+          "budget_minor": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Minor"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PKR",
+                  "INR",
+                  "BDT",
+                  "USD"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "occasion_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occasion Id"
+          },
+          "occurrence": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "pattern": "^[0-9A-Za-z\\-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurrence"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          }
+        },
+        "title": "PlanStart",
+        "type": "object"
+      },
+      "PlanSummary": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "source",
+          "fingerprint",
+          "model",
+          "prompt_version",
+          "created_by",
+          "created_at"
+        ],
+        "title": "PlanSummary",
         "type": "object"
       },
       "PrefillOut": {
@@ -2093,7 +2799,7 @@
             "type": "integer"
           },
           "plan": {
-            "$ref": "#/components/schemas/PlanOut"
+            "$ref": "#/components/schemas/adaura__api__routes__workspace__PlanOut"
           },
           "top_up_credits": {
             "title": "Top Up Credits",
@@ -2254,6 +2960,139 @@
           "last_event_id"
         ],
         "title": "WorkspaceResponse",
+        "type": "object"
+      },
+      "adaura__api__routes__planning__PlanOut": {
+        "properties": {
+          "brief": {
+            "$ref": "#/components/schemas/BriefOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "input_refs": {
+            "additionalProperties": true,
+            "title": "Input Refs",
+            "type": "object"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "source",
+          "fingerprint",
+          "model",
+          "prompt_version",
+          "created_by",
+          "created_at",
+          "brief",
+          "input_refs"
+        ],
+        "title": "PlanOut",
+        "type": "object"
+      },
+      "adaura__api__routes__workspace__PlanOut": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "source": {
+            "enum": [
+              "test_override",
+              "subscription",
+              "none"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "write_mode": {
+            "enum": [
+              "full",
+              "read_only"
+            ],
+            "title": "Write Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "source",
+          "write_mode"
+        ],
+        "title": "PlanOut",
         "type": "object"
       }
     }
@@ -2796,6 +3635,274 @@
         "summary": "Update Campaign",
         "tags": [
           "campaigns"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/decisions": {
+      "post": {
+        "description": "Approve or reject the exact plan version reviewed (G1, FR-030, FR-031).",
+        "operationId": "record_decision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Decision",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/plans": {
+      "get": {
+        "description": "Plan versions, newest first, and the decisions taken on them (FR-029\u2013031).",
+        "operationId": "list_plans",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Plans",
+        "tags": [
+          "planning"
+        ]
+      },
+      "post": {
+        "description": "Ask for a plan draft (FR-025\u2013028). Holds one credit until the plan is stored.",
+        "operationId": "start_plan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Plan",
+        "tags": [
+          "planning"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/plans/{version}": {
+      "get": {
+        "description": "One plan version with its fingerprint, which a G1 decision must quote.",
+        "operationId": "get_plan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/adaura__api__routes__planning__PlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Plan",
+        "tags": [
+          "planning"
+        ]
+      },
+      "patch": {
+        "description": "Edit the latest plan (FR-029). ``version`` must be the latest version.",
+        "operationId": "edit_plan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/adaura__api__routes__planning__PlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Plan",
+        "tags": [
+          "planning"
         ]
       }
     },

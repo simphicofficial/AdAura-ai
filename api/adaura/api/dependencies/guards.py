@@ -134,3 +134,4 @@ GENERATIONS = [Depends(rate_limited(Bucket.GENERATION))]
 # Capability checks, e.g. ``dependencies=WRITES + EDITORS``.
 EDITORS = [Depends(require(Capability.EDIT_BRAND_AND_DRAFTS))]
 OWNERS = [Depends(require(Capability.MANAGE_TEAM_ACCOUNTS_BILLING))]
+APPROVERS = [Depends(require(Capability.APPROVE_PLAN_AND_CONTENT))]
