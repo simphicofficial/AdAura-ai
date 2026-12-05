@@ -153,7 +153,7 @@ The first release is specified around the following workflow.
 | Web application | Next.js and TypeScript for the merchant interface. Server actions delegate business operations to FastAPI. |
 | API and identity | FastAPI handles commands, authorization and progress streams. Clerk Organizations manages sign-in and memberships. AdAura keeps its own user, business and role records in Supabase. |
 | Data and media | Supabase Postgres stores campaign versions, approvals, credit balances and publishing history. Private Storage holds product and campaign images. pgvector supports retrieval of relevant brand context. |
-| AI and background work | LangGraph coordinates generation, review and human approval. Taskiq workers process jobs through Redis. Gemini text and image models provide copy and visual generation. |
+| AI and background work | LangGraph coordinates generation, review and human approval. Taskiq workers process jobs through Redis (taskiq 0.13, taskiq-redis 1.2.4 and redis-py 8, upgraded together). Gemini text and image models provide copy and visual generation. |
 | Hosting | Next.js on Vercel. FastAPI, the Taskiq worker pools and the scheduler on Google Cloud. |
 | External services | One Meta Marketing API integration publishes to Facebook Feed and retrieves reporting data. Paddle handles subscription and credit purchases in its sandbox. |
 
