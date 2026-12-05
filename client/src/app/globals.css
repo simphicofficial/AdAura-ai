@@ -500,3 +500,45 @@ button.small { padding: 6px 12px; font-size: .8125rem; }
 @media (max-width: 1020px) {
   .campaign-layout { grid-template-columns: 1fr; }
 }
+.campaign-main { display: grid; gap: 20px; }
+.field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 12px; }
+.facts { margin: 0; display: grid; gap: 8px; font-size: .875rem; }
+.facts div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; font-weight: 600; text-align: right; }
+.guide { margin: 8px 0 20px; }
+.guide-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.guide-step { display: flex; align-items: center; gap: 8px; font-size: .875rem; color: var(--muted); }
+.guide-step.current { color: var(--ink); font-weight: 600; }
+.guide-mark {
+  width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center;
+  border: 1px solid var(--line); background: #fff; font-size: .75rem;
+}
+.guide-step.current .guide-mark { background: var(--focus); color: #fff; border-color: var(--focus); }
+.guide-step.done .guide-mark { background: #e8f3eb; color: #285e3b; border-color: #cfe6d6; }
+.guide-next { margin: 12px 0 0; color: var(--muted); font-size: .875rem; }
+.brand-note { background: #f5eefc; border: 1px solid #e3d5f3; border-radius: 11px; padding: 16px 20px; font-size: .875rem; }
+.brand-note p { margin: 0; color: var(--muted); }
+.brand-note strong { color: var(--ink); }
+.proposal-panel {
+  background: var(--plum-panel); color: #fff; border-radius: 11px; padding: clamp(20px, 3vw, 28px);
+  display: grid; gap: 14px; align-content: start;
+}
+.proposal-panel h2, .proposal-panel h3 { color: #fff; margin: 0; }
+.proposal-panel h3 { font-size: .9375rem; margin-top: 6px; }
+.proposal-panel .field label, .proposal-panel legend, .proposal-panel .choice { color: #fff; }
+.proposal-panel .field-hint, .proposal-panel .panel-note, .proposal-panel .eyebrow, .proposal-panel p { color: #d8d0e0; }
+.proposal-panel .form-message.error, .proposal-panel .form-message.error p { color: #7d411d !important; }
+.proposal-panel .form-message p { margin: 0 0 4px; }
+.proposal-panel .facts div { border-bottom-color: rgb(255 255 255 / 12%); }
+.proposal-panel .facts dt { color: #d8d0e0; }
+.proposal-idea { background: rgb(255 255 255 / 6%); border: 1px solid rgb(255 255 255 / 12%); border-radius: 10px; padding: 14px 16px; }
+.proposal-idea p { margin: 0 0 4px; font-size: .875rem; }
+.proposal-message { color: #fff !important; font-weight: 600; }
+.proposal-total { font-size: clamp(1.75rem, 3vw, 2.25rem); font-weight: 700; color: #fff !important; margin: 0; letter-spacing: -.02em; }
+.panel-note { margin: 0; font-size: .8125rem; }
+.phase { border: 1px solid rgb(255 255 255 / 14%); border-radius: 10px; padding: 12px 14px; margin: 0; display: grid; gap: 10px; }
+.phase legend { padding: 0 6px; font-size: .8125rem; font-weight: 600; }
+.proposal-actions { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+button.lilac { background: var(--lilac); color: var(--plum); }
+button.lilac:hover { background: #dccaf2; }
