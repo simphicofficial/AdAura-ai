@@ -112,6 +112,20 @@ async def _audit(conn: AsyncConnection, member: Member, action: str, campaign_id
     )
 
 
+
+def _list_query(by_status: bool, after: bool) -> str:
+    """One fixed query text per filter combination; every value is bound."""
+    conditions = ["c.business_id = %s"]
+    if by_status:
+        conditions.append("c.status = %s::adaura.campaign_status")
+    if after:
+        conditions.append("(c.updated_at, c.id) < (%s, %s)")
+    return (f"{_SELECT} where {' and '.join(conditions)}"  # noqa: S608 -- constant conditions
+            " order by c.updated_at desc, c.id desc limit %s")
+
+
+_LIST_QUERIES = {(s, a): _list_query(s, a) for s in (False, True) for a in (False, True)}
+
 class PostgresCampaignStore:
     def __init__(self, pool: AsyncConnectionPool) -> None:
         self._pool = pool
@@ -170,20 +184,14 @@ class PostgresCampaignStore:
     async def list(self, member: Member, status: CampaignStatus | None, after: Cursor | None,
                    limit: int) -> Page:
         limit = max(1, min(limit, MAX_PAGE))
-        conditions = ["c.business_id = %s"]
         params: list[Any] = [member.business_id]
         if status is not None:
-            conditions.append("c.status = %s::adaura.campaign_status")
             params.append(status.value)
         if after is not None:
-            conditions.append("(c.updated_at, c.id) < (%s, %s)")
             params.extend([after.updated_at, after.id])
-        where = " and ".join(conditions)
+        query = _LIST_QUERIES[(status is not None, after is not None)]
         async with tenant_transaction(self._pool, member) as conn:
-            cursor = await conn.execute(
-                f"{_SELECT} where {where} order by c.updated_at desc, c.id desc limit %s",  # noqa: S608 -- constant conditions, values bound
-                (*params, limit + 1),
-            )
+            cursor = await conn.execute(query, (*params, limit + 1))
             rows = await cursor.fetchall()
         campaigns = [_campaign(r) for r in rows[:limit]]
         more = len(rows) > limit
