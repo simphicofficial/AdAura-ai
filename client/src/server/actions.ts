@@ -11,6 +11,8 @@ export type ActionState = {
   code?: string;
   message?: string;
   fieldErrors?: Record<string, string>;
+  /** What the member typed, so a refused form shows it again after React resets the fields. */
+  values?: Record<string, string>;
 };
 
 export const idle: ActionState = { status: "idle" };

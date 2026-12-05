@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BrandForm } from "@/features/brand/brand-form";
+import { ReferencesPanel } from "@/features/brand/references-panel";
 import { brandSteps, labelOf } from "@/features/brand/fields";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
@@ -11,10 +12,10 @@ export const metadata: Metadata = { title: "Brand profile" };
 const stateLabel = { not_started: "Not started", deferred: "In progress", complete: "Complete" } as const;
 
 export default async function BrandPage() {
-  let brand;
+  let brand, references;
   try {
     const client = await getAuthorizedApiClient();
-    brand = await client.GET("/v1/brand");
+    [brand, references] = await Promise.all([client.GET("/v1/brand"), client.GET("/v1/brand/references")]);
   } catch {
     return (
       <>
@@ -79,6 +80,8 @@ export default async function BrandPage() {
           />
         </section>
       </div>
+      {/* References are optional context: if they cannot be read, the profile still works. */}
+      {references.data && <ReferencesPanel data={references.data} />}
     </>
   );
 }
