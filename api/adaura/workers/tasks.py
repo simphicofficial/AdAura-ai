@@ -1,24 +1,10 @@
-from taskiq import TaskiqEvents, TaskiqState
+"""Tasks on the interactive pool. Imported by ``adaura.workers.run interactive``."""
 
-from adaura.adapters.postgres import database_pool
-from adaura.workers.brokers import interactive, settings
+from adaura.workers.brokers import interactive
+from adaura.workers.resources import pool
 from adaura.workflows.smoke import compile_smoke
 
-url = settings.worker_database_url
-pool = database_pool(url.get_secret_value()) if url else None
 workflow = compile_smoke(pool)
-
-
-@interactive.on_event(TaskiqEvents.WORKER_STARTUP)
-async def open_pool(state: TaskiqState) -> None:
-    if pool is not None:
-        await pool.open()
-
-
-@interactive.on_event(TaskiqEvents.WORKER_SHUTDOWN)
-async def close_pool(state: TaskiqState) -> None:
-    if pool is not None:
-        await pool.close()
 
 
 @interactive.task(task_name="adaura.foundation.smoke")

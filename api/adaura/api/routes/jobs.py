@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from adaura.adapters.jobs import JobStore
 from adaura.adapters.tenancy import Member
 from adaura.api.dependencies.auth import current_member
+from adaura.api.dependencies.guards import READS
 from adaura.api.errors import ApiError
 from adaura.domain.campaigns.jobs import JobStatus
 
@@ -29,7 +30,7 @@ class JobResponse(BaseModel):
     finished_at: datetime | None
 
 
-@router.get("/jobs/{job_id}", response_model=JobResponse)
+@router.get("/jobs/{job_id}", response_model=JobResponse, dependencies=READS)
 async def get_job(request: Request, job_id: UUID, member: CurrentMember) -> JobResponse:
     store: JobStore | None = getattr(request.app.state, "jobs", None)
     if store is None:

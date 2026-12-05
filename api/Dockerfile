@@ -2,7 +2,7 @@
 # One image for every Python process in the architecture (docs/AdAura architecture.html):
 #   adaura-api     Cloud Run, TLS at ingress           -> default command (uvicorn)
 #   adaura-worker  always-on pools, one process each   -> python -m adaura.workers.run <pool>
-#   adaura-relay   always-on outbox relay to Taskiq    -> python -m adaura.workers.relay
+#   adaura-scheduler  leased singleton: relay + ticks  -> python -m adaura.workers.scheduler
 # Build from this folder:  docker build -t adaura-api .
 # No secret is baked in: every ADAURA_* setting arrives as an environment variable, supplied by
 # Google Secret Manager in a deployed environment.
@@ -35,4 +35,4 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD ["python", "-c", "import os,urllib.request as u; u.urlopen(f'http://127.0.0.1:{os.environ[\"PORT\"]}/health', timeout=4)"]
 # TLS ends at Cloud Run ingress, so trust its forwarding headers.
-CMD ["sh", "-c", "exec uvicorn adaura.api.main:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "exec uvicorn adaura.api.main:create_app --factory --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]

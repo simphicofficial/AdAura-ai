@@ -84,6 +84,65 @@ These replace `POST /brand/references/refresh` in the API surface table.
 
 **Brand context.** `PostgresBrandContextReader.load(business_id, version=None)` gives workers the brand version snapshot plus the latest document of each current `ready` site. Competitor text is marked `untrusted` and must stay in a data-only prompt section. Pending and failed sites are absent.
 
+## Platform core (P1b · FR-004, FR-005, FR-119–128, FR-136–138 foundations)
+
+**Guards on every command route.** Checks run in this order, before the handler reads data:
+1. Session.
+2. Rate budget: 429 `rate_limited` with `Retry-After`.
+3. Capability: 403 `forbidden`.
+4. Billing write mode: 403 `read_only`.
+
+`api/tests/security/test_endpoint_matrix.py` holds each route's declared policy and fails on drift. Commands that create effects take an `Idempotency-Key` header:
+- A missing or malformed key returns 400 `idempotency_key_required`.
+- A repeat of the same request replays the stored status and body, with `Idempotent-Replayed: true`.
+- The same key with a different body returns 409 `idempotency_conflict`.
+- A repeat while the first request is still running returns 409 `idempotency_in_progress` with `Retry-After: 2`. A run silent for 2 minutes can be taken over.
+- Definite refusals (4xx) are stored and replayed. Server errors free the key.
+- Keys live 24 hours, and the scheduler purges them hourly.
+
+Billing errors from the definer functions map as follows:
+
+| SQLSTATE | Response |
+| --- | --- |
+| AD001 | 409 `insufficient_credits` |
+| AD002 | 409 `operation_unavailable` |
+| AD003 | 403 `read_only` |
+| AD004 | 409 `no_capacity` |
+
+**Endpoints:**
+- **`GET /v1/workspace`** (any member) returns `business_id`, `business_name`, `user_id`, `role`, `capabilities`, `usage`, `unread_notifications` and `last_event_id`. `usage` is the same shape as below.
+- **`GET /v1/billing/usage`** (any member) returns `plan{code, name, source, write_mode}`, `campaign_slots`, `campaign_slots_used`, `connected_accounts`, `connected_accounts_used`, `monthly_credits` and `top_up_credits`. `source` is `test_override`, `subscription` or `none`.
+- **`GET /v1/invitations`** (Owner) lists invitations whose state is `pending`, `accepted`, `revoked` or `expired`. Accepted and expired are derived (D24).
+- **`POST /v1/invitations`** (Owner, writable, idempotent) takes `{email, role}` and returns 201 `{invitation}`.
+  - **Errors.** 422 `invalid_email`, 409 `already_member`, 409 `already_invited`, and 502 `provider_unavailable` when Clerk fails. On a Clerk failure the reservation is revoked.
+- **`DELETE /v1/invitations/{id}`** (Owner) revokes the Clerk invitation, then the local row. A non-pending or foreign invitation returns 404.
+- **`DELETE /v1/members/{id}?expected_revision=n`** (Owner) removes the member in Clerk, then mirrors the removal through `project_clerk_membership`.
+  - **Errors.** 409 `stale_revision`, 409 `last_owner` and 404 for an unknown or foreign member.
+- **`GET /v1/notifications?unread_only&limit≤100`** returns the caller's own notifications. **`PATCH /v1/notifications/{id}`** takes `{read: true}`; another person's notification returns 404.
+- **`GET /v1/events`** is a `text/event-stream` (D24).
+  - **Replay.** The stream starts with `retry: 2000`, then replays `event: progress` frames with `id` equal to the per-business `sequence`, starting after `Last-Event-ID` (or `?after=`). With no cursor it starts at the current end.
+  - **Reset.** A cursor past the end gets `event: reset` with `{last_event_id}`; the client reloads its state.
+  - **Keeping current.** A Redis wakeup on `{prefix}:events:{business}` triggers an early read, with a 2 s poll as fallback, so a lost wakeup only delays an event. A `: keep-alive` comment is sent every 15 s.
+  - **Closing.** On lost membership the stream sends `event: closed` with `{reason: membership_ended}`. After 15 minutes it sends `{reason: reconnect}`.
+  - **Limits.** At most 5 streams per user; a 6th gets 429 `too_many_streams`.
+
+**Durable task runtime (`adaura.workers.runtime.run_durable`).**
+- **Claiming.** A job is claimed with a fresh `lease_token`. A finished job, or a live lease held by another attempt, is a duplicate and does nothing.
+- **Leases.** A heartbeat runs every lease/3, with a 5 minute default. If the lease is lost, the body is cancelled, and finishing with a stale token writes nothing.
+- **Failure handling.** Failures are classified with `FailureClass`:
+  - A transient or rate-limited failure with attempts left is retried through the outbox (key `{op}:retry:{n}`). The delay is full-jitter backoff that honours `retry_after`.
+  - Anything else, or the last attempt, fails the job and notifies whoever started it.
+  - When retries run out, the attempt also writes a `dead_letters` row with reason `attempts_exhausted`.
+- **Scheduler.** `python -m adaura.workers.scheduler` holds the `scheduler` lease (30 s TTL) and is the only process that runs the outbox relay and the periodic ticks: `reconcile_jobs` every 60 s (`stalled_jobs`: an expired lease, or not started within 10 minutes) and `purge_keys` hourly.
+- **Outbox.** Each relay pass claims rows with a 30 s lock. A failed send backs off `2^attempts` seconds, capped at 5 minutes. A row is dead-lettered after `max_attempts` (default 10), or immediately for an unknown task, and only once.
+
+**Credits and slots.** Runtime roles cannot write `credit_ledger`, `credit_reservations` or `quota_usage` directly. Workers call:
+- `reserve_credits(op_key, operation, job, actor)`. It holds credits idempotently per key, monthly credits first, and returns null for a free operation.
+- `settle_credits(reservation, charge)`. It releases each hold to its own bucket and debits only what was delivered.
+- `allocate_slot(kind)` and `release_slot(kind)`.
+
+All of them serialize on the business's `quota_usage` row.
+
 ## Lifecycle and external effects
 
 | From | Event | To |

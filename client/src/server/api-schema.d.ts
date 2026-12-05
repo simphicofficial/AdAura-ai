@@ -34,6 +34,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Billing Usage */
+        get: operations["get_billing_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/brand": {
         parameters: {
             query?: never;
@@ -42,9 +59,9 @@ export interface paths {
             cookie?: never;
         };
         /** Get Brand */
-        get: operations["get_brand_v1_brand_get"];
+        get: operations["get_brand"];
         /** Save Brand */
-        put: operations["save_brand_v1_brand_put"];
+        put: operations["save_brand"];
         post?: never;
         delete?: never;
         options?: never;
@@ -60,9 +77,9 @@ export interface paths {
             cookie?: never;
         };
         /** List References */
-        get: operations["list_references_v1_brand_references_get"];
+        get: operations["list_references"];
         /** Save References */
-        put: operations["save_references_v1_brand_references_put"];
+        put: operations["save_references"];
         post?: never;
         delete?: never;
         options?: never;
@@ -80,8 +97,66 @@ export interface paths {
         get?: never;
         put?: never;
         /** Retry Reference */
-        post: operations["retry_reference_v1_brand_references__reference_id__retry_post"];
+        post: operations["retry_reference"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Events */
+        get: operations["get_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Invitations */
+        get: operations["list_invitations"];
+        put?: never;
+        /**
+         * Create Invitation
+         * @description Owner invites someone by email (FR-004). Send ``Idempotency-Key``.
+         */
+        post: operations["create_invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Invitation
+         * @description Owner withdraws a pending invitation. Allowed in read-only mode: it only reduces access.
+         */
+        delete: operations["revoke_invitation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -95,7 +170,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Job */
-        get: operations["get_job_v1_jobs__job_id__get"];
+        get: operations["get_job"];
         put?: never;
         post?: never;
         delete?: never;
@@ -112,7 +187,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Me */
-        get: operations["get_me_v1_me_get"];
+        get: operations["get_me"];
         put?: never;
         post?: never;
         delete?: never;
@@ -129,7 +204,7 @@ export interface paths {
             cookie?: never;
         };
         /** List Members */
-        get: operations["list_members_v1_members_get"];
+        get: operations["list_members"];
         put?: never;
         post?: never;
         delete?: never;
@@ -148,11 +223,52 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Remove Member
+         * @description Owner removes a member (FR-005). Allowed in read-only mode: it only reduces access.
+         */
+        delete: operations["remove_member"];
         options?: never;
         head?: never;
         /** Change Member Role */
-        patch: operations["change_member_role_v1_members__membership_id__patch"];
+        patch: operations["change_member_role"];
+        trace?: never;
+    };
+    "/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Notifications */
+        get: operations["list_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/{notification_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark Notification Read
+         * @description Personal state, so allowed in read-only mode.
+         */
+        patch: operations["mark_notification_read"];
         trace?: never;
     };
     "/v1/webhooks/clerk": {
@@ -165,7 +281,24 @@ export interface paths {
         get?: never;
         put?: never;
         /** Receive Clerk Webhook */
-        post: operations["receive_clerk_webhook_v1_webhooks_clerk_post"];
+        post: operations["receive_clerk_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Workspace */
+        get: operations["get_workspace"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -281,6 +414,50 @@ export interface components {
              */
             status: "ok";
         };
+        /** InvitationOut */
+        InvitationOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "editor" | "viewer";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "accepted" | "revoked" | "expired";
+        };
+        /** InvitationResponse */
+        InvitationResponse: {
+            invitation: components["schemas"]["InvitationOut"];
+        };
+        /** InvitationsResponse */
+        InvitationsResponse: {
+            /** Invitations */
+            invitations: components["schemas"]["InvitationOut"][];
+        };
+        /** InviteRequest */
+        InviteRequest: {
+            /** Email */
+            email: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "editor" | "viewer";
+        };
         /** JobResponse */
         JobResponse: {
             /** Attempt */
@@ -359,6 +536,61 @@ export interface components {
         /** MembershipResponse */
         MembershipResponse: {
             membership: components["schemas"]["MembershipOut"];
+        };
+        /** NotificationChange */
+        NotificationChange: {
+            /**
+             * Read
+             * @constant
+             */
+            read: true;
+        };
+        /** NotificationOut */
+        NotificationOut: {
+            /** Body */
+            body: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Job Id */
+            job_id: string | null;
+            /** Kind */
+            kind: string;
+            /** Link */
+            link: string | null;
+            /** Read At */
+            read_at: string | null;
+            /** Title */
+            title: string;
+        };
+        /** NotificationsResponse */
+        NotificationsResponse: {
+            /** Notifications */
+            notifications: components["schemas"]["NotificationOut"][];
+        };
+        /** PlanOut */
+        PlanOut: {
+            /** Code */
+            code: string | null;
+            /** Name */
+            name: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "test_override" | "subscription" | "none";
+            /**
+             * Write Mode
+             * @enum {string}
+             */
+            write_mode: "full" | "read_only";
         };
         /** Readiness */
         Readiness: {
@@ -445,6 +677,22 @@ export interface components {
          * @enum {string}
          */
         SetupState: "not_started" | "deferred" | "complete";
+        /** UsageOut */
+        UsageOut: {
+            /** Campaign Slots */
+            campaign_slots: number;
+            /** Campaign Slots Used */
+            campaign_slots_used: number;
+            /** Connected Accounts */
+            connected_accounts: number;
+            /** Connected Accounts Used */
+            connected_accounts_used: number;
+            /** Monthly Credits */
+            monthly_credits: number;
+            plan: components["schemas"]["PlanOut"];
+            /** Top Up Credits */
+            top_up_credits: number;
+        };
         /** UserOut */
         UserOut: {
             /** Display Name */
@@ -475,6 +723,33 @@ export interface components {
          * @enum {string}
          */
         VisualTreatment: "studio" | "lifestyle" | "promotional";
+        /** WorkspaceResponse */
+        WorkspaceResponse: {
+            /**
+             * Business Id
+             * Format: uuid
+             */
+            business_id: string;
+            /** Business Name */
+            business_name: string;
+            /** Capabilities */
+            capabilities: string[];
+            /** Last Event Id */
+            last_event_id: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "editor" | "viewer";
+            /** Unread Notifications */
+            unread_notifications: number;
+            usage: components["schemas"]["UsageOut"];
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -533,7 +808,27 @@ export interface operations {
             };
         };
     };
-    get_brand_v1_brand_get: {
+    get_billing_usage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageOut"];
+                };
+            };
+        };
+    };
+    get_brand: {
         parameters: {
             query?: never;
             header?: never;
@@ -553,7 +848,7 @@ export interface operations {
             };
         };
     };
-    save_brand_v1_brand_put: {
+    save_brand: {
         parameters: {
             query?: never;
             header?: never;
@@ -586,7 +881,7 @@ export interface operations {
             };
         };
     };
-    list_references_v1_brand_references_get: {
+    list_references: {
         parameters: {
             query?: never;
             header?: never;
@@ -606,7 +901,7 @@ export interface operations {
             };
         };
     };
-    save_references_v1_brand_references_put: {
+    save_references: {
         parameters: {
             query?: never;
             header?: never;
@@ -639,7 +934,7 @@ export interface operations {
             };
         };
     };
-    retry_reference_v1_brand_references__reference_id__retry_post: {
+    retry_reference: {
         parameters: {
             query?: never;
             header?: never;
@@ -670,7 +965,124 @@ export interface operations {
             };
         };
     };
-    get_job_v1_jobs__job_id__get: {
+    get_events: {
+        parameters: {
+            query?: {
+                after?: string | null;
+            };
+            header?: {
+                "Last-Event-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_invitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationsResponse"];
+                };
+            };
+        };
+    };
+    create_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job: {
         parameters: {
             query?: never;
             header?: never;
@@ -701,7 +1113,7 @@ export interface operations {
             };
         };
     };
-    get_me_v1_me_get: {
+    get_me: {
         parameters: {
             query?: never;
             header?: never;
@@ -721,7 +1133,7 @@ export interface operations {
             };
         };
     };
-    list_members_v1_members_get: {
+    list_members: {
         parameters: {
             query?: never;
             header?: never;
@@ -741,7 +1153,40 @@ export interface operations {
             };
         };
     };
-    change_member_role_v1_members__membership_id__patch: {
+    remove_member: {
+        parameters: {
+            query: {
+                expected_revision: number;
+            };
+            header?: never;
+            path: {
+                membership_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_member_role: {
         parameters: {
             query?: never;
             header?: never;
@@ -776,7 +1221,74 @@ export interface operations {
             };
         };
     };
-    receive_clerk_webhook_v1_webhooks_clerk_post: {
+    list_notifications: {
+        parameters: {
+            query?: {
+                unread_only?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_notification_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_clerk_webhook: {
         parameters: {
             query?: never;
             header?: never;
@@ -791,6 +1303,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_workspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceResponse"];
+                };
             };
         };
     };

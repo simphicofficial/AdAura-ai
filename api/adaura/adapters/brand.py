@@ -72,7 +72,7 @@ class PostgresBrandStore:
     async def get(self, member: Member) -> BrandState:
         async with tenant_transaction(self._pool, member) as conn:
             cursor = await conn.execute(
-                f"select {_READ} from adaura.brand_profiles where business_id = %s",
+                f"select {_READ} from adaura.brand_profiles where business_id = %s",  # noqa: S608 -- constant column list, values bound
                 (member.business_id,),
             )
             row = await cursor.fetchone()
@@ -99,7 +99,7 @@ class PostgresBrandStore:
                 columns = ", ".join(FIELD_NAMES)
                 marks = ", ".join(f"%s{_CASTS.get(name, '')}" for name in FIELD_NAMES)
                 cursor = await conn.execute(
-                    "insert into adaura.brand_profiles"
+                    "insert into adaura.brand_profiles"  # noqa: S608 -- constant column list, values bound
                     " (business_id, setup_state, return_step,"
                     f" {columns}, current_version, updated_by)"
                     f" values (%s, %s::adaura.brand_setup_state, %s, {marks}, %s, %s)"
@@ -119,7 +119,7 @@ class PostgresBrandStore:
                 )
                 # Compare-and-set: a concurrent save changed the revision, so zero rows match.
                 cursor = await conn.execute(
-                    "update adaura.brand_profiles set"
+                    "update adaura.brand_profiles set"  # noqa: S608 -- constant column list, values bound
                     " setup_state = %s::adaura.brand_setup_state, return_step = %s,"
                     f" {assignments}, current_version = current_version + %s, updated_by = %s"
                     " where business_id = %s and revision = %s"

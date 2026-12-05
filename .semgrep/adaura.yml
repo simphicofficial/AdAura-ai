@@ -1,0 +1,46 @@
+rules:
+  - id: adaura-sql-interpolation
+    message: >-
+      SQL text must not interpolate values. Bind them as parameters; only module constants
+      named like _COLUMNS may be interpolated.
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern-either:
+          - pattern: $CONN.execute(f"...{$X}...", ...)
+          - pattern: $CONN.execute("..." + $X, ...)
+          - pattern: $CONN.execute("...".format(...), ...)
+          - pattern: $CONN.execute("..." % $X, ...)
+      - metavariable-regex:
+          metavariable: $X
+          regex: ^(?!_[A-Z][A-Z_]*$).*
+
+  - id: adaura-tenant-context-must-be-transaction-local
+    message: set_config for adaura.* must be transaction-local (third argument true).
+    severity: ERROR
+    languages: [python]
+    pattern-regex: set_config\(\s*'adaura\.[a-z_]+'\s*,[^)]*,\s*false\s*\)
+
+  - id: adaura-no-network-client-outside-adapters
+    message: Only adaura/adapters may call external services directly.
+    severity: ERROR
+    languages: [python]
+    paths:
+      exclude: ["*/adaura/adapters/*"]
+    pattern-either:
+      - pattern: import httpx
+      - pattern: from httpx import $X
+      - pattern: import clerk_backend_api
+      - pattern: from clerk_backend_api import $X
+
+  - id: adaura-no-secret-in-logs
+    message: Never log a secret value.
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern-either:
+          - pattern: $LOG.$LEVEL(..., <... $S.get_secret_value() ...>, ...)
+          - pattern: print(..., <... $S.get_secret_value() ...>, ...)
+      - metavariable-regex:
+          metavariable: $LEVEL
+          regex: ^(debug|info|warning|warn|error|exception|critical|log)$

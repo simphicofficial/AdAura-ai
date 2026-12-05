@@ -392,6 +392,105 @@
         "title": "Health",
         "type": "object"
       },
+      "InvitationOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "editor",
+              "viewer"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "accepted",
+              "revoked",
+              "expired"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "role",
+          "state",
+          "created_at"
+        ],
+        "title": "InvitationOut",
+        "type": "object"
+      },
+      "InvitationResponse": {
+        "properties": {
+          "invitation": {
+            "$ref": "#/components/schemas/InvitationOut"
+          }
+        },
+        "required": [
+          "invitation"
+        ],
+        "title": "InvitationResponse",
+        "type": "object"
+      },
+      "InvitationsResponse": {
+        "properties": {
+          "invitations": {
+            "items": {
+              "$ref": "#/components/schemas/InvitationOut"
+            },
+            "title": "Invitations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "invitations"
+        ],
+        "title": "InvitationsResponse",
+        "type": "object"
+      },
+      "InviteRequest": {
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "editor",
+              "viewer"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "role"
+        ],
+        "title": "InviteRequest",
+        "type": "object"
+      },
       "JobResponse": {
         "properties": {
           "attempt": {
@@ -596,6 +695,167 @@
           "membership"
         ],
         "title": "MembershipResponse",
+        "type": "object"
+      },
+      "NotificationChange": {
+        "properties": {
+          "read": {
+            "const": true,
+            "title": "Read",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "read"
+        ],
+        "title": "NotificationChange",
+        "type": "object"
+      },
+      "NotificationOut": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "body",
+          "link",
+          "job_id",
+          "created_at",
+          "read_at"
+        ],
+        "title": "NotificationOut",
+        "type": "object"
+      },
+      "NotificationsResponse": {
+        "properties": {
+          "notifications": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationOut"
+            },
+            "title": "Notifications",
+            "type": "array"
+          }
+        },
+        "required": [
+          "notifications"
+        ],
+        "title": "NotificationsResponse",
+        "type": "object"
+      },
+      "PlanOut": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "source": {
+            "enum": [
+              "test_override",
+              "subscription",
+              "none"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "write_mode": {
+            "enum": [
+              "full",
+              "read_only"
+            ],
+            "title": "Write Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "source",
+          "write_mode"
+        ],
+        "title": "PlanOut",
         "type": "object"
       },
       "Readiness": {
@@ -840,6 +1100,48 @@
         "title": "SetupState",
         "type": "string"
       },
+      "UsageOut": {
+        "properties": {
+          "campaign_slots": {
+            "title": "Campaign Slots",
+            "type": "integer"
+          },
+          "campaign_slots_used": {
+            "title": "Campaign Slots Used",
+            "type": "integer"
+          },
+          "connected_accounts": {
+            "title": "Connected Accounts",
+            "type": "integer"
+          },
+          "connected_accounts_used": {
+            "title": "Connected Accounts Used",
+            "type": "integer"
+          },
+          "monthly_credits": {
+            "title": "Monthly Credits",
+            "type": "integer"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanOut"
+          },
+          "top_up_credits": {
+            "title": "Top Up Credits",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plan",
+          "campaign_slots",
+          "campaign_slots_used",
+          "connected_accounts",
+          "connected_accounts_used",
+          "monthly_credits",
+          "top_up_credits"
+        ],
+        "title": "UsageOut",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "display_name": {
@@ -926,6 +1228,63 @@
         ],
         "title": "VisualTreatment",
         "type": "string"
+      },
+      "WorkspaceResponse": {
+        "properties": {
+          "business_id": {
+            "format": "uuid",
+            "title": "Business Id",
+            "type": "string"
+          },
+          "business_name": {
+            "title": "Business Name",
+            "type": "string"
+          },
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "last_event_id": {
+            "title": "Last Event Id",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "editor",
+              "viewer"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "unread_notifications": {
+            "title": "Unread Notifications",
+            "type": "integer"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/UsageOut"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "business_id",
+          "business_name",
+          "user_id",
+          "role",
+          "capabilities",
+          "usage",
+          "unread_notifications",
+          "last_event_id"
+        ],
+        "title": "WorkspaceResponse",
+        "type": "object"
       }
     }
   },
@@ -987,9 +1346,30 @@
         ]
       }
     },
+    "/v1/billing/usage": {
+      "get": {
+        "operationId": "get_billing_usage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Billing Usage",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
     "/v1/brand": {
       "get": {
-        "operationId": "get_brand_v1_brand_get",
+        "operationId": "get_brand",
         "responses": {
           "200": {
             "content": {
@@ -1008,7 +1388,7 @@
         ]
       },
       "put": {
-        "operationId": "save_brand_v1_brand_put",
+        "operationId": "save_brand",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1049,7 +1429,7 @@
     },
     "/v1/brand/references": {
       "get": {
-        "operationId": "list_references_v1_brand_references_get",
+        "operationId": "list_references",
         "responses": {
           "200": {
             "content": {
@@ -1068,7 +1448,7 @@
         ]
       },
       "put": {
-        "operationId": "save_references_v1_brand_references_put",
+        "operationId": "save_references",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1109,7 +1489,7 @@
     },
     "/v1/brand/references/{reference_id}/retry": {
       "post": {
-        "operationId": "retry_reference_v1_brand_references__reference_id__retry_post",
+        "operationId": "retry_reference",
         "parameters": [
           {
             "in": "path",
@@ -1150,9 +1530,175 @@
         ]
       }
     },
+    "/v1/events": {
+      "get": {
+        "operationId": "get_events",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Last-Event-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Events",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/v1/invitations": {
+      "get": {
+        "operationId": "list_invitations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Invitations",
+        "tags": [
+          "identity"
+        ]
+      },
+      "post": {
+        "description": "Owner invites someone by email (FR-004). Send ``Idempotency-Key``.",
+        "operationId": "create_invitation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Invitation",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/v1/invitations/{invitation_id}": {
+      "delete": {
+        "description": "Owner withdraws a pending invitation. Allowed in read-only mode: it only reduces access.",
+        "operationId": "revoke_invitation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Invitation",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
     "/v1/jobs/{job_id}": {
       "get": {
-        "operationId": "get_job_v1_jobs__job_id__get",
+        "operationId": "get_job",
         "parameters": [
           {
             "in": "path",
@@ -1195,7 +1741,7 @@
     },
     "/v1/me": {
       "get": {
-        "operationId": "get_me_v1_me_get",
+        "operationId": "get_me",
         "responses": {
           "200": {
             "content": {
@@ -1216,7 +1762,7 @@
     },
     "/v1/members": {
       "get": {
-        "operationId": "list_members_v1_members_get",
+        "operationId": "list_members",
         "responses": {
           "200": {
             "content": {
@@ -1236,8 +1782,60 @@
       }
     },
     "/v1/members/{membership_id}": {
+      "delete": {
+        "description": "Owner removes a member (FR-005). Allowed in read-only mode: it only reduces access.",
+        "operationId": "remove_member",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "membership_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Membership Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_revision",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Expected Revision",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Member",
+        "tags": [
+          "identity"
+        ]
+      },
       "patch": {
-        "operationId": "change_member_role_v1_members__membership_id__patch",
+        "operationId": "change_member_role",
         "parameters": [
           {
             "in": "path",
@@ -1288,9 +1886,118 @@
         ]
       }
     },
+    "/v1/notifications": {
+      "get": {
+        "operationId": "list_notifications",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "unread_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Unread Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Notifications",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/v1/notifications/{notification_id}": {
+      "patch": {
+        "description": "Personal state, so allowed in read-only mode.",
+        "operationId": "mark_notification_read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Notification Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Notification Read",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
     "/v1/webhooks/clerk": {
       "post": {
-        "operationId": "receive_clerk_webhook_v1_webhooks_clerk_post",
+        "operationId": "receive_clerk_webhook",
         "responses": {
           "204": {
             "description": "Successful Response"
@@ -1299,6 +2006,27 @@
         "summary": "Receive Clerk Webhook",
         "tags": [
           "webhooks"
+        ]
+      }
+    },
+    "/v1/workspace": {
+      "get": {
+        "operationId": "get_workspace",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Workspace",
+        "tags": [
+          "workspace"
         ]
       }
     }

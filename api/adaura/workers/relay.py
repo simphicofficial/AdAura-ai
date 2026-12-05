@@ -1,9 +1,11 @@
 """Outbox relay: send committed work intent to its Taskiq pool (FR-119 to FR-121).
 
 Rows are claimed with a lease through ``adaura.claim_outbox`` (skip locked), so several relays
-can run. A row is marked dispatched only after Redis accepted the message; a failed send stays
-claimed until its lease expires and is retried. Consumers deduplicate by job, so a message
-sent twice after a crash between send and mark has no second effect.
+can run. A row is marked dispatched only after Redis accepted the message. A failed send backs
+off exponentially through ``adaura.outbox_send_failed``; after ``max_attempts``, or at once for
+a task no consumer knows, the row is dead-lettered instead of being retried forever. Consumers
+deduplicate by job, so a message sent twice after a crash between send and mark has no second
+effect.
 
 Run: python -m adaura.workers.relay
 """
@@ -26,8 +28,8 @@ from adaura.adapters.references import RETRIEVE_TASK
 
 log = logging.getLogger("adaura.relay")
 
-# Task names the relay may send, and the pool each belongs to. Anything else stays in the
-# outbox and is logged: a typo must not reach a consumer that would ignore it.
+# Task names the relay may send, and the pool each belongs to. Anything else is dead-lettered:
+# a typo must not reach a consumer that would ignore it.
 ROUTES: dict[str, str] = {RETRIEVE_TASK: "batch"}
 BATCH_SIZE = 50
 IDLE_SECONDS = 1.0
@@ -40,12 +42,16 @@ class OutboxRow:
     pool: str
     task_name: str
     payload: dict[str, Any]
+    attempts: int = 1
+    max_attempts: int = 10
 
 
 class Outbox(Protocol):
     async def claim(self, limit: int) -> list[OutboxRow]: ...
 
     async def mark_dispatched(self, ids: list[UUID]) -> int: ...
+
+    async def failed(self, row_id: UUID, reason: str, detail: str | None) -> bool: ...
 
 
 Send = Callable[[OutboxRow], Awaitable[None]]
@@ -58,18 +64,26 @@ class PostgresOutbox:
     async def claim(self, limit: int) -> list[OutboxRow]:
         async with self._pool.connection() as conn, conn.transaction():
             cursor = await conn.execute(
-                "select id, operation_key, pool::text, task_name, payload"
+                "select id, operation_key, pool::text, task_name, payload, attempts, max_attempts"
                 " from adaura.claim_outbox(%s)",
                 (limit,),
             )
             rows = await cursor.fetchall()
-        return [OutboxRow(r[0], r[1], r[2], r[3], dict(r[4])) for r in rows]
+        return [OutboxRow(r[0], r[1], r[2], r[3], dict(r[4]), r[5], r[6]) for r in rows]
 
     async def mark_dispatched(self, ids: list[UUID]) -> int:
         async with self._pool.connection() as conn, conn.transaction():
             cursor = await conn.execute("select adaura.mark_outbox_dispatched(%s)", (ids,))
             row = await cursor.fetchone()
         return int(row[0]) if row else 0
+
+    async def failed(self, row_id: UUID, reason: str, detail: str | None) -> bool:
+        async with self._pool.connection() as conn, conn.transaction():
+            cursor = await conn.execute(
+                "select adaura.outbox_send_failed(%s, %s, %s)", (row_id, reason, detail)
+            )
+            row = await cursor.fetchone()
+        return bool(row and row[0])
 
 
 def taskiq_sender(brokers: Mapping[str, AsyncBroker]) -> Send:
@@ -91,11 +105,14 @@ async def relay_once(outbox: Outbox, send: Send, limit: int = BATCH_SIZE) -> int
     for row in rows:
         if ROUTES.get(row.task_name) != row.pool:
             log.error("outbox %s has unknown task %s on %s", row.id, row.task_name, row.pool)
+            await outbox.failed(row.id, "unknown_task", f"{row.task_name} on {row.pool}")
             continue
         try:
             await send(row)
-        except Exception:
-            log.exception("outbox %s not sent; it will be retried after its lease", row.id)
+        except Exception as error:  # noqa: BLE001 -- recorded on the row for backoff or DLQ
+            dead = await outbox.failed(row.id, "send_failed", type(error).__name__)
+            log.warning("outbox %s not sent (attempt %s, dead-lettered=%s): %s",
+                        row.id, row.attempts, dead, type(error).__name__)
             continue
         sent.append(row.id)
     if sent:

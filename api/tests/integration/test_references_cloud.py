@@ -193,7 +193,7 @@ def test_relay_and_batch_worker_deliver_a_retrieval_through_redis(
     env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix}
     processes = [
         subprocess.Popen([sys.executable, "-m", "adaura.workers.run", "batch"], env=env),
-        subprocess.Popen([sys.executable, "-m", "adaura.workers.relay"], env=env),
+        subprocess.Popen([sys.executable, "-m", "adaura.workers.scheduler"], env=env),
     ]
     try:
 

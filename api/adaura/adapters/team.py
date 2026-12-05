@@ -19,6 +19,8 @@ class TeamStore(Protocol):
 
     async def active_owner_count(self, member: Member) -> int: ...
 
+    async def mark_removed(self, member: Member, target: TeamMember) -> None: ...
+
 
 _TEAM = (
     "select m.id, m.business_id, u.id, u.clerk_user_id, u.email, u.display_name,"
@@ -61,14 +63,14 @@ class PostgresTeamStore:
     async def members(self, member: Member) -> list[TeamMember]:
         async with tenant_transaction(self._pool, member) as conn:
             cursor = await conn.execute(
-                _TEAM + " order by m.created_at, m.id", (member.business_id,)
+                f"{_TEAM} order by m.created_at, m.id", (member.business_id,)
             )
             return [_team_member(row) for row in await cursor.fetchall()]
 
     async def membership(self, member: Member, membership_id: UUID) -> TeamMember | None:
         async with tenant_transaction(self._pool, member) as conn:
             cursor = await conn.execute(
-                _TEAM + " and m.id = %s", (member.business_id, membership_id)
+                f"{_TEAM} and m.id = %s", (member.business_id, membership_id)
             )
             row = await cursor.fetchone()
         return _team_member(row) if row else None
@@ -84,3 +86,20 @@ class PostgresTeamStore:
             )
             row = await cursor.fetchone()
         return int(row[0]) if row else 0
+
+    async def mark_removed(self, member: Member, target: TeamMember) -> None:
+        """Mirror a removal Clerk has confirmed. The webhook that follows converges on it."""
+        async with tenant_transaction(self._pool, member) as conn:
+            cursor = await conn.execute(
+                "select clerk_membership_id from adaura.memberships"
+                " where business_id = %s and id = %s",
+                (member.business_id, target.membership_id),
+            )
+            row = await cursor.fetchone()
+            if row is None or row[0] is None:
+                return
+            await conn.execute(
+                "select adaura.project_clerk_membership"
+                "(%s, %s, %s, null, clock_timestamp(), true)",
+                (row[0], member.clerk_org_id, target.clerk_user_id),
+            )

@@ -25,7 +25,7 @@ RETRIEVE_TASK = "adaura.brand.retrieve_reference"
 EXCERPT_LENGTH = 280
 
 _SITE_COLUMNS = (
-    "s.id, s.url, s.position, s.status::text, s.failure_reason, s.retrieved_at, s.last_job_id,"
+    "s.id, s.url, s.position, s.status::text, s.failure_reason, s.retrieved_at, s.last_job_id,"  # noqa: S608 -- constant column list, values bound
     f" (select left(d.body_text, {EXCERPT_LENGTH}) from adaura.reference_documents d"
     "   where d.business_id = s.business_id and d.reference_site_id = s.id"
     "   order by d.captured_at desc limit 1)"
@@ -55,7 +55,7 @@ class ReferenceStore(Protocol):
 
 async def _current(conn: AsyncConnection, business_id: UUID) -> list[ReferenceSite]:
     cursor = await conn.execute(
-        f"select {_SITE_COLUMNS} from adaura.reference_sites s"
+        f"select {_SITE_COLUMNS} from adaura.reference_sites s"  # noqa: S608 -- constant column list, values bound
         " where s.business_id = %s and s.removed_at is null order by s.position",
         (business_id,),
     )

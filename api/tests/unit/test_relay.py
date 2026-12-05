@@ -9,6 +9,7 @@ class FakeOutbox:
     def __init__(self, *rows: OutboxRow) -> None:
         self.pending = list(rows)
         self.dispatched: list[UUID] = []
+        self.failures: dict[UUID, str] = {}
 
     async def claim(self, limit: int) -> list[OutboxRow]:
         claimed, self.pending = self.pending[:limit], self.pending[limit:]
@@ -17,6 +18,10 @@ class FakeOutbox:
     async def mark_dispatched(self, ids: list[UUID]) -> int:
         self.dispatched.extend(ids)
         return len(ids)
+
+    async def failed(self, row_id: UUID, reason: str, detail: str | None) -> bool:
+        self.failures[row_id] = reason
+        return reason == "unknown_task"
 
 
 def row(task: str = RETRIEVE_TASK, pool: str = "batch") -> OutboxRow:
@@ -36,7 +41,7 @@ def test_sent_rows_are_marked_dispatched_once() -> None:
     assert asyncio.run(relay_once(outbox, send)) == 0
 
 
-def test_a_failed_send_stays_in_the_outbox() -> None:
+def test_a_failed_send_is_reported_for_backoff() -> None:
     good, bad = row(), row()
     outbox = FakeOutbox(good, bad)
 
@@ -46,9 +51,10 @@ def test_a_failed_send_stays_in_the_outbox() -> None:
 
     asyncio.run(relay_once(outbox, send))
     assert outbox.dispatched == [good.id]
+    assert outbox.failures == {bad.id: "send_failed"}
 
 
-def test_unknown_tasks_or_wrong_pools_are_not_sent() -> None:
+def test_unknown_tasks_or_wrong_pools_are_dead_lettered() -> None:
     unknown, misrouted = row(task="adaura.nope"), row(pool="interactive")
     outbox, sent = FakeOutbox(unknown, misrouted), []
 
@@ -57,3 +63,4 @@ def test_unknown_tasks_or_wrong_pools_are_not_sent() -> None:
 
     asyncio.run(relay_once(outbox, send))
     assert sent == [] and outbox.dispatched == []
+    assert outbox.failures == {unknown.id: "unknown_task", misrouted.id: "unknown_task"}

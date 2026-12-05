@@ -15,6 +15,10 @@ APPLIED_CLOUD_VERSIONS = [
     # Applied to the AdAura cloud project on 2026-12-05 (brand_references).
     "20261204211332",
     "20261204213743",
+    # P1b platform core, applied 2026-12-05.
+    "20261205110856",
+    "20261205110939",
+    "20261205115359",
 ]
 
 

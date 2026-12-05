@@ -65,9 +65,64 @@ On 30 November 2026 the owner selected conditional fitting and delegated the ret
 - **Failure.** A failed retrieval is terminal until a person retries it, and brand context simply omits it (FR-023).
 - **Storage.** Text only: there is no embedding column until P3.
 - **Jobs and relay.** `jobs` and `outbox` rows are written in the same transaction as the save. `adaura.workers.relay` drains the outbox into the Taskiq pool named on the row. It runs as its own process for now, which D12 places in the scheduler process. It can move there unchanged.
-- **Not yet built.** SSE, the reconciler and credit holds remain P1b.
+- **Not yet built.** SSE, the reconciler and credit holds remain P1b. *(Built in P1b; see D17–D24.)*
 
 Contract: [references and jobs](DATA-AND-API.md#competitor-references-and-jobs-fr-018-fr-021023).
+
+**D17 · Adapter-first providers · Owner decision, 5 December 2026 · all provider FRs.** No Gemini, Meta or Paddle account exists yet. Every provider sits behind a Protocol with a deterministic fixture or fake. Evidence is labeled `fixture` until a labeled provider account verifies the same path. Gemini is reached through an API key first and Vertex later, behind the same interface. Deployment stays local-first (compose with Supabase Cloud and Upstash), and the Google Cloud definitions are written but not provisioned.
+
+**D18 · Security gates · Owner decision, 5 December 2026.** Every pull request runs:
+- pip-audit and `pnpm audit`, plus Dependabot.
+- Ruff `S` and `BLE`, Semgrep (`p/python`, `p/owasp-top-ten` and `.semgrep/adaura.yml`) and CodeQL.
+- gitleaks in CI and as a pre-commit hook.
+- An OWASP ZAP API scan.
+- The endpoint matrix (`api/tests/security/test_endpoint_matrix.py`): every route must declare its auth, capability, read-only behaviour and rate bucket, and is called as each role to prove it refuses before reading data.
+- import-linter, which keeps `adaura.domain` pure.
+
+Gates are 90% branch coverage on the domain and a 74% unit floor overall. Postgres adapters are covered by the cloud suites. Logs are JSON with redaction, and traces and metrics use OpenTelemetry (no Sentry). The [threat model](THREAT-MODEL.md) is updated with every milestone.
+
+**D20 · Rate limits · Working default, 5 December 2026.** A Redis sliding window per user, business and bucket, measured per minute:
+
+| Bucket | Limit |
+| --- | --- |
+| Reads | 300 |
+| Writes | 60 |
+| Generation | 10 |
+| Decisions | 20 |
+| Event-stream connects | 10 |
+| Webhooks (per provider) | 600 |
+
+Each user may hold at most 5 open event streams. The limiter fails open when Redis is unreachable, and the outage is logged. `ADAURA_CACHE_REDIS_URL` may point at a separate evictable Redis; queues stay on the no-eviction one.
+
+**D23 · Sandbox catalog v1 · Owner decision, 5 December 2026 · FR-128–138.**
+
+Plans and top-up:
+
+| Item | Credits | Campaign slots | Accounts |
+| --- | --- | --- | --- |
+| `sandbox_starter` | 100 | 3 | 1 |
+| `sandbox_growth` | 400 | 10 | 3 |
+| `sandbox_top_up_50` | 50 | – | – |
+
+All are labeled `SANDBOX TEST` with `pri_sandbox_*` placeholder price IDs.
+
+Operation rates v1:
+
+| Operation | Credits |
+| --- | --- |
+| `plan.generate` | 1 |
+| `model.generate` | 4 |
+| `fitting.generate` | 4 |
+| `creative.set` | 6 |
+| `creative.item_regenerate` | 2 |
+| `replacement.generate` | 3 |
+
+A change inserts a new version; rows are never edited. Test entitlements are granted only by an operator through `grant_test_entitlement` and report the source `test_override`.
+
+**D24 · Read-only exemptions and event-stream lifetime · Working default, 5 December 2026 · FR-004, FR-005, FR-123, FR-136.**
+- **Allowed while read-only.** Under billing read-only mode, actions that only reduce access or are personal still work: removing a member, revoking an invitation, marking a notification read and changing a member's role. Creating invitations, brand and reference edits, and every paid or delivery action return 403 `read_only`.
+- **Event streams.** A stream is authorized when it connects. Membership is then rechecked every 60 s, and the stream closes after 15 minutes with `event: closed` and reason `reconnect`. Closing at Clerk token expiry would reconnect every 60 s.
+- **Invitations.** Acceptance and expiry are derived on read: a pending invitation becomes accepted when its email is an active member, and expired after 30 days. No invitation webhook is needed.
 
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.
 

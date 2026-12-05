@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import parse_qs, urlsplit
 
 from pydantic import AfterValidator, Field, SecretStr
@@ -32,6 +32,10 @@ class Settings(BaseSettings):
         extra="ignore",
     )
     redis_url: SecretStr = SecretStr("redis://127.0.0.1:6379/0")
+    # Namespaces queue streams, SSE wakeup channels and rate-limit keys. Tests use their own.
+    queue_prefix: str = Field(default="adaura", pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    # OpenTelemetry export: none (default), console, or otlp once a collector exists.
+    telemetry: Literal["none", "console", "otlp"] = "none"
 
 
 class ApiSettings(Settings):
@@ -43,8 +47,9 @@ class ApiSettings(Settings):
     clerk_authorized_parties: list[str] = ["http://127.0.0.1:3000", "http://localhost:3000"]
     clerk_secret_key: SecretStr | None = None
     clerk_webhook_secret: SecretStr | None = None
+    # Optional cache Redis for rate limits (may evict). Falls back to ADAURA_REDIS_URL.
+    cache_redis_url: SecretStr | None = None
 
 
 class WorkerSettings(Settings):
     worker_database_url: CloudDatabaseUrl | None = None
-    queue_prefix: str = Field(default="adaura", pattern=r"^[a-zA-Z0-9_-]{1,80}$")

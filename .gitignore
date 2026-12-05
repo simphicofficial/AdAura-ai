@@ -24,3 +24,10 @@ client/playwright/.clerk/
 .env
 .env.*
 !.env.example
+
+# Coverage data
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+zap/

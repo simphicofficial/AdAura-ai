@@ -1,36 +1,46 @@
-import json
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from time import monotonic
 from uuid import uuid4
 
-from fastapi import FastAPI, Request, Response
+from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
 from adaura.adapters.brand import PostgresBrandStore
 from adaura.adapters.clerk_directory import ClerkBackendDirectory
 from adaura.adapters.clerk_inbox import PostgresClerkInbox
+from adaura.adapters.entitlements import PostgresEntitlementStore
+from adaura.adapters.events import PostgresEventStore
+from adaura.adapters.idempotency import PostgresIdempotencyStore
+from adaura.adapters.invitations import PostgresInvitationStore
 from adaura.adapters.jobs import PostgresJobStore
+from adaura.adapters.logging import configure_logging
+from adaura.adapters.notifications import PostgresNotificationStore
 from adaura.adapters.postgres import database_pool
+from adaura.adapters.rate_limit import RedisRateLimiter, RedisStreamSlots
 from adaura.adapters.references import PostgresReferenceStore
 from adaura.adapters.team import PostgresTeamStore
+from adaura.adapters.telemetry import configure_telemetry, instrument_app
 from adaura.adapters.tenancy import PostgresMemberStore
 from adaura.api.dependencies.auth import identity_config
 from adaura.api.errors import install_error_handlers
 from adaura.api.routes.brand import router as brand_router
+from adaura.api.routes.events import StreamConfig
+from adaura.api.routes.events import router as events_router
 from adaura.api.routes.health import router as health_router
 from adaura.api.routes.identity import router as identity_router
 from adaura.api.routes.jobs import router as jobs_router
 from adaura.api.routes.references import router as references_router
 from adaura.api.routes.webhooks import router as webhooks_router
+from adaura.api.routes.workspace import router as workspace_router
 from adaura.settings import ApiSettings
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    settings = ApiSettings()
+async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> AsyncIterator[None]:
+    settings = configured or ApiSettings()
     async with AsyncExitStack() as resources:
         app.state.postgres = None
         app.state.members = None
@@ -39,6 +49,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.brand = None
         app.state.references = None
         app.state.jobs = None
+        app.state.entitlements = None
+        app.state.idempotency = None
+        app.state.invitations = None
+        app.state.notifications = None
+        app.state.events = None
         if settings.database_url:
             pool = database_pool(settings.database_url.get_secret_value())
             app.state.postgres = await resources.enter_async_context(pool)
@@ -48,6 +63,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             app.state.brand = PostgresBrandStore(app.state.postgres)
             app.state.references = PostgresReferenceStore(app.state.postgres)
             app.state.jobs = PostgresJobStore(app.state.postgres)
+            app.state.entitlements = PostgresEntitlementStore(app.state.postgres)
+            app.state.idempotency = PostgresIdempotencyStore(app.state.postgres)
+            app.state.invitations = PostgresInvitationStore(app.state.postgres)
+            app.state.notifications = PostgresNotificationStore(app.state.postgres)
+            app.state.events = PostgresEventStore(app.state.postgres)
         app.state.identity = identity_config(settings)
         app.state.clerk_directory = (
             ClerkBackendDirectory(settings.clerk_secret_key.get_secret_value())
@@ -63,30 +83,95 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             settings.redis_url.get_secret_value(), socket_connect_timeout=2, socket_timeout=2
         )
         app.state.redis = await resources.enter_async_context(redis)
+        cache = app.state.redis
+        if settings.cache_redis_url:
+            cache = await resources.enter_async_context(
+                Redis.from_url(
+                    settings.cache_redis_url.get_secret_value(),
+                    socket_connect_timeout=1,
+                    socket_timeout=1,
+                )
+            )
+        app.state.rate_limiter = RedisRateLimiter(cache, settings.queue_prefix)
+        app.state.stream_config = StreamConfig(prefix=settings.queue_prefix)
+        app.state.stream_slots = RedisStreamSlots(
+            cache, settings.queue_prefix, int(app.state.stream_config.max_seconds) + 60
+        )
         yield
 
 
-app = FastAPI(title="AdAura API", version="0.1.0", lifespan=lifespan)
-install_error_handlers(app)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=ApiSettings().clerk_authorized_parties,
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "Last-Event-ID"],
-    expose_headers=["X-Request-ID", "Retry-After"],
+ROUTERS: tuple[APIRouter, ...] = (
+    health_router, identity_router, brand_router, references_router, jobs_router,
+    webhooks_router, workspace_router, events_router,
 )
-app.include_router(health_router)
-app.include_router(identity_router)
-app.include_router(brand_router)
-app.include_router(references_router)
-app.include_router(jobs_router)
-app.include_router(webhooks_router)
 
 
-@app.middleware("http")
+def create_app(settings: ApiSettings | None = None) -> FastAPI:
+    """Build the API. ``settings`` fixes configuration for tests and tools; when omitted the
+    lifespan reads the environment at startup."""
+    base = settings or ApiSettings()
+    configure_logging("adaura-api")
+    configure_telemetry("adaura-api", base.telemetry)
+
+    @asynccontextmanager
+    async def run(app: FastAPI) -> AsyncIterator[None]:
+        async with lifespan(app, settings):
+            yield
+
+    app = FastAPI(
+        title="AdAura API",
+        version="0.1.0",
+        lifespan=run,
+        # Stable operation IDs: the handler name, unique across the API (checked in tests).
+        generate_unique_id_function=lambda route: route.name,
+    )
+    install_error_handlers(app)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=base.clerk_authorized_parties,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "Last-Event-ID"],
+        expose_headers=["X-Request-ID", "Retry-After", "Idempotent-Replayed"],
+    )
+    for router in ROUTERS:
+        app.include_router(router)
+    app.middleware("http")(security_headers)
+    app.middleware("http")(log_request)
+    instrument_app(app)
+    return app
+
+
+access_log = logging.getLogger("adaura.http")
+
+API_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Cross-Origin-Resource-Policy": "same-site",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+}
+
+
+async def security_headers(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Hardening headers on every API response. Authenticated data is never cacheable."""
+    response = await call_next(request)
+    if request.url.path.startswith(("/docs", "/redoc")):
+        return response
+    for name, value in API_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if request.url.path.startswith("/v1/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
 async def log_request(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
+    """One structured line per request. Path parameters are logged as the route template, so
+    IDs and query strings never reach the log."""
     started = monotonic()
     request_id = str(uuid4())
     request.state.request_id = request_id
@@ -97,15 +182,16 @@ async def log_request(
         status_code = response.status_code
         return response
     finally:
-        logging.getLogger("uvicorn.error").info(
-            json.dumps(
-                {
-                    "event": "http_request",
-                    "request_id": request_id,
-                    "method": request.method,
-                    "route": getattr(request.scope.get("route"), "path", None),
-                    "status": status_code,
-                    "duration_ms": round((monotonic() - started) * 1000),
-                }
-            )
+        access_log.info(
+            "http_request",
+            extra={
+                "request_id": request_id,
+                "method": request.method,
+                "route": getattr(request.scope.get("route"), "path", None),
+                "status": status_code,
+                "duration_ms": round((monotonic() - started) * 1000),
+            },
         )
+
+
+app = create_app()

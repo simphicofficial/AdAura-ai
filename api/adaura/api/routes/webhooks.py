@@ -6,9 +6,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Request, Response
-from svix.webhooks import Webhook, WebhookVerificationError
 
 from adaura.adapters.clerk_inbox import ClerkInbox, ProjectionIncomplete
+from adaura.adapters.webhook_signatures import SignatureInvalid, verify_clerk
 from adaura.api.errors import ApiError
 from adaura.domain.identity.clerk_events import to_projection
 
@@ -26,12 +26,12 @@ async def receive_clerk_webhook(request: Request) -> Response:
 
     body = await request.body()
     try:
-        Webhook(secret).verify(body, dict(request.headers))
+        verify_clerk(secret, body, request.headers)
         event: dict[str, Any] = json.loads(body)
         event_id = request.headers["svix-id"]
         occurred_at = datetime.fromtimestamp(int(event["timestamp"]) / 1000, tz=UTC)
         calls = to_projection(event)
-    except (WebhookVerificationError, ValueError, KeyError, TypeError) as error:
+    except (SignatureInvalid, ValueError, KeyError, TypeError) as error:
         raise ApiError(400, "signature_invalid", "The webhook could not be verified.") from error
 
     try:

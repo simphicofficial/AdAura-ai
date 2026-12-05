@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from adaura.adapters.references import ReferenceStore
 from adaura.adapters.tenancy import Member
 from adaura.api.dependencies.auth import current_member
+from adaura.api.dependencies.guards import EDITORS, READS, WRITES, WritableMember
 from adaura.api.errors import ApiError
 from adaura.domain.brand.references import (
     FAILURE_MESSAGES,
@@ -95,14 +96,14 @@ def _refused(refusal: ReferenceRefused) -> ApiError:
     return ApiError(status, refusal.code, message, extra=extra)
 
 
-@router.get("/references", response_model=ReferencesResponse)
+@router.get("/references", response_model=ReferencesResponse, dependencies=READS)
 async def list_references(request: Request, member: CurrentMember) -> ReferencesResponse:
     return _response(await _store(request).current(member), member)
 
 
-@router.put("/references", response_model=ReferencesResponse)
+@router.put("/references", response_model=ReferencesResponse, dependencies=WRITES + EDITORS)
 async def save_references(
-    request: Request, change: SaveReferencesRequest, member: CurrentMember
+    request: Request, change: SaveReferencesRequest, member: WritableMember
 ) -> ReferencesResponse:
     try:
         sites = await _store(request).replace(member, change.urls)
@@ -114,9 +115,10 @@ async def save_references(
     return _response(sites, member)
 
 
-@router.post("/references/{reference_id}/retry", response_model=ReferenceOut)
+@router.post("/references/{reference_id}/retry", response_model=ReferenceOut,
+             dependencies=WRITES + EDITORS)
 async def retry_reference(
-    request: Request, reference_id: UUID, member: CurrentMember
+    request: Request, reference_id: UUID, member: WritableMember
 ) -> ReferenceOut:
     try:
         return _out(await _store(request).retry(member, reference_id))

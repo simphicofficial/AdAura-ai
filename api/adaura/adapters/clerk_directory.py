@@ -29,6 +29,13 @@ class ClerkMembership:
     updated_at: datetime
 
 
+@dataclass(frozen=True)
+class ClerkInvitation:
+    id: str
+    email: str
+    status: str
+
+
 class ClerkDirectory(Protocol):
     async def get_membership(
         self, clerk_org_id: str, clerk_user_id: str
@@ -37,6 +44,16 @@ class ClerkDirectory(Protocol):
     async def update_membership_role(
         self, clerk_org_id: str, clerk_user_id: str, role_key: str
     ) -> ClerkMembership: ...
+
+    async def delete_membership(self, clerk_org_id: str, clerk_user_id: str) -> None: ...
+
+    async def create_invitation(
+        self, clerk_org_id: str, inviter_clerk_user_id: str, email: str, role_key: str
+    ) -> ClerkInvitation: ...
+
+    async def revoke_invitation(
+        self, clerk_org_id: str, invitation_id: str, requester_clerk_user_id: str
+    ) -> None: ...
 
 
 def from_millis(value: int) -> datetime:
@@ -106,3 +123,49 @@ class ClerkBackendDirectory:
         except Exception as error:
             raise ClerkDirectoryError(type(error).__name__) from error
         return to_membership(updated)
+
+    async def delete_membership(self, clerk_org_id: str, clerk_user_id: str) -> None:
+        """Remove the user from the organization. An already-removed member is not an error."""
+        try:
+            async with Clerk(bearer_auth=self._secret_key) as clerk:
+                await clerk.organization_memberships.delete_async(
+                    organization_id=clerk_org_id, user_id=clerk_user_id,
+                    timeout_ms=self._timeout_ms,
+                )
+        except Exception as error:
+            if is_not_found(error):
+                return
+            raise ClerkDirectoryError(type(error).__name__) from error
+
+    async def create_invitation(
+        self, clerk_org_id: str, inviter_clerk_user_id: str, email: str, role_key: str
+    ) -> ClerkInvitation:
+        try:
+            async with Clerk(bearer_auth=self._secret_key) as clerk:
+                created = await clerk.organization_invitations.create_async(
+                    organization_id=clerk_org_id,
+                    email_address=email,
+                    role=role_key,
+                    inviter_user_id=inviter_clerk_user_id,
+                    expires_in_days=30,
+                    timeout_ms=self._timeout_ms,
+                )
+        except Exception as error:
+            raise ClerkDirectoryError(type(error).__name__) from error
+        return ClerkInvitation(created.id, created.email_address, str(created.status))
+
+    async def revoke_invitation(
+        self, clerk_org_id: str, invitation_id: str, requester_clerk_user_id: str
+    ) -> None:
+        try:
+            async with Clerk(bearer_auth=self._secret_key) as clerk:
+                await clerk.organization_invitations.revoke_async(
+                    organization_id=clerk_org_id,
+                    invitation_id=invitation_id,
+                    requesting_user_id=requester_clerk_user_id,
+                    timeout_ms=self._timeout_ms,
+                )
+        except Exception as error:
+            if is_not_found(error):
+                return
+            raise ClerkDirectoryError(type(error).__name__) from error

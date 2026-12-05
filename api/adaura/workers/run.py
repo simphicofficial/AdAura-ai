@@ -2,7 +2,6 @@
 
 import argparse
 import asyncio
-import logging
 import signal
 from types import FrameType
 
@@ -12,6 +11,8 @@ from adaura.workers.brokers import brokers
 
 
 async def serve(pool_name: str) -> None:
+    from adaura.workers import resources  # noqa: F401 -- open the pool on startup
+
     if pool_name == "interactive":
         from adaura.workers import tasks  # noqa: F401 -- register tasks before listening
     elif pool_name == "batch":
@@ -36,7 +37,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pool", choices=list(brokers))
     args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO)
+    from adaura.adapters.logging import configure_logging
+
+    configure_logging(f"adaura-worker-{args.pool}")
+    from adaura.adapters.telemetry import configure_telemetry
+    from adaura.settings import WorkerSettings
+
+    configure_telemetry(f"adaura-worker-{args.pool}", WorkerSettings().telemetry)
     with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
         runner.run(serve(args.pool))
 

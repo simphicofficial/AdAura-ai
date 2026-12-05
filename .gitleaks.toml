@@ -1,0 +1,13 @@
+# Default rules plus allowances for deliberate test fixtures that are not secrets.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test-only placeholders"
+paths = [
+  '''Adaura-Design-Prototype/''',
+]
+regexes = [
+  '''whsec_dGVzdHNlY3JldHRlc3RzZWNyZXQ=''',
+  '''pri_sandbox_[a-z0-9_]+''',
+]

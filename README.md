@@ -2,7 +2,18 @@
 
 AdAura is a campaign workspace for small and medium-sized fashion businesses in Pakistan. It is designed to take a merchant from a product photograph and a campaign idea to a reviewed, scheduled single-image ad on Facebook Feed. AI helps prepare the plan, visuals and copy. The business decides what goes live, when it runs and how much it spends.
 
-**Project status.** The Next.js app in `client/` and the FastAPI service and Taskiq workers in `api/` install and run independently. The app has Clerk sign-in, business selection and a workspace shell whose Campaign desk shows the active business, your role and the team; Owners can change roles there. The API verifies Clerk session tokens, resolves the active business and role, ingests signed Clerk webhooks and serves `/v1/me` and `/v1/members`. The brand-profile API (`GET`/`PUT /v1/brand`, FR-016–020) is applied to the shared test project, unit-tested and verified by the cloud integration tests under the runtime roles. The app has the four-step brand setup (`/onboarding`), the Brand profile editor (`/brand`) and a setup card on the desk; they are typechecked, linted and built but not yet exercised in a browser. Campaign screens are not built yet. Explore the campaign experience in the prototype. [Implementation progress](docs/agent/PROGRESS.md)
+**Project status.** The Next.js app in `client/` and the FastAPI service and Taskiq workers in `api/` install and run independently. The app has Clerk sign-in, business selection and a workspace shell whose Campaign desk shows the active business, your role and the team; Owners can change roles there. The API verifies Clerk session tokens, resolves the active business and role, ingests signed Clerk webhooks and serves `/v1/me` and `/v1/members`. The brand-profile API (`GET`/`PUT /v1/brand`, FR-016–020) is applied to the shared test project, unit-tested and verified by the cloud integration tests under the runtime roles. The app has the four-step brand setup (`/onboarding`), the Brand profile editor (`/brand`) and a setup card on the desk; they are typechecked, linted and built but not yet exercised in a browser. The platform core is implemented and tested, but its endpoints have no screens yet. It covers:
+
+- Durable background jobs with leases, retries, dead letters and a leased scheduler.
+- Idempotent commands.
+- Rate limits.
+- Billing read-only mode.
+- Credit and slot functions on the sandbox test catalog.
+- Invitations and member removal.
+- Notifications and a server-sent event stream.
+- Security CI: dependency audits, Semgrep, CodeQL, gitleaks, an OWASP ZAP scan and an endpoint security matrix.
+
+Gemini, Meta and Paddle have no accounts yet. Campaign screens and campaign APIs are not built yet. Explore the campaign experience in the prototype. [Implementation progress](docs/agent/PROGRESS.md)
 
 ## Run the application
 
@@ -32,7 +43,7 @@ pnpm dev
 
 1. Apply the [ordered migrations](api/supabase/migrations) to a dedicated Supabase Cloud test project with its migration identity. The files use the versions recorded in the project's migration history, and `tests/unit/test_migrations.py` pins that order. They create the `adaura` schema for identity, runtime and billing records with row-level security. The shared test project `AdAura` already has all eight applied, and its restricted roles `adaura_api` and `adaura_worker` can log in through the session pooler (`aws-0-us-west-2.pooler.supabase.com`, user `ROLE.xsroxlmxuunbwryzvmur`). For a new project, provision those logins yourself.
 2. Copy [the API example](api/.env.example) to `api/.env`. Set `ADAURA_DATABASE_URL` and `ADAURA_WORKER_DATABASE_URL` to the corresponding TLS connection strings. Use the direct or session-pooler endpoint from the project's **Connect** dialog. Add `?sslmode=require`; the settings reject a Supabase URL without an explicit TLS mode. The shared pool waits up to 10 seconds for a connection (5 seconds per connect attempt), because a new pooler connection can take about 2 seconds from a distant client. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
-3. Set `ADAURA_REDIS_URL` to a development Redis endpoint. The shared development database is the free Upstash database `adauradev` (us-west-2, TLS, eviction off); use its `rediss://` URL. From `api/`, start a consumer with `uv run --frozen python -m adaura.workers.run interactive`. Use `publish` and `batch` to start the other consumers in their own processes. Start the outbox relay with `uv run --frozen python -m adaura.workers.relay`: it moves queued work committed in Postgres onto the matching Taskiq pool, so background jobs such as competitor retrieval do not run without it. Run `uv run --frozen python -m adaura.workers.smoke` to exercise Redis and LangGraph. Add `--persist` to verify a receipt in the configured cloud project.
+3. Set `ADAURA_REDIS_URL` to a development Redis endpoint. The shared development database is the free Upstash database `adauradev` (us-west-2, TLS, eviction off); use its `rediss://` URL. From `api/`, start a consumer with `uv run --frozen python -m adaura.workers.run interactive`. Use `publish` and `batch` to start the other consumers in their own processes. Start the scheduler with `uv run --frozen python -m adaura.workers.scheduler`. It moves queued work committed in Postgres onto the matching Taskiq pool, requeues or fails stalled jobs every minute and purges expired idempotency keys hourly. Background jobs such as competitor retrieval do not run without it. A second scheduler waits as a standby and takes over when the first one's Postgres lease expires. Run `uv run --frozen python -m adaura.workers.smoke` to exercise Redis and LangGraph. Add `--persist` to verify a receipt in the configured cloud project.
 
 ## Workspace layout
 
@@ -45,7 +56,7 @@ pnpm dev
 
 For Vercel, select `client` as the **Root Directory** and use the Next.js preset and Node.js 24. Set `ADAURA_API_ORIGIN` to the deployed FastAPI HTTPS origin and `ENABLE_EXPERIMENTAL_COREPACK=1` to use the pinned pnpm version. The client build uses the checked-in API types. [Vercel build settings](https://vercel.com/docs/builds/configure-a-build) · [Client environment example](client/.env.example)
 
-The backend runs on Google Cloud. Following the [architecture diagram](docs/AdAura%20architecture.html), Cloud Run serves the FastAPI API with TLS at ingress, and the Taskiq consumers and scheduler run as separate always-on processes from `api/`. [`api/Dockerfile`](api/Dockerfile) builds one image for every Python process: the default command is the API (`adaura-api`, uvicorn on `PORT`, 8080 by default) and each worker pool runs the same image with `python -m adaura.workers.run interactive|publish|batch`. The image holds no secrets and no tests; every `ADAURA_*` setting comes from the environment (Secret Manager when deployed). Build it with `docker build -t adaura-api api`. The outbox relay runs the same image with `python -m adaura.workers.relay`. [`api/compose.yaml`](api/compose.yaml) runs the API, the three pools, the relay and a local Redis with `docker compose up --build` from `api/`, reading `api/.env`; Postgres is still Supabase Cloud. The repository has no Cloud Run service definition, always-on worker host or scheduler yet. CI builds the image and checks `/health`. Python dependencies come from `uv.lock`. Redis and Supabase Cloud keep their own endpoints.
+The backend runs on Google Cloud. Following the [architecture diagram](docs/AdAura%20architecture.html), Cloud Run serves the FastAPI API with TLS at ingress, and the Taskiq consumers and scheduler run as separate always-on processes from `api/`. [`api/Dockerfile`](api/Dockerfile) builds one image for every Python process: the default command is the API (`adaura-api`, uvicorn on `PORT`, 8080 by default) and each worker pool runs the same image with `python -m adaura.workers.run interactive|publish|batch`. The image holds no secrets and no tests; every `ADAURA_*` setting comes from the environment (Secret Manager when deployed). Build it with `docker build -t adaura-api api`. The scheduler (outbox relay plus maintenance ticks, one active instance by Postgres lease) runs the same image with `python -m adaura.workers.scheduler`. The container starts the API with `uvicorn adaura.api.main:create_app --factory`. [`api/compose.yaml`](api/compose.yaml) runs the API, the three pools, the scheduler and a local Redis with `docker compose up --build` from `api/`, reading `api/.env`; Postgres is still Supabase Cloud. The repository has no Cloud Run service definition, always-on worker host or scheduler yet. CI builds the image and checks `/health`. Python dependencies come from `uv.lock`. Redis and Supabase Cloud keep their own endpoints.
 
 ## Validate the scaffold
 
@@ -53,7 +64,8 @@ The backend runs on Google Cloud. Following the [architecture diagram](docs/AdAu
 | --- | --- |
 | `client/` | Run `pnpm api:check`, `pnpm lint`, `pnpm typecheck` and `pnpm build`. |
 | `client/` | Start FastAPI and build the client first. Run `pnpm exec playwright install chromium`, then `pnpm test:e2e`. The status and signed-out tests run without Clerk keys. With keys in `client/.env.local`, the identity tests also sign up, sign in, sign out, switch business, check Viewer limits and recover a pending membership against the Clerk development instance; FastAPI must then trust `http://localhost:3107` and `:3109` in `ADAURA_CLERK_AUTHORIZED_PARTIES`. [Fixtures](client/tests/e2e/fixtures/identity.md) |
-| `api/` | Run `uv run --frozen ruff check adaura tests`, `uv run --frozen mypy adaura` and `uv run --frozen pytest -m 'not integration'`. |
+| `api/` | Run `uv run --frozen ruff check adaura tests` (includes the Ruff security rules), `uv run --frozen mypy adaura` and `uv run --frozen lint-imports` (the domain stays free of adapters and transport). |
+| `api/` | Run `uv run --frozen pytest -m 'not integration' --cov=adaura --cov-branch`. This covers unit, Hypothesis property (`tests/property`) and endpoint security matrix (`tests/security`) tests. CI requires 90% domain branch coverage and at least 74% overall. |
 | `api/` | Run `docker build -t adaura-api .` and `docker run --rm -p 8080:8080 adaura-api`, then request `http://localhost:8080/health`. |
 | `api/` | Run `uv run --frozen pytest -m integration` against the development Redis endpoint. For cloud checks, also configure both test-project database URLs and set `ADAURA_RUN_CLOUD_TESTS=1`. |
 
@@ -94,6 +106,14 @@ The API verifies Clerk session tokens offline and enables sign-in only when both
 | `PUT /v1/brand/references` | Owner, Editor | Replaces the set with 0–3 public URLs and queues one background retrieval per new URL. A fourth URL returns 422 `invalid_input`; a private, local or malformed address returns 422 `invalid_url` keyed `urls.<i>`. |
 | `POST /v1/brand/references/{id}/retry` | Owner, Editor | Queues a failed retrieval again. Any other status returns 409 `not_retryable`. |
 | `GET /v1/jobs/{id}` | Any member | Status, attempt and a plain-language message for a background job of the active business. |
+| `DELETE /v1/members/{membership_id}?expected_revision=n` | Owner | Removes a member in Clerk, then mirrors the removal. The last Owner cannot be removed (409 `last_owner`). |
+| `GET`, `POST /v1/invitations`; `DELETE /v1/invitations/{id}` | Owner | Lists, sends and revokes Clerk invitations. `POST` needs an `Idempotency-Key` header. A repeat replays the first answer. |
+| `GET /v1/workspace` | Any member | Business, role, capabilities, plan and usage, unread notifications and the latest event ID. |
+| `GET /v1/billing/usage` | Any member | Plan, write mode, slots in use and monthly and top-up credits. Values are from the labeled sandbox catalog. |
+| `GET /v1/notifications`; `PATCH /v1/notifications/{id}` | Recipient | Your own notices about finished background work. Mark one read with `{"read": true}`. |
+| `GET /v1/events` | Any member | Server-sent progress events for the active business. Replays from `Last-Event-ID` and sends `reset` past the end. Each user may have up to 5 streams, and a stream closes after 15 minutes so the client can reconnect. |
+
+Every route checks the session, the rate limit (429 `rate_limited`), the role (403 `forbidden`) and, for writes, billing read-only mode (403 `read_only`) before it reads data. Responses carry `X-Request-ID`, `no-store` caching and hardening headers. Logs are JSON lines with credentials, signed URLs and emails redacted. Set `ADAURA_TELEMETRY=console` to print OpenTelemetry spans locally. The [threat model](docs/agent/THREAT-MODEL.md) lists each control and the test that proves it.
 
 Validation failures return `field_errors` keyed by field in the usual `{code, message, request_id}` envelope. Brand migration `20261204182917_brand_foundation.sql` creates `brand_profiles` and `brand_versions`; it is applied to the `AdAura` Supabase Cloud test project. `test_brand_cloud.py` passes against it. Reference migration `20261204211332_brand_references.sql` creates `reference_sites` and append-only `reference_documents`. It and `20261204213743_reference_sites_updated_at.sql` are applied to the `AdAura` cloud project, and `test_references_cloud.py` passes against it, including the relay → batch worker path through Upstash Redis.
 
@@ -148,6 +168,7 @@ The first release is specified around the following workflow.
 | Product colors, typography, layouts and component states | [Design theme](design.md) |
 | Screen behavior, approvals and failure recovery | [UI contract](docs/agent/UI-CONTRACT.md) and [agent workflow](docs/agent/AGENT-WORKFLOW.md) |
 | Current milestone and evidence of completed work | [Progress tracker](docs/agent/PROGRESS.md) |
+| Trust boundaries, threats and the tests that prove each control | [Threat model](docs/agent/THREAT-MODEL.md) |
 | Task-by-task plan for the identity and tenancy slice (P1a, implemented) | [P1a implementation plan](docs/superpowers/plans/2026-12-04-p1a-identity-and-tenancy.md) |
 
 ## Contributing

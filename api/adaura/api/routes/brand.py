@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from adaura.adapters.brand import BrandStore
 from adaura.adapters.tenancy import Member
 from adaura.api.dependencies.auth import current_member
+from adaura.api.dependencies.guards import EDITORS, READS, WRITES, WritableMember
 from adaura.api.errors import ApiError
 from adaura.domain.brand.profile import (
     BrandState,
@@ -89,14 +90,14 @@ def _out(state: BrandState, member: Member) -> BrandResponse:
     )
 
 
-@router.get("/brand", response_model=BrandResponse)
+@router.get("/brand", response_model=BrandResponse, dependencies=READS)
 async def get_brand(request: Request, member: CurrentMember) -> BrandResponse:
     return _out(await _store(request).get(member), member)
 
 
-@router.put("/brand", response_model=BrandResponse)
+@router.put("/brand", response_model=BrandResponse, dependencies=WRITES + EDITORS)
 async def save_brand(
-    request: Request, change: SaveBrandRequest, member: CurrentMember
+    request: Request, change: SaveBrandRequest, member: WritableMember
 ) -> BrandResponse:
     store = _store(request)
     current = await store.get(member)

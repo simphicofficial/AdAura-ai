@@ -29,7 +29,11 @@ jobs:
           diff -u ../client/openapi.json "$RUNNER_TEMP/openapi.json"
           uv run --frozen ruff check adaura tests
           uv run --frozen mypy adaura
-          uv run --frozen pytest -m 'not integration'
+          uv run --frozen lint-imports
+          # Unit, property and endpoint-matrix tests. Gates: domain branch coverage >= 90%;
+          # overall unit coverage floor 74% (75.3% today) (Postgres adapters are covered by cloud tests).
+          uv run --frozen pytest -m 'not integration' --cov=adaura --cov-branch --cov-report= --cov-fail-under=74
+          uv run --frozen coverage report --include='adaura/domain/*' --fail-under=90
       - name: Build the API image and check it starts
         working-directory: api
         run: |
