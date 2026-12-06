@@ -91,6 +91,42 @@ test("a failed draft offers another attempt", async ({ page, request }) => {
   await expect(panel.getByRole("button", { name: "Draft the plan again" })).toBeVisible();
 });
 
+test("a failed redraft after asking for changes says why and keeps the last plan", async ({ page, request }) => {
+  const id = await campaignId(request, "Autumn edit · Emerald");
+  await request.post(`${stubApi}/__stub/fail-next-plan`);
+  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await page.getByText("Ask for changes").click();
+  await page.getByLabel("What should change?").fill("Use a bolder tone.");
+  await page.getByRole("button", { name: "Ask for a new draft" }).click();
+  const panel = page.getByRole("region", { name: "Your proposed campaign" });
+  await expect(panel.getByText("The plan could not be drafted.")).toBeVisible({ timeout: 20_000 });
+  await expect(panel.getByText("The planner did not answer in time. No credit was used.")).toBeVisible();
+  await expect(panel.getByLabel("Audience")).toHaveValue("Women 22–45 · Pakistan");
+});
+
+test("a proposal whose phase budgets are not whole units saves an edit", async ({ page, request }) => {
+  const id = await campaignId(request, "Autumn edit · Emerald");
+  await request.post(`${stubApi}/__stub/uneven-plan`, { data: { campaignId: id } });
+  await page.goto(`${origin}/campaigns/${id}`);
+  const panel = page.getByRole("region", { name: "Your proposed campaign" });
+  await panel.getByLabel("Tone").fill("Calm and assured");
+  await panel.getByRole("button", { name: "Save and review plan" }).click();
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${id}/plan$`));
+});
+
+test("a daily budget is labelled per day and its plan saves an edit", async ({ page, request }) => {
+  const id = await campaignId(request, "Everyday elegance");
+  await page.goto(`${origin}/campaigns/${id}`);
+  const panel = page.getByRole("region", { name: "Your proposed campaign" });
+  await panel.getByLabel("Budget", { exact: true }).fill("2000");
+  await panel.getByLabel("Daily budget").check();
+  await panel.getByRole("button", { name: "Draft the plan" }).click();
+  await expect(panel.getByLabel("Budget per day (PKR)")).toHaveValue("2000", { timeout: 20_000 });
+  await panel.getByLabel("Tone").fill("Calm and assured");
+  await panel.getByRole("button", { name: "Save and review plan" }).click();
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${id}/plan$`));
+});
+
 test("changing the product after approval asks for a new plan", async ({ page, request }) => {
   await page.goto(`${origin}/campaigns/${await campaignId(request, "Winter textures")}`);
   await expect(page.getByRole("link", { name: "View the approved plan" })).toBeVisible();

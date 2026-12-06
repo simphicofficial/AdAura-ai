@@ -43,7 +43,7 @@ export function DecisionForms({ campaignId, version, fingerprint, approveKey, re
         </Link>
         <form action={approveAction}>
           {hidden}
-          <input type="hidden" name="idempotency_key" value={approveKey} />
+          <input type="hidden" name="idempotency_key" value={approveState.nextKey ?? approveKey} />
           <input type="hidden" name="decision" value="approved" />
           <button type="submit" disabled={approving || rejecting}>
             {approving ? "Approving…" : "Approve plan"}
@@ -54,7 +54,7 @@ export function DecisionForms({ campaignId, version, fingerprint, approveKey, re
         <summary>Ask for changes</summary>
         <form action={rejectAction} className="campaign-form">
           {hidden}
-          <input type="hidden" name="idempotency_key" value={rejectKey} />
+          <input type="hidden" name="idempotency_key" value={rejectState.nextKey ?? rejectKey} />
           <input type="hidden" name="decision" value="rejected" />
           <div className="field">
             <label htmlFor="feedback">What should change?</label>

@@ -13,6 +13,11 @@ export type ActionState = {
   fieldErrors?: Record<string, string>;
   /** What the member typed, so a refused form shows it again after React resets the fields. */
   values?: Record<string, string>;
+  /**
+   * A fresh Idempotency-Key after a refusal. The API stores a refusal as that key's answer, so a
+   * corrected resubmit with the old key would be refused as a conflict.
+   */
+  nextKey?: string;
 };
 
 export const idle: ActionState = { status: "idle" };
@@ -45,7 +50,7 @@ export function apiError(body: unknown): { code: string; message: string; fieldE
 /** The error state for a refused request, with a fallback message for an empty envelope. */
 export function refused(body: unknown, fallback: string): ActionState {
   const { code, message, fieldErrors } = apiError(body);
-  return { status: "error", code, message: message || fallback, fieldErrors };
+  return { status: "error", code, message: message || fallback, fieldErrors, nextKey: randomUUID() };
 }
 
 export const unavailable: ActionState = {

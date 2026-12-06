@@ -6,7 +6,8 @@ import type { PlanOut } from "@/features/shared/api-types";
 import { formatMoney, PLACEMENT } from "@/features/shared/format";
 import { editPlan } from "./actions";
 
-const whole = (minor: number) => String(Math.round(minor / 100));
+/** Minor units as currency units for an input, keeping any part unit (2400050 → "24000.5"). */
+const units = (minor: number) => String(minor / 100);
 
 /** The editable proposal (FR-029): every field of the newest plan version, saved as a new version. */
 export function ProposalForm({ campaignId, plan }: { campaignId: string; plan: PlanOut }) {
@@ -27,7 +28,7 @@ export function ProposalForm({ campaignId, plan }: { campaignId: string; plan: P
         <p>{brief.rationale}</p>
       </div>
       <p className="eyebrow">Proposed campaign budget</p>
-      <p className="proposal-total">{formatMoney(brief.budget.amount_minor, brief.budget.currency)}</p>
+      <p className="proposal-total">{formatMoney(brief.total_minor, brief.budget.currency)}</p>
       <p className="panel-note">
         {PLACEMENT} · {brief.budget.kind === "daily" ? "daily budget" : "lifetime budget"} · version {plan.version}
       </p>
@@ -74,8 +75,10 @@ export function ProposalForm({ campaignId, plan }: { campaignId: string; plan: P
       </div>
       <div className="field-row">
         <div className="field">
-          <label htmlFor="plan_budget">Total budget ({brief.budget.currency})</label>
-          <input id="plan_budget" name="budget" type="number" min={1} step={1} defaultValue={value("budget", whole(brief.budget.amount_minor))} />
+          <label htmlFor="plan_budget">
+            {brief.budget.kind === "daily" ? "Budget per day" : "Total budget"} ({brief.budget.currency})
+          </label>
+          <input id="plan_budget" name="budget" type="number" min={0.01} step={0.01} defaultValue={value("budget", units(brief.budget.amount_minor))} />
         </div>
         <div className="field">
           <label htmlFor="plan_budget_kind">Budget type</label>
@@ -112,7 +115,7 @@ export function ProposalForm({ campaignId, plan }: { campaignId: string; plan: P
             </div>
             <div className="field">
               <label htmlFor={`phase-${i}-allocation`}>Phase budget</label>
-              <input id={`phase-${i}-allocation`} name={`phases.${i}.allocation`} type="number" min={1} step={1} defaultValue={value(`phases.${i}.allocation`, whole(phase.allocation_minor))} />
+              <input id={`phase-${i}-allocation`} name={`phases.${i}.allocation`} type="number" min={0.01} step={0.01} defaultValue={value(`phases.${i}.allocation`, units(phase.allocation_minor))} />
             </div>
           </div>
         </fieldset>

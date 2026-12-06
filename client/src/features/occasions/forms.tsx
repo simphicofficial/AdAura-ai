@@ -82,7 +82,7 @@ export function AddOccasionForm({ idempotencyKey }: { idempotencyKey: string }) 
     <details className="add-occasion">
       <summary className="button-link">Add occasion</summary>
       <form action={formAction} className="campaign-form card" aria-label="Add occasion">
-        <input type="hidden" name="idempotency_key" value={idempotencyKey} />
+        <input type="hidden" name="idempotency_key" value={state.nextKey ?? idempotencyKey} />
         <Message state={state} saved="Occasion added." />
         <div className={err("name") ? "field has-error" : "field"}>
           <label htmlFor="occasion-name">Occasion name</label>

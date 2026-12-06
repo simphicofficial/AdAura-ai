@@ -37,7 +37,7 @@ export function CreateCampaignForm({ prefill, idempotencyKey, occasion, occasion
 
   return (
     <form action={formAction} className="campaign-form">
-      <input type="hidden" name="idempotency_key" value={idempotencyKey} />
+      <input type="hidden" name="idempotency_key" value={state.nextKey ?? idempotencyKey} />
       {occasion && <input type="hidden" name="occasion" value={occasion} />}
       <div aria-live="polite">
         {state.status === "error" && (

@@ -20,7 +20,7 @@ export function daysLabel(days: number): string {
   return `${-days} days ago`;
 }
 
-/** Whole units typed in a form, as minor units for the API. Null when blank or invalid. */
+/** Currency units typed in a form (up to two decimals), as minor units for the API. Null when blank or invalid. */
 export function toMinor(value: FormDataEntryValue | null): number | null {
   const text = String(value ?? "").replace(/,/g, "").trim();
   if (!text) return null;

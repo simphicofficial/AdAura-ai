@@ -22,7 +22,7 @@ export function RequestPlanForm({ campaignId, occasions, occasion, idempotencyKe
   return (
     <form action={formAction} className="campaign-form plan-request">
       <input type="hidden" name="campaign_id" value={campaignId} />
-      <input type="hidden" name="idempotency_key" value={idempotencyKey} />
+      <input type="hidden" name="idempotency_key" value={state.nextKey ?? idempotencyKey} />
       <div aria-live="polite">
         {state.status === "error" && (
           <p className="form-message error" role="alert">

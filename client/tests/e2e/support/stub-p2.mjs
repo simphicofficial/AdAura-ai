@@ -28,6 +28,28 @@ const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.pa
 const now = () => new Date().toISOString();
 const err = (status, code, message, extra = {}) => ({ status, body: { code, message, request_id: "stub", ...extra } });
 
+// The API's Idempotency-Key rule (guards.py run_idempotent): a key replays its stored answer,
+// including a 4xx refusal; the same key with a different body is a 409 conflict. 5xx and 429
+// answers are not stored.
+function idem(headers, payload, run) {
+  const key = headers["idempotency-key"];
+  if (!key) return run();
+  const fingerprint = JSON.stringify(payload ?? null);
+  const stored = state.keys.get(key);
+  if (stored) {
+    if (stored.fingerprint !== fingerprint) return err(409, "idempotency_conflict", "This Idempotency-Key was already used for a different request.");
+    return { status: stored.status, body: stored.body };
+  }
+  const answer = run();
+  if (answer.status < 500 && answer.status !== 429) state.keys.set(key, { fingerprint, status: answer.status, body: answer.body });
+  return answer;
+}
+
+const DAYS_DRAFTED = 15;
+const spanDays = (from, to) => daysBetween(from, to) + 1;
+// Planned spend for the whole campaign (plans.py total_minor): a daily budget runs every day.
+const totalOf = (budget, days) => (budget.kind === "daily" ? budget.amount_minor * days : budget.amount_minor);
+
 let state;
 
 function catalog() {
@@ -134,20 +156,22 @@ function draftBrief(start) {
   const amount = start.budget_minor ?? 6_000_000;
   const currency = start.currency ?? "PKR";
   const occasion = start.occasion_id ? state.occasions.find((o) => o.id === start.occasion_id) : null;
-  const first = Math.round(amount * 0.4);
-  const second = Math.round(amount * 0.35);
+  const kind = start.budget_kind ?? "lifetime";
+  const total = totalOf({ amount_minor: amount, kind }, DAYS_DRAFTED);
+  const first = Math.round(total * 0.4);
+  const second = Math.round(total * 0.35);
   return {
     objective: "traffic",
     audience: "Women 22–45 · Pakistan",
     key_message: "Introduce the autumn edit with quiet confidence.",
     tone: "Elegant & warm",
-    starts_on: starts, ends_on: ends, days: 15,
-    budget: { amount_minor: amount, currency, kind: start.budget_kind ?? "lifetime" },
-    total_minor: amount,
+    starts_on: starts, ends_on: ends, days: DAYS_DRAFTED,
+    budget: { amount_minor: amount, currency, kind },
+    total_minor: total,
     phases: [
       { name: "Introduce the collection", starts_on: starts, ends_on: addDays(starts, 3), ads_per_week: 3, allocation_minor: first, focus: "Warm, elegant imagery." },
       { name: "Bring the details closer", starts_on: addDays(starts, 4), ends_on: addDays(starts, 8), ads_per_week: 3, allocation_minor: second, focus: "Fabric and embroidery." },
-      { name: "Mark the launch moment", starts_on: addDays(starts, 9), ends_on: ends, ads_per_week: 2, allocation_minor: amount - first - second, focus: "A clear invitation." },
+      { name: "Mark the launch moment", starts_on: addDays(starts, 9), ends_on: ends, ads_per_week: 2, allocation_minor: total - first - second, focus: "A clear invitation." },
     ],
     hashtags: [...(occasion ? occasion.hashtags : []), "#NewCollection"],
     occasion: occasion ? { occasion_id: occasion.id, custom: occasion.custom, occurrence: occurrenceDate(occasion).slice(0, 4), name: occasion.name, date: occurrenceDate(occasion) } : null,
@@ -188,8 +212,9 @@ function newJob(kind, extra) {
 }
 
 function startDraft(campaign, start) {
+  const fromStage = campaign.stage;
   campaign.stage = "planning";
-  const job = newJob("plan.draft", { campaignId: campaign.id, start, fail: state.failNextPlan });
+  const job = newJob("plan.draft", { campaignId: campaign.id, start, fail: state.failNextPlan, fromStage });
   state.failNextPlan = false;
   return job;
 }
@@ -203,7 +228,8 @@ function settle(job) {
     if (job.fail) {
       job.status = "failed";
       job.user_message = "The planner did not answer in time. No credit was used.";
-      campaign.stage = "brief";
+      // As the worker's _give_up: a redraft asked for at review goes back to the last plan.
+      campaign.stage = job.fromStage === "plan_review" && latest(campaign) ? "plan_review" : "brief";
       return;
     }
     storeVersion(campaign, draftBrief(job.start));
@@ -311,16 +337,13 @@ export function routeP2(method, path, query, body, headers, ctx) {
     rows.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
     return { status: 200, body: { campaigns: rows.map(summary), next_cursor: null } };
   }
-  if (path === "/v1/campaigns" && method === "POST") {
-    const key = headers["idempotency-key"];
-    if (key && state.keys.has(key)) return { status: 201, body: detail(state.keys.get(key)) };
+  if (path === "/v1/campaigns" && method === "POST") return idem(headers, body, () => {
     if (!ctx.brandComplete()) return err(409, "brand_incomplete", "Complete the brand profile before creating a campaign.");
     const missing = ["name", "objective", "product_name", "presentation_mode"].filter((f) => !body[f]);
     if (missing.length) return err(422, "required", "These fields cannot be empty.", { field_errors: Object.fromEntries(missing.map((f) => [f, "This field is required."])) });
     const campaign = newCampaign({ name: body.name, objective: body.objective, product_name: body.product_name, product_description: body.product_description ?? null, presentation_mode: body.presentation_mode });
-    if (key) state.keys.set(key, campaign);
     return { status: 201, body: detail(campaign) };
-  }
+  });
   if ((match = path.match(/^\/v1\/campaigns\/([^/]+)(\/.*)?$/))) {
     const campaign = state.campaigns.find((c) => c.id === match[1]);
     if (!campaign) return err(404, "not_found", "This campaign was not found.");
@@ -343,16 +366,12 @@ export function routeP2(method, path, query, body, headers, ctx) {
       }
       return { status: 200, body: detail(campaign) };
     }
-    if (rest === "/plans" && method === "POST") {
+    if (rest === "/plans" && method === "POST") return idem(headers, body, () => {
       if (campaign.stage === "planning") return err(409, "plan_in_progress", "A plan is already being drafted for this campaign.");
       if (campaign.stage !== "brief") return err(409, "not_plannable", "This campaign's stage does not allow a new plan.");
-      const key = headers["idempotency-key"];
-      if (key && state.keys.has(key)) return { status: 202, body: state.keys.get(key) };
       const job = startDraft(campaign, body);
-      const accepted = { job_id: job.id, stage: "planning" };
-      if (key) state.keys.set(key, accepted);
-      return { status: 202, body: accepted };
-    }
+      return { status: 202, body: { job_id: job.id, stage: "planning" } };
+    });
     if (rest === "/plans" && method === "GET") {
       const versions = state.plans.get(campaign.id).map((v) => ({ id: v.id, version: v.version, source: v.source, fingerprint: v.fingerprint, model: v.model, prompt_version: v.prompt_version, created_by: v.created_by, created_at: v.created_at })).reverse();
       return { status: 200, body: { versions, decisions: [...state.decisions.get(campaign.id)].reverse() } };
@@ -366,24 +385,21 @@ export function routeP2(method, path, query, body, headers, ctx) {
         if (version !== latest(campaign)) return err(409, "stale_version", "The plan changed since you loaded it. Reload and review it again.");
         const brief = { ...version.brief };
         for (const f of ["audience", "key_message", "tone", "starts_on", "ends_on", "budget", "phases", "hashtags"]) if (body[f] != null) brief[f] = body[f];
-        brief.total_minor = brief.budget.amount_minor;
+        brief.days = spanDays(brief.starts_on, brief.ends_on);
+        brief.total_minor = totalOf(brief.budget, brief.days);
         const sum = brief.phases.reduce((n, p) => n + p.allocation_minor, 0);
-        if (sum !== brief.budget.amount_minor) return err(422, "invalid_plan", "The plan breaks one or more rules.", { field_errors: { phases: "The phase budgets must add up to the total budget." } });
+        if (sum !== brief.total_minor) return err(422, "invalid_plan", "The plan breaks one or more rules.", { field_errors: { phases: "The phase budgets must add up to the total budget." } });
         return { status: 200, body: storeVersion(campaign, brief, "edit") };
       }
     }
-    if (rest === "/decisions" && method === "POST") {
-      const key = headers["idempotency-key"];
-      if (key && state.keys.has(key)) return { status: 202, body: state.keys.get(key) };
+    if (rest === "/decisions" && method === "POST") return idem(headers, body, () => {
       if (campaign.stage !== "plan_review") return err(409, "not_reviewable", "The plan can be changed only while it waits for review.");
       const current = latest(campaign);
       if (body.target_version !== current.version || body.fingerprint !== current.fingerprint) return err(409, "stale_version", "The plan changed since you loaded it. Reload and review it again.");
       const approval = approve(campaign, current, body.decision, body.feedback ?? null);
       const job = body.decision === "rejected" ? startDraft(campaign, {}) : newJob("plan.resume", {});
-      const out = { approval, job_id: job.id, stage: campaign.stage };
-      if (key) state.keys.set(key, out);
-      return { status: 202, body: out };
-    }
+      return { status: 202, body: { approval, job_id: job.id, stage: campaign.stage } };
+    });
     return err(404, "not_found", "Not found.");
   }
 
@@ -407,17 +423,15 @@ export function routeP2(method, path, query, body, headers, ctx) {
       .sort((a, b) => a.date.localeCompare(b.date));
     return { status: 200, body: { region, timezone: state.settings.timezone, today: TODAY, window_start: start, window_end: end, occasions: rows } };
   }
-  if (path === "/v1/occasions" && method === "POST") {
-    const key = headers["idempotency-key"];
-    if (key && state.keys.has(key)) return { status: 201, body: occurrence(state.keys.get(key)) };
+  if (path === "/v1/occasions" && method === "POST") return idem(headers, body, () => {
     if (!body.name?.trim()) return err(422, "required", "These fields cannot be empty.", { field_errors: { name: "This field is required." } });
+    if (body.ends_on && body.ends_on < body.starts_on) return err(422, "invalid_window", "Choose an end date on or after the start, at most 400 days later.", { field_errors: { ends_on: "The window is not valid." } });
     const o = { id: randomUUID(), custom: true, key: null, name: body.name, source: "custom", kind: "custom", date: body.starts_on,
       end_date: body.ends_on ?? null, estimated_date: null, method: null, regions: [], region: body.region ?? null,
       hashtags: body.hashtags ?? [], lead_days: body.lead_days ?? 14, tone: "Warm and considered", note: body.note ?? null, adjustable: false };
     state.occasions.push(o);
-    if (key) state.keys.set(key, o);
     return { status: 201, body: occurrence(o) };
-  }
+  });
   if ((match = path.match(/^\/v1\/occasions\/([^/]+)(\/override)?$/))) {
     const o = state.occasions.find((x) => x.id === match[1]);
     if (!o) return err(404, "not_found", "That occasion is not available.");
@@ -445,6 +459,15 @@ export function controlP2(method, path, body) {
   if (method === "POST" && path === "/__stub/p2-reset") {
     resetP2(body);
     return { status: 200, body: { ok: true } };
+  }
+  if (method === "POST" && path === "/__stub/uneven-plan") {
+    // Allocations a model may draft: not whole currency units, same total.
+    const campaign = state.campaigns.find((c) => c.id === body.campaignId);
+    const brief = structuredClone(latest(campaign).brief);
+    const [a, b] = [brief.phases[0].allocation_minor + 50, brief.phases[1].allocation_minor - 50];
+    brief.phases[0].allocation_minor = a; brief.phases[1].allocation_minor = b;
+    storeVersion(campaign, brief, "fixture");
+    return { status: 200, body: { version: latest(campaign).version } };
   }
   if (method === "POST" && path === "/__stub/fail-next-plan") {
     state.failNextPlan = true;

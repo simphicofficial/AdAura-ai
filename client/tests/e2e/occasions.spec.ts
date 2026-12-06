@@ -87,6 +87,20 @@ test("a custom occasion is added and removed", async ({ page }) => {
   await expect(ahead.getByRole("link", { name: "Summer sale" })).toHaveCount(0);
 });
 
+test("a refused custom occasion saves once it is corrected", async ({ page }) => {
+  await page.goto(`${origin}/occasions`);
+  await page.getByText("Add occasion").click();
+  const form = page.getByRole("form", { name: "Add occasion" });
+  await form.getByLabel("Occasion name").fill("Bridal week");
+  await form.getByLabel("Date").fill("2026-11-10");
+  await form.getByLabel("Ends").fill("2026-11-05");
+  await form.getByRole("button", { name: "Save occasion" }).click();
+  await expect(form.getByText("Choose an end date on or after the start, at most 400 days later.")).toBeVisible();
+  await form.getByLabel("Ends").fill("2026-11-15");
+  await form.getByRole("button", { name: "Save occasion" }).click();
+  await expect(page.getByRole("region", { name: "Looking ahead" }).getByRole("link", { name: "Bridal week" })).toBeVisible();
+});
+
 test("Plan this campaign carries the occasion into a new campaign", async ({ page }) => {
   await page.goto(`${origin}/occasions`);
   await page.getByRole("link", { name: "Plan this campaign" }).click();

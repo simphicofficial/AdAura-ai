@@ -131,14 +131,16 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
               </p>
             ))}
 
+          {/* A failed draft returns to the brief, or to review when a redraft was asked for there. */}
+          {failed && c.stage !== "planning" && (
+            <div className="form-message error" role="alert">
+              <p>The plan could not be drafted.</p>
+              {failed.user_message && <p>{failed.user_message}</p>}
+            </div>
+          )}
+
           {c.stage === "brief" && (
             <>
-              {failed && (
-                <div className="form-message error" role="alert">
-                  <p>The plan could not be drafted.</p>
-                  {failed.user_message && <p>{failed.user_message}</p>}
-                </div>
-              )}
               {c.can_edit ? (
                 <RequestPlanForm
                   campaignId={c.id}
