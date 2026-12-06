@@ -22,6 +22,8 @@ function webServer(port: number, origin: string) {
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // The stub-backed specs share one in-memory stub API, so spec files must not run at once.
+  workers: 1,
   // The desk waits on FastAPI, which reaches Supabase Cloud and, on a first login, Clerk.
   expect: { timeout: 15_000 },
   use: {

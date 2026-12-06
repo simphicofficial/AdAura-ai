@@ -1,0 +1,100 @@
+import { expect, test, type Page } from "@playwright/test";
+import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
+
+// The technical plan's P2 acceptance: new and returning members reach G1 through distinct
+// journeys (FR-031 guided, FR-032 fast launch), and the screens work from the keyboard.
+test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
+test.describe.configure({ mode: "serial" });
+test.setTimeout(120_000);
+
+const stubApi = "http://127.0.0.1:8109";
+const origin = "http://localhost:3109";
+
+test.beforeEach(async ({ page, request }) => {
+  await setupClerkTestingToken({ page });
+  await request.post(`${stubApi}/__stub/ready`);
+  await request.post(`${stubApi}/__stub/brand-reset`);
+  const { owner, businessA } = loadFixtures();
+  await signInTo(page, owner.email, businessA.id, origin);
+});
+
+async function draftAndApprove(page: Page) {
+  const panel = page.getByRole("region", { name: "Your proposed campaign" });
+  await panel.getByRole("button", { name: "Draft the plan" }).click();
+  await expect(panel.getByLabel("Audience")).toBeVisible({ timeout: 20_000 });
+  await panel.getByRole("link", { name: "Review full plan" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Review your campaign plan" })).toBeVisible();
+  await page.getByRole("button", { name: "Approve plan" }).click();
+  await expect(page.getByText("Plan approved.")).toBeVisible();
+}
+
+test("a first-time member reaches G1 through the guided journey", async ({ page, request }) => {
+  await request.post(`${stubApi}/__stub/p2-reset`, { data: { campaigns: 0, brandComplete: false } });
+  await page.goto(`${origin}/desk`);
+  await expect(page.getByText("No campaigns yet.")).toBeVisible();
+  await page.getByRole("link", { name: "Start brand setup" }).click();
+  await page.getByLabel("Brand name").fill("Noor Threads");
+  await page.getByLabel("Fashion category").selectOption("Ready-to-wear");
+  await page.getByLabel("Product description").fill("Lawn suits");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Target audience").fill("Women 22-45");
+  await page.getByLabel("Primary market").fill("Lahore");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Copy language").selectOption("english");
+  await page.getByLabel("Brand voice").selectOption("Elegant & warm");
+  await page.getByLabel("Visual treatment").selectOption("studio");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Approximate monthly advertising budget").fill("150000");
+  await page.getByRole("button", { name: "Finish setup" }).click();
+  await expect(page).toHaveURL(/\/desk\?brand=complete/);
+
+  await page.getByRole("link", { name: "Create campaign" }).first().click();
+  await expect(page.getByText("From your last campaign")).toHaveCount(0);
+  await page.getByLabel("Campaign name").fill("Lawn launch");
+  await page.getByLabel("Campaign objective").selectOption("traffic");
+  await page.getByLabel("Product or collection").fill("Printed lawn");
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await expect(page.getByRole("list", { name: "Campaign steps" })).toBeVisible();
+  await draftAndApprove(page);
+});
+
+test("a returning member reaches G1 through fast launch from the calendar", async ({ page, request }) => {
+  await request.post(`${stubApi}/__stub/p2-reset`, { data: { campaigns: 3, brandComplete: true } });
+  await page.goto(`${origin}/occasions`);
+  await page.getByRole("link", { name: "Plan this campaign" }).click();
+  await expect(page.getByText("Planning for Autumn edit launch.")).toBeVisible();
+  await expect(page.getByText("From your last campaign").first()).toBeVisible();
+  await page.getByLabel("Campaign name").fill("Autumn launch push");
+  await page.getByRole("button", { name: "Create draft" }).click();
+  // The occasion chosen on the calendar is preselected for the planner.
+  const occasion = page.getByRole("region", { name: "Your proposed campaign" }).getByLabel("Occasion");
+  await expect(occasion.locator("option:checked")).toHaveText("Autumn edit launch · 30 Oct 2026");
+  await draftAndApprove(page);
+});
+
+test("keyboard only: create a campaign and approve its plan", async ({ page, request }) => {
+  await request.post(`${stubApi}/__stub/p2-reset`, { data: { campaigns: 0, brandComplete: true } });
+  await page.goto(`${origin}/campaigns/new`);
+  await page.getByLabel("Campaign name").focus();
+  await page.keyboard.type("Keyboard edit");
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Campaign objective")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Product or collection")).toBeFocused();
+  await page.keyboard.type("Chiffon dupattas");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("list", { name: "Campaign steps" })).toBeVisible();
+
+  const draft = page.getByRole("button", { name: "Draft the plan" });
+  await draft.focus();
+  const outline = await draft.evaluate((el) => getComputedStyle(el).outlineColor);
+  expect(outline).toBe("rgb(130, 87, 170)");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("link", { name: "Review full plan" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("link", { name: "Review full plan" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Approve plan" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Plan approved.")).toBeVisible();
+});
