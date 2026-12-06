@@ -185,7 +185,9 @@ The first release is specified around the following workflow.
 | Current milestone and evidence of completed work | [Progress tracker](docs/agent/PROGRESS.md) |
 | Trust boundaries, threats and the tests that prove each control | [Threat model](docs/agent/THREAT-MODEL.md) |
 | Task-by-task plan for the identity and tenancy slice (P1a, implemented) | [P1a implementation plan](docs/superpowers/plans/2026-12-04-p1a-identity-and-tenancy.md) |
-| Plan for product images and creative inputs, and the outline of the rest of P3 (P3.1, proposed) | [P3.1 plan](docs/superpowers/plans/2026-12-05-p3-1-product-images.md) |
+| Full plan for P3 (approved 7 December 2026): product images, model and fitting, creative generation, studio, review and G2, with the credit rules, the risks and the owner's decisions | [P3 plan](docs/superpowers/plans/2026-12-06-p3-creative.md) |
+| Detail for the first P3 slice, product images and creative inputs (P3.1, approved, not started) | [P3.1 plan](docs/superpowers/plans/2026-12-05-p3-1-product-images.md) |
+| Backend roadmap for every milestone, P1b to P7 (P1b and P2 done) | [Backend roadmap](docs/superpowers/plans/2026-12-05-backend-roadmap.md) |
 
 ## Contributing
 
