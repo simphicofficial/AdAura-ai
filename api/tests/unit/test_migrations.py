@@ -25,6 +25,8 @@ APPLIED_CLOUD_VERSIONS = [
     "20261205154923",
     # P2.3 planning, G1 and checkpoints, applied 2026-12-05.
     "20261205161837",
+    # P3.1 product images and creative inputs, applied 2026-12-06.
+    "20261206184245",
 ]
 
 

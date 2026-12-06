@@ -13,6 +13,8 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | Credits, slots and entitlements | Postgres ledger with definer functions | Free use or a double charge |
 | Meta access tokens (P4) | `meta_credentials`, AES-256-GCM envelope | Control of a merchant's ad account |
 | Clerk, Paddle and Gemini secrets | Environment or Secret Manager only | Impersonation of the platform |
+| Product images (originals, checked copies, previews) | Private Supabase Storage bucket `adaura-private` | Unreleased products, and location or device data in photo metadata |
+| Supabase secret key | Environment or Secret Manager only; read by the storage adapter | It bypasses row-level security for the whole project |
 | Queue messages and progress events | Upstash Redis and Postgres | Integrity of background work |
 
 ## Trust boundaries
@@ -67,6 +69,9 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | **S/T** Forged, replayed or stale G1 approval | `approvals_guard` takes the actor and role from the transaction context, allows G1 only for Owners and Editors in `plan_review`, and requires the latest version and its fingerprint. Every new version supersedes the standing approval; withdrawal is one-way. Workers have no insert grant | `test_planning_cloud.py` (Viewer refused, wrong fingerprint, decision on an older version and a repeat after approval all refused; worker insert denied) |
 | **T** Forged model output or a plan written by the API as generated | Column grants keep `model`, `prompt_version` and `job_id` off the API role, and the trigger rejects a generated version written with a user context | `test_planning_cloud.py::test_runtime_roles_keep_to_their_grants` |
 | **S/I** Forged or cross-tenant occasion alerts | Only `adaura_worker` inserts alerts and notifications, inside one business's transaction. The scan lists businesses through a definer function that returns IDs only | `test_occasions_cloud.py::test_the_alert_scan_notifies_planners_once` (Owner and Editor notified once, Viewer and business B not) |
+| **T/E** The API marking an upload safe, or the worker inventing one | Column grants keep `status` and every file fact off `adaura_api`. `adaura_worker` cannot insert an asset. A trigger allows one decision per asset and one job link | `test_assets_cloud.py` (the API role cannot decide or delete an asset; the worker cannot insert or re-decide) |
+| **T** Reusing or racing an upload intent | The intent expires 10 minutes after creation by trigger and is used once (`AD006`). `complete` locks the asset and its intent | `test_assets_cloud.py` (reuse refused); `test_asset_rules.py` (expiry) |
+| **T** Another business's image, or an unchecked one, in a campaign | The image rows are under RLS. A deferred trigger checks at commit that each is a ready product image of the same business, 1 to 5 with one primary | `test_assets_cloud.py` (direct SQL attempts refused) |
 
 ### 4. Workers and scheduler
 
@@ -79,6 +84,11 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | **I** Tenant content in LangGraph checkpoints | The graph state holds IDs only. Checkpoints live in `adaura_checkpoint`, which only `adaura_worker` can use (D31). A resume carries a job ID, and the gate reloads the job and approval under RLS | `test_planning_cloud.py` (API role denied the schema); `test_planning_graph.py` (an unusable resume waits at the gate) |
 | **T** Double charge for one plan | One hold per job key; the charge is settled in the transaction that finishes the job, and the plan insert is unique per job | `test_planning_cloud.py` (redelivery is a duplicate; credits fall by one per stored plan); `test_planning_worker.py` |
 | **I** Cross-tenant scan leaks data | `stalled_jobs` and `claim_outbox` are worker-only definer functions that return IDs; each job is then handled in its own business context | Migration review, advisor |
+| **D/T** A hostile image (decompression bomb, malformed file, wrong type) | Decoding runs only in the worker, never in the API. The check caps the download at 10 MB, compares the first bytes with the declared type, reads the header size before decoding (40 megapixels, 10,000 px a side), sets Pillow's bomb limit as an error, limits concurrent decodes, and stores only a re-encoded copy | `test_image_processing.py`, `test_asset_worker.py`; cloud rejections with reasons |
+| **I** Location, device or author data in photo metadata | The served copies are re-encoded without EXIF, GPS, XMP or ICC data after the orientation is applied. The original is never served and has no view route | `test_image_processing.py`; cloud test reads the stored copy |
+| **D** Uploads left behind fill storage | The sweep deletes originals of uploads pending for 24 hours and of rejected uploads after their link expires | `test_asset_worker.py`, `test_scheduler.py`; cloud sweep helpers |
+| **D** Database connections exhausted through the session pooler | Each process has a fixed pool size. One stack is limited to 13 of the pooler's 26, and only the interactive consumer opens the checkpoint pool | `test_worker_hardening.py` |
+| **T** A library upgrade changing the checkpoint tables unnoticed | A test compares a fingerprint of the installed LangGraph migrations with the pinned DDL | `test_worker_hardening.py` |
 
 ### 5. Redis
 
@@ -87,6 +97,8 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | **I** Tenant data in Redis | Messages carry IDs only, and wakeups carry "1". Postgres stays the source of truth | Code review; `adapters/events.py` |
 | **D** Redis outage | Rate limits and stream slots fail open with a warning, and SSE falls back to polling. Queues recover from the outbox and reconciler | `test_guards.py::test_an_unreachable_limiter_admits_the_request` |
 | **D** Queue keys evicted | The queue Redis runs with eviction off. Rate limits may use a separate cache Redis (`ADAURA_CACHE_REDIS_URL`) | Upstash config (eviction off) |
+| **T** Replicas of one pool sharing a consumer name, mixing their pending messages | Each process reads under its own name: host, process ID and a random part, because containers can share the first two | `test_worker_hardening.py` |
+| **D** A broker setting that stops every worker from reading. taskiq-redis logs a refused consumer group only at debug level, and the worker then fails on its first read | The group's start position is the fixed stream ID `0`, checked by a unit test. Cloud tests start real worker and scheduler processes and wait for a job to finish | `test_worker_hardening.py`; `test_foundation.py`, `test_references_cloud.py` and `test_assets_cloud.py` (queue delivery) |
 
 ### 6. Providers (P2 onward)
 
@@ -95,6 +107,9 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | **T** Prompt injection through competitor or user text | Untrusted text is placed in data-only prompt sections, and the system instruction says never to follow instructions inside them. Output is validated against the plan rules; objective, occasion and placement are forced from the campaign; a human approves G1 | Planning: closed in P2.3 (`test_planner.py`). Copy and images: **open**, P3 |
 | **I** Meta token disclosure | Envelope AES-256-GCM. The AAD is `business|connection|purpose`. The API cannot select the credentials; only the worker decrypts | **open**: P4 |
 | **T** Duplicate external effect after a timeout | A step is persisted before each call, followed by a readback search and reconciler. An ambiguous step is never re-created | **open**: P4 |
+| **E** Misuse of the Supabase secret key | Only `adapters/storage.py` reads it. It is sent in the `apikey` header to the configured project host over HTTPS, never logged, queued or returned, and storage errors carry no URL. The settings accept only an `https://<ref>.supabase.co` address | `test_storage.py`, `test_worker_hardening.py` |
+| **I** Reading another business's files | The bucket is private with no `storage.objects` policies. Paths are built from the caller's own rows, and a view link is signed for 300 s only after the row is read under RLS | Live check on 6 December 2026 (anonymous and public reads refused); `test_assets_cloud.py` (business B gets 404) |
+| **T** Overwriting a stored upload, or uploading another type | A signed upload link accepts one new file at one path. The bucket refuses other MIME types and files above 10 MB, and the worker checks the bytes again | Live check on 6 December 2026; `test_assets_cloud.py` (second upload refused) |
 
 ## Accepted risks
 
@@ -103,3 +118,6 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 - **Coverage limit of the unit ZAP scan.** CI scans the real middleware and validation without data, so data routes answer 503 and ZAP's generic server-error rule is ignored. The job instead fails on any other 5xx in the API's access log. The authenticated scan against seeded data is P7.
 - **Public source.** The repository is public (owner decision, 5 December 2026). Security rests on no secret ever being committed (gitleaks over the full history on every PR, and a pre-commit hook), least-privilege workflow tokens, no `pull_request_target` workflows, and no repository secrets exposed to fork pull requests. Vercel skips Dependabot branches.
 - **Provider adapters are fixture-only** until accounts exist (D17). Evidence is labeled `fixture`.
+- **Signed upload link in the idempotency record.** A replayed `POST /v1/assets/upload-intents` returns the stored answer, which holds the upload link. The record is readable only inside the same business and user, the link accepts one file at one path, and the intent expires after 10 minutes.
+- **A view link works for anyone who holds it** until it expires after 300 s. It is issued only to a current member of the business.
+- **Storage keeps a late upload for up to 3 hours.** Supabase upload links last 2 hours, longer than the 10-minute intent. A file sent after rejection is removed by the sweep.

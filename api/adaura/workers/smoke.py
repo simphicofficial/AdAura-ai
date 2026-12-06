@@ -7,13 +7,16 @@ from uuid import UUID, uuid4
 
 from adaura.adapters.postgres import database_pool
 from adaura.workers.brokers import interactive, settings
-from adaura.workers.tasks import run_smoke
 
 
 async def submit(operation_id: UUID, persist: bool) -> dict[str, str]:
     url = settings.worker_database_url
     if persist and url is None:
         raise ValueError("Set ADAURA_WORKER_DATABASE_URL before using --persist.")
+    # Imported here, inside the running loop: loading the tasks builds the LangGraph
+    # checkpointer, which needs one.
+    from adaura.workers.tasks import run_smoke
+
     async with asyncio.timeout(60):
         try:
             await interactive.startup()

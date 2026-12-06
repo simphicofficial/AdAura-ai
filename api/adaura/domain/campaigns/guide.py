@@ -38,7 +38,8 @@ _STAGES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
      "An Owner or Editor reviews the plan, edits it if needed and approves that exact version.",
      ("approval",)),
     ("creative_input", "Creative inputs",
-     "Add the product image. For an on-model campaign, choose a model and accept a fitting.",
+     "Add 1 to 5 product images and mark the main one. For an on-model campaign, choose a "
+     "model and accept a fitting.",
      ("product_image",)),
     ("content_review", "Approve the content",
      "Review the generated images and copy, then approve the selection.", ("approval",)),
@@ -54,7 +55,8 @@ _NEXT = {
     "brief": "Generate a plan.",
     "planning": "The plan is being drafted. It appears here when it is ready.",
     "plan_review": "Review the plan, edit it if needed, then approve or ask for a new draft.",
-    "creative_input": "Add your product image. This step opens in the next release.",
+    "creative_input": "Upload your product images and choose the main one. Generating "
+                      "content from them opens in the next release.",
 }
 
 

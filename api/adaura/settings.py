@@ -23,6 +23,24 @@ def validate_database_url(value: SecretStr) -> SecretStr:
 CloudDatabaseUrl = Annotated[SecretStr, AfterValidator(validate_database_url)]
 
 
+def validate_supabase_url(value: str) -> str:
+    """The project's API origin only: the storage adapter sends the secret key there."""
+    url = urlsplit(value)
+    host = url.hostname or ""
+    if (url.scheme != "https" or not host.endswith(".supabase.co") or url.port is not None
+            or url.username or url.path not in ("", "/") or url.query or url.fragment):
+        raise ValueError("Use your Supabase project URL, like https://<ref>.supabase.co.")
+    return f"https://{host}"
+
+
+SupabaseUrl = Annotated[str, AfterValidator(validate_supabase_url)]
+
+# Database connections each process may hold (D32 hardening). Supabase's session pooler gives
+# every client connection a real database connection, so one stack must fit the pool size with
+# room for a second stack during a deploy: 13 per stack against a pool of 26.
+STACK_CONNECTION_LIMIT = 13
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[1] / ".env",
@@ -36,6 +54,11 @@ class Settings(BaseSettings):
     queue_prefix: str = Field(default="adaura", pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     # OpenTelemetry export: none (default), console, or otlp once a collector exists.
     telemetry: Literal["none", "console", "otlp"] = "none"
+    # Private file storage (D32). The secret key bypasses every row rule in the project, so it
+    # is read only by the storage adapter. Without both values the asset routes answer 503.
+    supabase_url: SupabaseUrl | None = None
+    supabase_secret_key: SecretStr | None = None
+    storage_bucket: str = Field(default="adaura-private", pattern=r"^[a-z0-9-]{3,63}$")
 
 
 class ApiSettings(Settings):
@@ -49,6 +72,7 @@ class ApiSettings(Settings):
     clerk_webhook_secret: SecretStr | None = None
     # Optional cache Redis for rate limits (may evict). Falls back to ADAURA_REDIS_URL.
     cache_redis_url: SecretStr | None = None
+    database_pool_size: int = Field(default=3, ge=1, le=10)
 
 
 class WorkerSettings(Settings):
@@ -58,3 +82,22 @@ class WorkerSettings(Settings):
     ai_provider: Literal["off", "fixture", "gemini"] = "off"
     gemini_api_key: SecretStr | None = None
     gemini_text_model: str = Field(default="gemini-2.5-flash", pattern=r"^[a-z0-9.\-]{1,80}$")
+    # Connections per worker process. Only the interactive worker runs LangGraph threads, so
+    # only it opens the checkpoint pool.
+    interactive_pool_size: int = Field(default=3, ge=1, le=10)
+    checkpoint_pool_size: int = Field(default=1, ge=1, le=4)
+    publish_pool_size: int = Field(default=2, ge=1, le=10)
+    batch_pool_size: int = Field(default=2, ge=1, le=10)
+    scheduler_pool_size: int = Field(default=2, ge=1, le=10)
+    # Image checks running at once in one worker; a decoded 40 MP image needs over 100 MB.
+    image_concurrency: int = Field(default=2, ge=1, le=8)
+
+    def pool_size(self, process: str) -> int:
+        """Connections for ``interactive``, ``publish``, ``batch`` or ``scheduler``."""
+        return int(getattr(self, f"{process}_pool_size"))
+
+
+def stack_connections(api: ApiSettings, worker: WorkerSettings) -> int:
+    """The most database connections one full stack can hold at once."""
+    return (api.database_pool_size + worker.interactive_pool_size + worker.checkpoint_pool_size
+            + worker.publish_pool_size + worker.batch_pool_size + worker.scheduler_pool_size)

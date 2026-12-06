@@ -34,6 +34,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Assets
+         * @description The business's uploads, newest first.
+         */
+        get: operations["list_assets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assets/upload-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Upload Intent
+         * @description Start an upload. The answer holds the link to send the file to; it lasts ten minutes.
+         */
+        post: operations["create_upload_intent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assets/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Asset */
+        get: operations["get_asset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assets/{asset_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete Upload
+         * @description Say the file was sent. The image is then checked in the background (see the job).
+         */
+        post: operations["complete_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assets/{asset_id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * View Asset
+         * @description A link to the checked image that works for five minutes. The original is never served.
+         */
+        get: operations["view_asset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/usage": {
         parameters: {
             query?: never;
@@ -194,6 +291,27 @@ export interface paths {
          * @description Edit the fields the campaign's status allows (FR-095).
          */
         patch: operations["update_campaign"];
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/creative-input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Creative Input */
+        get: operations["get_creative_input"];
+        /**
+         * Save Creative Input
+         * @description Replace the campaign's product images. ``expected_revision`` is 0 for the first save.
+         */
+        put: operations["save_creative_input"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/campaigns/{campaign_id}/decisions": {
@@ -577,6 +695,52 @@ export interface components {
             target_version: number;
         };
         /**
+         * AssetKind
+         * @enum {string}
+         */
+        AssetKind: "product";
+        /** AssetOut */
+        AssetOut: {
+            /** Byte Size */
+            byte_size: number | null;
+            /** Checked At */
+            checked_at: string | null;
+            content_type: components["schemas"]["ContentType"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Height */
+            height: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Job Id */
+            job_id: string | null;
+            kind: components["schemas"]["AssetKind"];
+            /** Rejection Message */
+            rejection_message: string | null;
+            rejection_reason: components["schemas"]["RejectionReason"] | null;
+            status: components["schemas"]["AssetStatus"];
+            /** Width */
+            width: number | null;
+        };
+        /**
+         * AssetStatus
+         * @enum {string}
+         */
+        AssetStatus: "pending" | "ready" | "rejected";
+        /** AssetsResponse */
+        AssetsResponse: {
+            /** Assets */
+            assets: components["schemas"]["AssetOut"][];
+            /** Can Upload */
+            can_upload: boolean;
+        };
+        /**
          * BrandFieldsModel
          * @description Every field is optional so a partial draft can be saved and resumed.
          */
@@ -841,11 +1005,48 @@ export interface components {
              */
             updated_at: string;
         };
+        /** CompleteOut */
+        CompleteOut: {
+            asset: components["schemas"]["AssetOut"];
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+        };
+        /**
+         * ContentType
+         * @enum {string}
+         */
+        ContentType: "image/jpeg" | "image/png";
         /**
          * CopyLanguage
          * @enum {string}
          */
         CopyLanguage: "english" | "urdu" | "roman_urdu";
+        /** CreativeInputOut */
+        CreativeInputOut: {
+            /**
+             * Campaign Id
+             * Format: uuid
+             */
+            campaign_id: string;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Images */
+            images: components["schemas"]["InputImageOut"][];
+            /**
+             * Max Images
+             * @default 5
+             */
+            max_images: number;
+            /** Primary Asset Id */
+            primary_asset_id: string | null;
+            /** Revision */
+            revision: number;
+            /** Updated At */
+            updated_at: string | null;
+        };
         /** DecisionBody */
         DecisionBody: {
             /**
@@ -921,6 +1122,18 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** InputImageOut */
+        InputImageOut: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Is Primary */
+            is_primary: boolean;
+            /** Position */
+            position: number;
         };
         /** InvitationOut */
         InvitationOut: {
@@ -1436,6 +1649,11 @@ export interface components {
          * @enum {string}
          */
         Region: "PK" | "IN" | "BD";
+        /**
+         * RejectionReason
+         * @enum {string}
+         */
+        RejectionReason: "unsupported_type" | "too_large" | "too_small" | "too_many_pixels" | "corrupt" | "missing_upload" | "storage_unavailable";
         /** RoleChangeRequest */
         RoleChangeRequest: {
             /** Expected Revision */
@@ -1459,6 +1677,18 @@ export interface components {
             fields?: components["schemas"]["BrandFieldsModel-Input"];
             /** Return Step */
             return_step?: number | null;
+        };
+        /** SaveCreativeInputRequest */
+        SaveCreativeInputRequest: {
+            /** Asset Ids */
+            asset_ids: string[];
+            /** Expected Revision */
+            expected_revision: number;
+            /**
+             * Primary Asset Id
+             * Format: uuid
+             */
+            primary_asset_id: string;
         };
         /** SaveReferencesRequest */
         SaveReferencesRequest: {
@@ -1497,6 +1727,46 @@ export interface components {
             suggested_start: string;
             /** Tone */
             tone: string;
+        };
+        /** UploadIntentOut */
+        UploadIntentOut: {
+            asset: components["schemas"]["AssetOut"];
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Max Bytes
+             * @default 10485760
+             */
+            max_bytes: number;
+            upload: components["schemas"]["UploadTarget"];
+        };
+        /** UploadIntentRequest */
+        UploadIntentRequest: {
+            /** Byte Size */
+            byte_size: number;
+            /** Content Type */
+            content_type: string;
+        };
+        /**
+         * UploadTarget
+         * @description Send the file bytes with this method and these headers. The link accepts one new file.
+         */
+        UploadTarget: {
+            /** Headers */
+            headers: {
+                [key: string]: string;
+            };
+            /**
+             * Method
+             * @default PUT
+             * @constant
+             */
+            method: "PUT";
+            /** Url */
+            url: string;
         };
         /** UsageOut */
         UsageOut: {
@@ -1538,6 +1808,13 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** ViewOut */
+        ViewOut: {
+            /** Expires In */
+            expires_in: number;
+            /** Url */
+            url: string;
         };
         /**
          * VisualTreatment
@@ -1672,6 +1949,166 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"];
+                };
+            };
+        };
+    };
+    list_assets: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["AssetStatus"] | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_upload_intent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadIntentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadIntentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_asset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompleteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    view_asset: {
+        parameters: {
+            query?: {
+                rendition?: "preview" | "clean";
+            };
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2025,6 +2462,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampaignDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_creative_input: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreativeInputOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_creative_input: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCreativeInputRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreativeInputOut"];
                 };
             };
             /** @description Validation Error */

@@ -251,6 +251,67 @@ Running the scan again sends nothing new. Deleting a custom occasion removes its
 - **Charging.** The job closes in one transaction with the charge and the stage. It charges one credit if it stored a plan, otherwise 0, and moves `planning → plan_review`.
 - **Failure.** Throttling and transient errors retry with backoff. A final failure releases the hold, returns the campaign to where it came from, and puts the thread back at G1 when a reviewable plan exists.
 
+## Product images and creative inputs (P3.1 · FR-040 · D32)
+
+**Storage.** One private bucket, `adaura-private` (10 MB per file, JPEG and PNG only). It has row-level security on and no `storage.objects` policies, so Supabase's own `anon` and `authenticated` roles can do nothing. Only the server reaches files, through the secret key and signed links. The API builds every path from IDs it created:
+
+| File | Path | Served |
+| --- | --- | --- |
+| Uploaded original | `b/{business}/a/{asset}/original.{jpg\|png}` | Never |
+| Checked copy | `b/{business}/a/{asset}/clean.{jpg\|png}` | Signed link, 300 s |
+| Preview (JPEG, longest side up to 1024 px) | `b/{business}/a/{asset}/preview.jpg` | Signed link, 300 s |
+
+**Tables.**
+- `assets`: `kind` (`product`), `status` (`pending`, `ready` or `rejected`), the declared type and size, `original_key`, and the facts the check sets: `clean_key`, `preview_key`, `content_type`, `byte_size`, `width`, `height`, `sha256`, `original_sha256`, `rejection_reason`, `checked_at`. `job_id` links the check job once.
+- `upload_intents`: one per asset. A trigger sets `expires_at` to 10 minutes after creation, and `used_at` is set once.
+- `campaign_creative_inputs`: one row per campaign with a `revision` that a trigger raises on every save.
+- `campaign_creative_input_images`: the chosen assets with `position` (1–5) and `is_primary`.
+
+**Writers.**
+- The API inserts a pending asset and its intent, marks the intent used, links `job_id`, and replaces a campaign's image list. Its column grants leave out `status` and every file fact, so it can never mark an asset ready.
+- The worker updates `status` and the file facts of a pending asset, once (a trigger refuses a second decision with `42501`), and deletes abandoned uploads. It cannot insert an asset.
+- A trigger refuses an expired or used intent with `AD006`, and a creative-input write on a campaign outside `draft` and `review` with `AD006`.
+- A deferred constraint trigger checks at commit that a creative input has 1 to 5 images, each a ready product image of the same business, with exactly one primary.
+- `stale_uploads(limit)` is a worker-only definer function that returns IDs and paths for the sweep.
+
+**Commands.**
+
+| Route | Who | Behavior |
+| --- | --- | --- |
+| `POST /v1/assets/upload-intents` | Owner, Editor | `{content_type, byte_size}`. Needs `Idempotency-Key`. 201 with the pending `asset`, `upload` (`url`, `method` `PUT`, `headers`), `expires_at` and `max_bytes`. The link accepts one new file at that path. Storage refuses a second upload. |
+| `POST /v1/assets/{id}/complete` | Owner, Editor | Needs `Idempotency-Key`. Marks the intent used and queues the check in the same transaction: 202 with `job_id`. |
+| `GET /v1/assets?status=&limit=` | Any member | Up to 100 uploads, newest first, with `can_upload`. |
+| `GET /v1/assets/{id}` | Any member | One upload. `rejection_message` is the plain text for `rejection_reason`. |
+| `GET /v1/assets/{id}/view?rendition=preview\|clean` | Any member | `{url, expires_in: 300}` for a ready asset. The link is signed after the caller's row is read under RLS. |
+| `GET /v1/campaigns/{id}/creative-input` | Any member | `revision` (0 before the first save), `images`, `primary_asset_id`, `max_images` and `can_edit`. |
+| `PUT /v1/campaigns/{id}/creative-input` | Owner, Editor | `{asset_ids, primary_asset_id, expected_revision}`. Replaces the list in the order given under the campaign's row lock and writes the audit event `campaign.creative_input_saved`. |
+
+**Errors.**
+
+| Code | Status | When |
+| --- | --- | --- |
+| `unsupported_type`, `too_large` | 422 with `field_errors` | The declared type is not `image/jpeg` or `image/png`, or the size is 0 or above 10 MB |
+| `not_found` | 404 | An unknown ID, or one that belongs to another business |
+| `upload_expired`, `upload_used` | 409 | `complete` after 10 minutes, or a second time with a new key |
+| `asset_not_ready` | 409 on `view`, 422 on `PUT creative-input` | The image is pending or rejected |
+| `invalid_images`, `invalid_primary` | 422 | Fewer than 1 or more than 5 images, a repeated ID, or a main image outside the list |
+| `stale_revision` | 409 | `expected_revision` is not the current revision |
+| `content_locked` | 409 | The campaign's status is past Draft and Review |
+| `storage_unavailable` | 503 with `Retry-After: 5` | Storage is not configured or did not answer |
+
+**Worker (`adaura.assets.validate_upload`, interactive pool, 3 attempts).** The check trusts only the stored bytes. No transaction is open while it talks to storage or decodes.
+1. Download the original with a cap of 10 MB.
+2. The first bytes must match the declared type.
+3. Read the header and refuse a size outside the limits before decoding: at least 600 px on the shortest side, at most 10,000 px a side and 40 megapixels. Pillow's decompression-bomb limit is set to the same pixel count.
+4. Decode the full image, apply the EXIF orientation, convert to 8-bit sRGB, and re-encode. Re-encoding drops EXIF, GPS, XMP and any other metadata. PNG keeps its alpha channel; the preview is flattened to white.
+5. Store the clean copy and the preview, then mark the asset `ready` with its size and hashes in the transaction that ends the job.
+
+A bad file ends as `rejected` with one reason, and its original is deleted: `unsupported_type`, `too_large`, `too_small`, `too_many_pixels`, `corrupt` or `missing_upload`. A storage failure is retried; when the attempts run out the asset is rejected as `storage_unavailable`, so the person can upload again and nothing stays pending. Decoding runs in a worker thread, at most `ADAURA_IMAGE_CONCURRENCY` (default 2) at a time, and never in the API process.
+
+**Sweep (`sweep_uploads`, scheduler, every 15 minutes).** It deletes the stored original and forgets the asset of an upload left pending for 24 hours. It deletes the original of a rejected upload once more 3 hours after the decision, after the signed upload link can no longer be used. A row changes only after storage confirms the delete.
+
+**Connection budget.** The session pooler's pool size on the test project is 26. One stack uses at most 13 (`STACK_CONNECTION_LIMIT`): API 3, interactive 3 plus 1 for checkpoints, publish 2, batch 2, scheduler 2. A unit test fails when the configured sizes pass that total.
+
 ## Lifecycle and external effects
 
 | From | Event | To |

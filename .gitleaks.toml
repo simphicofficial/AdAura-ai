@@ -12,4 +12,6 @@ regexes = [
   '''pri_sandbox_[a-z0-9_]+''',
   # Dummy Stripe-shaped key in the log redaction test (api/tests/unit/test_logging.py).
   '''sk_test_abcdefghijklmnop''',
+  # Dummy Supabase-shaped key in the storage adapter test (api/tests/unit/test_storage.py).
+  '''sb_secret_unit_test_value''',
 ]

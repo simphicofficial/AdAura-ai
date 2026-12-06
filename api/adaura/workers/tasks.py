@@ -3,12 +3,22 @@
 from typing import Any
 from uuid import UUID
 
+from adaura.adapters.assets import VALIDATE_TASK
 from adaura.adapters.brand_context import PostgresBrandContextReader
 from adaura.adapters.checkpointer import postgres_checkpointer
 from adaura.adapters.planning import ADVANCE_TASK
+from adaura.workers import assets
 from adaura.workers.brokers import interactive
 from adaura.workers.planning import PlanningRuntime
-from adaura.workers.resources import checkpoints, planner, pool, wakeups
+from adaura.workers.resources import (
+    checkpoints,
+    image_checker,
+    planner,
+    pool,
+    require_pool,
+    storage,
+    wakeups,
+)
 from adaura.workflows.smoke import compile_smoke
 
 workflow = compile_smoke(pool)
@@ -34,3 +44,11 @@ async def advance_planning(business_id: str, job_id: str, campaign_id: str,
     if planning is None:
         raise RuntimeError("Planning workers need ADAURA_WORKER_DATABASE_URL.")
     return await planning.advance(UUID(business_id), UUID(job_id), wakeups)
+
+
+@interactive.task(task_name=VALIDATE_TASK)
+async def validate_upload(business_id: str, job_id: str, asset_id: str) -> str:
+    return await assets.validate_upload(
+        require_pool(), storage, image_checker, UUID(business_id), UUID(job_id),
+        UUID(asset_id), wakeups,
+    )

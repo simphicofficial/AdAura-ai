@@ -11,6 +11,9 @@ from adaura.workers.brokers import brokers
 
 
 async def serve(pool_name: str) -> None:
+    from adaura.workers import process
+
+    process.serving = pool_name  # before resources load: it sizes this process's pools
     from adaura.workers import resources  # noqa: F401 -- open the pool on startup
 
     if pool_name == "interactive":

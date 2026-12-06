@@ -62,7 +62,8 @@ def test_expired_token_raises_session_expired(
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"nbf": int(time.time()) + 60},
+        # Evaluated when tests are collected, so it must stay in the future for the whole run.
+        {"nbf": int(time.time()) + 86_400},
         {"iss": "https://someone-else.clerk.accounts.dev"},
         {"azp": "https://evil.example"},
         {"sid": None},

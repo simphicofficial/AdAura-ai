@@ -58,6 +58,15 @@ ENDPOINT_POLICY: dict[str, Policy] = {
     "save_references": Policy("member", EDIT, writable=True, bucket=WRITE),
     "retry_reference": Policy("member", EDIT, writable=True, bucket=WRITE,
                               tenant_ids=("reference_id",)),
+    "create_upload_intent": Policy("member", EDIT, writable=True, bucket=WRITE),
+    "complete_upload": Policy("member", EDIT, writable=True, bucket=WRITE,
+                              tenant_ids=("asset_id",)),
+    "list_assets": Policy("member", bucket=READ),
+    "get_asset": Policy("member", bucket=READ, tenant_ids=("asset_id",)),
+    "view_asset": Policy("member", bucket=READ, tenant_ids=("asset_id",)),
+    "get_creative_input": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "save_creative_input": Policy("member", EDIT, writable=True, bucket=WRITE,
+                                  tenant_ids=("campaign_id",)),
     "create_campaign": Policy("member", EDIT, writable=True, bucket=WRITE),
     "list_campaigns": Policy("member", bucket=READ),
     "get_campaign_prefill": Policy("member", EDIT, bucket=READ),
@@ -141,7 +150,8 @@ class ReadOnly:
         raise AssertionError("usage read")
 
 
-STORES = ("members", "team", "brand", "campaigns", "occasions", "plans", "references", "jobs",
+STORES = ("members", "team", "brand", "campaigns", "occasions", "plans", "references", "assets",
+          "jobs",
           "invitations", "notifications", "events", "idempotency", "clerk_directory", "clerk_inbox")
 
 

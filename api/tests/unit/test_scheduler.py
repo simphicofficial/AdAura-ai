@@ -42,3 +42,21 @@ async def test_a_failing_tick_does_not_stop_the_others() -> None:
 def test_default_ticks_cover_reconcile_purge_and_occasion_alerts() -> None:
     assert {t.name for t in default_ticks()} == {"reconcile_jobs", "purge_keys",
                                                  "occasion_alerts"}
+
+
+async def test_the_upload_sweep_runs_only_with_storage(monkeypatch: pytest.MonkeyPatch) -> None:
+    from adaura.adapters.storage import UnavailableStorage
+    from adaura.workers import scheduler
+
+    seen: list[object] = []
+
+    async def sweep(pool: Any, storage: Any) -> dict[str, int]:
+        seen.append(storage)
+        return {}
+
+    monkeypatch.setattr(scheduler, "sweep_uploads", sweep)
+    storage = UnavailableStorage()
+    ticks = default_ticks(storage)
+    assert [t.name for t in ticks][-1] == "sweep_uploads" and ticks[-1].every == 900.0
+    assert "sweep_uploads" in await run_due(None, ticks, 0.0)  # type: ignore[arg-type]
+    assert seen == [storage]

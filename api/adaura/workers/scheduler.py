@@ -8,6 +8,7 @@ Ticks run in-process and are safe to repeat: each one only moves work toward a c
 - reconcile_jobs   every minute       requeue or fail jobs whose attempt died or message was lost
 - purge_keys       every hour         drop expired idempotency keys
 - occasion_alerts  every hour         14-day occasion alerts on each business's local date
+- sweep_uploads    every 15 minutes   delete abandoned and rejected uploads (needs storage)
 
 Later milestones add their own ticks (insights, digests, publish reconcile).
 
@@ -30,7 +31,9 @@ from psycopg_pool import AsyncConnectionPool
 
 from adaura.adapters.jobs import requeue_stalled
 from adaura.adapters.postgres import database_pool
+from adaura.adapters.storage import ObjectStore, make_storage
 from adaura.adapters.tenancy import business_transaction
+from adaura.workers.assets import sweep_uploads
 from adaura.workers.occasions import scan_occasion_alerts
 from adaura.workers.relay import BATCH_SIZE, PostgresOutbox, relay_once, taskiq_sender
 
@@ -94,12 +97,19 @@ class Periodic:
     due: float = field(default=0.0)
 
 
-def default_ticks() -> list[Periodic]:
-    return [
+def default_ticks(storage: ObjectStore | None = None) -> list[Periodic]:
+    """``storage`` adds the upload sweep; without it there is nothing the sweep could delete."""
+    ticks = [
         Periodic("reconcile_jobs", 60.0, reconcile_jobs),
         Periodic("purge_keys", 3600.0, purge_idempotency_keys),
         Periodic("occasion_alerts", 3600.0, scan_occasion_alerts),
     ]
+    if storage is not None:
+        async def sweep(pool: AsyncConnectionPool) -> object:
+            return await sweep_uploads(pool, storage)
+
+        ticks.append(Periodic("sweep_uploads", 900.0, sweep))
+    return ticks
 
 
 async def run_due(pool: AsyncConnectionPool, ticks: list[Periodic], now: float) -> list[str]:
@@ -123,8 +133,12 @@ async def serve(stopped: asyncio.Event) -> None:
     settings = WorkerSettings()
     if settings.worker_database_url is None:
         raise SystemExit("The scheduler needs ADAURA_WORKER_DATABASE_URL.")
-    ticks = default_ticks()
-    async with database_pool(settings.worker_database_url.get_secret_value()) as pool:
+    key = settings.supabase_secret_key
+    storage = make_storage(settings.supabase_url, key.get_secret_value() if key else None,
+                           settings.storage_bucket)
+    ticks = default_ticks(storage)
+    async with database_pool(settings.worker_database_url.get_secret_value(),
+                             settings.scheduler_pool_size) as pool:
         for broker in brokers.values():
             await broker.startup()
         outbox, send = PostgresOutbox(pool), taskiq_sender(brokers)
@@ -164,6 +178,8 @@ async def serve(stopped: asyncio.Event) -> None:
                     log.warning("lease not released; it will expire")
             for broker in brokers.values():
                 await broker.shutdown()
+            if storage is not None:
+                await storage.aclose()
 
 
 def main() -> None:

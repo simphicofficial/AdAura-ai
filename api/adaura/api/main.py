@@ -8,6 +8,7 @@ from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
+from adaura.adapters.assets import PostgresAssetStore
 from adaura.adapters.brand import PostgresBrandStore
 from adaura.adapters.campaigns import PostgresCampaignStore
 from adaura.adapters.clerk_directory import ClerkBackendDirectory
@@ -24,11 +25,13 @@ from adaura.adapters.planning import PostgresPlanStore
 from adaura.adapters.postgres import database_pool
 from adaura.adapters.rate_limit import RedisRateLimiter, RedisStreamSlots
 from adaura.adapters.references import PostgresReferenceStore
+from adaura.adapters.storage import UnavailableStorage, make_storage
 from adaura.adapters.team import PostgresTeamStore
 from adaura.adapters.telemetry import configure_telemetry, instrument_app
 from adaura.adapters.tenancy import PostgresMemberStore
 from adaura.api.dependencies.auth import identity_config
 from adaura.api.errors import install_error_handlers
+from adaura.api.routes.assets import router as assets_router
 from adaura.api.routes.brand import router as brand_router
 from adaura.api.routes.campaigns import router as campaigns_router
 from adaura.api.routes.events import StreamConfig
@@ -63,8 +66,10 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
         app.state.invitations = None
         app.state.notifications = None
         app.state.events = None
+        app.state.assets = None
         if settings.database_url:
-            pool = database_pool(settings.database_url.get_secret_value())
+            pool = database_pool(settings.database_url.get_secret_value(),
+                                 settings.database_pool_size)
             app.state.postgres = await resources.enter_async_context(pool)
             app.state.members = PostgresMemberStore(app.state.postgres)
             app.state.clerk_inbox = PostgresClerkInbox(app.state.postgres)
@@ -80,6 +85,16 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
             app.state.invitations = PostgresInvitationStore(app.state.postgres)
             app.state.notifications = PostgresNotificationStore(app.state.postgres)
             app.state.events = PostgresEventStore(app.state.postgres)
+            key = settings.supabase_secret_key
+            storage = make_storage(settings.supabase_url,
+                                   key.get_secret_value() if key else None,
+                                   settings.storage_bucket)
+            if storage is not None:
+                resources.push_async_callback(storage.aclose)
+            # Without storage settings the upload and view routes answer 503; creative
+            # inputs, which only read and write rows, keep working.
+            app.state.assets = PostgresAssetStore(app.state.postgres,
+                                                  storage or UnavailableStorage())
         app.state.identity = identity_config(settings)
         app.state.clerk_directory = (
             ClerkBackendDirectory(settings.clerk_secret_key.get_secret_value())
@@ -115,7 +130,7 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
 ROUTERS: tuple[APIRouter, ...] = (
     health_router, identity_router, brand_router, campaigns_router, occasions_router,
     planning_router,
-    references_router,
+    references_router, assets_router,
     jobs_router, webhooks_router, workspace_router, events_router,
 )
 

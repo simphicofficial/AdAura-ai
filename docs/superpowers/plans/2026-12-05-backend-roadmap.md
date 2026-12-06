@@ -55,7 +55,7 @@
 
 ## Defects to fix first (start of P1b)
 1. **`start_job` re-claims a live `running` job.** (`adapters/jobs.py:59`) A redelivered message runs twice. Fix: claim `running` only when the lease has expired, add `lease_token`, and have `finish_job` compare the token.
-2. **Long jobs get reclaimed mid-run, and replicas share one consumer.** (`brokers.py`) It uses `unacknowledged_lock_timeout=30` and `consumer_id="0"` for every pool. Fix: per-pool timeouts (interactive and publish 600 s, batch 300 s), `consumer_id` from hostname+pid, and a lease heartbeat.
+2. **Long jobs get reclaimed mid-run, and replicas share one consumer.** (**Correction, 7 December 2026.** The second half was a misreading of taskiq-redis. Its `consumer_id` is the stream position a new consumer group starts from (`"0"` means from the first message), not a consumer name. Each process already read under its own random name, so replicas never shared one. `consumer_id` stays `"0"`. P3.1 only makes the name explicit and readable (`consumer_name`: host, process ID and a random part) and adds a test that the start position is a valid stream ID.) (`brokers.py`) It uses `unacknowledged_lock_timeout=30` and `consumer_id="0"` for every pool. Fix: per-pool timeouts (interactive and publish 600 s, batch 300 s), `consumer_id` from hostname+pid, and a lease heartbeat.
 3. **The relay retries poison rows forever.** Fix: increment `outbox.attempts`, set `last_error`, and dead-letter after `max_attempts`.
 4. **`enqueue_job` hard-codes `max_attempts = 1`.** Fix: take it from a per-task `RetryPolicy`.
 5. **`main.py` builds settings at import and logs with ad-hoc JSON.** Fix: a `create_app()` factory, which ZAP and the matrix tests also need, plus structured logging.
