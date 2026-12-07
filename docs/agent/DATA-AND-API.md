@@ -128,7 +128,7 @@ Billing errors from the definer functions map as follows:
 
 **Durable task runtime (`adaura.workers.runtime.run_durable`).**
 - **Claiming.** A job is claimed with a fresh `lease_token`. A finished job, or a live lease held by another attempt, is a duplicate and does nothing.
-- **Leases.** A heartbeat runs every lease/3, with a 5 minute default. If the lease is lost, the body is cancelled, and finishing with a stale token writes nothing.
+- **Leases.** A heartbeat runs every lease/3, with a 5 minute default. If the lease is lost, the body is cancelled, and finishing with a stale token writes nothing. A worker that is killed keeps its claim until the lease ends, at most 5 minutes after its last heartbeat; `reconcile_jobs` then queues the job again, so recovery takes up to about 6 minutes and the job's attempt number goes up by one.
 - **Failure handling.** Failures are classified with `FailureClass`:
   - A transient or rate-limited failure with attempts left is retried through the outbox (key `{op}:retry:{n}`). The delay is full-jitter backoff that honours `retry_after`.
   - Anything else, or the last attempt, fails the job and notifies whoever started it.

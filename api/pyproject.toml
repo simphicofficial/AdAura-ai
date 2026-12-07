@@ -70,7 +70,10 @@ warn_unused_ignores = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-markers = ["integration: exercises real Redis; database cases require opt-in Supabase Cloud test credentials"]
+markers = [
+    "integration: exercises real Redis; database cases require opt-in Supabase Cloud test credentials",
+    "live: calls a real AI provider; needs ADAURA_RUN_LIVE_TESTS=1 and a key",
+]
 
 [tool.importlinter]
 root_packages = ["adaura"]

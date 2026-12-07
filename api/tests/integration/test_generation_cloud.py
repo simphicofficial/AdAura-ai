@@ -6,6 +6,8 @@ clean-up ticks run as ``adaura_worker`` against real Supabase Storage. The image
 copy writer are the fixtures, so this is ``cloud`` evidence for our logic and not evidence of
 any provider's behavior. Needs the ``creative_generation`` migration, the storage settings and
 ``ADAURA_TEST_OPS_DATABASE_URL``. Every file a test stores is deleted again. Never ``postgres``.
+``ADAURA_RUN_SLOW_CLOUD_TESTS=1`` waits out the real five-minute job lease in the kill test,
+whose first worker is the process in ``stuck_set_worker.py``.
 """
 
 import asyncio
@@ -28,6 +30,7 @@ from adaura.adapters.ai.image import (
     ImageModelError,
     ImageRequest,
     ImageResult,
+    InputImage,
 )
 from adaura.adapters.ai.planner import FixturePlanner
 from adaura.adapters.ai_usage import PostgresUsageMeter
@@ -36,23 +39,25 @@ from adaura.adapters.brand import PostgresBrandStore
 from adaura.adapters.brand_context import PostgresBrandContextReader
 from adaura.adapters.campaigns import PostgresCampaignStore
 from adaura.adapters.checkpointer import checkpoint_pool, postgres_checkpointer
+from adaura.adapters.fittings import PostgresFittingStore
 from adaura.adapters.generations import (
     GenerationRefused,
     PostgresGenerationStore,
     SetDetail,
     purge_history,
 )
-from adaura.adapters.image_processing import ImageChecker
-from adaura.adapters.jobs import PostgresJobStore
-from adaura.adapters.models import orphaned_generations
+from adaura.adapters.image_processing import ImageChecker, perceptual_hash
+from adaura.adapters.jobs import PostgresJobStore, requeue_stalled
+from adaura.adapters.models import PostgresModelStore, orphaned_generations
 from adaura.adapters.planning import PostgresPlanStore
-from adaura.adapters.quotes import PaidRefused, SetGate
+from adaura.adapters.quotes import PaidGate, PaidRefused, SetGate
 from adaura.adapters.storage import SupabaseStorage
 from adaura.adapters.tenancy import Member, business_transaction, tenant_transaction
 from adaura.domain.brand.rules import plan_save
 from adaura.domain.campaigns.campaigns import CampaignInputs, Objective, PresentationMode
 from adaura.domain.campaigns.jobs import FailureClass, JobFailure, JobStatus
 from adaura.domain.creative.assets import AssetKind, Rendition
+from adaura.domain.creative.fitting import Decision, FittingStatus
 from adaura.domain.creative.format_rules import Copy, check_copy
 from adaura.domain.creative.generation import (
     ItemKind,
@@ -64,6 +69,7 @@ from adaura.domain.creative.generation import (
     seed_of,
     visual_key,
 )
+from adaura.domain.creative.models import CONSENT_VERSION
 from adaura.domain.planning.plans import PlanRequest
 from adaura.settings import WorkerSettings
 from adaura.workers.creative import reconcile_reservations
@@ -77,6 +83,8 @@ from tests.integration.test_models_cloud import (  # noqa: F401 -- urls and tena
     as_member,
     as_worker,
     balance,
+    creative,
+    fitting_of,
     grant,
     member_of,
     ready_upload,
@@ -89,6 +97,7 @@ from tests.integration.test_models_cloud import (  # noqa: F401 -- urls and tena
 pytestmark = pytest.mark.integration
 GATE = SetGate(OPEN, True)
 VISUAL = 2  # the sandbox rate of one delivered visual; the copy set is included
+FITTING = 4  # the sandbox rate of one fitting
 
 
 class Checkpoints:
@@ -527,6 +536,265 @@ def test_a_set_whose_job_died_is_closed_by_the_reconciler(
         assert again.set.id != set_id and await balance(wk, business) == 0
 
     run(urls, scenario, tenants)
+
+
+class Seen(FixtureImageModel):
+    """Keeps the pictures every call was given."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.given: list[tuple[InputImage, ...]] = []
+
+    async def generate(self, request: ImageRequest) -> ImageResult:
+        self.given.append(request.images)
+        return await super().generate(request)
+
+
+def test_an_on_model_set_is_made_from_the_accepted_fitting(
+    urls: tuple[str, str, str], tenants: Tenants  # noqa: F811
+) -> None:
+    """The on-model path end to end (D2): no set without an accepted fitting, the set records
+    the fitting it was made from, and the worker gives the model the fitting as the main
+    picture with the product photo beside it."""
+    async def scenario(api: AsyncConnectionPool, wk: AsyncConnectionPool,
+                       storage: SupabaseStorage, t: Tenants) -> None:
+        owner = await member_of(api, t, "a", "u1")
+        business = owner.business_id
+        grant(urls[2], business, 1 + FITTING + VISUAL * 3)
+        campaign = await approved_campaign(api, wk, urls[1], owner, PresentationMode.ON_MODEL)
+        assets, sets = PostgresAssetStore(api, storage), PostgresGenerationStore(api)
+        models, fittings = PostgresModelStore(api), PostgresFittingStore(api)
+        photo = await ready_upload(assets, wk, storage, owner, AssetKind.MODEL_PHOTO)
+        product = await ready_upload(assets, wk, storage, owner, AssetKind.PRODUCT, 60)
+        model = await models.upload(owner, photo, "Ayesha", CONSENT_VERSION, True)
+        before = await fittings.overview(owner, campaign)
+        assert before is not None
+        await fittings.select_model(owner, campaign, model.id, before.inputs.revision)
+        await assets.save_creative_input(owner, campaign, [product], product, 0)
+        wanted = check_request(3, ["warm"], None)
+
+        async def refused() -> str:
+            with pytest.raises(GenerationRefused) as error:
+                await sets.request(owner, campaign, wanted,
+                                   await revision(api, owner, campaign), GATE)
+            return error.value.code
+
+        # No fitting yet, then one that nobody accepted: no set, nothing held.
+        start = await balance(wk, business)
+        assert start == FITTING + VISUAL * 3
+        assert await refused() == "fitting_required"
+        fitting, fitting_job = await fittings.request(owner, campaign, PaidGate(OPEN, True))
+        assert await creative(wk, storage).generate_fitting(
+            business, fitting_job, fitting.id) == "succeeded"
+        made = await fitting_of(fittings, owner, campaign, fitting.id)
+        assert made.status is FittingStatus.GENERATED and made.result_asset_id is not None
+        assert await refused() == "fitting_required"
+        assert await balance(wk, business) == start - FITTING
+        accepted = await fittings.decide(owner, campaign, made.id, Decision.ACCEPTED,
+                                         made.revision)
+        assert accepted.status is FittingStatus.ACCEPTED
+
+        # The set records the fitting it is made from.
+        requested, job_id = await sets.request(
+            owner, campaign, wanted, await revision(api, owner, campaign), GATE)
+        set_id = requested.set.id
+        assert requested.set.fitting_id == made.id
+        assert await balance(wk, business) == 0
+        model_calls = Seen()
+        async with Checkpoints(wk, urls[1], storage, model_calls) as runtime:
+            assert await runtime.generate_set(business, job_id, set_id) == "succeeded"
+        done = await detail(sets, owner, campaign, set_id)
+        assert done.set.status is SetStatus.COMPLETE and done.set.fitting_id == made.id
+        assert statuses(done) == ["ready"] * 3 and done.copy_ready == 3
+        assert await balance(wk, business) == 0
+        assert {s for _, s in await holds(wk, business, job_id)} == {"settled"}
+        assert await stage(api, owner, campaign) == "content_review"
+
+        # Every call got the fitting as its main picture and the product photo as a reference.
+        async def stored(asset_id: UUID) -> str:
+            async with business_transaction(wk, business) as conn:
+                cursor = await conn.execute(
+                    "select clean_key from adaura.assets where id = %s", (asset_id,))
+                row = await cursor.fetchone()
+            assert row is not None
+            return perceptual_hash(await storage.download(row[0], 20_000_000))
+
+        worn, plain = await stored(made.result_asset_id), await stored(product)
+        assert hamming(worn, plain) > 10  # the two pictures can be told apart
+        assert len(model_calls.given) == 3
+        for images in model_calls.given:
+            assert [image.label for image in images] == ["main", "reference_1"]
+            assert hamming(perceptual_hash(images[0].data), worn) <= 4
+            assert hamming(perceptual_hash(images[1].data), plain) <= 4
+
+        # Archiving the model supersedes the fitting: a new set needs a new fitting.
+        current = await models.get(owner, model.id)
+        assert current is not None
+        await models.archive(owner, model.id, current.revision)
+        after = await fitting_of(fittings, owner, campaign, made.id)
+        assert after.status is FittingStatus.SUPERSEDED
+        assert await refused() == "fitting_required"
+        assert await balance(wk, business) == 0
+
+    run(urls, scenario, tenants)
+
+
+def test_a_worker_killed_inside_a_model_call_is_resumed_once_its_lease_ends(
+    urls: tuple[str, str, str], tenants: Tenants  # noqa: F811
+) -> None:
+    """A real worker process is killed by the operating system while two model calls are in
+    flight. Its job stays claimed until the lease ends: another delivery does nothing and the
+    sweeps leave it alone. After the lease the scheduler queues the job again and another
+    worker process finishes only what was missing.
+
+    ``ADAURA_RUN_SLOW_CLOUD_TESTS=1`` waits out the real five-minute lease. Without it the
+    test moves the end of the lease into the past, which is the only step that is not real.
+    """
+    prefix = f"adaura-test-{uuid4()}"
+    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix, "ADAURA_AI_PROVIDER": "fixture",
+           "ADAURA_IMAGE_PROVIDER": "fixture", "ADAURA_TEXT_PROVIDER": "fixture"}
+    processes: list[Any] = []
+
+    async def claim(wk: AsyncConnectionPool, business: UUID, job_id: UUID) -> tuple[Any, ...]:
+        async with business_transaction(wk, business) as conn:
+            cursor = await conn.execute(
+                "select status::text, attempt, lease_token, lease_expires_at > now()"
+                " from adaura.jobs where id = %s", (job_id,))
+            row = await cursor.fetchone()
+        assert row is not None
+        return tuple(row)
+
+    async def scenario(api: AsyncConnectionPool, wk: AsyncConnectionPool,
+                       storage: SupabaseStorage, t: Tenants) -> None:
+        owner = await member_of(api, t, "a", "u1")
+        business = owner.business_id
+        grant(urls[2], business, 1 + VISUAL * 4)
+        campaign = await approved_campaign(api, wk, urls[1], owner)
+        assets, sets = PostgresAssetStore(api, storage), PostgresGenerationStore(api)
+        product = await ready_upload(assets, wk, storage, owner, AssetKind.PRODUCT, 60)
+        await assets.save_creative_input(owner, campaign, [product], product, 0)
+        requested, job_id = await sets.request(
+            owner, campaign, check_request(4, ["elegant"], None),
+            await revision(api, owner, campaign), GATE)
+        set_id = requested.set.id
+        assert await balance(wk, business) == 0
+
+        # A worker process delivers slots 1 and 2 and the text. Its calls for slots 3 and 4
+        # never answer, and it is killed while both are in flight.
+        child = await asyncio.to_thread(
+            subprocess.Popen,
+            [sys.executable, "-m", "tests.integration.stuck_set_worker", str(business),
+             str(job_id), str(set_id), "3,4"],
+            env=env, stdout=subprocess.PIPE, text=True)
+        processes.append(child)
+        for _ in range(2):
+            line = await asyncio.wait_for(asyncio.to_thread(child.stdout.readline), 300)
+            assert line.strip() == "stuck", line
+        deadline = time.monotonic() + 300
+        while True:
+            half = await detail(sets, owner, campaign, set_id)
+            paid = [status for _, status in await holds(wk, business, job_id)]
+            if (statuses(half).count("ready") == 2 and half.copy_ready == 3
+                    and paid.count("settled") == 2):
+                break
+            assert time.monotonic() < deadline, (statuses(half), paid)
+            await asyncio.sleep(2)
+        assert child.poll() is None
+        child.kill()
+        assert await asyncio.to_thread(child.wait, 30) != 0
+
+        # The dead worker still holds the job: nothing was rolled back or released.
+        status, attempt, token, alive = await claim(wk, business, job_id)
+        assert (status, attempt, alive) == ("running", 1, True)
+        half = await detail(sets, owner, campaign, set_id)
+        assert half.set.status is SetStatus.RUNNING
+        assert statuses(half) == ["ready", "ready", "pending", "pending"]
+        assert statuses(half, ItemKind.COPY) == ["ready"] * 3
+        assert [s for _, s in await holds(wk, business, job_id)] == (
+            ["settled"] * 2 + ["held"] * 2)
+        assert await balance(wk, business) == 0
+        assert await stage(api, owner, campaign) == "generating"
+        kept = [i.current_version_id for i in half.items if i.status is ItemStatus.READY]
+        # The two calls that were in flight left no usage row: they never returned.
+        rows = await usage(wk, business, job_id)
+        assert sorted((r[0], r[1]) for r in rows) == [
+            ("copy", "ok"), ("image", "ok"), ("image", "ok")]
+
+        # While that lease is alive a second delivery does nothing, the job sweep skips the
+        # job, and the hold sweep neither closes the set nor releases a credit.
+        idle = Busy(job_id, ())
+        async with Checkpoints(wk, urls[1], storage, idle) as second:
+            assert await second.generate_set(business, job_id, set_id) == "duplicate"
+        assert idle.asked == 0
+        async with business_transaction(wk, business) as conn:
+            assert await requeue_stalled(conn, job_id, uuid4().hex[:12]) == "skipped"
+        assert set_id not in {o.subject_id for o in await orphaned_generations(wk, 500)}
+        await reconcile_reservations(wk)
+        assert await claim(wk, business, job_id) == (status, attempt, token, alive)
+        assert [s for _, s in await holds(wk, business, job_id)] == (
+            ["settled"] * 2 + ["held"] * 2)
+
+        # A scheduler and a worker start. The set's queue message reaches the worker while
+        # the lease is alive and is dropped.
+        for module in (["adaura.workers.run", "interactive"], ["adaura.workers.scheduler"]):
+            processes.append(await asyncio.to_thread(
+                subprocess.Popen, [sys.executable, "-m", *module], env=env))
+        await asyncio.sleep(30)
+        assert await claim(wk, business, job_id) == (status, attempt, token, alive)
+
+        if os.getenv("ADAURA_RUN_SLOW_CLOUD_TESTS") == "1":
+            deadline = time.monotonic() + 330
+            while (await claim(wk, business, job_id))[3] is True:
+                assert time.monotonic() < deadline
+                await asyncio.sleep(5)
+        else:
+            async with business_transaction(wk, business) as conn:
+                await conn.execute(
+                    "update adaura.jobs set lease_expires_at = now() - interval '1 second'"
+                    " where id = %s and lease_token = %s", (job_id, token))
+
+        # The scheduler's sweep queues the job again and the worker runs the second attempt.
+        jobs = PostgresJobStore(api)
+        deadline = time.monotonic() + 420
+        while True:
+            job = await jobs.get(owner, job_id)
+            assert job is not None
+            if job.status in (JobStatus.SUCCEEDED, JobStatus.FAILED):
+                break
+            assert time.monotonic() < deadline, job
+            await asyncio.sleep(2)
+        assert job.status is JobStatus.SUCCEEDED and job.attempt == 2
+        done = await detail(sets, owner, campaign, set_id)
+        assert done.set.status is SetStatus.COMPLETE and statuses(done) == ["ready"] * 4
+        assert done.copy_ready == 3
+        # The same versions as before the kill, one charge for each slot, one text call.
+        assert [i.current_version_id for i in done.items
+                if i.current_version_id in kept] == kept
+        assert [s for _, s in await holds(wk, business, job_id)] == ["settled"] * 4
+        assert await balance(wk, business) == 0
+        rows = await usage(wk, business, job_id)
+        assert sorted((r[0], r[1]) for r in rows) == (
+            [("copy", "ok")] + [("image", "ok")] * 4)
+        async with tenant_transaction(api, owner) as conn:
+            cursor = await conn.execute(
+                "select status::text from adaura.workflow_runs where subject_id = %s",
+                (set_id,))
+            assert [r[0] for r in await cursor.fetchall()] == ["completed"]
+        assert await stage(api, owner, campaign) == "content_review"
+
+    try:
+        run(urls, scenario, tenants)
+    finally:
+        for process in processes:
+            process.terminate()
+        for process in processes:
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+        with Redis.from_url(WorkerSettings().redis_url.get_secret_value()) as redis:
+            for key in redis.scan_iter(f"{prefix}:*"):
+                redis.delete(key)
 
 
 def test_the_queue_delivers_a_set_to_the_interactive_worker(

@@ -113,7 +113,7 @@ class WorkerSettings(Settings):
     # The Gemini key is read only by workers. Model IDs are placeholders until the models are
     # selected against the fashion test set (D41).
     gemini_api_key: SecretStr | None = None
-    gemini_text_model: str = Field(default="gemini-2.5-flash", pattern=r"^[a-z0-9.\-]{1,80}$")
+    gemini_text_model: str = Field(default="gemini-3.5-flash", pattern=r"^[a-z0-9.\-]{1,80}$")
     gemini_image_model: str = Field(default="gemini-2.5-flash-image",
                                     pattern=r"^[a-z0-9.\-]{1,80}$")
     # Connections per worker process. Only the interactive worker runs LangGraph threads, so
