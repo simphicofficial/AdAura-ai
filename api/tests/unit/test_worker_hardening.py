@@ -72,6 +72,48 @@ def test_each_worker_opens_only_its_share(
         sys.modules.pop("adaura.workers.resources", None)
 
 
+@pytest.mark.parametrize(("error", "event"), [
+    (None, None),
+    ("gone", "image_model_unusable"),
+    ("network", "image_model_check_failed"),
+])
+def test_the_image_model_is_checked_at_start_without_stopping_the_worker(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+    error: str | None, event: str | None,
+) -> None:
+    import asyncio
+
+    from adaura.adapters.ai.image import ImageModelError
+    from adaura.domain.campaigns.jobs import FailureClass
+    from adaura.workers import brokers, process
+
+    class Probe:
+        provider, model = "gemini", "pinned-image-model"
+
+        async def check(self) -> None:
+            if error == "gone":
+                raise ImageModelError(FailureClass.INVALID_INPUT, "model_gone", "gone")
+            if error == "network":
+                raise OSError("no route")
+
+    fixed = WorkerSettings(_env_file=None, worker_database_url=DATABASE)  # type: ignore[call-arg]
+    monkeypatch.setattr(brokers, "settings", fixed)
+    monkeypatch.setattr(process, "serving", "batch")
+    sys.modules.pop("adaura.workers.resources", None)
+    try:
+        resources = importlib.import_module("adaura.workers.resources")
+        monkeypatch.setattr(resources, "image_model", Probe())
+        usable = asyncio.run(resources.check_image_model())
+    finally:
+        sys.modules.pop("adaura.workers.resources", None)
+    assert usable is (error is None)
+    if event is None:
+        assert "image_model" not in caplog.text
+    else:
+        assert event in caplog.text and "pinned-image-model" in caplog.text
+        assert ("code=model_gone" in caplog.text) is (error == "gone")
+
+
 def test_every_worker_process_has_its_own_consumer_name() -> None:
     from adaura.workers import brokers
 

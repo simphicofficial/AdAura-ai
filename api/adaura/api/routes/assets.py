@@ -1,4 +1,5 @@
-"""Product image uploads and a campaign's creative input (FR-040, D32).
+"""Image uploads (product images and model photos) and a campaign's creative input (FR-040,
+FR-042, D32).
 
 The API never receives image bytes. It issues a signed upload link, queues the check, and
 issues short view links for the checked copies. Every ID is resolved inside the caller's
@@ -61,11 +62,15 @@ class AssetOut(BaseModel):
     job_id: UUID | None
     created_at: datetime
     checked_at: datetime | None
+    # Set when the stored files were deleted; such an image has no view link.
+    removed_at: datetime | None = None
 
 
 class UploadIntentRequest(BaseModel):
     content_type: Annotated[str, Field(max_length=100)]
     byte_size: Annotated[int, Field(ge=0)]
+    # What the image is for. A model photo can only become a model, with a recorded consent.
+    kind: Literal["product", "model_photo"] = "product"
 
 
 class UploadTarget(BaseModel):
@@ -132,6 +137,7 @@ _REFUSALS: dict[str, tuple[int, str]] = {
     "invalid_primary": (422, "The main image must be one of the chosen images."),
     "stale_revision": (409, "The images changed since you loaded them. Reload and try again."),
     "content_locked": (409, "The campaign's content can no longer be changed."),
+    "asset_removed": (404, "This image was deleted."),
 }
 STORAGE_MESSAGE = "File storage is not available right now. Try again in a moment."
 
@@ -175,6 +181,7 @@ def _out(asset: Asset) -> AssetOut:
         job_id=asset.job_id,
         created_at=asset.created_at,
         checked_at=asset.checked_at,
+        removed_at=asset.removed_at,
     )
 
 
@@ -200,7 +207,8 @@ async def create_upload_intent(
 
     async def handler() -> tuple[int, UploadIntentOut]:
         try:
-            ticket = await store.create_intent(member, intent.content_type, intent.byte_size)
+            ticket = await store.create_intent(member, intent.content_type, intent.byte_size,
+                                               AssetKind(intent.kind))
         except AssetRefused as refusal:
             raise _refused(refusal) from refusal
         except StorageError as error:
@@ -240,10 +248,12 @@ async def list_assets(
     request: Request,
     member: CurrentMember,
     status: AssetStatus | None = None,
+    kind: AssetKind | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> AssetsResponse:
-    """The business's uploads, newest first."""
-    assets = await _store(request).recent(member, status, limit)
+    """The business's images, newest first. Without ``kind`` the list holds uploads only
+    (product images and model photos); generated images are listed with ``kind=generated``."""
+    assets = await _store(request).recent(member, status, limit, kind)
     return AssetsResponse(assets=[_out(a) for a in assets],
                           can_upload=can(member.role, Capability.EDIT_BRAND_AND_DRAFTS))
 
@@ -263,7 +273,8 @@ async def view_asset(
     member: CurrentMember,
     rendition: Literal["preview", "clean"] = "preview",
 ) -> ViewOut:
-    """A link to the checked image that works for five minutes. The original is never served."""
+    """A link to the checked image that works for five minutes. The original is never served,
+    and an image whose files were deleted has no link."""
     try:
         link = await _store(request).view(member, asset_id, Rendition(rendition))
     except AssetRefused as refusal:

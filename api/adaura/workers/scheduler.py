@@ -8,7 +8,9 @@ Ticks run in-process and are safe to repeat: each one only moves work toward a c
 - reconcile_jobs   every minute       requeue or fail jobs whose attempt died or message was lost
 - purge_keys       every hour         drop expired idempotency keys
 - occasion_alerts  every hour         14-day occasion alerts on each business's local date
+- reconcile_holds  every 5 minutes    release credit holds and fail generations whose job died
 - sweep_uploads    every 15 minutes   delete abandoned and rejected uploads (needs storage)
+- purge_models     every day          delete the files of long-archived models (needs storage)
 
 Later milestones add their own ticks (insights, digests, publish reconcile).
 
@@ -34,6 +36,7 @@ from adaura.adapters.postgres import database_pool
 from adaura.adapters.storage import ObjectStore, make_storage
 from adaura.adapters.tenancy import business_transaction
 from adaura.workers.assets import sweep_uploads
+from adaura.workers.creative import purge_archived_models, reconcile_reservations
 from adaura.workers.occasions import scan_occasion_alerts
 from adaura.workers.relay import BATCH_SIZE, PostgresOutbox, relay_once, taskiq_sender
 
@@ -98,9 +101,11 @@ class Periodic:
 
 
 def default_ticks(storage: ObjectStore | None = None) -> list[Periodic]:
-    """``storage`` adds the upload sweep; without it there is nothing the sweep could delete."""
+    """``storage`` adds the upload sweep and the model purge; without it there is nothing
+    they could delete."""
     ticks = [
         Periodic("reconcile_jobs", 60.0, reconcile_jobs),
+        Periodic("reconcile_holds", 300.0, reconcile_reservations),
         Periodic("purge_keys", 3600.0, purge_idempotency_keys),
         Periodic("occasion_alerts", 3600.0, scan_occasion_alerts),
     ]
@@ -108,7 +113,11 @@ def default_ticks(storage: ObjectStore | None = None) -> list[Periodic]:
         async def sweep(pool: AsyncConnectionPool) -> object:
             return await sweep_uploads(pool, storage)
 
+        async def purge(pool: AsyncConnectionPool) -> object:
+            return await purge_archived_models(pool, storage)
+
         ticks.append(Periodic("sweep_uploads", 900.0, sweep))
+        ticks.append(Periodic("purge_models", 86_400.0, purge))
     return ticks
 
 

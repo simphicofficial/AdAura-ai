@@ -9,7 +9,11 @@ An upload has three steps, and the API never touches the bytes:
    decides the asset from the bytes; the API role cannot mark one ready.
 
 View links are issued only for a ready asset of the caller's business, and only for the
-re-encoded copies: the original may still carry EXIF or GPS data and is never served.
+re-encoded copies: the original may still carry EXIF or GPS data and is never served. An asset
+whose files were deleted has no view link.
+
+Generated images are written by a worker only (``record_generated``), one per job, already
+checked and re-encoded. The API cannot create or change one.
 """
 
 from dataclasses import dataclass
@@ -22,11 +26,13 @@ from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
+from adaura.adapters.fittings import supersede_stale
 from adaura.adapters.jobs import enqueue_job
 from adaura.adapters.storage import ObjectStore
 from adaura.adapters.tenancy import Member, tenant_transaction
 from adaura.domain.campaigns.jobs import QueuePool, RetryPolicy
 from adaura.domain.creative.assets import (
+    UPLOAD_KINDS,
     VALIDATOR_VERSION,
     VIEW_TTL_SECONDS,
     VIEWABLE,
@@ -52,7 +58,7 @@ VALIDATE_POLICY = RetryPolicy(max_attempts=3)
 EDITABLE_STATUSES = ("draft", "review")
 
 _COLUMNS = ("id, kind, status, rejection_reason, content_type, byte_size, width, height, sha256,"
-            " job_id, created_at, checked_at")
+            " job_id, created_at, checked_at, removed_at")
 # Two fixed statements, so no SQL text is ever assembled per call.
 _ASSET = (f"select {_COLUMNS} from adaura.assets"  # noqa: S608 -- constant column list
           " where business_id = %s and id = %s")
@@ -73,6 +79,7 @@ def asset_of(row: tuple[Any, ...]) -> Asset:
         job_id=row[9],
         created_at=row[10],
         checked_at=row[11],
+        removed_at=row[12],
     )
 
 
@@ -91,13 +98,13 @@ class ViewLink:
 
 
 class AssetStore(Protocol):
-    async def create_intent(self, member: Member, content_type: str,
-                            byte_size: int) -> UploadTicket: ...
+    async def create_intent(self, member: Member, content_type: str, byte_size: int,
+                            kind: AssetKind = AssetKind.PRODUCT) -> UploadTicket: ...
 
     async def complete(self, member: Member, asset_id: UUID) -> Asset: ...
 
-    async def recent(self, member: Member, status: AssetStatus | None,
-                     limit: int) -> list[Asset]: ...
+    async def recent(self, member: Member, status: AssetStatus | None, limit: int,
+                     kind: AssetKind | None = None) -> list[Asset]: ...
 
     async def get(self, member: Member, asset_id: UUID) -> Asset | None: ...
 
@@ -152,19 +159,21 @@ class PostgresAssetStore:
         self._pool = pool
         self._storage = storage
 
-    async def create_intent(self, member: Member, content_type: str,
-                            byte_size: int) -> UploadTicket:
+    async def create_intent(self, member: Member, content_type: str, byte_size: int,
+                            kind: AssetKind = AssetKind.PRODUCT) -> UploadTicket:
+        if kind not in UPLOAD_KINDS:  # generated images are written by a worker only
+            raise AssetRefused("unsupported_type")
         declared = check_declared(content_type, byte_size)
         asset_id = uuid4()
-        key = object_key(member.business_id, asset_id, Rendition.ORIGINAL, declared)
+        key = object_key(member.business_id, asset_id, Rendition.ORIGINAL, declared, kind)
         # Signed before any row exists and outside a transaction: a storage outage leaves
         # nothing behind, and no database connection waits on the network.
         upload_url = await self._storage.signed_upload(key)
         async with tenant_transaction(self._pool, member) as conn:
             await conn.execute(
                 "insert into adaura.assets (id, business_id, kind, declared_content_type,"
-                " declared_bytes, original_key) values (%s, %s, 'product', %s, %s, %s)",
-                (asset_id, member.business_id, declared.value, byte_size, key),
+                " declared_bytes, original_key) values (%s, %s, %s, %s, %s, %s)",
+                (asset_id, member.business_id, kind.value, declared.value, byte_size, key),
             )
             cursor = await conn.execute(
                 "insert into adaura.upload_intents (business_id, asset_id) values (%s, %s)"
@@ -222,14 +231,17 @@ class PostgresAssetStore:
             assert done is not None
             return done
 
-    async def recent(self, member: Member, status: AssetStatus | None,
-                     limit: int) -> list[Asset]:
+    async def recent(self, member: Member, status: AssetStatus | None, limit: int,
+                     kind: AssetKind | None = None) -> list[Asset]:
+        # Without a kind the list is the member's own uploads; generated images are asked for
+        # by name.
+        kinds = [kind.value] if kind else sorted(k.value for k in UPLOAD_KINDS)
         async with tenant_transaction(self._pool, member) as conn:
             cursor = await conn.execute(
                 f"select {_COLUMNS} from adaura.assets where business_id = %s"  # noqa: S608 -- constant column list, values bound
-                " and (%s::text is null or status = %s)"
+                " and kind = any(%s) and (%s::text is null or status = %s)"
                 " order by created_at desc, id desc limit %s",
-                (member.business_id, status.value if status else None,
+                (member.business_id, kinds, status.value if status else None,
                  status.value if status else None, limit),
             )
             return [asset_of(row) for row in await cursor.fetchall()]
@@ -244,13 +256,15 @@ class PostgresAssetStore:
         column = "clean_key" if rendition is Rendition.CLEAN else "preview_key"
         async with tenant_transaction(self._pool, member) as conn:
             cursor = await conn.execute(
-                f"select status, {column} from adaura.assets"  # noqa: S608 -- one of two constant column names
+                f"select status, {column}, removed_at from adaura.assets"  # noqa: S608 -- one of two constant column names
                 " where business_id = %s and id = %s",
                 (member.business_id, asset_id),
             )
             row = await cursor.fetchone()
         if row is None:
             raise AssetRefused("not_found")
+        if row[2] is not None:
+            raise AssetRefused("asset_removed")
         if row[0] != AssetStatus.READY.value or row[1] is None:
             raise AssetRefused("asset_not_ready")
         # The path comes from the caller's own row, read under RLS; the link is made after the
@@ -319,8 +333,11 @@ class PostgresAssetStore:
                     (member.business_id, campaign_id, image.asset_id, image.position,
                      image.is_primary),
                 )
+            # A fitting made from another main image no longer matches the campaign.
+            superseded = await supersede_stale(conn, member.business_id, campaign_id)
             await _audit(conn, member, "campaign.creative_input_saved", "campaigns", campaign_id,
-                         {"assets": [str(a) for a in asset_ids], "primary": str(primary)})
+                         {"assets": [str(a) for a in asset_ids], "primary": str(primary),
+                          "fittings_superseded": [str(f) for f in superseded]})
             return await _creative_input(conn, member.business_id, campaign_id)
 
 
@@ -397,5 +414,71 @@ async def mark_swept(conn: AsyncConnection, asset_id: UUID) -> None:
     await conn.execute(
         "update adaura.assets set swept_at = now()"
         " where id = %s and status = 'rejected' and swept_at is null",
+        (asset_id,),
+    )
+
+
+# Generated images: written by the worker that made them, never by the API.
+
+
+@dataclass(frozen=True)
+class StoredFiles:
+    """Where an asset's files are. The original exists for uploads only."""
+
+    asset_id: UUID
+    content_type: ContentType | None
+    clean_key: str | None
+    preview_key: str | None
+    original_key: str | None
+    removed: bool
+
+    @property
+    def keys(self) -> list[str]:
+        return [key for key in (self.original_key, self.clean_key, self.preview_key) if key]
+
+
+async def stored_files(conn: AsyncConnection, asset_id: UUID) -> StoredFiles | None:
+    cursor = await conn.execute(
+        "select content_type, clean_key, preview_key, original_key, removed_at is not null"
+        " from adaura.assets where id = %s and status = 'ready'",
+        (asset_id,),
+    )
+    row = await cursor.fetchone()
+    if row is None:
+        return None
+    return StoredFiles(asset_id, ContentType(row[0]) if row[0] else None, row[1], row[2], row[3],
+                       bool(row[4]))
+
+
+async def generated_asset(conn: AsyncConnection, business_id: UUID, job_id: UUID) -> UUID | None:
+    """The image this job already stored, if an earlier attempt got that far."""
+    cursor = await conn.execute(
+        "select id from adaura.assets where business_id = %s and job_id = %s"
+        " and kind = 'generated'",
+        (business_id, job_id),
+    )
+    row = await cursor.fetchone()
+    return row[0] if row else None
+
+
+async def record_generated(conn: AsyncConnection, business_id: UUID, asset_id: UUID,
+                           job_id: UUID, *, content_type: ContentType, clean_key: str,
+                           preview_key: str, byte_size: int, width: int, height: int,
+                           sha256: str) -> None:
+    """Insert the checked, re-encoded image a job made. One per job: a second attempt that
+    reaches this point finds the first one's row and inserts nothing."""
+    await conn.execute(
+        "insert into adaura.assets (id, business_id, kind, job_id, clean_key, preview_key,"
+        " content_type, byte_size, width, height, sha256, validator_version)"
+        " values (%s, %s, 'generated', %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+        " on conflict (business_id, job_id) where kind = 'generated' do nothing",
+        (asset_id, business_id, job_id, clean_key, preview_key, content_type.value, byte_size,
+         width, height, sha256, VALIDATOR_VERSION),
+    )
+
+
+async def mark_removed(conn: AsyncConnection, asset_id: UUID) -> None:
+    await conn.execute(
+        "update adaura.assets set removed_at = now() where id = %s and removed_at is null",
         (asset_id,),
     )

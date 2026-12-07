@@ -25,7 +25,8 @@ from langgraph.types import Command
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
-from adaura.adapters.ai.planner import Planner, PlannerError
+from adaura.adapters.ai.planner import Planner, PlannerError, PlannerResult
+from adaura.adapters.ai_usage import Stopwatch, UsageMeter, UsageRecord, outcome_of
 from adaura.adapters.brand_context import BrandContextReader
 from adaura.adapters.credits import Reservation, reserve_credits, settle_credits
 from adaura.adapters.events import Wakeups
@@ -94,11 +95,13 @@ class PlanningRuntime:
 
     def __init__(self, pool: AsyncConnectionPool, planner: Planner, brand: BrandContextReader,
                  checkpointer: Any,
-                 clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
+                 clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+                 meter: UsageMeter | None = None) -> None:
         self.pool = pool
         self.planner = planner
         self.brand = brand
         self.clock = clock
+        self.meter = meter
         self.graph: CompiledStateGraph = compile_planning(self.generate, self.decide,
                                                           checkpointer)
 
@@ -111,7 +114,7 @@ class PlanningRuntime:
             if existing is not None:
                 return existing
             inputs, refs = await self._inputs(conn, business_id, campaign_id, job_id)
-        brief, model, prompt_version = await self._draft(inputs)
+        brief, model, prompt_version = await self._draft(inputs, business_id, job_id)
         async with business_transaction(self.pool, business_id) as conn:
             return await insert_generated(conn, business_id, campaign_id, job_id, brief, model,
                                           prompt_version, refs)
@@ -215,15 +218,43 @@ class PlanningRuntime:
                                "date": ref.date.isoformat()}
         return validate(from_document(doc), inputs.today)
 
-    async def _draft(self, inputs: PlanningInput) -> tuple[Brief, str, str]:
+    async def _ask(self, inputs: PlanningInput, business_id: UUID | None,
+                   job_id: UUID | None) -> PlannerResult:
+        """One planner call, metered whatever its outcome (D37). A planner that is switched
+        off made no call, so it writes no row."""
+        watch = Stopwatch()
+        result: PlannerResult | None = None
+        code: str | None = None
+        try:
+            result = await self.planner.plan(inputs)
+        except PlannerError as error:
+            code = error.code
+            raise
+        except Exception:
+            code = "unexpected_error"
+            raise
+        finally:
+            if (self.meter is not None and business_id is not None and job_id is not None
+                    and code != "planner_unavailable"):
+                await self.meter.record(business_id, UsageRecord(
+                    job_id=job_id, operation_key=credit_key(job_id), capability="plan",
+                    provider=self.planner.provider,
+                    model=result.model if result else self.planner.model,
+                    outcome=outcome_of(code), latency_ms=watch.elapsed_ms(),
+                    input_tokens=result.input_tokens if result else 0,
+                    output_tokens=result.output_tokens if result else 0))
+        return result
+
+    async def _draft(self, inputs: PlanningInput, business_id: UUID | None = None,
+                     job_id: UUID | None = None) -> tuple[Brief, str, str]:
         """One draft, and one corrected draft when the first breaks the plan rules."""
-        result = await self.planner.plan(inputs)
+        result = await self._ask(inputs, business_id, job_id)
         try:
             return self._coerce(result.document, inputs), result.model, result.prompt_version
         except PlanInvalid as invalid:
             note = _plan_invalid(invalid.issues)
         retry = replace(inputs, feedback="\n".join(filter(None, [inputs.feedback, note])))
-        result = await self.planner.plan(retry)
+        result = await self._ask(retry, business_id, job_id)
         try:
             return self._coerce(result.document, inputs), result.model, result.prompt_version
         except PlanInvalid as invalid:

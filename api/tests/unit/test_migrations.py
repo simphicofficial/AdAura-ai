@@ -27,6 +27,8 @@ APPLIED_CLOUD_VERSIONS = [
     "20261205161837",
     # P3.1 product images and creative inputs, applied 2026-12-06.
     "20261206184245",
+    # P3.2 models, fittings and AI usage, applied 2026-12-06 (UTC).
+    "20261206210748",
 ]
 
 

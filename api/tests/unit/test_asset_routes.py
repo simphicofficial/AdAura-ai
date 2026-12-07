@@ -18,6 +18,7 @@ from adaura.api.errors import install_error_handlers
 from adaura.api.routes.assets import router
 from adaura.domain.creative.assets import (
     INTENT_TTL,
+    UPLOAD_KINDS,
     VIEW_TTL_SECONDS,
     VIEWABLE,
     Asset,
@@ -50,12 +51,12 @@ class FakeAssets:
         self.storage_down = False
         self.database_error: Exception | None = None
 
-    async def create_intent(self, member: Member, content_type: str,
-                            byte_size: int) -> UploadTicket:
+    async def create_intent(self, member: Member, content_type: str, byte_size: int,
+                            kind: AssetKind = AssetKind.PRODUCT) -> UploadTicket:
         declared = check_declared(content_type, byte_size)
         if self.storage_down:
             raise StorageUnavailable("down")
-        asset = Asset(uuid4(), AssetKind.PRODUCT, AssetStatus.PENDING, None, None, None, None,
+        asset = Asset(uuid4(), kind, AssetStatus.PENDING, None, None, None, None,
                       None, None, None, self.now, None)
         self.assets[asset.id] = asset
         self.intents[asset.id] = Intent(asset.id, self.now + INTENT_TTL, None)
@@ -70,9 +71,11 @@ class FakeAssets:
         self.assets[asset_id] = replace(self.assets[asset_id], job_id=uuid4())
         return self.assets[asset_id]
 
-    async def recent(self, member: Member, status: AssetStatus | None,
-                     limit: int) -> list[Asset]:
-        found = [a for a in self.assets.values() if status is None or a.status is status]
+    async def recent(self, member: Member, status: AssetStatus | None, limit: int,
+                     kind: AssetKind | None = None) -> list[Asset]:
+        kinds = {kind} if kind else UPLOAD_KINDS
+        found = [a for a in self.assets.values()
+                 if a.kind in kinds and (status is None or a.status is status)]
         return found[:limit]
 
     async def get(self, member: Member, asset_id: UUID) -> Asset | None:
@@ -82,6 +85,8 @@ class FakeAssets:
         asset = self.assets.get(asset_id)
         if asset is None or rendition not in VIEWABLE:
             raise AssetRefused("not_found")
+        if asset.removed_at is not None:
+            raise AssetRefused("asset_removed")
         if asset.status is not AssetStatus.READY:
             raise AssetRefused("asset_not_ready")
         if self.storage_down:
@@ -344,3 +349,33 @@ def test_an_unexpected_database_error_is_not_hidden() -> None:
     assets.database_error = Coded("57014")
     with pytest.raises(psycopg.errors.Error):
         save(client, [ready], ready, 0)
+
+
+def test_a_model_photo_is_its_own_kind_of_upload() -> None:
+    client, assets = build(MemberRole.EDITOR)
+    response = start(client, "photo", kind="model_photo")
+    assert response.status_code == 201 and response.json()["asset"]["kind"] == "model_photo"
+    assert start(client, "made", kind="generated").status_code == 422
+    assert start(client, "plain").json()["asset"]["kind"] == "product"
+
+
+def test_the_list_holds_uploads_unless_a_kind_is_named() -> None:
+    client, assets = build(MemberRole.VIEWER)
+    product = assets.ready()
+    made = Asset(uuid4(), AssetKind.GENERATED, AssetStatus.READY, None, ContentType.PNG, 2048,
+                 1024, 1280, "b" * 64, uuid4(), NOW, NOW)
+    assets.assets[made.id] = made
+    listed = client.get("/v1/assets").json()["assets"]
+    assert [a["id"] for a in listed] == [str(product)]
+    generated = client.get("/v1/assets", params={"kind": "generated"}).json()["assets"]
+    assert [a["id"] for a in generated] == [str(made.id)]
+    assert client.get("/v1/assets", params={"kind": "video"}).status_code == 422
+
+
+def test_an_image_whose_files_were_deleted_has_no_view_link() -> None:
+    client, assets = build(MemberRole.VIEWER)
+    asset_id = assets.ready()
+    assets.assets[asset_id] = replace(assets.assets[asset_id], removed_at=NOW)
+    gone = client.get(f"/v1/assets/{asset_id}/view")
+    assert gone.status_code == 404 and gone.json()["code"] == "asset_removed"
+    assert client.get(f"/v1/assets/{asset_id}").json()["removed_at"] is not None

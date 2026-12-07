@@ -22,6 +22,7 @@ from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from adaura.adapters.ai.planner import FixturePlanner, UnavailablePlanner
+from adaura.adapters.ai_usage import PostgresUsageMeter
 from adaura.adapters.brand import PostgresBrandStore
 from adaura.adapters.brand_context import PostgresBrandContextReader
 from adaura.adapters.campaigns import PostgresCampaignStore
@@ -139,7 +140,8 @@ class Worker:
         self.checkpoints = checkpoint_pool(url)
         self.runtime = PlanningRuntime(worker_pool, planner,  # type: ignore[arg-type]
                                        PostgresBrandContextReader(worker_pool),
-                                       postgres_checkpointer(self.checkpoints))
+                                       postgres_checkpointer(self.checkpoints),
+                                       meter=PostgresUsageMeter(worker_pool))
 
     async def __aenter__(self) -> PlanningRuntime:
         await self.checkpoints.open()
@@ -174,6 +176,15 @@ def test_g1_cycle_charges_per_plan_and_survives_a_restart(
             assert await worker.advance(owner.business_id, first) == "duplicate"
         assert await stage(api, owner, campaign) == "plan_review"
         assert await credits(api, owner) == start - 1  # charged once
+        # The planner call was metered once (D37); business B cannot see the row.
+        metered = ("select capability, outcome, provider, model, attempt, operation_key"
+                   " from adaura.ai_usage where job_id = %s")
+        async with tenant_transaction(api, owner) as conn:
+            rows = await (await conn.execute(metered, (first,))).fetchall()
+        assert rows == [("plan", "ok", "fixture", "fixture-planner-v1", 1,
+                         f"plan.generate:{first}")]
+        async with tenant_transaction(api, owner_b) as conn:
+            assert await (await conn.execute(metered, (first,))).fetchall() == []
         [v1] = await plans.versions(owner, campaign) or []
         assert (v1.version, v1.source, v1.model) == (1, "generated", "fixture-planner-v1")
         assert v1.brief.budget.amount_minor == 90_000 and v1.job_id == first

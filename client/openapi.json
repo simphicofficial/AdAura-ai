@@ -88,9 +88,25 @@
         "title": "ApprovalOut",
         "type": "object"
       },
+      "ArchiveModelRequest": {
+        "properties": {
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "title": "ArchiveModelRequest",
+        "type": "object"
+      },
       "AssetKind": {
         "enum": [
-          "product"
+          "product",
+          "model_photo",
+          "generated"
         ],
         "title": "AssetKind",
         "type": "string"
@@ -186,6 +202,18 @@
                 "type": "null"
               }
             ]
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
           },
           "status": {
             "$ref": "#/components/schemas/AssetStatus"
@@ -1136,6 +1164,44 @@
         "title": "CompleteOut",
         "type": "object"
       },
+      "ConsentIn": {
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "statement_version": {
+            "maxLength": 40,
+            "title": "Statement Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement_version",
+          "confirmed"
+        ],
+        "title": "ConsentIn",
+        "type": "object"
+      },
+      "ConsentOut": {
+        "description": "The statement a member must confirm before a photo of a person is used.",
+        "properties": {
+          "statement_version": {
+            "title": "Statement Version",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement_version",
+          "text"
+        ],
+        "title": "ConsentOut",
+        "type": "object"
+      },
       "ContentType": {
         "enum": [
           "image/jpeg",
@@ -1216,6 +1282,14 @@
         "title": "CreativeInputOut",
         "type": "object"
       },
+      "Decision": {
+        "enum": [
+          "accepted",
+          "rejected"
+        ],
+        "title": "Decision",
+        "type": "string"
+      },
       "DecisionBody": {
         "properties": {
           "decision": {
@@ -1292,6 +1366,35 @@
         "title": "DecisionOut",
         "type": "object"
       },
+      "DescriptionOut": {
+        "properties": {
+          "appearance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appearance"
+          },
+          "direction": {
+            "title": "Direction",
+            "type": "string"
+          },
+          "pose": {
+            "$ref": "#/components/schemas/Pose"
+          }
+        },
+        "required": [
+          "appearance",
+          "pose",
+          "direction"
+        ],
+        "title": "DescriptionOut",
+        "type": "object"
+      },
       "FailureReason": {
         "enum": [
           "timeout",
@@ -1304,6 +1407,411 @@
         ],
         "title": "FailureReason",
         "type": "string"
+      },
+      "FittingDecisionRequest": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "decision",
+          "expected_revision"
+        ],
+        "title": "FittingDecisionRequest",
+        "type": "object"
+      },
+      "FittingItemOut": {
+        "properties": {
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "failure_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Message"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "matches_campaign": {
+            "title": "Matches Campaign",
+            "type": "boolean"
+          },
+          "model_id": {
+            "format": "uuid",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "product_asset_id": {
+            "format": "uuid",
+            "title": "Product Asset Id",
+            "type": "string"
+          },
+          "result_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Asset Id"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FittingStatus"
+          }
+        },
+        "required": [
+          "id",
+          "campaign_id",
+          "model_id",
+          "product_asset_id",
+          "status",
+          "result_asset_id",
+          "failure_code",
+          "failure_message",
+          "job_id",
+          "decided_by",
+          "decided_at",
+          "revision",
+          "created_at",
+          "matches_campaign"
+        ],
+        "title": "FittingItemOut",
+        "type": "object"
+      },
+      "FittingOut": {
+        "properties": {
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "failure_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Message"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "model_id": {
+            "format": "uuid",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "product_asset_id": {
+            "format": "uuid",
+            "title": "Product Asset Id",
+            "type": "string"
+          },
+          "result_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Asset Id"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FittingStatus"
+          }
+        },
+        "required": [
+          "id",
+          "campaign_id",
+          "model_id",
+          "product_asset_id",
+          "status",
+          "result_asset_id",
+          "failure_code",
+          "failure_message",
+          "job_id",
+          "decided_by",
+          "decided_at",
+          "revision",
+          "created_at"
+        ],
+        "title": "FittingOut",
+        "type": "object"
+      },
+      "FittingStatus": {
+        "enum": [
+          "generating",
+          "generated",
+          "accepted",
+          "rejected",
+          "superseded",
+          "failed"
+        ],
+        "title": "FittingStatus",
+        "type": "string"
+      },
+      "FittingsOut": {
+        "properties": {
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "campaign_revision": {
+            "title": "Campaign Revision",
+            "type": "integer"
+          },
+          "can_decide": {
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "fittings": {
+            "items": {
+              "$ref": "#/components/schemas/FittingItemOut"
+            },
+            "title": "Fittings",
+            "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "presentation_mode": {
+            "title": "Presentation Mode",
+            "type": "string"
+          },
+          "primary_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Asset Id"
+          },
+          "readiness": {
+            "$ref": "#/components/schemas/ReadinessOut"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "campaign_revision",
+          "presentation_mode",
+          "model",
+          "primary_asset_id",
+          "fittings",
+          "readiness",
+          "can_edit",
+          "can_decide"
+        ],
+        "title": "FittingsOut",
+        "type": "object"
+      },
+      "GenerateModelOut": {
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelOut"
+          }
+        },
+        "required": [
+          "model",
+          "job_id"
+        ],
+        "title": "GenerateModelOut",
+        "type": "object"
+      },
+      "GenerateModelRequest": {
+        "properties": {
+          "appearance": {
+            "anyOf": [
+              {
+                "maxLength": 480,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appearance"
+          },
+          "direction": {
+            "maxLength": 2000,
+            "title": "Direction",
+            "type": "string"
+          },
+          "display_name": {
+            "maxLength": 320,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "pose": {
+            "maxLength": 40,
+            "title": "Pose",
+            "type": "string"
+          },
+          "rate_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Version"
+          }
+        },
+        "required": [
+          "display_name",
+          "pose",
+          "direction"
+        ],
+        "title": "GenerateModelRequest",
+        "type": "object"
       },
       "GuideOut": {
         "description": "Guided mode (FR-031): every stage, what it needs and the next action.",
@@ -1723,6 +2231,161 @@
           "membership"
         ],
         "title": "MembershipResponse",
+        "type": "object"
+      },
+      "ModelOut": {
+        "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DescriptionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "failure_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Message"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ModelSource"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ModelStatus"
+          },
+          "usable": {
+            "title": "Usable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "source",
+          "status",
+          "asset_id",
+          "description",
+          "failure_code",
+          "failure_message",
+          "job_id",
+          "archived_at",
+          "revision",
+          "created_at",
+          "usable"
+        ],
+        "title": "ModelOut",
+        "type": "object"
+      },
+      "ModelSource": {
+        "enum": [
+          "uploaded",
+          "generated"
+        ],
+        "title": "ModelSource",
+        "type": "string"
+      },
+      "ModelStatus": {
+        "enum": [
+          "generating",
+          "ready",
+          "failed"
+        ],
+        "title": "ModelStatus",
+        "type": "string"
+      },
+      "ModelsResponse": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelOut"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "models",
+          "can_edit"
+        ],
+        "title": "ModelsResponse",
         "type": "object"
       },
       "NotificationChange": {
@@ -2616,6 +3279,14 @@
         "title": "PlanSummary",
         "type": "object"
       },
+      "Pose": {
+        "enum": [
+          "standing_front",
+          "standing_three_quarter"
+        ],
+        "title": "Pose",
+        "type": "string"
+      },
       "PrefillOut": {
         "properties": {
           "based_on_campaign_id": {
@@ -2720,6 +3391,39 @@
         "title": "PresentationMode",
         "type": "string"
       },
+      "QuoteOut": {
+        "properties": {
+          "affordable": {
+            "title": "Affordable",
+            "type": "boolean"
+          },
+          "available": {
+            "title": "Available",
+            "type": "integer"
+          },
+          "credits": {
+            "title": "Credits",
+            "type": "integer"
+          },
+          "operation": {
+            "title": "Operation",
+            "type": "string"
+          },
+          "rate_version": {
+            "title": "Rate Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "operation",
+          "credits",
+          "rate_version",
+          "available",
+          "affordable"
+        ],
+        "title": "QuoteOut",
+        "type": "object"
+      },
       "Readiness": {
         "properties": {
           "postgres": {
@@ -2745,6 +3449,41 @@
           "redis"
         ],
         "title": "Readiness",
+        "type": "object"
+      },
+      "ReadinessOut": {
+        "description": "What content generation still needs from this step.",
+        "properties": {
+          "accepted_fitting_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Fitting Id"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ready",
+          "missing",
+          "accepted_fitting_id"
+        ],
+        "title": "ReadinessOut",
         "type": "object"
       },
       "ReferenceOut": {
@@ -2893,6 +3632,42 @@
         "title": "RejectionReason",
         "type": "string"
       },
+      "RequestFittingOut": {
+        "properties": {
+          "fitting": {
+            "$ref": "#/components/schemas/FittingOut"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fitting",
+          "job_id"
+        ],
+        "title": "RequestFittingOut",
+        "type": "object"
+      },
+      "RequestFittingRequest": {
+        "properties": {
+          "rate_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Version"
+          }
+        },
+        "title": "RequestFittingRequest",
+        "type": "object"
+      },
       "RoleChangeRequest": {
         "properties": {
           "expected_revision": {
@@ -3004,6 +3779,33 @@
           "urls"
         ],
         "title": "SaveReferencesRequest",
+        "type": "object"
+      },
+      "SelectModelRequest": {
+        "properties": {
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          }
+        },
+        "required": [
+          "model_id",
+          "expected_revision"
+        ],
+        "title": "SelectModelRequest",
         "type": "object"
       },
       "SetupState": {
@@ -3132,6 +3934,15 @@
             "maxLength": 100,
             "title": "Content Type",
             "type": "string"
+          },
+          "kind": {
+            "default": "product",
+            "enum": [
+              "product",
+              "model_photo"
+            ],
+            "title": "Kind",
+            "type": "string"
           }
         },
         "required": [
@@ -3139,6 +3950,30 @@
           "byte_size"
         ],
         "title": "UploadIntentRequest",
+        "type": "object"
+      },
+      "UploadModelRequest": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "consent": {
+            "$ref": "#/components/schemas/ConsentIn"
+          },
+          "display_name": {
+            "maxLength": 320,
+            "title": "Display Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "display_name",
+          "consent"
+        ],
+        "title": "UploadModelRequest",
         "type": "object"
       },
       "UploadTarget": {
@@ -3568,7 +4403,7 @@
     },
     "/v1/assets": {
       "get": {
-        "description": "The business's uploads, newest first.",
+        "description": "The business's images, newest first. Without ``kind`` the list holds uploads only\n(product images and model photos); generated images are listed with ``kind=generated``.",
         "operationId": "list_assets",
         "parameters": [
           {
@@ -3585,6 +4420,22 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssetKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
             }
           },
           {
@@ -3759,7 +4610,7 @@
     },
     "/v1/assets/{asset_id}/view": {
       "get": {
-        "description": "A link to the checked image that works for five minutes. The original is never served.",
+        "description": "A link to the checked image that works for five minutes. The original is never served,\nand an image whose files were deleted has no link.",
         "operationId": "view_asset",
         "parameters": [
           {
@@ -3812,6 +4663,53 @@
         "summary": "View Asset",
         "tags": [
           "assets"
+        ]
+      }
+    },
+    "/v1/billing/quote": {
+      "get": {
+        "description": "What one operation costs now, the rate version to send with the request, and whether\nthe business's available credits cover it.",
+        "operationId": "get_quote",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "operation",
+            "required": true,
+            "schema": {
+              "enum": [
+                "model.generate",
+                "fitting.generate"
+              ],
+              "title": "Operation",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Quote",
+        "tags": [
+          "billing"
         ]
       }
     },
@@ -4447,6 +5345,220 @@
         ]
       }
     },
+    "/v1/campaigns/{campaign_id}/fittings": {
+      "get": {
+        "description": "The selected model, the main product image, the fittings newest first, and what is\nstill missing before content can be generated.",
+        "operationId": "list_fittings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FittingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Fittings",
+        "tags": [
+          "fittings"
+        ]
+      },
+      "post": {
+        "description": "Generate a fitting of the main product image on the selected model. Credits are held\nbefore any work starts.",
+        "operationId": "request_fitting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestFittingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestFittingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Fitting",
+        "tags": [
+          "fittings"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/fittings/{fitting_id}/decision": {
+      "post": {
+        "description": "Accept or reject a generated fitting. Accepting replaces an earlier accepted one.",
+        "operationId": "decide_fitting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fitting_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Fitting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FittingDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FittingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Fitting",
+        "tags": [
+          "fittings"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/model": {
+      "put": {
+        "description": "Select the campaign's model, or clear it. Fittings made with another model are\nsuperseded.",
+        "operationId": "select_campaign_model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectModelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FittingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Select Campaign Model",
+        "tags": [
+          "fittings"
+        ]
+      }
+    },
     "/v1/campaigns/{campaign_id}/plans": {
       "get": {
         "description": "Plan versions, newest first, and the decisions taken on them (FR-029\u2013031).",
@@ -5014,6 +6126,253 @@
         "summary": "Change Member Role",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/v1/models": {
+      "get": {
+        "description": "The business's models, newest first.",
+        "operationId": "list_models",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Archived",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Models",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/v1/models/consent": {
+      "get": {
+        "description": "The consent statement to show before a model photo is used, with its version.",
+        "operationId": "get_model_consent",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Model Consent",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/v1/models/generate": {
+      "post": {
+        "description": "Generate a model from a description. Credits are held before any work starts.",
+        "operationId": "generate_model",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateModelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerateModelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Model",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/v1/models/upload": {
+      "post": {
+        "description": "Add a model from a checked model photo. The consent is recorded with who confirmed it.",
+        "operationId": "upload_model",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadModelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Model",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/v1/models/{model_id}": {
+      "get": {
+        "operationId": "get_model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Model",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/v1/models/{model_id}/archive": {
+      "post": {
+        "description": "Archive a model. Fittings made with it in campaigns still being edited are superseded,\nand its files are deleted 30 days later.",
+        "operationId": "archive_model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveModelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Model",
+        "tags": [
+          "models"
         ]
       }
     },

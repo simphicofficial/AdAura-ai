@@ -67,6 +67,21 @@ ENDPOINT_POLICY: dict[str, Policy] = {
     "get_creative_input": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
     "save_creative_input": Policy("member", EDIT, writable=True, bucket=WRITE,
                                   tenant_ids=("campaign_id",)),
+    "get_model_consent": Policy("member", bucket=READ),
+    "upload_model": Policy("member", EDIT, writable=True, bucket=WRITE),
+    "generate_model": Policy("member", EDIT, writable=True, bucket=Bucket.GENERATION),
+    "list_models": Policy("member", bucket=READ),
+    "get_model": Policy("member", bucket=READ, tenant_ids=("model_id",)),
+    "archive_model": Policy("member", EDIT, writable=True, bucket=WRITE,
+                            tenant_ids=("model_id",)),
+    "select_campaign_model": Policy("member", EDIT, writable=True, bucket=WRITE,
+                                    tenant_ids=("campaign_id",)),
+    "request_fitting": Policy("member", EDIT, writable=True, bucket=Bucket.GENERATION,
+                              tenant_ids=("campaign_id",)),
+    "list_fittings": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "decide_fitting": Policy("member", APPROVE, writable=True, bucket=Bucket.DECISION,
+                             tenant_ids=("campaign_id", "fitting_id")),
+    "get_quote": Policy("member", bucket=READ),
     "create_campaign": Policy("member", EDIT, writable=True, bucket=WRITE),
     "list_campaigns": Policy("member", bucket=READ),
     "get_campaign_prefill": Policy("member", EDIT, bucket=READ),
@@ -151,7 +166,7 @@ class ReadOnly:
 
 
 STORES = ("members", "team", "brand", "campaigns", "occasions", "plans", "references", "assets",
-          "jobs",
+          "jobs", "models", "fittings", "quotes",
           "invitations", "notifications", "events", "idempotency", "clerk_directory", "clerk_inbox")
 
 

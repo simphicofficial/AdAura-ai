@@ -104,7 +104,7 @@ Billing errors from the definer functions map as follows:
 
 | SQLSTATE | Response |
 | --- | --- |
-| AD001 | 409 `insufficient_credits` |
+| AD001 | 402 `insufficient_credits` |
 | AD002 | 409 `operation_unavailable` |
 | AD003 | 403 `read_only` |
 | AD004 | 409 `no_capacity` |
@@ -238,7 +238,7 @@ Running the scan again sends nothing new. Deleting a custom occasion removes its
 
 | Route | Who | Behavior |
 | --- | --- | --- |
-| `POST /v1/campaigns/{id}/plans` | Owner, Editor | 202 with `job_id`. Optional hints: `occasion_id`, `occurrence`, `starts_on`, `budget_minor`, `budget_kind`, `currency`, `notes`. Needs `Idempotency-Key`. Allowed from `brief` or `plan_review`, or from `planning` when the previous job has ended. In one transaction it locks the campaign, enqueues an interactive `planning.generate` job, holds one credit under `plan.generate:{job}` and sets the stage to `planning`. Errors: 409 `plan_in_progress`, 409 `not_plannable` with `stage`, 422 `unknown_occasion`, 409 `insufficient_credits`, 403 `read_only`. |
+| `POST /v1/campaigns/{id}/plans` | Owner, Editor | 202 with `job_id`. Optional hints: `occasion_id`, `occurrence`, `starts_on`, `budget_minor`, `budget_kind`, `currency`, `notes`. Needs `Idempotency-Key`. Allowed from `brief` or `plan_review`, or from `planning` when the previous job has ended. In one transaction it locks the campaign, enqueues an interactive `planning.generate` job, holds one credit under `plan.generate:{job}` and sets the stage to `planning`. Errors: 409 `plan_in_progress`, 409 `not_plannable` with `stage`, 422 `unknown_occasion`, 402 `insufficient_credits`, 403 `read_only`. |
 | `GET /v1/campaigns/{id}/plans` | Any member | Versions, newest first (up to 50), and the decisions on them, with `standing`. |
 | `GET /v1/campaigns/{id}/plans/{version}` | Any member | The plan in full: dates, `days`, budget and `total_minor`, phases, hashtags, occasion, rationale, `fingerprint` and `input_refs`. |
 | `PATCH /v1/campaigns/{id}/plans/{version}` | Owner, Editor | Edits the latest version while the campaign is in `plan_review`. The editable fields are audience, key message, tone, dates, budget, phases and hashtags. The result is validated and stored as a new `edited` version; an unchanged result returns the current one. Errors: 409 `stale_version` with `current_version`, 409 `not_reviewable`, 422 `invalid_plan` with `field_errors`. |
@@ -311,6 +311,91 @@ A bad file ends as `rejected` with one reason, and its original is deleted: `uns
 **Sweep (`sweep_uploads`, scheduler, every 15 minutes).** It deletes the stored original and forgets the asset of an upload left pending for 24 hours. It deletes the original of a rejected upload once more 3 hours after the decision, after the signed upload link can no longer be used. A row changes only after storage confirms the delete.
 
 **Connection budget.** The session pooler's pool size on the test project is 26. One stack uses at most 13 (`STACK_CONNECTION_LIMIT`): API 3, interactive 3 plus 1 for checkpoints, publish 2, batch 2, scheduler 2. A unit test fails when the configured sizes pass that total.
+
+## Models and fittings (P3.2 · FR-042 · D2, D35, D37, D40)
+
+A campaign in the on-model presentation mode needs three things before content can be generated: a selected model, a main product image, and one accepted fitting made from exactly those two. A product-only campaign skips this step.
+
+**Tables.**
+- `fashion_models`: one per business. `source` is `uploaded` or `generated`; `status` is `generating`, `ready` or `failed`. An uploaded model points at a checked `model_photo` asset and carries `consent_statement_version`, `consent_confirmed_by` and `consent_confirmed_at`, which a trigger stamps from the transaction's user. A generated model carries its `description` (`appearance`, `pose`, `direction`), `job_id`, `model`, `prompt_version` and, on failure, `failure_code`. `archived_at` and `files_removed_at` are set once.
+- `campaigns.model_id`: the selected model. Setting it raises the campaign's `revision`.
+- `campaign_fittings`: `model_id`, `product_asset_id` (the main image when requested), `input_fingerprint`, `status` (`generating`, `generated`, `accepted`, `rejected`, `superseded` or `failed`), `result_asset_id`, `job_id`, `decided_by`, `decided_at` and `revision`. Unique indexes allow one `accepted` and one `generating` fitting per campaign.
+- `assets.kind` gains `model_photo` (an upload) and `generated` (written by the worker only, one per job, under `b/{business}/g/{asset}/`). `removed_at` marks an asset whose files were deleted.
+- `ai_usage`: one append-only row per model call, including refused and failed calls: `job_id`, `operation_key`, `attempt`, `capability` (`plan`, `image`, `copy`, `review`, `edit`), `provider`, `model`, token counts, `image_count`, `latency_ms`, `outcome`, `estimated_usd_micros` and `price_table_version`.
+
+**Writers.**
+- The API inserts a model and archives it, sets `campaigns.model_id`, inserts a fitting request, and moves a fitting `generated → accepted | rejected | superseded` or `accepted → superseded`. A trigger requires an active Owner or Editor for a decision (`AD007`), an editable campaign (`AD006`), and, to accept, that the fitting still matches the campaign's model and main image (`AD006`).
+- The worker finishes a generation once: `generating → ready | failed` for a model, `generating → generated | failed | superseded` for a fitting, and only with the generated image its own job made (`23514` otherwise). It inserts usage rows and generated assets. It cannot create a model or a fitting, decide one, or archive.
+- Neither role can update or delete `ai_usage`. The API can only read its own business's rows.
+- `ai_spend_today()` returns totals only: the business's calls and estimated cost since midnight UTC, and the platform's estimated cost.
+- `orphaned_reservations`, `orphaned_generations` and `models_to_purge` are worker-only definer functions that return IDs for the scheduler ticks.
+
+**Fingerprint and supersession.** A fitting's fingerprint is a hash of the model, the model's image and the main product image. Whenever one of those changes (another or no model, another main image, the presentation mode, an archived model), the transaction that makes the change marks the `generated` and `accepted` fittings that no longer match as `superseded`. A fitting still being generated is left to its worker.
+
+**Paid requests (D40).** `POST /v1/models/generate` and `POST /v1/campaigns/{id}/fittings` check in this order and write nothing when refused:
+
+| Order | Check | Refusal |
+| --- | --- | --- |
+| 1 | The request's own rules | 422 or 409, see below |
+| 2 | The business's daily AI caps | 429 `ai_budget_reached` with `Retry-After` and `resets_at` |
+| 3 | The platform's daily cap | 503 `ai_paused` with `Retry-After` |
+| 4 | The image provider is switched on | 503 `generation_unavailable` |
+| 5 | The optional `rate_version` matches the active rate | 409 `quote_changed` with the current `quote` |
+| 6 | Credits for the hold | 402 `insufficient_credits` with `required` and `available` |
+
+On success one transaction writes the job with its outbox message, the credit hold under `model.generate:{job}` or `fitting.generate:{job}`, and the row. A 429 or 503 is not stored for the idempotency key, so the same key can be sent again later.
+
+**Commands.** Every write needs `Idempotency-Key` except `PUT …/model`, which is compare-and-set on the campaign revision.
+
+| Route | Who | Behavior |
+| --- | --- | --- |
+| `GET /v1/models/consent` | Any member | `{statement_version, text}`: the statement a member confirms before using a photo of a person. |
+| `POST /v1/models/upload` | Owner, Editor | `{asset_id, display_name, consent: {statement_version, confirmed}}`. The asset must be a ready `model_photo` of this business that no model uses yet. 201 with the model. |
+| `POST /v1/models/generate` | Owner, Editor | `{display_name, appearance?, pose, direction, rate_version?}`. `pose` is `standing_front` or `standing_three_quarter`; `direction` is 1–500 characters, `appearance` up to 120. 202 with `{model, job_id}`. |
+| `GET /v1/models?include_archived=` | Any member | Up to 200 models, newest first, with `can_edit`. |
+| `GET /v1/models/{id}` | Any member | One model with `usable` and, for a failed generation, `failure_message`. |
+| `POST /v1/models/{id}/archive` | Owner, Editor | `{expected_revision}`. One way. Supersedes the `generated` and `accepted` fittings made with it on campaigns still in Draft or Review. |
+| `PUT /v1/campaigns/{id}/model` | Owner, Editor | `{model_id \| null, expected_revision}`. Returns the same body as `GET …/fittings`. |
+| `POST /v1/campaigns/{id}/fittings` | Owner, Editor | `{rate_version?}`. 202 with `{fitting, job_id}`. One fitting can be generating per campaign. |
+| `GET /v1/campaigns/{id}/fittings` | Any member | `campaign_revision`, `presentation_mode`, `model`, `primary_asset_id`, up to 50 `fittings` (each with `matches_campaign`), `readiness` (`ready`, `missing`, `accepted_fitting_id`), `can_edit` and `can_decide`. |
+| `POST /v1/campaigns/{id}/fittings/{fitting_id}/decision` | Owner, Editor | `{decision: accepted \| rejected, expected_revision}`. Accepting replaces an earlier accepted fitting in the same transaction. |
+| `GET /v1/billing/quote?operation=` | Any member | `operation` is `model.generate` or `fitting.generate`. Returns `{operation, credits, rate_version, available, affordable}` and holds nothing. |
+
+The asset routes changed with this slice: `POST /v1/assets/upload-intents` takes an optional `kind` (`product` by default, or `model_photo`), `GET /v1/assets` takes `kind` and lists uploads only unless `kind=generated` is asked for, and an asset whose files were deleted answers 404 `asset_removed` on `view`.
+
+**Errors.**
+
+| Code | Status | When |
+| --- | --- | --- |
+| `consent_required` | 422 with `field_errors` | The consent is not confirmed, or names another statement version |
+| `invalid_name`, `invalid_description` | 422 with `field_errors` | An empty or over-long value, a URL, or a control or zero-width character |
+| `asset_not_usable` | 422 | The asset is unknown, not a ready model photo, removed, or already a model |
+| `model_not_ready` | 409 | Selecting a model that is generating, failed or archived |
+| `already_archived` | 409 | A second archive |
+| `not_on_model` | 409 | The campaign is product-only |
+| `fitting_inputs_missing` | 409 with `missing` | No usable model or no main product image |
+| `fitting_in_progress` | 409 | Another fitting is generating |
+| `not_decidable` | 409 | The fitting is still generating or failed |
+| `already_decided` | 409 | The fitting was accepted or rejected before |
+| `fitting_stale` | 409 | The fitting no longer matches the campaign's model and main image |
+| `stale_revision` | 409 | `expected_revision` is not current |
+| `content_locked` | 409 | The campaign's status is past Draft and Review |
+| `models_unavailable`, `fittings_unavailable`, `billing_unavailable` | 503 | The store is not configured |
+
+**Workers (`adaura.creative.generate_model` and `adaura.creative.generate_fitting`, interactive pool, 3 attempts).** No transaction is open during a storage call, the model call or image work.
+1. Load the row. If this job already stored its image, go to step 5.
+2. Recheck before any cost: the hold is still held, the business is writable, the daily caps allow a call, and a fitting's inputs still match. A refusal fails the row with a reason and releases the hold.
+3. Download the checked copies of the inputs and call the image model once. One `ai_usage` row is written whatever the outcome; a switched-off provider makes no call and writes none.
+4. The first returned image that passes the same check as an upload is re-encoded and stored as `clean` and `preview` under `g/`, and the generated asset is recorded in its own transaction. The asset ID comes from the job ID, so a rerun writes the same paths and finds the stored image.
+5. One transaction delivers the row, charges the hold in full and ends the job. A fitting whose inputs moved during the call is delivered as `superseded` and charged, because the image was made (D35).
+
+Rate limits, timeouts and storage outages are retried. A refusal, an unusable image or the last failed attempt ends the row as `failed` with `failure_code`, releases the hold and charges nothing. Failure codes: `model_refused`, `model_output_invalid`, `model_unavailable`, `model_rate_limited`, `model_gone`, `generation_unavailable`, `ai_budget_reached`, `ai_paused`, `read_only`, `inputs_changed`, `storage_unavailable`, `attempts_exhausted`.
+
+**Scheduler ticks.**
+- `reconcile_holds` (every 5 minutes) marks a model or fitting as `failed` when its job failed without finishing it, and releases a credit hold whose job failed more than five minutes ago. It reads failed jobs only, so a queued, running or retrying job's hold is never touched.
+- `purge_models` (daily, only with storage) deletes the files of a model archived more than 30 days ago and marks the asset removed. Fitting results are campaign content and are kept.
+
+**Known limits.** A generated image whose job then fails for good stays as an unreferenced asset with its files. The planner's calls are metered in `ai_usage` too, from this slice on.
 
 ## Lifecycle and external effects
 

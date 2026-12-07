@@ -21,6 +21,8 @@ from adaura.domain.planning.plans import PlanningInput, to_document
 
 PROMPT_VERSION = "planner.v1"
 FIXTURE_MODEL = "fixture-planner-v1"
+FIXTURE_PROVIDER = "fixture"
+GEMINI_PROVIDER = "gemini"
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,9 @@ class PlannerResult:
     document: dict[str, Any]
     model: str
     prompt_version: str
+    # What the provider counted for this call, for usage metering (D37).
+    input_tokens: int = 0
+    output_tokens: int = 0
 
 
 class PlannerError(Exception):
@@ -39,16 +44,25 @@ class PlannerError(Exception):
 
 
 class Planner(Protocol):
+    provider: str
+    model: str
+
     async def plan(self, inputs: PlanningInput) -> PlannerResult: ...
 
 
 class FixturePlanner:
+    provider = FIXTURE_PROVIDER
+    model = FIXTURE_MODEL
+
     async def plan(self, inputs: PlanningInput) -> PlannerResult:
         return PlannerResult(to_document(draft(inputs)), FIXTURE_MODEL, PROMPT_VERSION)
 
 
 class UnavailablePlanner:
     """Planning is switched off (``ADAURA_AI_PROVIDER=off``)."""
+
+    provider = "off"
+    model = "unavailable"
 
     async def plan(self, inputs: PlanningInput) -> PlannerResult:
         raise PlannerError(FailureClass.INVALID_INPUT, "planner_unavailable",
@@ -138,11 +152,14 @@ def build_prompt(inputs: PlanningInput) -> str:
 
 
 class GeminiPlanner:
+    provider = GEMINI_PROVIDER
+
     def __init__(self, api_key: str, model: str) -> None:
         from google import genai
 
         self._client = genai.Client(api_key=api_key)
         self._model = model
+        self.model = model
 
     async def plan(self, inputs: PlanningInput) -> PlannerResult:
         from google.genai import errors, types
@@ -173,7 +190,12 @@ class GeminiPlanner:
         if not isinstance(document, dict):
             raise PlannerError(FailureClass.INVALID_INPUT, "model_output_invalid",
                                "The planner returned an unreadable plan.")
-        return PlannerResult(document, self._model, PROMPT_VERSION)
+        usage = getattr(response, "usage_metadata", None)
+        return PlannerResult(
+            document, self._model, PROMPT_VERSION,
+            input_tokens=int(getattr(usage, "prompt_token_count", 0) or 0),
+            output_tokens=int(getattr(usage, "candidates_token_count", 0) or 0),
+        )
 
 
 def make_planner(provider: str, api_key: str | None, model: str) -> Planner:

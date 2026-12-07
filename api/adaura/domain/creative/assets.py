@@ -24,6 +24,13 @@ VALIDATOR_VERSION = "image.v1"
 
 class AssetKind(StrEnum):
     PRODUCT = "product"
+    MODEL_PHOTO = "model_photo"
+    # Written by a worker from a model's output; never uploaded.
+    GENERATED = "generated"
+
+
+# What a member can upload. Generated images are stored apart, under their own prefix.
+UPLOAD_KINDS = frozenset({AssetKind.PRODUCT, AssetKind.MODEL_PHOTO})
 
 
 class AssetStatus(StrEnum):
@@ -76,6 +83,7 @@ REJECTION_MESSAGES = {
 RefusalCode = Literal[
     "unsupported_type", "too_large", "not_found", "upload_expired", "upload_used",
     "asset_not_ready", "invalid_images", "invalid_primary", "stale_revision", "content_locked",
+    "asset_removed",
 ]
 
 
@@ -99,6 +107,8 @@ class Asset:
     job_id: UUID | None
     created_at: datetime
     checked_at: datetime | None
+    # Set when the stored files were deleted; the row stays as a record.
+    removed_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -139,11 +149,15 @@ def check_dimensions(width: int, height: int) -> RejectionReason | None:
 
 
 def object_key(business_id: UUID, asset_id: UUID, rendition: Rendition,
-               content_type: ContentType) -> str:
+               content_type: ContentType, kind: AssetKind = AssetKind.PRODUCT) -> str:
     """Where a file lives. Built from IDs the server holds; never from a caller's path. The
-    preview is always a JPEG."""
+    preview is always a JPEG. Uploads live under ``a/`` and generated images under ``g/``, so
+    nothing a member uploads can be mistaken for model output."""
+    if kind is AssetKind.GENERATED and rendition is Rendition.ORIGINAL:
+        raise ValueError("a generated image has no original")
+    folder = "g" if kind is AssetKind.GENERATED else "a"
     extension = "jpg" if rendition is Rendition.PREVIEW else EXTENSIONS[content_type]
-    return f"b/{business_id}/a/{asset_id}/{rendition.value}.{extension}"
+    return f"b/{business_id}/{folder}/{asset_id}/{rendition.value}.{extension}"
 
 
 def preview_size(width: int, height: int) -> tuple[int, int]:

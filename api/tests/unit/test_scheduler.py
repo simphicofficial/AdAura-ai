@@ -41,7 +41,9 @@ async def test_a_failing_tick_does_not_stop_the_others() -> None:
 
 def test_default_ticks_cover_reconcile_purge_and_occasion_alerts() -> None:
     assert {t.name for t in default_ticks()} == {"reconcile_jobs", "purge_keys",
-                                                 "occasion_alerts"}
+                                                 "occasion_alerts", "reconcile_holds"}
+    holds = next(t for t in default_ticks() if t.name == "reconcile_holds")
+    assert holds.every == 300.0
 
 
 async def test_the_upload_sweep_runs_only_with_storage(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -57,6 +59,35 @@ async def test_the_upload_sweep_runs_only_with_storage(monkeypatch: pytest.Monke
     monkeypatch.setattr(scheduler, "sweep_uploads", sweep)
     storage = UnavailableStorage()
     ticks = default_ticks(storage)
-    assert [t.name for t in ticks][-1] == "sweep_uploads" and ticks[-1].every == 900.0
+    assert [t.name for t in ticks][-2:] == ["sweep_uploads", "purge_models"]
+    assert (ticks[-2].every, ticks[-1].every) == (900.0, 86_400.0)
     assert "sweep_uploads" in await run_due(None, ticks, 0.0)  # type: ignore[arg-type]
     assert seen == [storage]
+
+
+async def test_the_hold_reconciler_and_the_model_purge_are_wired(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    from adaura.adapters.storage import UnavailableStorage
+    from adaura.workers import scheduler
+
+    seen: list[tuple[str, object]] = []
+
+    async def reconcile(pool: Any) -> dict[str, int]:
+        seen.append(("holds", pool))
+        return {}
+
+    async def purge(pool: Any, storage: Any) -> dict[str, int]:
+        seen.append(("purge", storage))
+        return {}
+
+    async def quiet(*args: Any, **kwargs: Any) -> dict[str, int]:
+        return {}
+
+    monkeypatch.setattr(scheduler, "reconcile_reservations", reconcile)
+    monkeypatch.setattr(scheduler, "purge_archived_models", purge)
+    monkeypatch.setattr(scheduler, "sweep_uploads", quiet)
+    storage = UnavailableStorage()
+    wanted = [t for t in default_ticks(storage) if t.name in ("reconcile_holds", "purge_models")]
+    assert set(await run_due(None, wanted, 0.0)) == {"reconcile_holds", "purge_models"}  # type: ignore[arg-type]
+    assert seen == [("holds", None), ("purge", storage)]
+    assert "purge_models" not in {t.name for t in default_ticks()}

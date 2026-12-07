@@ -24,6 +24,8 @@ from taskiq import AsyncBroker
 from taskiq.kicker import AsyncKicker
 
 from adaura.adapters.assets import VALIDATE_TASK
+from adaura.adapters.fittings import FITTING_TASK
+from adaura.adapters.models import MODEL_TASK
 from adaura.adapters.planning import ADVANCE_TASK
 from adaura.adapters.postgres import database_pool
 from adaura.adapters.references import RETRIEVE_TASK
@@ -36,6 +38,8 @@ ROUTES: dict[str, str] = {
     RETRIEVE_TASK: "batch",
     ADVANCE_TASK: "interactive",
     VALIDATE_TASK: "interactive",
+    MODEL_TASK: "interactive",
+    FITTING_TASK: "interactive",
 }
 BATCH_SIZE = 50
 IDLE_SECONDS = 1.0

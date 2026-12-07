@@ -58,6 +58,12 @@ _NEXT = {
     "creative_input": "Upload your product images and choose the main one. Generating "
                       "content from them opens in the next release.",
 }
+# The on-model path has two more steps before content can be generated.
+_NEXT_ON_MODEL = {
+    "creative_input": "Upload your product images and choose the main one. Then choose a "
+                      "model, generate a fitting and accept it. Generating content from "
+                      "them opens in the next release.",
+}
 
 
 def guide(stage: str, presentation_mode: str) -> Guide:
@@ -69,4 +75,5 @@ def guide(stage: str, presentation_mode: str) -> Guide:
         state: StageState = ("done" if index < current else
                              "current" if index == current else "upcoming")
         stages.append(GuideStage(key, title, explanation, inputs, state))
-    return Guide(tuple(stages), _NEXT.get(stage, "Continue with the current stage."))
+    step = _NEXT_ON_MODEL.get(stage) if presentation_mode == "on_model" else None
+    return Guide(tuple(stages), step or _NEXT.get(stage, "Continue with the current stage."))

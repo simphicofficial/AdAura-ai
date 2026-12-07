@@ -93,6 +93,16 @@ def test_paths_come_from_ids_and_the_preview_is_a_jpeg() -> None:
     assert object_key(business, asset, Rendition.ORIGINAL, png) == f"{base}/original.png"
     assert object_key(business, asset, Rendition.CLEAN, jpeg) == f"{base}/clean.jpg"
     assert object_key(business, asset, Rendition.PREVIEW, png) == f"{base}/preview.jpg"
+    # Generated images live apart from uploads and have no original.
+    made = f"b/{business}/g/{asset}"
+    generated = AssetKind.GENERATED
+    assert object_key(business, asset, Rendition.CLEAN, png, generated) == f"{made}/clean.png"
+    assert object_key(business, asset, Rendition.PREVIEW, png, generated) == (
+        f"{made}/preview.jpg")
+    assert object_key(business, asset, Rendition.CLEAN, jpeg, AssetKind.MODEL_PHOTO) == (
+        f"{base}/clean.jpg")
+    with pytest.raises(ValueError, match="no original"):
+        object_key(business, asset, Rendition.ORIGINAL, png, generated)
 
 
 def test_an_intent_completes_once_within_its_window() -> None:

@@ -43,7 +43,8 @@ export interface paths {
         };
         /**
          * List Assets
-         * @description The business's uploads, newest first.
+         * @description The business's images, newest first. Without ``kind`` the list holds uploads only
+         *     (product images and model photos); generated images are listed with ``kind=generated``.
          */
         get: operations["list_assets"];
         put?: never;
@@ -120,9 +121,31 @@ export interface paths {
         };
         /**
          * View Asset
-         * @description A link to the checked image that works for five minutes. The original is never served.
+         * @description A link to the checked image that works for five minutes. The original is never served,
+         *     and an image whose files were deleted has no link.
          */
         get: operations["view_asset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Quote
+         * @description What one operation costs now, the rate version to send with the request, and whether
+         *     the business's available credits cover it.
+         */
+        get: operations["get_quote"];
         put?: never;
         post?: never;
         delete?: never;
@@ -334,6 +357,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/campaigns/{campaign_id}/fittings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Fittings
+         * @description The selected model, the main product image, the fittings newest first, and what is
+         *     still missing before content can be generated.
+         */
+        get: operations["list_fittings"];
+        put?: never;
+        /**
+         * Request Fitting
+         * @description Generate a fitting of the main product image on the selected model. Credits are held
+         *     before any work starts.
+         */
+        post: operations["request_fitting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/fittings/{fitting_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Fitting
+         * @description Accept or reject a generated fitting. Accepting replaces an earlier accepted one.
+         */
+        post: operations["decide_fitting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Select Campaign Model
+         * @description Select the campaign's model, or clear it. Fittings made with another model are
+         *     superseded.
+         */
+        put: operations["select_campaign_model"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/campaigns/{campaign_id}/plans": {
         parameters: {
             query?: never;
@@ -510,6 +600,124 @@ export interface paths {
         head?: never;
         /** Change Member Role */
         patch: operations["change_member_role"];
+        trace?: never;
+    };
+    "/v1/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Models
+         * @description The business's models, newest first.
+         */
+        get: operations["list_models"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/models/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Model Consent
+         * @description The consent statement to show before a model photo is used, with its version.
+         */
+        get: operations["get_model_consent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/models/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate Model
+         * @description Generate a model from a description. Credits are held before any work starts.
+         */
+        post: operations["generate_model"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/models/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Model
+         * @description Add a model from a checked model photo. The consent is recorded with who confirmed it.
+         */
+        post: operations["upload_model"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/models/{model_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Model */
+        get: operations["get_model"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/models/{model_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive Model
+         * @description Archive a model. Fittings made with it in campaigns still being edited are superseded,
+         *     and its files are deleted 30 days later.
+         */
+        post: operations["archive_model"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/notifications": {
@@ -694,11 +902,16 @@ export interface components {
             /** Target Version */
             target_version: number;
         };
+        /** ArchiveModelRequest */
+        ArchiveModelRequest: {
+            /** Expected Revision */
+            expected_revision: number;
+        };
         /**
          * AssetKind
          * @enum {string}
          */
-        AssetKind: "product";
+        AssetKind: "product" | "model_photo" | "generated";
         /** AssetOut */
         AssetOut: {
             /** Byte Size */
@@ -724,6 +937,8 @@ export interface components {
             /** Rejection Message */
             rejection_message: string | null;
             rejection_reason: components["schemas"]["RejectionReason"] | null;
+            /** Removed At */
+            removed_at?: string | null;
             status: components["schemas"]["AssetStatus"];
             /** Width */
             width: number | null;
@@ -1014,6 +1229,23 @@ export interface components {
              */
             job_id: string;
         };
+        /** ConsentIn */
+        ConsentIn: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Statement Version */
+            statement_version: string;
+        };
+        /**
+         * ConsentOut
+         * @description The statement a member must confirm before a photo of a person is used.
+         */
+        ConsentOut: {
+            /** Statement Version */
+            statement_version: string;
+            /** Text */
+            text: string;
+        };
         /**
          * ContentType
          * @enum {string}
@@ -1047,6 +1279,11 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
+        /**
+         * Decision
+         * @enum {string}
+         */
+        Decision: "accepted" | "rejected";
         /** DecisionBody */
         DecisionBody: {
             /**
@@ -1077,11 +1314,168 @@ export interface components {
             /** Stage */
             stage: string;
         };
+        /** DescriptionOut */
+        DescriptionOut: {
+            /** Appearance */
+            appearance: string | null;
+            /** Direction */
+            direction: string;
+            pose: components["schemas"]["Pose"];
+        };
         /**
          * FailureReason
          * @enum {string}
          */
         FailureReason: "timeout" | "unreachable" | "blocked_address" | "robots_disallowed" | "not_html" | "too_large" | "http_error";
+        /** FittingDecisionRequest */
+        FittingDecisionRequest: {
+            decision: components["schemas"]["Decision"];
+            /** Expected Revision */
+            expected_revision: number;
+        };
+        /** FittingItemOut */
+        FittingItemOut: {
+            /**
+             * Campaign Id
+             * Format: uuid
+             */
+            campaign_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decided By */
+            decided_by: string | null;
+            /** Failure Code */
+            failure_code: string | null;
+            /** Failure Message */
+            failure_message: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Matches Campaign */
+            matches_campaign: boolean;
+            /**
+             * Model Id
+             * Format: uuid
+             */
+            model_id: string;
+            /**
+             * Product Asset Id
+             * Format: uuid
+             */
+            product_asset_id: string;
+            /** Result Asset Id */
+            result_asset_id: string | null;
+            /** Revision */
+            revision: number;
+            status: components["schemas"]["FittingStatus"];
+        };
+        /** FittingOut */
+        FittingOut: {
+            /**
+             * Campaign Id
+             * Format: uuid
+             */
+            campaign_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decided By */
+            decided_by: string | null;
+            /** Failure Code */
+            failure_code: string | null;
+            /** Failure Message */
+            failure_message: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Model Id
+             * Format: uuid
+             */
+            model_id: string;
+            /**
+             * Product Asset Id
+             * Format: uuid
+             */
+            product_asset_id: string;
+            /** Result Asset Id */
+            result_asset_id: string | null;
+            /** Revision */
+            revision: number;
+            status: components["schemas"]["FittingStatus"];
+        };
+        /**
+         * FittingStatus
+         * @enum {string}
+         */
+        FittingStatus: "generating" | "generated" | "accepted" | "rejected" | "superseded" | "failed";
+        /** FittingsOut */
+        FittingsOut: {
+            /**
+             * Campaign Id
+             * Format: uuid
+             */
+            campaign_id: string;
+            /** Campaign Revision */
+            campaign_revision: number;
+            /** Can Decide */
+            can_decide: boolean;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Fittings */
+            fittings: components["schemas"]["FittingItemOut"][];
+            model: components["schemas"]["ModelOut"] | null;
+            /** Presentation Mode */
+            presentation_mode: string;
+            /** Primary Asset Id */
+            primary_asset_id: string | null;
+            readiness: components["schemas"]["ReadinessOut"];
+        };
+        /** GenerateModelOut */
+        GenerateModelOut: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            model: components["schemas"]["ModelOut"];
+        };
+        /** GenerateModelRequest */
+        GenerateModelRequest: {
+            /** Appearance */
+            appearance?: string | null;
+            /** Direction */
+            direction: string;
+            /** Display Name */
+            display_name: string;
+            /** Pose */
+            pose: string;
+            /** Rate Version */
+            rate_version?: number | null;
+        };
         /**
          * GuideOut
          * @description Guided mode (FR-031): every stage, what it needs and the next action.
@@ -1257,6 +1651,55 @@ export interface components {
         /** MembershipResponse */
         MembershipResponse: {
             membership: components["schemas"]["MembershipOut"];
+        };
+        /** ModelOut */
+        ModelOut: {
+            /** Archived At */
+            archived_at: string | null;
+            /** Asset Id */
+            asset_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            description: components["schemas"]["DescriptionOut"] | null;
+            /** Display Name */
+            display_name: string;
+            /** Failure Code */
+            failure_code: string | null;
+            /** Failure Message */
+            failure_message: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Job Id */
+            job_id: string | null;
+            /** Revision */
+            revision: number;
+            source: components["schemas"]["ModelSource"];
+            status: components["schemas"]["ModelStatus"];
+            /** Usable */
+            usable: boolean;
+        };
+        /**
+         * ModelSource
+         * @enum {string}
+         */
+        ModelSource: "uploaded" | "generated";
+        /**
+         * ModelStatus
+         * @enum {string}
+         */
+        ModelStatus: "generating" | "ready" | "failed";
+        /** ModelsResponse */
+        ModelsResponse: {
+            /** Can Edit */
+            can_edit: boolean;
+            /** Models */
+            models: components["schemas"]["ModelOut"][];
         };
         /** NotificationChange */
         NotificationChange: {
@@ -1569,6 +2012,11 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * Pose
+         * @enum {string}
+         */
+        Pose: "standing_front" | "standing_three_quarter";
         /** PrefillOut */
         PrefillOut: {
             /** Based On Campaign Id */
@@ -1593,6 +2041,19 @@ export interface components {
          * @enum {string}
          */
         PresentationMode: "on_model" | "product_only";
+        /** QuoteOut */
+        QuoteOut: {
+            /** Affordable */
+            affordable: boolean;
+            /** Available */
+            available: number;
+            /** Credits */
+            credits: number;
+            /** Operation */
+            operation: string;
+            /** Rate Version */
+            rate_version: number;
+        };
         /** Readiness */
         Readiness: {
             /** Postgres */
@@ -1604,6 +2065,18 @@ export interface components {
              * @enum {string}
              */
             status: "ready" | "unavailable";
+        };
+        /**
+         * ReadinessOut
+         * @description What content generation still needs from this step.
+         */
+        ReadinessOut: {
+            /** Accepted Fitting Id */
+            accepted_fitting_id: string | null;
+            /** Missing */
+            missing: string[];
+            /** Ready */
+            ready: boolean;
         };
         /** ReferenceOut */
         ReferenceOut: {
@@ -1654,6 +2127,20 @@ export interface components {
          * @enum {string}
          */
         RejectionReason: "unsupported_type" | "too_large" | "too_small" | "too_many_pixels" | "corrupt" | "missing_upload" | "storage_unavailable";
+        /** RequestFittingOut */
+        RequestFittingOut: {
+            fitting: components["schemas"]["FittingOut"];
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+        };
+        /** RequestFittingRequest */
+        RequestFittingRequest: {
+            /** Rate Version */
+            rate_version?: number | null;
+        };
         /** RoleChangeRequest */
         RoleChangeRequest: {
             /** Expected Revision */
@@ -1694,6 +2181,13 @@ export interface components {
         SaveReferencesRequest: {
             /** Urls */
             urls: string[];
+        };
+        /** SelectModelRequest */
+        SelectModelRequest: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Model Id */
+            model_id: string | null;
         };
         /**
          * SetupState
@@ -1749,6 +2243,23 @@ export interface components {
             byte_size: number;
             /** Content Type */
             content_type: string;
+            /**
+             * Kind
+             * @default product
+             * @enum {string}
+             */
+            kind: "product" | "model_photo";
+        };
+        /** UploadModelRequest */
+        UploadModelRequest: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            consent: components["schemas"]["ConsentIn"];
+            /** Display Name */
+            display_name: string;
         };
         /**
          * UploadTarget
@@ -1957,6 +2468,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: components["schemas"]["AssetStatus"] | null;
+                kind?: components["schemas"]["AssetKind"] | null;
                 limit?: number;
             };
             header?: never;
@@ -2100,6 +2612,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ViewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_quote: {
+        parameters: {
+            query: {
+                operation: "model.generate" | "fitting.generate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteOut"];
                 };
             };
             /** @description Validation Error */
@@ -2576,6 +3119,143 @@ export interface operations {
             };
         };
     };
+    list_fittings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FittingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_fitting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestFittingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestFittingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_fitting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                fitting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FittingDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FittingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    select_campaign_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectModelRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FittingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_plans: {
         parameters: {
             query?: never;
@@ -2953,6 +3633,189 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MembershipResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_models: {
+        parameters: {
+            query?: {
+                include_archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_model_consent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOut"];
+                };
+            };
+        };
+    };
+    generate_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateModelRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerateModelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadModelRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveModelRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelOut"];
                 };
             };
             /** @description Validation Error */

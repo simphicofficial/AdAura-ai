@@ -12,6 +12,7 @@ from uuid import UUID
 
 from psycopg import AsyncConnection
 from psycopg import errors as pg_errors
+from psycopg_pool import AsyncConnectionPool
 
 from adaura.domain.billing.credits import (
     BillingError,
@@ -99,3 +100,12 @@ async def release_slot(conn: AsyncConnection, kind: SlotKind) -> int:
         cursor = await conn.execute("select adaura.release_slot(%s)", (kind.value,))
         row = await cursor.fetchone()
     return int(row[0]) if row else 0
+
+
+async def orphaned_reservations(pool: AsyncConnectionPool, limit: int) -> list[tuple[UUID, UUID]]:
+    """Holds still held although their job failed more than five minutes ago, as (business,
+    reservation) pairs. IDs only, from a worker definer function."""
+    async with pool.connection() as conn, conn.transaction():
+        cursor = await conn.execute(
+            "select business_id, reservation_id from adaura.orphaned_reservations(%s)", (limit,))
+        return [(row[0], row[1]) for row in await cursor.fetchall()]

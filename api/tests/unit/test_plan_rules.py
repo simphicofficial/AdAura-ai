@@ -200,3 +200,8 @@ def test_the_guide_follows_the_stage() -> None:
     creative = next(s for s in review.stages if s.key == "creative_input")
     assert creative.required_inputs == ("product_image", "model", "fitting")
     assert guide("unknown", "product_only").next_action == "Continue with the current stage."
+    # The on-model path names its two extra steps; the product-only path never mentions them.
+    on_model = guide("creative_input", "on_model").next_action
+    assert "fitting" in on_model and "model" in on_model
+    assert "fitting" not in guide("creative_input", "product_only").next_action
+    assert guide("brief", "on_model").next_action == "Generate a plan."
