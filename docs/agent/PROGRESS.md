@@ -2,7 +2,7 @@
 
 **Updated 7 December 2026.** P0 has two standalone app roots. `client/` holds Next.js and its generated API types. `api/` holds FastAPI, LangGraph, Taskiq workers and Supabase Cloud migrations. See the [setup and verification commands](../../README.md#run-the-application).
 
-**Next actionable slice is P3.4** (studio, review and G2), which needs its own plan and the owner's go-ahead. P1b, P2, P3.1 (product images and creative inputs, FR-040), P3.2 (model and fitting, FR-042) and P3.3 (creative generation, FR-041, FR-043 to FR-047, FR-050 to FR-061) are done. The Gemini text adapter wrote usable ad text in a live check on 7 December 2026; a live Gemini image call is blocked until billing is switched on for the key's Google project (the free tier has no image quota). P3 follows the approved [P3 plan](../superpowers/plans/2026-12-06-p3-creative.md); the wider sequence is in the [backend roadmap](../superpowers/plans/2026-12-05-backend-roadmap.md). Open P0 work is unchanged: Google Cloud provisioning and the provider accounts (Gemini, Meta, Paddle), which are fixture-only under D17.
+**Next actionable slice is P3.4** (studio, review and G2), which needs its own plan and the owner's go-ahead. Everything else left for later is listed under [Open follow-ups](#open-follow-ups). P1b, P2, P3.1 (product images and creative inputs, FR-040), P3.2 (model and fitting, FR-042) and P3.3 (creative generation, FR-041, FR-043 to FR-047, FR-050 to FR-061) are done. The Gemini text adapter wrote usable ad text in a live check on 7 December 2026; a live Gemini image call is blocked until billing is switched on for the key's Google project (the free tier has no image quota). P3 follows the approved [P3 plan](../superpowers/plans/2026-12-06-p3-creative.md); the wider sequence is in the [backend roadmap](../superpowers/plans/2026-12-05-backend-roadmap.md). Open P0 work is unchanged: Google Cloud provisioning and the provider accounts (Gemini, Meta, Paddle), which are fixture-only under D17.
 
 ## Handoff inventory
 
@@ -41,6 +41,50 @@ Use **Planned**, **In progress**, **Blocked**, **Implemented** or **Verified**. 
 | Paddle sandbox | Scope specifies test mode. No connected catalog is evidenced. | Confirm price IDs and available portal actions, including FR-139 hosted plan switching. Capture signed payment and renewal events and reconcile balances. If portal switching is unavailable, record the exact dependency against FR-139. |
 | Clerk and Supabase | 2026-12-04: roles `org:owner`/`org:editor`/`org:viewer` created (D13); session token v2 `o.rol` claim, server-side membership lookup, signed webhook replay and RLS under the `adaura_api` pool verified on `AdAura`. | Webhook delivery from Clerk to a public URL, private Storage and restore access. |
 | Generation and pricing policy | Gemini text/image families specified. Final provider model IDs and commercial values unverified. | Configure a tested model pair, allowed operations, rate card and sandbox catalog. Compare a fitted garment with its source, check brand language and review cost per deliverable. Confirm operating defaults before production use. |
+
+## Open follow-ups
+
+Everything that was left for later, in one place. **Update this list at every handoff:** add what a slice left open, and remove an item only when its evidence is in the log below. Last updated 7 December 2026.
+
+### Next slice
+
+| Item | What is needed |
+| --- | --- |
+| P3.4 studio edits, review and G2 (FR-048, FR-049, FR-062 to FR-065, FR-069 to FR-077, FR-094) | Its own plan, then the owner's approval. Scope is in the [P3 plan](../superpowers/plans/2026-12-06-p3-creative.md). |
+
+### Waiting for Gemini quota or billing
+
+| Item | State | What unblocks it |
+| --- | --- | --- |
+| Prompt-injection check on the live text model | Not verified. Eight calls with hostile text got 503; the free limit of 20 text requests a day then ran out | Rerun `uv run --frozen pytest -m live tests/integration/test_gemini_copy_live.py` after the daily reset, or with billing on. If 503 repeats only for hostile text, record it as the provider's behavior |
+| Live Gemini image generation | Not verified. Every image call returns 429 with a free-tier limit of 0 | Owner switches on billing for the key's Google project. Then check that the model accepts `seed`, the prompt layout, refusals and the price |
+| Live Gemini planner call (P2) | Not verified. The planner uses the same text model setting as the copy writer | One live run of the planner on `gemini-3.5-flash` when quota allows |
+| Model selection (P3 plan, decision 4) | Not started. `gemini-3.5-flash` is only a working default | Shortlist, run our fashion test set (`api/evals/`, not built yet), pin a model per capability with dated evidence |
+| Price list entry for the text model | `gemini-3.5-flash` is not in `domain/billing/ai_prices.py`, so its cost is estimated at the dearest rate | Add the published price when the model is pinned |
+| Credit rate numbers | Sandbox placeholders | Measured cost per unit from `ai_usage`, then the owner's credit price and margin |
+
+### Smaller gaps in what is built
+
+| Item | State | What is needed |
+| --- | --- | --- |
+| A model call in flight when a worker is killed is not metered | Accepted risk, found by the kill test | Decide whether to write a usage row before the call and complete it afterwards |
+| Full rerun of `test_generation_cloud.py` | The two new tests passed alone; the six earlier ones were not rerun with them | Run the whole file, and the full cloud suite, at the P3.4 handoff |
+| Model purge on the cloud project | Unit tests only; it needs a model archived 30 days ago | A cloud test with a backdated archive time set through the ops role |
+| Urdu overlay shaping on Windows | The two shaping tests skip locally (Pillow has no Raqm there) and pass in CI on Linux | Nothing for CI. Optional: run the unit tests in the Docker image before a release |
+| Onboarding embeddings (pgvector) | Deferred by the owner | Build when references outgrow the prompt budget |
+| `facebook_feed.v1` format profile and Meta's AI-content disclosure rule | Fixture values, not checked against Meta | Check against Meta's current documentation in P4 |
+
+### Owner actions
+
+| Action | Needed for |
+| --- | --- |
+| Switch on billing for the Gemini key's Google project | Live image check, model selection, rate numbers |
+| Create the Meta developer app and start business verification | P4 (longest lead time) |
+| Create a Paddle sandbox account | P6 |
+| Google Cloud provisioning and a public API URL | P0 remainder, Clerk webhook delivery |
+| Say when frontend work starts | Campaign screens (backend only until then) |
+
+Later milestones (P4 Meta publishing, P5 performance, P6 billing, P7 integrated evidence) are on the delivery board above and in the [backend roadmap](../superpowers/plans/2026-12-05-backend-roadmap.md).
 
 ## Evidence log
 
