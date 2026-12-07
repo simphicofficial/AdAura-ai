@@ -83,7 +83,7 @@ REJECTION_MESSAGES = {
 RefusalCode = Literal[
     "unsupported_type", "too_large", "not_found", "upload_expired", "upload_used",
     "asset_not_ready", "invalid_images", "invalid_primary", "stale_revision", "content_locked",
-    "asset_removed",
+    "asset_removed", "generation_in_progress",
 ]
 
 

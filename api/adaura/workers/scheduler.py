@@ -31,6 +31,7 @@ from uuid import UUID, uuid4
 
 from psycopg_pool import AsyncConnectionPool
 
+from adaura.adapters.generations import purge_history
 from adaura.adapters.jobs import requeue_stalled
 from adaura.adapters.postgres import database_pool
 from adaura.adapters.storage import ObjectStore, make_storage
@@ -108,6 +109,7 @@ def default_ticks(storage: ObjectStore | None = None) -> list[Periodic]:
         Periodic("reconcile_holds", 300.0, reconcile_reservations),
         Periodic("purge_keys", 3600.0, purge_idempotency_keys),
         Periodic("occasion_alerts", 3600.0, scan_occasion_alerts),
+        Periodic("purge_history", 86_400.0, purge_history),
     ]
     if storage is not None:
         async def sweep(pool: AsyncConnectionPool) -> object:

@@ -403,6 +403,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/campaigns/{campaign_id}/generations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Generations
+         * @description The campaign's sets, newest first, with how much of each was delivered.
+         */
+        get: operations["list_generations"];
+        put?: never;
+        /**
+         * Request Generation
+         * @description Generate a set of visuals and copy from the approved plan. Credits are held for every
+         *     visual before any work starts; each is charged only when it is delivered.
+         */
+        post: operations["request_generation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/generations/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quote Generation
+         * @description What a set of this size costs now, whether the balance covers it and, if not, the
+         *     largest set it does cover. Holds nothing.
+         */
+        get: operations["quote_generation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/generations/{set_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Generation
+         * @description One set: every slot with its status, the reason when it failed, and the version it
+         *     shows with its Facebook Feed format check.
+         */
+        get: operations["get_generation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/overlays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Generation Overlay
+         * @description Draw a discount, limited-offer or call-to-action overlay on a visual. Free. The result
+         *     is a new version of that visual; the earlier one stays readable.
+         */
+        post: operations["add_generation_overlay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/generations/{set_id}/retry-missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Missing Generation
+         * @description Generate only what a set is missing. Credits are held for the retried slots alone, so
+         *     a recovered set costs what a first-time success would have.
+         */
+        post: operations["retry_missing_generation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/campaigns/{campaign_id}/model": {
         parameters: {
             query?: never;
@@ -1256,6 +1365,23 @@ export interface components {
          * @enum {string}
          */
         CopyLanguage: "english" | "urdu" | "roman_urdu";
+        /** CopyOut */
+        CopyOut: {
+            /** Cta */
+            cta: string;
+            /** Description */
+            description: string;
+            /** Hashtags */
+            hashtags: string[];
+            /** Headline */
+            headline: string;
+            /** Language */
+            language: string;
+            /** Primary Text */
+            primary_text: string;
+            /** Tone */
+            tone: string;
+        };
         /** CreativeInputOut */
         CreativeInputOut: {
             /**
@@ -1454,6 +1580,17 @@ export interface components {
             primary_asset_id: string | null;
             readiness: components["schemas"]["ReadinessOut"];
         };
+        /** FormatCheckOut */
+        FormatCheckOut: {
+            /** Findings */
+            findings: {
+                [key: string]: unknown;
+            }[];
+            /** Outcome */
+            outcome: string;
+            /** Profile */
+            profile: string;
+        };
         /** GenerateModelOut */
         GenerateModelOut: {
             /**
@@ -1475,6 +1612,19 @@ export interface components {
             pose: string;
             /** Rate Version */
             rate_version?: number | null;
+        };
+        /** GenerationRequest */
+        GenerationRequest: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Quote Token */
+            quote_token?: string | null;
+            /** Scene */
+            scene?: string | null;
+            /** Target Visuals */
+            target_visuals?: number | null;
+            /** Tones */
+            tones?: string[] | null;
         };
         /**
          * GuideOut
@@ -1573,6 +1723,37 @@ export interface components {
              */
             role: "owner" | "editor" | "viewer";
         };
+        /**
+         * ItemKind
+         * @enum {string}
+         */
+        ItemKind: "visual" | "copy";
+        /** ItemOut */
+        ItemOut: {
+            /** Failure Code */
+            failure_code: string | null;
+            /** Failure Message */
+            failure_message: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["ItemKind"];
+            /** Revision */
+            revision: number;
+            /** Slot */
+            slot: number;
+            status: components["schemas"]["ItemStatus"];
+            /** Treatment */
+            treatment: string | null;
+            version: components["schemas"]["VersionOut"] | null;
+        };
+        /**
+         * ItemStatus
+         * @enum {string}
+         */
+        ItemStatus: "pending" | "ready" | "failed" | "blocked";
         /** JobResponse */
         JobResponse: {
             /** Attempt */
@@ -1863,6 +2044,32 @@ export interface components {
             /** Tone */
             tone: string;
         };
+        /** OverlayJobOut */
+        OverlayJobOut: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+        };
+        /** OverlayOut */
+        OverlayOut: {
+            /** Kind */
+            kind: string;
+            /** Text */
+            text: string;
+        };
+        /** OverlayRequest */
+        OverlayRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Kind */
+            kind: string;
+            /** Percent */
+            percent?: number | null;
+            /** Text */
+            text?: string | null;
+        };
         /** OverrideIn */
         OverrideIn: {
             /**
@@ -2041,6 +2248,19 @@ export interface components {
          * @enum {string}
          */
         PresentationMode: "on_model" | "product_only";
+        /** QuoteLineOut */
+        QuoteLineOut: {
+            /** Credits */
+            credits: number;
+            /** Operation */
+            operation: string;
+            /** Rate Version */
+            rate_version: number;
+            /** Unit Credits */
+            unit_credits: number;
+            /** Units */
+            units: number;
+        };
         /** QuoteOut */
         QuoteOut: {
             /** Affordable */
@@ -2141,6 +2361,22 @@ export interface components {
             /** Rate Version */
             rate_version?: number | null;
         };
+        /** RequestGenerationOut */
+        RequestGenerationOut: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            set: components["schemas"]["SetDetailOut"];
+        };
+        /** RetryMissingRequest */
+        RetryMissingRequest: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Quote Token */
+            quote_token?: string | null;
+        };
         /** RoleChangeRequest */
         RoleChangeRequest: {
             /** Expected Revision */
@@ -2188,6 +2424,145 @@ export interface components {
             expected_revision: number;
             /** Model Id */
             model_id: string | null;
+        };
+        /** SetDetailOut */
+        SetDetailOut: {
+            /**
+             * Campaign Id
+             * Format: uuid
+             */
+            campaign_id: string;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Copy Ready */
+            copy_ready: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current */
+            current: boolean;
+            /** Failure Code */
+            failure_code: string | null;
+            /** Failure Message */
+            failure_message: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: components["schemas"]["ItemOut"][];
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Language */
+            language: string;
+            /** Missing Copy */
+            missing_copy: boolean;
+            /** Missing Visual Slots */
+            missing_visual_slots: number[];
+            retry_quote: components["schemas"]["SetQuoteOut"] | null;
+            /** Revision */
+            revision: number;
+            /** Scene */
+            scene: string | null;
+            status: components["schemas"]["SetStatus"];
+            /** Target Visuals */
+            target_visuals: number;
+            /** Tones */
+            tones: string[];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Visuals Ready */
+            visuals_ready: number;
+        };
+        /** SetOut */
+        SetOut: {
+            /**
+             * Campaign Id
+             * Format: uuid
+             */
+            campaign_id: string;
+            /** Copy Ready */
+            copy_ready: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current */
+            current: boolean;
+            /** Failure Code */
+            failure_code: string | null;
+            /** Failure Message */
+            failure_message: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Language */
+            language: string;
+            /** Revision */
+            revision: number;
+            /** Scene */
+            scene: string | null;
+            status: components["schemas"]["SetStatus"];
+            /** Target Visuals */
+            target_visuals: number;
+            /** Tones */
+            tones: string[];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Visuals Ready */
+            visuals_ready: number;
+        };
+        /** SetQuoteOut */
+        SetQuoteOut: {
+            /** Affordable */
+            affordable: boolean;
+            /** Available */
+            available: number;
+            /** Credits */
+            credits: number;
+            /** Lines */
+            lines: components["schemas"]["QuoteLineOut"][];
+            /** Max Affordable Target */
+            max_affordable_target: number;
+            /** Quote Token */
+            quote_token: string;
+            /** Target Visuals */
+            target_visuals: number;
+        };
+        /**
+         * SetStatus
+         * @enum {string}
+         */
+        SetStatus: "running" | "complete" | "partial" | "failed" | "stale";
+        /** SetsOut */
+        SetsOut: {
+            /**
+             * Campaign Id
+             * Format: uuid
+             */
+            campaign_id: string;
+            /** Sets */
+            sets: components["schemas"]["SetOut"][];
         };
         /**
          * SetupState
@@ -2319,6 +2694,43 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VersionOut */
+        VersionOut: {
+            /** Aspect */
+            aspect: string | null;
+            /** Asset Id */
+            asset_id: string | null;
+            copy_text: components["schemas"]["CopyOut"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            format_check: components["schemas"]["FormatCheckOut"] | null;
+            /** Height */
+            height: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model */
+            model: string | null;
+            /** Number */
+            number: number;
+            /** Origin */
+            origin: string;
+            /** Overlay Coverage High */
+            overlay_coverage_high: boolean;
+            /** Overlays */
+            overlays: components["schemas"]["OverlayOut"][];
+            /** Parent Version Id */
+            parent_version_id: string | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /** Width */
+            width: number | null;
         };
         /** ViewOut */
         ViewOut: {
@@ -3208,6 +3620,210 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FittingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_generations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_generation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestGenerationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quote_generation: {
+        parameters: {
+            query?: {
+                target_visuals?: number;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetQuoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_generation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_generation_overlay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                set_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverlayRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverlayJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_missing_generation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetryMissingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestGenerationOut"];
                 };
             };
             /** @description Validation Error */

@@ -19,6 +19,7 @@ from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
+from adaura.adapters.content_state import invalidate_content
 from adaura.adapters.jobs import enqueue_job
 from adaura.adapters.quotes import MODEL_OPERATION, PaidGate, admit, hold
 from adaura.adapters.tenancy import Member, tenant_transaction
@@ -217,12 +218,19 @@ class PostgresModelStore:
                 " and exists (select 1 from adaura.campaigns c"
                 "   where c.business_id = f.business_id and c.id = f.campaign_id"
                 "   and c.status in ('draft', 'review'))"
-                " returning f.id",
+                " returning f.id, f.campaign_id",
                 (member.business_id, model_id),
             )
-            superseded = [str(row[0]) for row in await cursor.fetchall()]
+            rows = await cursor.fetchall()
+            superseded = [str(row[0]) for row in rows]
+            # Content generated with those fittings no longer matches its campaign. A set
+            # still being generated is closed as stale by its worker.
+            stale: list[str] = []
+            for campaign_id in sorted({row[1] for row in rows}):
+                stale += [str(s) for s in
+                          await invalidate_content(conn, member.business_id, campaign_id)]
             await _audit(conn, member, "model.archived", model_id,
-                         {"fittings_superseded": superseded})
+                         {"fittings_superseded": superseded, "sets_stale": stale})
             model = await load_model(conn, member.business_id, model_id)
             assert model is not None
         return model
@@ -254,12 +262,13 @@ async def fail_model(conn: AsyncConnection, model_id: UUID, code: str) -> bool:
 @dataclass(frozen=True)
 class OrphanedGeneration:
     business_id: UUID
-    subject: str  # 'model' or 'fitting'
+    subject: str  # 'model', 'fitting' or 'set'
     subject_id: UUID
 
 
 async def orphaned_generations(pool: AsyncConnectionPool, limit: int) -> list[OrphanedGeneration]:
-    """Models and fittings still generating although their job failed (IDs only)."""
+    """Models, fittings and generation sets still in progress although their job failed (IDs
+    only)."""
     async with pool.connection() as conn, conn.transaction():
         cursor = await conn.execute(
             "select business_id, subject, subject_id from adaura.orphaned_generations(%s)",

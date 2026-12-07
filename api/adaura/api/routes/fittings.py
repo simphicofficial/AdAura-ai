@@ -116,6 +116,8 @@ _REFUSALS: dict[str, tuple[int, str]] = {
     "not_decidable": (409, "This fitting has no result to decide on."),
     "stale_revision": (409, "This changed since you loaded it. Reload and try again."),
     "forbidden": (403, "Your role does not allow this."),
+    "generation_in_progress": (409, "Content is being generated for this campaign. "
+                                     "Change this when it is ready."),
 }
 
 

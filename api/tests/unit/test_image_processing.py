@@ -7,10 +7,29 @@ import zlib
 from typing import Any
 
 import pytest
-from PIL import Image, PngImagePlugin
+from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 
-from adaura.adapters.image_processing import ImageChecker, Processed, Rejected, process_upload
+from adaura.adapters import image_processing
+from adaura.adapters.image_processing import (
+    LATIN_FONT,
+    URDU_FONT,
+    WORKING_SIDE,
+    ImageChecker,
+    OverlayTooLong,
+    Processed,
+    Rejected,
+    ShapingUnavailable,
+    draw_overlays,
+    fit_to_feed,
+    perceptual_hash,
+    process_upload,
+    shaping_available,
+    working_copy,
+)
 from adaura.domain.creative.assets import MAX_BYTES, PREVIEW_SIDE, ContentType, RejectionReason
+from adaura.domain.creative.format_rules import check_image
+from adaura.domain.creative.generation import hamming
+from adaura.domain.creative.overlays import Overlay, OverlayKind, box
 
 pytestmark = pytest.mark.anyio
 
@@ -236,3 +255,150 @@ async def test_the_checker_runs_off_the_loop_and_limits_concurrency(
     checker = ImageChecker(concurrency=2)
     results = await asyncio.gather(*(checker.check(b"x") for _ in range(6)))
     assert len(results) == 6 and peak == 2 and main not in threads
+
+
+# Generated visuals (FR-046, FR-050, D33, D34) ---------------------------------------------
+
+
+def scene(size: tuple[int, int], seed: int = 0) -> Processed:
+    """A checked picture with enough structure for its hash to mean something."""
+    image = Image.new("RGB", size, (30 + seed * 40, 90, 160))
+    draw = ImageDraw.Draw(image)
+    step = size[0] // 8
+    for index in range(8):
+        shade = (index * 31 + seed * 97) % 256
+        draw.rectangle((index * step, 0, (index + 1) * step, size[1] // (2 + (index + seed) % 3)),
+                       fill=(shade, 255 - shade, (shade * 3) % 256))
+    return accepted(encode(image, "PNG"))
+
+
+def test_a_working_copy_is_a_bounded_jpeg() -> None:
+    big = encode(Image.new("RGB", (4096, 3072), "teal"), "PNG")
+    data, content_type = working_copy(big)
+    assert content_type == "image/jpeg" and opened(data).size == (WORKING_SIDE, 1536)
+    small = encode(Image.new("RGBA", (800, 1000), (10, 20, 30, 0)), "PNG")
+    reduced = opened(working_copy(small)[0])
+    assert reduced.size == (800, 1000) and reduced.mode == "RGB"
+    assert reduced.getpixel((0, 0)) == (255, 255, 255)  # transparency is flattened to white
+
+
+def test_pictures_that_look_alike_hash_alike() -> None:
+    first, other = scene((1080, 1350)), scene((1080, 1350), seed=2)
+    again = perceptual_hash(encode(opened(first.clean).resize((540, 675)), "JPEG", quality=70))
+    assert len(perceptual_hash(first.clean)) == 16
+    assert hamming(perceptual_hash(first.clean), again) <= 4
+    assert hamming(perceptual_hash(first.clean), perceptual_hash(other.clean)) >= 10
+
+
+@pytest.mark.parametrize(("size", "aspect", "action", "out"), [
+    ((1080, 1080), "1:1", "none", (1080, 1080)),
+    ((1080, 1350), "4:5", "none", (1080, 1350)),
+    ((1024, 1280), "4:5", "resize", (1080, 1350)),
+    ((2048, 2048), "1:1", "resize", (1080, 1080)),
+    ((1100, 1000), "1:1", "crop", (1080, 1080)),
+    ((1300, 1000), "1:1", "pad", (1080, 1080)),
+])
+def test_one_repair_brings_a_picture_to_a_feed_size(
+        size: tuple[int, int], aspect: str, action: str, out: tuple[int, int]) -> None:
+    source = scene(size)
+    visual = fit_to_feed(source, "#B5179E")
+    assert visual is not None
+    assert (visual.aspect, visual.action) == (aspect, action)
+    assert (visual.image.width, visual.image.height) == out == opened(visual.image.clean).size
+    assert check_image(visual.image.width, visual.image.height) == []
+    assert len(visual.phash) == 16
+    if action == "none":
+        assert visual.image is source
+    else:
+        assert visual.image.sha256 != source.sha256
+        assert max(opened(visual.image.preview).size) <= PREVIEW_SIDE
+
+
+def test_padding_uses_the_brand_colour_and_white_without_one() -> None:
+    source = scene((1300, 1000))
+    branded = fit_to_feed(source, "#B5179E")
+    plain = fit_to_feed(source, None)
+    assert branded is not None and plain is not None
+    assert opened(branded.image.clean).getpixel((540, 5)) == (181, 23, 158)
+    assert opened(plain.image.clean).getpixel((540, 5)) == (255, 255, 255)
+
+
+def test_a_picture_that_cannot_reach_a_feed_size_is_blocked() -> None:
+    assert fit_to_feed(scene((1920, 1080))) is None
+
+
+OFFER = Overlay(OverlayKind.LIMITED_OFFER, "Limited offer")
+DISCOUNT = Overlay(OverlayKind.DISCOUNT, "20% OFF")
+CTA = Overlay(OverlayKind.CTA, "Shop Now")
+
+
+def test_overlays_are_drawn_in_their_boxes_in_the_brand_colour() -> None:
+    base = scene((1080, 1350)).clean
+    drawn = draw_overlays(base, (DISCOUNT, OFFER, CTA), "#B5179E")
+    before, after = opened(base).convert("RGB"), opened(drawn.clean).convert("RGB")
+    assert (drawn.width, drawn.height) == (1080, 1350) and drawn.content_type is ContentType.PNG
+    for kind in OverlayKind:
+        left, top, right, bottom = box(kind, 1080, 1350)
+        # Just inside the left edge, mid-height: the fill, clear of the centred letters.
+        assert after.getpixel((left + 12, (top + bottom) // 2)) == (181, 23, 158)
+        region = after.crop((left, top, right, bottom))
+        assert (255, 255, 255) in {colour for _, colour in region.getcolors(1 << 20)}
+    # Outside the three boxes nothing changed.
+    assert after.getpixel((540, 675)) == before.getpixel((540, 675))
+    assert after.getpixel((5, 1340)) == before.getpixel((5, 1340))
+    assert drawn.sha256 != hashlib.sha256(base).hexdigest()
+
+
+def test_drawing_is_deterministic_and_leaves_the_source_alone() -> None:
+    base = scene((1080, 1080)).clean
+    copy = bytes(base)
+    assert draw_overlays(base, (CTA,), None).sha256 == draw_overlays(base, (CTA,), None).sha256
+    assert base == copy
+    assert draw_overlays(base, (), None).width == 1080  # nothing to draw is not an error
+
+
+def test_long_text_shrinks_and_then_is_refused() -> None:
+    base = scene((1080, 1080)).clean
+    assert draw_overlays(base, (Overlay(OverlayKind.DISCOUNT, "Flat 30% off"),), None)
+    with pytest.raises(OverlayTooLong):
+        draw_overlays(base, (Overlay(OverlayKind.DISCOUNT, "W" * 40),), None)
+
+
+def test_overlays_are_only_drawn_on_a_feed_size_picture() -> None:
+    with pytest.raises(ValueError, match="Feed-size"):
+        draw_overlays(scene((1024, 1280)).clean, (CTA,), None)
+
+
+URDU = Overlay(OverlayKind.LIMITED_OFFER, "صرف اس ہفتے")
+
+
+def test_urdu_is_never_drawn_without_shaping(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(image_processing, "shaping_available", lambda: False)
+    with pytest.raises(ShapingUnavailable):
+        draw_overlays(scene((1080, 1080)).clean, (URDU,), None)
+
+
+@pytest.mark.skipif(not shaping_available(), reason="Pillow was built without Raqm")
+def test_urdu_is_shaped_right_to_left_in_the_nastaliq_font() -> None:
+    base = scene((1080, 1080)).clean
+    drawn = opened(draw_overlays(base, (URDU,), "#000000").clean).convert("RGB")
+    left, top, right, bottom = box(OverlayKind.LIMITED_OFFER, 1080, 1080)
+    region = drawn.crop((left, top, right, bottom))
+    white = sum(count for count, colour in region.getcolors(1 << 20) if colour == (255, 255, 255))
+    assert white > 200  # letters were drawn
+    # Shaped text is joined: far narrower than the same letters drawn one by one.
+    font = ImageFont.truetype(str(URDU_FONT), 40, layout_engine=ImageFont.Layout.RAQM)
+    plain = ImageFont.truetype(str(URDU_FONT), 40, layout_engine=ImageFont.Layout.BASIC)
+    assert font.getlength(URDU.text, direction="rtl", language="ur") \
+        < plain.getlength(URDU.text)
+
+
+def test_the_bundled_fonts_are_present_and_licensed() -> None:
+    assert LATIN_FONT.is_file() and URDU_FONT.is_file()
+    assert any(LATIN_FONT.parent.glob("*OFL*")) or any(LATIN_FONT.parent.glob("*LICENSE*"))
+
+
+async def test_the_checker_runs_any_image_work_off_the_loop() -> None:
+    checker = ImageChecker(1)
+    assert await checker.run(perceptual_hash, scene((1080, 1080)).clean) \
+        == perceptual_hash(scene((1080, 1080)).clean)

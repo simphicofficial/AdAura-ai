@@ -9,6 +9,8 @@ class Bucket(StrEnum):
     WRITE = "write"
     GENERATION = "generation"
     DECISION = "decision"
+    # Free actions that still cost the platform work, such as drawing an overlay.
+    FREE_EDIT = "free_edit"
     EVENTS = "events"
     WEBHOOK = "webhook"
 
@@ -24,6 +26,7 @@ LIMITS: dict[Bucket, Limit] = {
     Bucket.WRITE: Limit(60, 60),
     Bucket.GENERATION: Limit(10, 60),
     Bucket.DECISION: Limit(20, 60),
+    Bucket.FREE_EDIT: Limit(30, 60),
     Bucket.EVENTS: Limit(10, 60),
     Bucket.WEBHOOK: Limit(600, 60),
 }

@@ -130,6 +130,7 @@ READS = [Depends(rate_limited(Bucket.READ))]
 WRITES = [Depends(rate_limited(Bucket.WRITE))]
 DECISIONS = [Depends(rate_limited(Bucket.DECISION))]
 GENERATIONS = [Depends(rate_limited(Bucket.GENERATION))]
+FREE_EDITS = [Depends(rate_limited(Bucket.FREE_EDIT))]
 
 # Capability checks, e.g. ``dependencies=WRITES + EDITORS``.
 EDITORS = [Depends(require(Capability.EDIT_BRAND_AND_DRAFTS))]

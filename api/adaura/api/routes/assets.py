@@ -138,6 +138,8 @@ _REFUSALS: dict[str, tuple[int, str]] = {
     "stale_revision": (409, "The images changed since you loaded them. Reload and try again."),
     "content_locked": (409, "The campaign's content can no longer be changed."),
     "asset_removed": (404, "This image was deleted."),
+    "generation_in_progress": (409, "Content is being generated for this campaign. "
+                                     "Change this when it is ready."),
 }
 STORAGE_MESSAGE = "File storage is not available right now. Try again in a moment."
 

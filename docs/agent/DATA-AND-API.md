@@ -397,6 +397,46 @@ Rate limits, timeouts and storage outages are retried. A refusal, an unusable im
 
 **Known limits.** A generated image whose job then fails for good stays as an unreferenced asset with its files. The planner's calls are metered in `ai_usage` too, from this slice on.
 
+## Creative generation (P3.3 · FR-041, FR-043 to FR-047, FR-050 to FR-061 · D33, D34, D36, D39, D40)
+
+**Tables** (migration `20261207062722_creative_generation`, all with `business_id` and RLS):
+
+| Table | Holds | Who writes |
+| --- | --- | --- |
+| `generation_sets` | One request: the plan version, fitting, brand version and input fingerprint it was made from, `target_visuals` (3 to 5), tones, language, scene, `status` (`running`, `complete`, `partial`, `failed`, `stale`), its current `job_id` and a `revision` | The API creates and reopens; only the worker closes a running set |
+| `creative_items` | One slot: `kind` (`visual` or `copy`), `slot`, treatment, `status` (`pending`, `ready`, `failed`, `blocked`), `attempts`, `failure_code`, `current_version_id` | The API creates and resets to pending; the worker delivers |
+| `creative_versions` | Append-only content: origin, parent, the image asset with its perceptual hash and size, or the text; overlays, model, prompt version and a unique `operation_key` | The worker only. No role can update or delete |
+| `format_checks` | The `facebook_feed.v1` outcome of a version (`passed`, `repaired`, `blocked`) with findings | The worker only |
+
+Generated pictures are `generated` assets under `b/{business}/g/{asset}/…`, served only through the signed view link.
+
+**Endpoints.**
+
+| Route | Roles | Result |
+| --- | --- | --- |
+| `GET /v1/campaigns/{id}/generations/quote?target_visuals=N` | any member | Lines per operation, credits, balance, `max_affordable_target`, `token`. Holds nothing |
+| `POST /v1/campaigns/{id}/generations` | Owner, Editor | 202 with the job and the set. Body: the number of visuals, 1 or 2 tones, an optional scene, the quote token and the campaign's revision |
+| `GET /v1/campaigns/{id}/generations` and `/{set}` | any member | Sets with counts; one set with items, current versions, checks, what is missing and the retry price |
+| `POST /v1/campaigns/{id}/generations/{set}/retry-missing` | Owner, Editor | 202. Only the slots that delivered nothing, under a new job |
+| `POST /v1/campaigns/{id}/generations/{set}/items/{item}/overlays` | Owner, Editor | 202 with the job. Body: kind, percentage or text, and the version the member saw. Free |
+
+Exact field names are in `client/openapi.json`. Writes are idempotent by key and refused in read-only mode. A request is checked in this order and writes nothing when refused: the campaign and its revision (404, 409 `stale_revision`), an approved plan (409 `plan_not_approved`), inputs (409 `inputs_missing`, `fitting_required`), no set running (409 `generation_in_progress`), the daily caps (429 `ai_budget_reached`, 503 `ai_paused`), providers on (503 `generation_unavailable`), the quote token (409 `quote_changed`), the balance (402 `insufficient_credits`). Then, in one transaction: the job, its outbox row, one hold per slot, the set, its items, and stage `generating`. Other refusals: 409 `set_stale`, `content_locked`, `nothing_missing`, `item_not_ready`, `stale_version`; 422 `invalid_request`, `invalid_overlay`, `not_a_visual`.
+
+**The job.** `creative.generate_set` runs on the interactive pool, at most 3 attempts, with a time limit per model call and 10 minutes per attempt.
+
+1. `prepare` refuses when the set is no longer this job's, the business is read-only, or the campaign's inputs no longer match the set's fingerprint.
+2. Each pending slot runs beside the others (`ADAURA_CREATIVE_SLOT_CONCURRENCY`, default 2). A slot first reuses a version already stored under its key. Otherwise it checks its hold and the caps, counts an attempt, calls the model with a reduced copy of the product picture (or the accepted fitting), and takes the first image that decodes, fits the format after one repair and is distinct. Delivery is one transaction: the asset, the version, its check, the slot `ready`, the hold charged in full and a progress event. Two slots that finish with the same picture cannot both deliver.
+3. The text branch makes one call, and one corrected call when fewer than two variants fit. Variants that read the same count once.
+4. Closing is one transaction that locks the campaign and then the set: pending slots become `failed`, the set gets its outcome, every hold still held is released, the stage moves to `content_review` when a visual and a text can be reviewed and back to `creative_input` otherwise, and the job ends. A set whose inputs changed during the run is `stale`: what was delivered stays charged and nothing goes to review.
+
+A rate limit, timeout or storage outage gives the slot's attempt back and retries the job; the thread continues with only the unfinished branches. After the last attempt the set is closed with what it has. Every model call writes one `ai_usage` row.
+
+**Overlay job.** `creative.render_overlay` draws on the picture the model made, checks the format again and shows the result only if the slot still shows the version the request named. It fails with `stale_version`, `overlay_too_long`, `urdu_not_supported` or `format_blocked` and changes nothing.
+
+**Scheduler ticks.** `reconcile_holds` also closes a set that is still `running` although its job failed for good, from what it delivered. `purge_history` (daily) deletes checkpoints of runs ended over 30 days ago and progress events older than 30 days.
+
+**Known limits.** The format profile is a fixture until P4 checks Meta's documentation. Reviews, selection and G2 come with P3.4, so `content_review` is the last stage a campaign reaches today. A first request's role is checked at the route; reopening a set is also checked in the database (`AD007`).
+
 ## Lifecycle and external effects
 
 | From | Event | To |

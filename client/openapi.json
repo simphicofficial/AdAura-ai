@@ -1219,6 +1219,52 @@
         "title": "CopyLanguage",
         "type": "string"
       },
+      "CopyOut": {
+        "properties": {
+          "cta": {
+            "title": "Cta",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "primary_text": {
+            "title": "Primary Text",
+            "type": "string"
+          },
+          "tone": {
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "primary_text",
+          "headline",
+          "description",
+          "hashtags",
+          "cta",
+          "language",
+          "tone"
+        ],
+        "title": "CopyOut",
+        "type": "object"
+      },
       "CreativeInputOut": {
         "properties": {
           "campaign_id": {
@@ -1745,6 +1791,33 @@
         "title": "FittingsOut",
         "type": "object"
       },
+      "FormatCheckOut": {
+        "properties": {
+          "findings": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "profile": {
+            "title": "Profile",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile",
+          "outcome",
+          "findings"
+        ],
+        "title": "FormatCheckOut",
+        "type": "object"
+      },
       "GenerateModelOut": {
         "properties": {
           "job_id": {
@@ -1811,6 +1884,70 @@
           "direction"
         ],
         "title": "GenerateModelRequest",
+        "type": "object"
+      },
+      "GenerationRequest": {
+        "properties": {
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "quote_token": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Token"
+          },
+          "scene": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          },
+          "target_visuals": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Visuals"
+          },
+          "tones": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 8,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tones"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "title": "GenerationRequest",
         "type": "object"
       },
       "GuideOut": {
@@ -2026,6 +2163,103 @@
         ],
         "title": "InviteRequest",
         "type": "object"
+      },
+      "ItemKind": {
+        "enum": [
+          "visual",
+          "copy"
+        ],
+        "title": "ItemKind",
+        "type": "string"
+      },
+      "ItemOut": {
+        "properties": {
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "failure_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Message"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ItemKind"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ItemStatus"
+          },
+          "treatment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Treatment"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "slot",
+          "treatment",
+          "status",
+          "failure_code",
+          "failure_message",
+          "revision",
+          "version"
+        ],
+        "title": "ItemOut",
+        "type": "object"
+      },
+      "ItemStatus": {
+        "enum": [
+          "pending",
+          "ready",
+          "failed",
+          "blocked"
+        ],
+        "title": "ItemStatus",
+        "type": "string"
       },
       "JobResponse": {
         "properties": {
@@ -2833,6 +3067,81 @@
         "title": "OccurrenceOut",
         "type": "object"
       },
+      "OverlayJobOut": {
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "OverlayJobOut",
+        "type": "object"
+      },
+      "OverlayOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "OverlayOut",
+        "type": "object"
+      },
+      "OverlayRequest": {
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "kind": {
+            "maxLength": 30,
+            "title": "Kind",
+            "type": "string"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "kind",
+          "expected_version"
+        ],
+        "title": "OverlayRequest",
+        "type": "object"
+      },
       "OverrideIn": {
         "properties": {
           "date": {
@@ -3391,6 +3700,39 @@
         "title": "PresentationMode",
         "type": "string"
       },
+      "QuoteLineOut": {
+        "properties": {
+          "credits": {
+            "title": "Credits",
+            "type": "integer"
+          },
+          "operation": {
+            "title": "Operation",
+            "type": "string"
+          },
+          "rate_version": {
+            "title": "Rate Version",
+            "type": "integer"
+          },
+          "unit_credits": {
+            "title": "Unit Credits",
+            "type": "integer"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "operation",
+          "units",
+          "unit_credits",
+          "credits",
+          "rate_version"
+        ],
+        "title": "QuoteLineOut",
+        "type": "object"
+      },
       "QuoteOut": {
         "properties": {
           "affordable": {
@@ -3668,6 +4010,50 @@
         "title": "RequestFittingRequest",
         "type": "object"
       },
+      "RequestGenerationOut": {
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "set": {
+            "$ref": "#/components/schemas/SetDetailOut"
+          }
+        },
+        "required": [
+          "set",
+          "job_id"
+        ],
+        "title": "RequestGenerationOut",
+        "type": "object"
+      },
+      "RetryMissingRequest": {
+        "properties": {
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "quote_token": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Token"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "title": "RetryMissingRequest",
+        "type": "object"
+      },
       "RoleChangeRequest": {
         "properties": {
           "expected_revision": {
@@ -3806,6 +4192,354 @@
           "expected_revision"
         ],
         "title": "SelectModelRequest",
+        "type": "object"
+      },
+      "SetDetailOut": {
+        "properties": {
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "copy_ready": {
+            "title": "Copy Ready",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "failure_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Message"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "missing_copy": {
+            "title": "Missing Copy",
+            "type": "boolean"
+          },
+          "missing_visual_slots": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Missing Visual Slots",
+            "type": "array"
+          },
+          "retry_quote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SetQuoteOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scene": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SetStatus"
+          },
+          "target_visuals": {
+            "title": "Target Visuals",
+            "type": "integer"
+          },
+          "tones": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tones",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "visuals_ready": {
+            "title": "Visuals Ready",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "campaign_id",
+          "status",
+          "target_visuals",
+          "visuals_ready",
+          "copy_ready",
+          "tones",
+          "language",
+          "scene",
+          "current",
+          "failure_code",
+          "failure_message",
+          "job_id",
+          "revision",
+          "created_at",
+          "updated_at",
+          "items",
+          "missing_visual_slots",
+          "missing_copy",
+          "retry_quote",
+          "can_edit"
+        ],
+        "title": "SetDetailOut",
+        "type": "object"
+      },
+      "SetOut": {
+        "properties": {
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "copy_ready": {
+            "title": "Copy Ready",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "failure_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Message"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scene": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SetStatus"
+          },
+          "target_visuals": {
+            "title": "Target Visuals",
+            "type": "integer"
+          },
+          "tones": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tones",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "visuals_ready": {
+            "title": "Visuals Ready",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "campaign_id",
+          "status",
+          "target_visuals",
+          "visuals_ready",
+          "copy_ready",
+          "tones",
+          "language",
+          "scene",
+          "current",
+          "failure_code",
+          "failure_message",
+          "job_id",
+          "revision",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SetOut",
+        "type": "object"
+      },
+      "SetQuoteOut": {
+        "properties": {
+          "affordable": {
+            "title": "Affordable",
+            "type": "boolean"
+          },
+          "available": {
+            "title": "Available",
+            "type": "integer"
+          },
+          "credits": {
+            "title": "Credits",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/QuoteLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "max_affordable_target": {
+            "title": "Max Affordable Target",
+            "type": "integer"
+          },
+          "quote_token": {
+            "title": "Quote Token",
+            "type": "string"
+          },
+          "target_visuals": {
+            "title": "Target Visuals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target_visuals",
+          "lines",
+          "credits",
+          "available",
+          "affordable",
+          "max_affordable_target",
+          "quote_token"
+        ],
+        "title": "SetQuoteOut",
+        "type": "object"
+      },
+      "SetStatus": {
+        "enum": [
+          "running",
+          "complete",
+          "partial",
+          "failed",
+          "stale"
+        ],
+        "title": "SetStatus",
+        "type": "string"
+      },
+      "SetsOut": {
+        "properties": {
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/SetOut"
+            },
+            "title": "Sets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "sets"
+        ],
+        "title": "SetsOut",
         "type": "object"
       },
       "SetupState": {
@@ -4122,6 +4856,157 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionOut": {
+        "properties": {
+          "aspect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aspect"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "copy_text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CopyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "format_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormatCheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "overlay_coverage_high": {
+            "title": "Overlay Coverage High",
+            "type": "boolean"
+          },
+          "overlays": {
+            "items": {
+              "$ref": "#/components/schemas/OverlayOut"
+            },
+            "title": "Overlays",
+            "type": "array"
+          },
+          "parent_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Version Id"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "origin",
+          "parent_version_id",
+          "asset_id",
+          "width",
+          "height",
+          "aspect",
+          "copy_text",
+          "overlays",
+          "overlay_coverage_high",
+          "model",
+          "prompt_version",
+          "format_check",
+          "created_at"
+        ],
+        "title": "VersionOut",
         "type": "object"
       },
       "ViewOut": {
@@ -5502,6 +6387,350 @@
         "summary": "Decide Fitting",
         "tags": [
           "fittings"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/generations": {
+      "get": {
+        "description": "The campaign's sets, newest first, with how much of each was delivered.",
+        "operationId": "list_generations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Generations",
+        "tags": [
+          "generations"
+        ]
+      },
+      "post": {
+        "description": "Generate a set of visuals and copy from the approved plan. Credits are held for every\nvisual before any work starts; each is charged only when it is delivered.",
+        "operationId": "request_generation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestGenerationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Generation",
+        "tags": [
+          "generations"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/generations/quote": {
+      "get": {
+        "description": "What a set of this size costs now, whether the balance covers it and, if not, the\nlargest set it does cover. Holds nothing.",
+        "operationId": "quote_generation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_visuals",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 5,
+              "minimum": 3,
+              "title": "Target Visuals",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetQuoteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Quote Generation",
+        "tags": [
+          "generations"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/generations/{set_id}": {
+      "get": {
+        "description": "One set: every slot with its status, the reason when it failed, and the version it\nshows with its Facebook Feed format check.",
+        "operationId": "get_generation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "set_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Set Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Generation",
+        "tags": [
+          "generations"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/overlays": {
+      "post": {
+        "description": "Draw a discount, limited-offer or call-to-action overlay on a visual. Free. The result\nis a new version of that visual; the earlier one stays readable.",
+        "operationId": "add_generation_overlay",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "set_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Set Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverlayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverlayJobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Generation Overlay",
+        "tags": [
+          "generations"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/generations/{set_id}/retry-missing": {
+      "post": {
+        "description": "Generate only what a set is missing. Credits are held for the retried slots alone, so\na recovered set costs what a first-time success would have.",
+        "operationId": "retry_missing_generation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "set_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Set Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetryMissingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestGenerationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Missing Generation",
+        "tags": [
+          "generations"
         ]
       }
     },

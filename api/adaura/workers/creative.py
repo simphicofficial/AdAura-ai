@@ -56,7 +56,8 @@ from adaura.adapters.fittings import (
     load_fitting,
     load_inputs,
 )
-from adaura.adapters.image_processing import ImageChecker, Processed
+from adaura.adapters.generations import close_orphaned_set
+from adaura.adapters.image_processing import ImageChecker, Processed, working_copy
 from adaura.adapters.models import (
     CREATIVE_POLICY,
     MODEL_TASK,
@@ -369,7 +370,12 @@ class CreativeRuntime:
                 raise _stop("inputs_changed") from error
             except StorageError as error:
                 raise _later("storage_unavailable") from error
-            images.append(InputImage(label, data, files.content_type.value))
+            # The model gets a reduced copy: a full-size upload costs tokens and memory.
+            try:
+                reduced, content_type = await self.checker.run(working_copy, data)
+            except OSError as error:  # a stored file that is no longer a picture
+                raise _stop("inputs_changed") from error
+            images.append(InputImage(label, reduced, content_type))
         return tuple(images)
 
     async def _generate(self, ctx: TaskContext, subject: _Subject,
@@ -441,19 +447,24 @@ class CreativeRuntime:
 
 async def reconcile_reservations(pool: AsyncConnectionPool,
                                  limit: int = RECONCILE_LIMIT) -> dict[str, int]:
-    """Clean up after a worker that died for good. A model or fitting still marked generating
-    although its job failed is marked failed, and a credit hold whose job failed more than five
+    """Clean up after a worker that died for good. A model, fitting or generation set still
+    in progress although its job failed is ended, and a credit hold whose job failed more than five
     minutes ago is released in full. Only failed jobs are looked at, and a failed job is final,
     so a hold whose job is queued, running, retrying or succeeded is never touched. Safe to
     repeat: every write is conditional and settling happens once."""
     counts = {"generations": 0, "holds": 0, "errors": 0}
     for orphan in await orphaned_generations(pool, limit):
         try:
-            async with business_transaction(pool, orphan.business_id) as conn:
-                if orphan.subject == "model":
-                    await fail_model(conn, orphan.subject_id, "attempts_exhausted")
-                else:
-                    await fail_fitting(conn, orphan.subject_id, "attempts_exhausted")
+            if orphan.subject == "set":
+                # Closed from what it delivered: those slots stay charged, the rest is
+                # released and the campaign leaves ``generating``.
+                await close_orphaned_set(pool, orphan.business_id, orphan.subject_id)
+            else:
+                async with business_transaction(pool, orphan.business_id) as conn:
+                    if orphan.subject == "model":
+                        await fail_model(conn, orphan.subject_id, "attempts_exhausted")
+                    else:
+                        await fail_fitting(conn, orphan.subject_id, "attempts_exhausted")
             counts["generations"] += 1
         except Exception as error:  # noqa: BLE001 -- one bad row must not stop the sweep
             log.warning("orphaned %s %s not failed: %s", orphan.subject, orphan.subject_id,

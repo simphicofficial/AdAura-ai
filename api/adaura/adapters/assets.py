@@ -26,6 +26,7 @@ from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
+from adaura.adapters.content_state import invalidate_content
 from adaura.adapters.fittings import supersede_stale
 from adaura.adapters.jobs import enqueue_job
 from adaura.adapters.storage import ObjectStore
@@ -51,6 +52,7 @@ from adaura.domain.creative.assets import (
     object_key,
     plan_creative_input,
 )
+from adaura.domain.creative.generation import STAGE_GENERATING
 
 VALIDATE_KIND = "assets.validate_upload"
 VALIDATE_TASK = "adaura.assets.validate_upload"
@@ -288,7 +290,7 @@ class PostgresAssetStore:
         async with tenant_transaction(self._pool, member) as conn:
             # The campaign row is the lock: two editors saving at once queue here.
             cursor = await conn.execute(
-                "select status::text from adaura.campaigns"
+                "select status::text, stage from adaura.campaigns"
                 " where business_id = %s and id = %s for update",
                 (member.business_id, campaign_id),
             )
@@ -297,6 +299,9 @@ class PostgresAssetStore:
                 raise AssetRefused("not_found")
             if row[0] not in EDITABLE_STATUSES:
                 raise AssetRefused("content_locked")
+            if row[1] == STAGE_GENERATING:
+                # The set being generated is made from these images.
+                raise AssetRefused("generation_in_progress")
             current = await _creative_input(conn, member.business_id, campaign_id)
             if current.revision != expected_revision:
                 raise AssetRefused("stale_revision")
@@ -335,9 +340,12 @@ class PostgresAssetStore:
                 )
             # A fitting made from another main image no longer matches the campaign.
             superseded = await supersede_stale(conn, member.business_id, campaign_id)
+            # So does a set generated from other images, or from a fitting that just ended.
+            stale = await invalidate_content(conn, member.business_id, campaign_id)
             await _audit(conn, member, "campaign.creative_input_saved", "campaigns", campaign_id,
                          {"assets": [str(a) for a in asset_ids], "primary": str(primary),
-                          "fittings_superseded": [str(f) for f in superseded]})
+                          "fittings_superseded": [str(f) for f in superseded],
+                          "sets_stale": [str(s) for s in stale]})
             return await _creative_input(conn, member.business_id, campaign_id)
 
 
@@ -454,7 +462,7 @@ async def generated_asset(conn: AsyncConnection, business_id: UUID, job_id: UUID
     """The image this job already stored, if an earlier attempt got that far."""
     cursor = await conn.execute(
         "select id from adaura.assets where business_id = %s and job_id = %s"
-        " and kind = 'generated'",
+        " and kind = 'generated' and output_slot = 0",
         (business_id, job_id),
     )
     row = await cursor.fetchone()
@@ -464,16 +472,17 @@ async def generated_asset(conn: AsyncConnection, business_id: UUID, job_id: UUID
 async def record_generated(conn: AsyncConnection, business_id: UUID, asset_id: UUID,
                            job_id: UUID, *, content_type: ContentType, clean_key: str,
                            preview_key: str, byte_size: int, width: int, height: int,
-                           sha256: str) -> None:
-    """Insert the checked, re-encoded image a job made. One per job: a second attempt that
-    reaches this point finds the first one's row and inserts nothing."""
+                           sha256: str, output_slot: int = 0) -> None:
+    """Insert the checked, re-encoded image a job made. One per job and output slot: a second
+    attempt that reaches this point finds the first one's row and inserts nothing. A model or
+    a fitting uses slot 0; a generation set uses one slot per visual attempt."""
     await conn.execute(
-        "insert into adaura.assets (id, business_id, kind, job_id, clean_key, preview_key,"
-        " content_type, byte_size, width, height, sha256, validator_version)"
-        " values (%s, %s, 'generated', %s, %s, %s, %s, %s, %s, %s, %s, %s)"
-        " on conflict (business_id, job_id) where kind = 'generated' do nothing",
-        (asset_id, business_id, job_id, clean_key, preview_key, content_type.value, byte_size,
-         width, height, sha256, VALIDATOR_VERSION),
+        "insert into adaura.assets (id, business_id, kind, job_id, output_slot, clean_key,"
+        " preview_key, content_type, byte_size, width, height, sha256, validator_version)"
+        " values (%s, %s, 'generated', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+        " on conflict (business_id, job_id, output_slot) where kind = 'generated' do nothing",
+        (asset_id, business_id, job_id, output_slot, clean_key, preview_key,
+         content_type.value, byte_size, width, height, sha256, VALIDATOR_VERSION),
     )
 
 

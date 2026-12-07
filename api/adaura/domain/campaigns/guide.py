@@ -1,8 +1,8 @@
 """Guided mode (FR-031): each stage of a campaign, what it needs and what to do next.
 
 The campaign's ``stage`` drives the guide (D29): ``brief`` → ``planning`` → ``plan_review`` →
-``creative_input``. Later stages (content review, publishing) appear as upcoming until their
-milestones add them.
+``creative_input`` → ``generating`` → ``content_review``. Publishing appears as upcoming until
+its milestone adds it.
 """
 
 from dataclasses import dataclass
@@ -49,20 +49,25 @@ _STAGES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
 )
 
 # Where each campaign stage sits in the list above.
-_POSITION = {"brief": 1, "planning": 1, "plan_review": 2, "creative_input": 3}
+_POSITION = {"brief": 1, "planning": 1, "plan_review": 2, "creative_input": 3,
+             "generating": 4, "content_review": 4}
 
 _NEXT = {
     "brief": "Generate a plan.",
     "planning": "The plan is being drafted. It appears here when it is ready.",
     "plan_review": "Review the plan, edit it if needed, then approve or ask for a new draft.",
-    "creative_input": "Upload your product images and choose the main one. Generating "
-                      "content from them opens in the next release.",
+    "creative_input": "Upload your product images and choose the main one, then generate "
+                      "the visuals and text.",
+    "generating": "The visuals and text are being generated. They appear here as each one "
+                  "is ready.",
+    "content_review": "Look through the visuals and text. You can add an overlay, retry "
+                      "anything that is missing, or change the inputs and generate again.",
 }
 # The on-model path has two more steps before content can be generated.
 _NEXT_ON_MODEL = {
     "creative_input": "Upload your product images and choose the main one. Then choose a "
-                      "model, generate a fitting and accept it. Generating content from "
-                      "them opens in the next release.",
+                      "model, generate a fitting and accept it, then generate the visuals "
+                      "and text.",
 }
 
 

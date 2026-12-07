@@ -125,6 +125,8 @@ class WorkerSettings(Settings):
     scheduler_pool_size: int = Field(default=2, ge=1, le=10)
     # Image checks running at once in one worker; a decoded 40 MP image needs over 100 MB.
     image_concurrency: int = Field(default=2, ge=1, le=8)
+    # Visual slots of one worker calling the image model at once.
+    creative_slot_concurrency: int = Field(default=2, ge=1, le=5)
 
     def pool_size(self, process: str) -> int:
         """Connections for ``interactive``, ``publish``, ``batch`` or ``scheduler``."""

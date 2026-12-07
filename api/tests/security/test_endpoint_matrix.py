@@ -82,6 +82,16 @@ ENDPOINT_POLICY: dict[str, Policy] = {
     "decide_fitting": Policy("member", APPROVE, writable=True, bucket=Bucket.DECISION,
                              tenant_ids=("campaign_id", "fitting_id")),
     "get_quote": Policy("member", bucket=READ),
+    "quote_generation": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "request_generation": Policy("member", EDIT, writable=True, bucket=Bucket.GENERATION,
+                                 tenant_ids=("campaign_id",)),
+    "list_generations": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "get_generation": Policy("member", bucket=READ, tenant_ids=("campaign_id", "set_id")),
+    "retry_missing_generation": Policy("member", EDIT, writable=True,
+                                       bucket=Bucket.GENERATION,
+                                       tenant_ids=("campaign_id", "set_id")),
+    "add_generation_overlay": Policy("member", EDIT, writable=True, bucket=Bucket.FREE_EDIT,
+                                     tenant_ids=("campaign_id", "set_id", "item_id")),
     "create_campaign": Policy("member", EDIT, writable=True, bucket=WRITE),
     "list_campaigns": Policy("member", bucket=READ),
     "get_campaign_prefill": Policy("member", EDIT, bucket=READ),
@@ -166,7 +176,7 @@ class ReadOnly:
 
 
 STORES = ("members", "team", "brand", "campaigns", "occasions", "plans", "references", "assets",
-          "jobs", "models", "fittings", "quotes",
+          "jobs", "models", "fittings", "quotes", "generations",
           "invitations", "notifications", "events", "idempotency", "clerk_directory", "clerk_inbox")
 
 

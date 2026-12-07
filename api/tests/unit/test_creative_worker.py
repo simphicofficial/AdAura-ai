@@ -3,6 +3,7 @@ in-memory state and storage by a dictionary. The fixture image model draws real 
 the image check runs for real."""
 
 import contextlib
+import io
 import logging
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
@@ -11,6 +12,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+from PIL import Image
 from test_asset_worker import FakeStorage
 
 from adaura.adapters.ai.image import (
@@ -29,7 +31,7 @@ from adaura.adapters.ai_usage import UsageRecord
 from adaura.adapters.assets import StoredFiles
 from adaura.adapters.credits import Reservation
 from adaura.adapters.fittings import FittingInputs
-from adaura.adapters.image_processing import ImageChecker
+from adaura.adapters.image_processing import WORKING_SIDE, ImageChecker, working_copy
 from adaura.adapters.jobs import Claim
 from adaura.adapters.models import OrphanedGeneration, PurgeTarget
 from adaura.adapters.storage import StorageRefused, StorageUnavailable
@@ -66,6 +68,14 @@ REFUSED = ImageModelError(FailureClass.INVALID_INPUT, "model_refused", "no",
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
+
+
+
+def picture(colour: str, size: tuple[int, int] = (2400, 3000)) -> bytes:
+    """A checked upload as storage holds it: larger than the copy a model is sent."""
+    buffer = io.BytesIO()
+    Image.new("RGB", size, colour).save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 class Cursor:
@@ -134,8 +144,8 @@ class State:
         self.dead_letters: list[str] = []
         self.open_transactions = 0
         self.storage = FakeStorage()
-        self.storage.files[PHOTO_KEY] = b"model photo"
-        self.storage.files[GARMENT_KEY] = b"garment photo"
+        self.storage.files[PHOTO_KEY] = picture("navy")
+        self.storage.files[GARMENT_KEY] = picture("maroon")
         self.image_model: Any = FixtureImageModel()
 
     @property
@@ -399,7 +409,9 @@ async def test_a_fitting_is_made_from_the_model_and_the_garment(state: State) ->
     [request] = state.image_model.calls
     assert request.purpose is ImagePurpose.FITTING and request.detail == ""
     assert [(i.label, i.data, i.content_type) for i in request.images] == [
-        ("model", b"model photo", "image/png"), ("garment", b"garment photo", "image/jpeg")]
+        ("model", *working_copy(picture("navy"))), ("garment", *working_copy(picture("maroon")))]
+    # The model gets reduced copies, never the full-size uploads.
+    assert all(max(Image.open(io.BytesIO(i.data)).size) <= WORKING_SIDE for i in request.images)
     assert request.data == {"product_name": "Lawn suit",
                             "product_description": "Three piece, embroidered."}
     # The campaign row is locked when the result is delivered, not while the model works.

@@ -41,7 +41,7 @@ Missing = Literal["model", "product_image", "fitting"]
 FittingRefusal = Literal[
     "not_found", "not_on_model", "fitting_inputs_missing", "fitting_in_progress",
     "content_locked", "already_decided", "fitting_stale", "not_decidable", "stale_revision",
-    "forbidden",
+    "forbidden", "generation_in_progress",
 ]
 
 

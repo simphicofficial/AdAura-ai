@@ -41,7 +41,10 @@ async def test_a_failing_tick_does_not_stop_the_others() -> None:
 
 def test_default_ticks_cover_reconcile_purge_and_occasion_alerts() -> None:
     assert {t.name for t in default_ticks()} == {"reconcile_jobs", "purge_keys",
-                                                 "occasion_alerts", "reconcile_holds"}
+                                                 "occasion_alerts", "reconcile_holds",
+                                                 "purge_history"}
+    history = next(t for t in default_ticks() if t.name == "purge_history")
+    assert history.every == 86_400.0
     holds = next(t for t in default_ticks() if t.name == "reconcile_holds")
     assert holds.every == 300.0
 

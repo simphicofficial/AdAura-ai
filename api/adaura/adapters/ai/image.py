@@ -45,6 +45,7 @@ OFF = "Image generation is not available yet. Try again later."
 class ImagePurpose(StrEnum):
     MODEL = "model"
     FITTING = "fitting"
+    VISUAL = "visual"
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,7 @@ class ImageRequest:
     data: Mapping[str, str]
     images: tuple[InputImage, ...]
     seed: int
+    aspect_ratio: str = ASPECT_RATIO
 
 
 @dataclass(frozen=True)
@@ -128,7 +130,29 @@ TASKS = {
         "it. Show the full body against a plain, neutral background with even lighting. "
         "The data sections describe the product."
     ),
+    ImagePurpose.VISUAL: (
+        "The first image is the main reference: the garment to advertise, on a model when "
+        "one is shown. Any further images show the same garment from other angles. Create "
+        "one photorealistic advertising photograph for a Facebook Feed ad. Keep the "
+        "garment's colour, pattern, embroidery, fabric and cut exactly as shown; do not "
+        "redesign or simplify it. When a model is shown, keep the same person. {detail} The "
+        "data sections describe the product, the campaign and the brand's style."
+    ),
 }
+# What each treatment asks for (FR-043, FR-044). Fixed text: a member picks a treatment, never
+# writes this.
+TREATMENTS = {
+    "studio": "Treatment: a clean studio photograph on a plain backdrop with soft, even "
+              "light, the garment filling most of the frame.",
+    "lifestyle": "Treatment: a lifestyle photograph in a real setting that suits the "
+                 "audience. Replace the original background with that setting; use the scene "
+                 "in the data sections when one is given.",
+    "promotional": "Treatment: a bold promotional photograph with a strong, simple "
+                   "composition and clear empty space near the top and the bottom edge.",
+}
+# Added on a slot's second attempt, so the retry is not the same request again.
+VARIATION = (" Use a clearly different camera angle, composition and background from a "
+             "usual first choice.")
 
 
 def _data(name: str, value: str) -> str:
@@ -308,7 +332,7 @@ class GeminiImageModel:
         contents.append(build_prompt(request))
         config = types.GenerateContentConfig(
             response_modalities=["IMAGE"],
-            image_config=types.ImageConfig(aspect_ratio=ASPECT_RATIO),
+            image_config=types.ImageConfig(aspect_ratio=request.aspect_ratio),
             seed=request.seed,
         )
         try:

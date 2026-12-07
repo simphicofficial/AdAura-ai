@@ -8,14 +8,17 @@ from adaura.adapters.assets import VALIDATE_TASK
 from adaura.adapters.brand_context import PostgresBrandContextReader
 from adaura.adapters.checkpointer import postgres_checkpointer
 from adaura.adapters.fittings import FITTING_TASK
+from adaura.adapters.generations import OVERLAY_TASK, SET_TASK
 from adaura.adapters.models import MODEL_TASK
 from adaura.adapters.planning import ADVANCE_TASK
 from adaura.workers import assets
 from adaura.workers.brokers import interactive, settings
 from adaura.workers.creative import CreativeRuntime
+from adaura.workers.generation import GenerationRuntime
 from adaura.workers.planning import PlanningRuntime
 from adaura.workers.resources import (
     checkpoints,
+    copy_writer,
     image_checker,
     image_model,
     planner,
@@ -37,6 +40,19 @@ creative = (
                     PostgresUsageMeter(pool))
     if pool is not None else None
 )
+
+generation = (
+    GenerationRuntime(pool, image_model, copy_writer, storage, image_checker, settings.ai_caps,
+                      PostgresUsageMeter(pool), postgres_checkpointer(checkpoints),
+                      slot_concurrency=settings.creative_slot_concurrency)
+    if pool is not None and checkpoints is not None else None
+)
+
+
+def _generation() -> GenerationRuntime:
+    if generation is None:
+        raise RuntimeError("Generation workers need ADAURA_WORKER_DATABASE_URL.")
+    return generation
 
 
 def _creative() -> CreativeRuntime:
@@ -80,3 +96,17 @@ async def generate_model(business_id: str, job_id: str, model_id: str) -> str:
 async def generate_fitting(business_id: str, job_id: str, fitting_id: str) -> str:
     return await _creative().generate_fitting(UUID(business_id), UUID(job_id),
                                               UUID(fitting_id), wakeups)
+
+
+@interactive.task(task_name=SET_TASK)
+async def generate_set(business_id: str, job_id: str, set_id: str) -> str:
+    return await _generation().generate_set(UUID(business_id), UUID(job_id), UUID(set_id),
+                                            wakeups)
+
+
+@interactive.task(task_name=OVERLAY_TASK)
+async def render_overlay(business_id: str, job_id: str, item_id: str | None = None,
+                         version_id: str | None = None,
+                         overlay: dict[str, Any] | None = None) -> str:
+    """The job row names the slot and the overlay; the message only names the job."""
+    return await _generation().render_overlay(UUID(business_id), UUID(job_id), wakeups)

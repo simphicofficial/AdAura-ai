@@ -13,9 +13,12 @@ import asyncio
 import hashlib
 import io
 import warnings
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, TypeVar
 
-from PIL import Image, ImageCms, ImageOps
+from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps, features
 
 from adaura.domain.creative.assets import (
     MAX_BYTES,
@@ -26,6 +29,19 @@ from adaura.domain.creative.assets import (
     preview_size,
     sniff,
 )
+from adaura.domain.creative.format_rules import SIZES
+from adaura.domain.creative.overlays import (
+    FONT_SHARE,
+    MIN_FONT_SHARE,
+    Overlay,
+    box,
+    colours,
+    needs_shaping,
+    parse_colour,
+)
+from adaura.domain.creative.repair import plan_fit
+
+T = TypeVar("T")
 
 # Pillow warns above this many pixels and refuses above twice as many; both are refusals here.
 Image.MAX_IMAGE_PIXELS = MAX_PIXELS
@@ -143,12 +159,174 @@ def process_upload(data: bytes) -> Processed | Rejected:
     )
 
 
+# Generated visuals (FR-046, FR-050, D33, D34) ------------------------------------------------
+
+# The long side of a picture sent to an image model. A reference needs no more, and five
+# full-size inputs would not fit one request or the worker's memory.
+WORKING_SIDE = 2048
+_FONTS = Path(__file__).resolve().parents[1] / "fonts"
+LATIN_FONT = _FONTS / "Inter.ttf"
+URDU_FONT = _FONTS / "NotoNastaliqUrdu.ttf"
+_WHITE = (255, 255, 255)
+
+
+class OverlayTooLong(Exception):
+    """The text does not fit its box even at the smallest letter size."""
+
+
+class ShapingUnavailable(Exception):
+    """Right-to-left text cannot be shaped here, so it is not drawn at all."""
+
+
+@dataclass(frozen=True)
+class Visual:
+    """A picture at a Feed size, with what was done to get it there."""
+
+    image: Processed
+    aspect: str
+    action: str  # none, resize, crop or pad
+    phash: str
+
+
+def _open(data: bytes) -> Image.Image:
+    """Decode bytes this worker already checked and re-encoded."""
+    image = Image.open(io.BytesIO(data))
+    image.load()
+    return image
+
+
+def _flat(image: Image.Image, background: tuple[int, int, int] = _WHITE) -> Image.Image:
+    if image.mode == "RGB":
+        return image
+    rgba = image.convert("RGBA")
+    flat = Image.new("RGB", rgba.size, background)
+    flat.paste(rgba, mask=rgba.getchannel("A"))
+    return flat
+
+
+def working_copy(data: bytes) -> tuple[bytes, str]:
+    """A JPEG of a checked image, at most ``WORKING_SIDE`` pixels on its long side."""
+    image = _flat(_open(data))
+    longest = max(image.size)
+    if longest > WORKING_SIDE:
+        scale = WORKING_SIDE / longest
+        image = image.resize((max(1, round(image.width * scale)),
+                              max(1, round(image.height * scale))), Image.Resampling.LANCZOS)
+    buffer = io.BytesIO()
+    image.save(buffer, format="JPEG", quality=90, optimize=True)
+    return buffer.getvalue(), ContentType.JPEG.value
+
+
+def _hash_of(image: Image.Image) -> str:
+    """A 64-bit difference hash: which of each pair of neighbours is brighter, on a 9 by 8
+    grey thumbnail. Pictures that look alike differ in few bits."""
+    small = _flat(image).convert("L").resize((9, 8), Image.Resampling.LANCZOS)
+    pixels = small.tobytes()
+    bits = 0
+    for row in range(8):
+        for column in range(8):
+            bits = (bits << 1) | (pixels[row * 9 + column] > pixels[row * 9 + column + 1])
+    return f"{bits:016x}"
+
+
+def perceptual_hash(data: bytes) -> str:
+    return _hash_of(_open(data))
+
+
+def _finish(pixels: Image.Image, content_type: ContentType, source: bytes) -> Processed | None:
+    pixels.info = {}
+    clean = _encode(pixels, content_type)
+    if clean is None:
+        return None
+    return Processed(content_type=content_type, clean=clean, preview=_preview(pixels),
+                     width=pixels.width, height=pixels.height,
+                     sha256=hashlib.sha256(clean).hexdigest(),
+                     original_sha256=hashlib.sha256(source).hexdigest())
+
+
+def fit_to_feed(image: Processed, accent: str | None = None) -> Visual | None:
+    """The one repair pass for a picture: resize, centre-crop or pad it to a Feed size. None
+    when it cannot be brought there (``repair.plan_fit``)."""
+    plan = plan_fit(image.width, image.height)
+    if plan is None:
+        return None
+    if plan.action == "none":
+        return Visual(image, plan.aspect, "none", perceptual_hash(image.clean))
+    pixels = _flat(_open(image.clean))
+    if plan.action == "crop":
+        assert plan.box is not None
+        pixels = pixels.crop(plan.box)
+    if plan.action == "pad":
+        assert plan.inner is not None
+        inner = pixels.resize(plan.inner, Image.Resampling.LANCZOS)
+        pixels = Image.new("RGB", plan.size, parse_colour(accent) or _WHITE)
+        pixels.paste(inner, ((plan.size[0] - inner.width) // 2,
+                             (plan.size[1] - inner.height) // 2))
+    else:
+        pixels = pixels.resize(plan.size, Image.Resampling.LANCZOS)
+    fitted = _finish(pixels, image.content_type, image.clean)
+    if fitted is None:
+        return None
+    return Visual(fitted, plan.aspect, plan.action, _hash_of(pixels))
+
+
+def shaping_available() -> bool:
+    return bool(features.check("raqm"))
+
+
+def _font(text: str, size: int) -> tuple[ImageFont.FreeTypeFont, dict[str, Any]]:
+    if needs_shaping(text):
+        if not shaping_available():
+            raise ShapingUnavailable
+        font = ImageFont.truetype(str(URDU_FONT), size, layout_engine=ImageFont.Layout.RAQM)
+        return font, {"direction": "rtl", "language": "ur"}
+    font = ImageFont.truetype(str(LATIN_FONT), size)
+    try:
+        font.set_variation_by_name("Bold")
+    except (OSError, ValueError):  # a build without variable-font support draws Regular
+        pass
+    return font, {}
+
+
+def draw_overlays(data: bytes, overlays: Sequence[Overlay], accent: str | None) -> Processed:
+    """Draw each overlay in its fixed box on a Feed-size picture: the brand colour as the
+    fill, black or white letters, the letters shrunk until the text fits. Raises
+    ``OverlayTooLong`` or ``ShapingUnavailable``; never draws broken text."""
+    pixels = _flat(_open(data)).copy()
+    if pixels.size not in SIZES.values():
+        raise ValueError("overlays are drawn on a Feed-size picture")
+    draw = ImageDraw.Draw(pixels)
+    fill, ink = colours(accent)
+    for overlay in overlays:
+        left, top, right, bottom = box(overlay.kind, pixels.width, pixels.height)
+        height, room = bottom - top, (right - left) * 0.88
+        size = round(height * FONT_SHARE)
+        while True:
+            font, options = _font(overlay.text, size)
+            if draw.textlength(overlay.text, font=font, **options) <= room:
+                break
+            size -= 2
+            if size < round(height * MIN_FONT_SHARE):
+                raise OverlayTooLong
+        draw.rounded_rectangle((left, top, right, bottom), radius=height // 4, fill=fill)
+        draw.text(((left + right) / 2, (top + bottom) / 2), overlay.text, font=font, fill=ink,
+                  anchor="mm", **options)
+    content_type = sniff(data[:16]) or ContentType.JPEG
+    drawn = _finish(pixels, content_type, data)
+    if drawn is None:
+        raise ValueError("the drawn picture is too large to store")
+    return drawn
+
+
 class ImageChecker:
-    """Runs the checks off the event loop, a few at a time."""
+    """Runs image work off the event loop, a few at a time."""
 
     def __init__(self, concurrency: int = 2) -> None:
         self._slots = asyncio.Semaphore(concurrency)
 
-    async def check(self, data: bytes) -> Processed | Rejected:
+    async def run(self, work: Callable[..., T], *args: Any) -> T:
         async with self._slots:
-            return await asyncio.to_thread(process_upload, data)
+            return await asyncio.to_thread(work, *args)
+
+    async def check(self, data: bytes) -> Processed | Rejected:
+        return await self.run(process_upload, data)

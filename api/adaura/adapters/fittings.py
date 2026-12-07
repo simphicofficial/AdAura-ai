@@ -21,6 +21,7 @@ from psycopg import errors as pg_errors
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
+from adaura.adapters.content_state import invalidate_content, is_generating
 from adaura.adapters.jobs import enqueue_job
 from adaura.adapters.models import CREATIVE_POLICY, load_model
 from adaura.adapters.quotes import FITTING_OPERATION, PaidGate, admit, hold
@@ -221,6 +222,8 @@ class PostgresFittingStore:
                 raise FittingRefused("content_locked")
             if inputs.revision != expected_revision:
                 raise FittingRefused("stale_revision")
+            if await is_generating(conn, member.business_id, campaign_id):
+                raise FittingRefused("generation_in_progress")
             if inputs.mode != ON_MODEL:
                 raise FittingRefused("not_on_model")
             if model_id is not None:
@@ -230,9 +233,11 @@ class PostgresFittingStore:
                 (model_id, member.business_id, campaign_id),
             )
             superseded = await supersede_stale(conn, member.business_id, campaign_id)
+            stale = await invalidate_content(conn, member.business_id, campaign_id)
             await _audit(conn, member, "campaign.model_selected", campaign_id,
                          {"model_id": str(model_id) if model_id else None,
-                          "fittings_superseded": [str(f) for f in superseded]})
+                          "fittings_superseded": [str(f) for f in superseded],
+                          "sets_stale": [str(s) for s in stale]})
             return await self._overview(conn, member, campaign_id)
 
     async def request(self, member: Member, campaign_id: UUID,
@@ -241,6 +246,8 @@ class PostgresFittingStore:
             inputs = await load_inputs(conn, member.business_id, campaign_id, lock=True)
             if inputs is None:
                 raise FittingRefused("not_found")
+            if inputs.editable and await is_generating(conn, member.business_id, campaign_id):
+                raise FittingRefused("generation_in_progress")
             fittings = await load_fittings(conn, member.business_id, campaign_id)
             fingerprint = request_fitting(inputs.mode, inputs.editable, inputs.model,
                                           inputs.primary_image, fittings)
@@ -297,6 +304,9 @@ class PostgresFittingStore:
                 raise FittingRefused("not_found")
             if not inputs.editable:
                 raise FittingRefused("content_locked")
+            if await is_generating(conn, member.business_id, campaign_id):
+                # The set being generated is made from the fitting accepted now.
+                raise FittingRefused("generation_in_progress")
             is_current = fitting.input_fingerprint == inputs.fingerprint
             # A fitting already decided answers "already_decided" whatever revision was sent.
             status = decide(fitting.status, decision, is_current=is_current)
@@ -322,9 +332,12 @@ class PostgresFittingStore:
                 if error.sqlstate == "AD007":
                     raise FittingRefused("forbidden") from error
                 raise
+            # Content generated from another fitting no longer matches the campaign.
+            stale = await invalidate_content(conn, member.business_id, campaign_id)
             await _audit(conn, member, f"fitting.{status.value}", campaign_id,
                          {"fitting_id": str(fitting_id),
-                          "superseded": [str(f) for f in replaced]})
+                          "superseded": [str(f) for f in replaced],
+                          "sets_stale": [str(s) for s in stale]})
             decided = await load_fitting(conn, member.business_id, fitting_id)
             assert decided is not None
         return decided

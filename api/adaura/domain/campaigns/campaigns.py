@@ -54,12 +54,15 @@ LIVE_EDITABLE = frozenset({"name"})
 REQUIRED_FIELDS = frozenset({"name", "objective", "product_name", "presentation_mode"})
 
 RefusalCode = Literal["forbidden", "stale_revision", "not_editable", "brand_incomplete",
-                      "invalid_cursor", "required", "invalid_value", "plan_in_progress"]
+                      "invalid_cursor", "required", "invalid_value", "plan_in_progress",
+                      "generation_in_progress"]
 
-# Stages that hold a plan or its approval. A material edit there sends the campaign back to
-# the brief and withdraws the G1 approval (FR-095, D29); during drafting it waits.
-PLANNED_STAGES = frozenset({"plan_review", "creative_input"})
+# Stages that hold a plan, its approval or content made from it. A material edit there sends
+# the campaign back to the brief and withdraws the G1 approval (FR-095, D29), which also makes
+# the generated sets stale. During drafting or generation it waits.
+PLANNED_STAGES = frozenset({"plan_review", "creative_input", "content_review"})
 DRAFTING_STAGE = "planning"
+GENERATING_STAGE = "generating"
 
 
 class CampaignRefused(Exception):
@@ -179,6 +182,9 @@ def plan_edit(
     if material and current.stage == DRAFTING_STAGE:
         raise CampaignRefused("plan_in_progress", tuple(n for n in changed
                                                         if n in MATERIAL_FIELDS))
+    if material and current.stage == GENERATING_STAGE:
+        raise CampaignRefused("generation_in_progress",
+                              tuple(n for n in changed if n in MATERIAL_FIELDS))
     inputs = replace(current.inputs, **{name: proposed[name] for name in changed})
     status = current.status
     if status is CampaignStatus.REVIEW and material:
