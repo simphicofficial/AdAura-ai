@@ -38,6 +38,7 @@ from adaura.adapters.ai.image import (
     ImageModel,
 )
 from adaura.adapters.assets import record_generated
+from adaura.adapters.content_state import content_approved
 from adaura.adapters.credits import find_hold, settle_credits
 from adaura.adapters.entitlements import current_entitlement
 from adaura.adapters.events import Wakeups
@@ -58,6 +59,7 @@ from adaura.adapters.item_operations import (
     uncount_call,
 )
 from adaura.adapters.jobs import record_progress
+from adaura.adapters.reviews import queue_missing_reviews
 from adaura.adapters.studio import (
     ITEM_POLICY,
     ItemJob,
@@ -93,6 +95,7 @@ log = logging.getLogger(__name__)
 
 GONE_MESSAGE = "This was removed before it could be finished."
 FALLBACK_MESSAGE = "This could not be finished."
+WITHDRAWN = "The selected content changed, so its approval was withdrawn. Approve it again."
 # One attempt makes at most two model calls of 75 seconds each, plus storage and image work.
 ATTEMPT_TIMEOUT = 180.0
 # Works whose result a model made: these are compared with the other pictures of the set.
@@ -301,9 +304,19 @@ class StudioRuntime:
                 else:
                     await insert_check(conn, business_id, version_id, made.outcome,
                                        made.findings)
+                campaign_id = fresh.operation.campaign_id
+                approved = await content_approved(conn, business_id, campaign_id)
                 shown = await show_version(conn, fresh.item.id, version_id,
                                            fresh.operation.base_version_id)
                 assert shown  # the item is locked and still showed the base version
+                # The new version is reviewed like every other one (FR-069). If the item
+                # was selected, the database has moved the selection to it and withdrawn a
+                # standing approval; the event tells the screen to ask again.
+                await queue_missing_reviews(conn, business_id, campaign_id,
+                                            item_ids=[fresh.item.id])
+                if approved and not await content_approved(conn, business_id, campaign_id):
+                    await record_progress(conn, job_id, "approval_withdrawn",
+                                          outcome="withdrawn", message=WITHDRAWN)
                 hold = await find_hold(conn, key)
                 if hold is not None and hold.status == "held":
                     await settle_credits(conn, hold.id, hold.quoted_credits)

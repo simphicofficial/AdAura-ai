@@ -369,7 +369,8 @@ export interface paths {
         put?: never;
         /**
          * Record Decision
-         * @description Approve or reject the exact plan version reviewed (G1, FR-030, FR-031).
+         * @description Approve or reject exactly what was reviewed: the plan version (G1, FR-030, FR-031) or
+         *     the selected content (G2, FR-077). A G2 answer carries ``job_id: null``.
          */
         post: operations["record_decision"];
         delete?: never;
@@ -725,6 +726,81 @@ export interface paths {
          * @description Edit the latest plan (FR-029). ``version`` must be the latest version.
          */
         patch: operations["edit_plan"];
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reviews
+         * @description The latest review of every version the campaign shows now (FR-073 to FR-075).
+         */
+        get: operations["list_reviews"];
+        put?: never;
+        /**
+         * Review Again
+         * @description Ask for a new review of a shown version whose last one failed or was skipped. Free.
+         *     409 while one is under way, when one is in force, or after 5 reviews of that version.
+         */
+        post: operations["review_again"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/reviews/{review_id}/recommendation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Recommendation
+         * @description Accept or reject a review's recommendation (FR-076). Accepting starts the paid action
+         *     the recommendation names, on the words the review stored, and answers 202; 0 is charged
+         *     when nothing usable comes back, and the recommendation is then open again. Rejecting
+         *     stores the decision and answers 200; the content is not touched.
+         */
+        post: operations["decide_recommendation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Selection
+         * @description The selected visual and text, with what an approval would name and what still blocks
+         *     one (FR-048, FR-064, FR-093).
+         */
+        get: operations["get_selection"];
+        /**
+         * Put Selection
+         * @description Select a visual, a text or both: each the version its item shows now, from a set made
+         *     from the campaign as it stands. A selected version without a review gets one. Selecting
+         *     what is already selected changes nothing and leaves an approval standing.
+         */
+        put: operations["put_selection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/events": {
@@ -1636,11 +1712,8 @@ export interface components {
         /** DecisionOut */
         DecisionOut: {
             approval: components["schemas"]["ApprovalOut"];
-            /**
-             * Job Id
-             * Format: uuid
-             */
-            job_id: string;
+            /** Job Id */
+            job_id: string | null;
             /** Stage */
             stage: string;
         };
@@ -2007,8 +2080,11 @@ export interface components {
             id: string;
             kind: components["schemas"]["ItemKind"];
             operation: components["schemas"]["OperationOut"] | null;
+            review: components["schemas"]["ItemReviewOut"] | null;
             /** Revision */
             revision: number;
+            /** Selected */
+            selected: boolean;
             /** Slot */
             slot: number;
             status: components["schemas"]["ItemStatus"];
@@ -2017,6 +2093,22 @@ export interface components {
             version: components["schemas"]["VersionOut"] | null;
             /** Will Drop */
             will_drop: string[];
+        };
+        /**
+         * ItemReviewOut
+         * @description The latest review of the version an item shows, in short. ``GET …/reviews`` has the
+         *     explanation, the findings and the recommendation.
+         */
+        ItemReviewOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Score */
+            score: number | null;
+            /** Status */
+            status: string;
         };
         /**
          * ItemStatus
@@ -2590,6 +2682,44 @@ export interface components {
             /** Ready */
             ready: boolean;
         };
+        /** RecommendationDecision */
+        RecommendationDecision: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accepted" | "rejected";
+            /** Rate Version */
+            rate_version?: number | null;
+        };
+        /** RecommendationDecisionOut */
+        RecommendationDecisionOut: {
+            action: components["schemas"]["ActionOut"] | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accepted" | "rejected";
+            /**
+             * Review Id
+             * Format: uuid
+             */
+            review_id: string;
+        };
+        /**
+         * RecommendationOut
+         * @description The one improvement a review recommends (FR-075).
+         */
+        RecommendationOut: {
+            /** Decision */
+            decision: string | null;
+            /** Kind */
+            kind: string;
+            /** Operation */
+            operation: string;
+            /** Text */
+            text: string;
+        };
         /** ReferenceOut */
         ReferenceOut: {
             /** Excerpt */
@@ -2688,6 +2818,124 @@ export interface components {
             /** Quote Token */
             quote_token?: string | null;
         };
+        /** ReviewEntryOut */
+        ReviewEntryOut: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            kind: components["schemas"]["ItemKind"];
+            /** Prioritized */
+            prioritized: boolean;
+            review: components["schemas"]["ReviewOut"];
+            /**
+             * Set Id
+             * Format: uuid
+             */
+            set_id: string;
+            /** Slot */
+            slot: number;
+            /** Version Number */
+            version_number: number;
+        };
+        /** ReviewListOut */
+        ReviewListOut: {
+            /**
+             * Campaign Id
+             * Format: uuid
+             */
+            campaign_id: string;
+            /** Reviews */
+            reviews: components["schemas"]["ReviewEntryOut"][];
+            /** Unreviewed */
+            unreviewed: number;
+        };
+        /** ReviewOut */
+        ReviewOut: {
+            /** Brand Findings */
+            brand_findings: {
+                [key: string]: unknown;
+            } | null;
+            /** Brand Version */
+            brand_version: number;
+            /** Channel Findings */
+            channel_findings: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Criteria */
+            criteria: {
+                [key: string]: unknown;
+            } | null;
+            /** Explanation */
+            explanation: string | null;
+            /** Failure Code */
+            failure_code: string | null;
+            /** Failure Message */
+            failure_message: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /**
+             * Plan Version Id
+             * Format: uuid
+             */
+            plan_version_id: string;
+            /** Policy Checklist */
+            policy_checklist: string | null;
+            /** Policy Flags */
+            policy_flags: {
+                [key: string]: unknown;
+            }[];
+            /** Policy Label */
+            policy_label: string;
+            recommendation: components["schemas"]["RecommendationOut"] | null;
+            /** Retry At */
+            retry_at: string | null;
+            /** Reused */
+            reused: boolean;
+            /** Score */
+            score: number | null;
+            /** Status */
+            status: string;
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+        };
+        /** ReviewQueuedOut */
+        ReviewQueuedOut: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Review Id
+             * Format: uuid
+             */
+            review_id: string;
+        };
+        /** ReviewRequest */
+        ReviewRequest: {
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+        };
         /** RoleChangeRequest */
         RoleChangeRequest: {
             /** Expected Revision */
@@ -2735,6 +2983,76 @@ export interface components {
             expected_revision: number;
             /** Model Id */
             model_id: string | null;
+        };
+        /** SelectionChangedOut */
+        SelectionChangedOut: {
+            /** Approval Withdrawn */
+            approval_withdrawn: boolean;
+            /** Approved */
+            approved: boolean;
+            /** Blockers */
+            blockers: string[];
+            /**
+             * Campaign Id
+             * Format: uuid
+             */
+            campaign_id: string;
+            copy_text: components["schemas"]["SideOut"];
+            /** Decisions */
+            decisions: components["schemas"]["ApprovalOut"][];
+            /** Fingerprint */
+            fingerprint: string | null;
+            /** Id */
+            id: string | null;
+            /** Prioritized Review Id */
+            prioritized_review_id: string | null;
+            /** Ready For Approval */
+            ready_for_approval: boolean;
+            /** Revision */
+            revision: number;
+            /** Stage */
+            stage: string;
+            visual: components["schemas"]["SideOut"];
+        };
+        /** SelectionOut */
+        SelectionOut: {
+            /** Approved */
+            approved: boolean;
+            /** Blockers */
+            blockers: string[];
+            /**
+             * Campaign Id
+             * Format: uuid
+             */
+            campaign_id: string;
+            copy_text: components["schemas"]["SideOut"];
+            /** Decisions */
+            decisions: components["schemas"]["ApprovalOut"][];
+            /** Fingerprint */
+            fingerprint: string | null;
+            /** Id */
+            id: string | null;
+            /** Prioritized Review Id */
+            prioritized_review_id: string | null;
+            /** Ready For Approval */
+            ready_for_approval: boolean;
+            /** Revision */
+            revision: number;
+            /** Stage */
+            stage: string;
+            visual: components["schemas"]["SideOut"];
+        };
+        /**
+         * SelectionRequest
+         * @description A side left out keeps what it has.
+         */
+        SelectionRequest: {
+            /** Copy Version Id */
+            copy_version_id?: string | null;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Visual Version Id */
+            visual_version_id?: string | null;
         };
         /** SetDetailOut */
         SetDetailOut: {
@@ -2880,6 +3198,22 @@ export interface components {
          * @enum {string}
          */
         SetupState: "not_started" | "deferred" | "complete";
+        /**
+         * SideOut
+         * @description One side of the selection. Read the review in full from the review list.
+         */
+        SideOut: {
+            /** Item Id */
+            item_id: string | null;
+            /** Review Id */
+            review_id: string | null;
+            /** Review Status */
+            review_status: string | null;
+            /** Score */
+            score: number | null;
+            /** Version Id */
+            version_id: string | null;
+        };
         /** StatusChangeOut */
         StatusChangeOut: {
             /**
@@ -4567,6 +4901,183 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["adaura__api__routes__planning__PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_again: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewQueuedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_recommendation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecommendationDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendationDecisionOut"];
+                };
+            };
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendationDecisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_selection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_selection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectionChangedOut"];
                 };
             };
             /** @description Validation Error */

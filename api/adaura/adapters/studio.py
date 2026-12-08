@@ -3,7 +3,8 @@
 ``PostgresStudioStore.start`` is the one way any action begins. In one transaction it locks
 the campaign, the set and the item, checks them, plans the action (``domain/creative/studio``),
 admits a paid one (caps, provider, quoted rate), queues the job, holds the credits and writes
-the operation row. A refusal at any step leaves nothing behind.
+the operation row. A refusal at any step leaves nothing behind. ``accept`` begins the action
+a review recommends through the same steps and stores the acceptance with it (FR-076).
 
 The worker (``workers/studio.py``) ends the operation with one new version or a reason. The
 helpers for it are at the bottom and take a connection opened with ``business_transaction``.
@@ -36,6 +37,7 @@ from adaura.adapters.generations import (
     audit,
     load_item,
     load_set,
+    load_version,
     open_set,
     version_of,
 )
@@ -48,6 +50,12 @@ from adaura.adapters.item_operations import (
 )
 from adaura.adapters.jobs import enqueue_job
 from adaura.adapters.quotes import PaidGate, admit, hold
+from adaura.adapters.review_store import (
+    open_recommendation,
+    recommendation_args,
+    record_decision,
+)
+from adaura.adapters.reviews import load_review
 from adaura.adapters.tenancy import Member, tenant_transaction
 from adaura.domain.campaigns.campaigns import Cursor, Objective
 from adaura.domain.campaigns.jobs import QueuePool, RetryPolicy
@@ -156,6 +164,9 @@ class StudioStore(Protocol):
                     action: Action, args: Mapping[str, Any], expected_version: int,
                     gate: Callable[[Work], PaidGate]) -> Started: ...
 
+    async def accept(self, member: Member, campaign_id: UUID, review_id: UUID,
+                     gate: Callable[[Work], PaidGate]) -> Started: ...
+
     async def history(self, member: Member, campaign_id: UUID, set_id: UUID,
                       item_id: UUID) -> list[HistoryEntry] | None: ...
 
@@ -174,40 +185,79 @@ class PostgresStudioStore:
                     gate: Callable[[Work], PaidGate]) -> Started:
         """Begin any action on an item. ``gate`` gives the paid checks for the work the
         action turns out to mean: a picture and a text come from different providers."""
+        async with tenant_transaction(self._pool, member) as conn:
+            return await self._begin(conn, member, campaign_id, set_id, item_id, action, args,
+                                     expected_version, gate)
+
+    async def accept(self, member: Member, campaign_id: UUID, review_id: UUID,
+                     gate: Callable[[Work], PaidGate]) -> Started:
+        """Accept a review's recommendation (FR-076): begin the paid action it names, on the
+        item it is about and with the words the review stored, and store the acceptance in
+        the same transaction. A refusal (no credits, a changed rate, another action running)
+        stores no decision, so the member can decide again."""
         business_id = member.business_id
         async with tenant_transaction(self._pool, member) as conn:
-            snapshot, found = await open_set(conn, member, campaign_id, set_id)
-            loaded = await load_item(conn, business_id, item_id, lock=True)
-            if loaded is None or loaded[1] != set_id:
+            review = await load_review(conn, business_id, review_id)
+            version = (await load_version(conn, business_id, review.version_id)
+                       if review is not None and review.campaign_id == campaign_id else None)
+            loaded = (await load_item(conn, business_id, version.item_id)
+                      if version is not None else None)
+            if loaded is None:
                 raise GenerationRefused("not_found")
-            item = loaded[0]
-            # The wrong kind of item is reported before anything about its state.
-            work_for(action, item.kind, args.get("kind"))
-            versions = await item_versions(conn, business_id, item_id)
-            shown = versions.get(item.current_version_id) if item.current_version_id else None
-            check_item(ItemFacts(found.status, item, shown.number if shown else None,
-                                 await item_running(conn, business_id, item_id),
-                                 len(versions)), expected_version)
-            assert shown is not None
-            planned = plan_action(action, args, Context(
-                item.kind, shown, versions, Objective(snapshot.objective)))
-            spec = planned.spec
-            quote = (await admit(conn, business_id, spec.operation, gate(planned.work),
-                                 self._clock()) if spec.operation else None)
-            job_id = await enqueue_job(
-                conn, business_id=business_id, kind=ITEM_KIND, subject_id=item_id,
-                pool=QueuePool.INTERACTIVE,
-                task_name=GENERATE_TASK if spec.paid else RENDER_TASK,
-                description=spec.description, created_by=member.user_id,
-                payload={"item_id": str(item_id)}, policy=ITEM_POLICY)
-            held = (await hold(conn, operation_key(job_id), quote, job_id, member.user_id)
-                    if quote is not None else None)
-            operation_id = await insert_operation(
-                conn, business_id, campaign_id, set_id, item_id, job_id, action, shown.id,
-                planned.params)
-            credits = held.quoted_credits if held is not None else 0
-            await audit(conn, member, f"content.{action.value}_requested", campaign_id,
-                        _audit_details(planned, set_id, item_id, shown.number, job_id, credits))
+            return await self._begin(conn, member, campaign_id, loaded[1], loaded[0].id,
+                                     Action.RECOMMENDATION, {}, None, gate, review_id)
+
+    async def _begin(self, conn: AsyncConnection, member: Member, campaign_id: UUID,
+                     set_id: UUID, item_id: UUID, action: Action, args: Mapping[str, Any],
+                     expected_version: int | None, gate: Callable[[Work], PaidGate],
+                     review_id: UUID | None = None) -> Started:
+        """The steps every action shares. With ``review_id`` the action carries out that
+        review's recommendation: what to do comes from the stored review, and the version the
+        member is looking at is the one the review is of."""
+        business_id = member.business_id
+        snapshot, found = await open_set(conn, member, campaign_id, set_id)
+        loaded = await load_item(conn, business_id, item_id, lock=True)
+        if loaded is None or loaded[1] != set_id:
+            raise GenerationRefused("not_found")
+        item = loaded[0]
+        if review_id is not None:
+            # With the item locked, the version it shows cannot move before the decision is
+            # stored.
+            args = recommendation_args(await open_recommendation(
+                conn, business_id, campaign_id, review_id, item.current_version_id))
+        # The wrong kind of item is reported before anything about its state.
+        work_for(action, item.kind, args.get("kind"))
+        versions = await item_versions(conn, business_id, item_id)
+        shown = versions.get(item.current_version_id) if item.current_version_id else None
+        number = shown.number if shown else None
+        check_item(ItemFacts(found.status, item, number,
+                             await item_running(conn, business_id, item_id), len(versions)),
+                   expected_version if expected_version is not None else number or 0)
+        assert shown is not None
+        planned = plan_action(action, args, Context(
+            item.kind, shown, versions, Objective(snapshot.objective)))
+        spec = planned.spec
+        quote = (await admit(conn, business_id, spec.operation, gate(planned.work),
+                             self._clock()) if spec.operation else None)
+        job_id = await enqueue_job(
+            conn, business_id=business_id, kind=ITEM_KIND, subject_id=item_id,
+            pool=QueuePool.INTERACTIVE,
+            task_name=GENERATE_TASK if spec.paid else RENDER_TASK,
+            description=spec.description, created_by=member.user_id,
+            payload={"item_id": str(item_id)}, policy=ITEM_POLICY)
+        held = (await hold(conn, operation_key(job_id), quote, job_id, member.user_id)
+                if quote is not None else None)
+        operation_id = await insert_operation(
+            conn, business_id, campaign_id, set_id, item_id, job_id, action, shown.id,
+            planned.params, review_id)
+        if review_id is not None:
+            await record_decision(conn, business_id, campaign_id, review_id, "accepted",
+                                  operation_id)
+        credits = held.quoted_credits if held is not None else 0
+        details = _audit_details(planned, set_id, item_id, shown.number, job_id, credits)
+        if review_id is not None:
+            details["review_id"] = str(review_id)
+        await audit(conn, member, f"content.{action.value}_requested", campaign_id, details)
         return Started(operation_id, job_id, planned.work, credits, planned.dropped)
 
     async def history(self, member: Member, campaign_id: UUID, set_id: UUID,

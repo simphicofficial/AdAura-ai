@@ -73,6 +73,15 @@ class RetryMissingRequest(BaseModel):
     expected_revision: Annotated[int, Field(ge=1)]
 
 
+class ItemReviewOut(BaseModel):
+    """The latest review of the version an item shows, in short. ``GET …/reviews`` has the
+    explanation, the findings and the recommendation."""
+
+    id: UUID
+    status: str
+    score: int | None
+
+
 class ItemOut(BaseModel):
     id: UUID
     kind: ItemKind
@@ -89,6 +98,11 @@ class ItemOut(BaseModel):
     # The newest studio action on this item, if it ever had one. While it is running, another
     # action on the item answers 409 item_in_progress.
     operation: OperationOut | None
+    # Null until the version shown has been queued for review. G2 needs status "reviewed"
+    # on both selected items.
+    review: ItemReviewOut | None
+    # The campaign's selection names this item (and so the version it shows).
+    selected: bool
 
 
 class SetOut(BaseModel):
@@ -153,13 +167,17 @@ def _raced(error: psycopg.errors.Error) -> ApiError | None:
 def _item_out(item: Item, detail: SetDetail) -> ItemOut:
     shown = detail.versions.get(item.current_version_id) if item.current_version_id else None
     operation = detail.operations.get(item.id)
+    mark = detail.marks.get(item.id)
+    review = (ItemReviewOut(id=mark.review_id, status=mark.review_status or "", score=mark.score)
+              if mark is not None and mark.review_id is not None else None)
     return ItemOut(
         id=item.id, kind=item.kind, slot=item.slot,
         treatment=item.treatment.value if item.treatment else None, status=item.status,
         failure_code=item.failure_code, failure_message=failure_message(item.failure_code),
         revision=item.revision, version=version_out(shown) if shown else None,
         will_drop=dropped_by_a_new_picture(shown),
-        operation=operation_out(operation) if operation else None)
+        operation=operation_out(operation) if operation else None, review=review,
+        selected=mark is not None and mark.selected)
 
 
 def _set_fields(found: GenerationSet, visuals: int, copy: int, current: bool) -> dict[str, Any]:

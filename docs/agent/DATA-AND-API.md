@@ -435,11 +435,11 @@ A rate limit, timeout or storage outage gives the slot's attempt back and retrie
 
 **Scheduler ticks.** `reconcile_holds` also closes a set that is still `running` although its job failed for good, from what it delivered. `purge_history` (daily) deletes checkpoints of runs ended over 30 days ago and progress events older than 30 days.
 
-**Known limits.** The format profile is a fixture until P4 checks Meta's documentation. Reviews, selection and G2 come with the second push of P3.4, so `content_review` is the last stage a campaign reaches today. A first request's role is checked at the route; reopening a set is also checked in the database (`AD007`).
+**Known limits.** The format profile is a fixture until P4 checks Meta's documentation. A delivered set is reviewed, selected from and approved as described under "Reviews, selection and G2" below; `content_approved` is the last stage a campaign reaches until P4. A first request's role is checked at the route; reopening a set is also checked in the database (`AD007`).
 
 ## Studio actions and content history (P3.4 push 1 · FR-048, FR-049, FR-062 to FR-065, FR-094 · D38, D43)
 
-Everything a member does to one delivered item is the same thing: an **item operation**. It starts from the version the item shows, runs as a background job, and ends with one new version or a reason. Nothing is overwritten or deleted. Reviews, selection and G2 are the second push of P3.4 and are not built yet.
+Everything a member does to one delivered item is the same thing: an **item operation**. It starts from the version the item shows, runs as a background job, and ends with one new version or a reason. Nothing is overwritten or deleted. The review of each new version, the selection and G2 are in the next section.
 
 **Tables** (migration `20261208114417_item_operations`, with `business_id` and RLS):
 
@@ -460,7 +460,7 @@ Everything a member does to one delivered item is the same thing: an **item oper
 | `overlay` | visual | `overlay`: drawn by our code | free | `overlay` |
 | `restore` | visual, text | `restore`: an earlier version of the same item brought back as a new one | free | `restored` |
 | `edit` | text | `edit_copy`: the member's own text | free | `edited` |
-| `recommendation` | either | the work its kind names (`instruct`, `regenerate`, `rewrite`) | as that work | `recommendation` (no route until push 2) |
+| `recommendation` | either | the work its kind names (`instruct`, `regenerate`, `rewrite`) | as that work | `recommendation` (started by accepting a review's recommendation, see the next section) |
 
 **Endpoints.** `…` is `/v1/campaigns/{id}/generations/{set}/items/{item}`. Every action answers 202 with `operation_id`, `job_id`, `action`, `work`, `credits` (held now) and `dropped`. Writes are idempotent by key, need a writable business and an Owner or Editor.
 
@@ -506,9 +506,120 @@ A refusal, no image, an unusable image, a blocked format, a near-copy or an unch
 
 **Scheduler.** `reconcile_holds` also ends an operation that is still `running` although its job failed for good (`attempts_exhausted`) and releases its hold in the same transaction. A job that is queued, running or retrying is never touched.
 
-**Lock order, for every later slice:** campaign → set → item → (push 2: selection → approval). Storing a version locks the item row inside the database (`guard_creative_version_insert`), so any code that writes a version must have locked the campaign first. The API does it in `open_set`, the worker in `load_item_job(lock=True)`.
+**Lock order, for every later slice:** campaign → set → item → selection → approval. Storing a version locks the item row inside the database (`guard_creative_version_insert`), so any code that writes a version must have locked the campaign first. The API does it in `open_set`, the worker in `load_item_job(lock=True)`.
 
 **Known limits.** The three models (new picture, edit, rewrite) are proven with fixtures only. A model call made by an attempt that then failed is metered and paid by AdAura while the customer is charged 0 (at most two calls per action). A file uploaded by an attempt whose transaction never ran stays in storage with no row pointing at it. A version in a stale set cannot be restored; its text can be typed into `edit` on a current item.
+
+## Reviews, selection and G2 (P3.4 push 2 · FR-048, FR-064, FR-069 to FR-077, FR-122 · D42, D44)
+
+A campaign reaches `content_approved` when one visual and one text are **reviewed**, **selected by a person** and **approved by an Owner or Editor**. Every shown version gets a review with no user action. The review is advice: no code path reads a score to approve or publish anything (LI-5).
+
+**Tables** (migration `20261208181619_content_review`, each with `business_id` and RLS):
+
+| Table or column | Holds | Who writes |
+| --- | --- | --- |
+| `content_reviews` | One review of one exact version: `number` (1 to 5 per version), `status` (`pending`, `reviewed`, `review_failed`, `skipped`), `job_id`, `reused_from`, `score` (1 to 10, checked), `explanation` (≤ 280), `recommendation_kind` and `recommendation_text` (two plain columns, so a second recommendation cannot exist), `criteria`, `brand_findings`, `channel_findings`, `policy_flags`, `policy_checklist`, `plan_version_id`, `brand_version`, `model`, `prompt_version`, `failure_code`, `retry_at` | The worker queues and ends them. A member may insert a `pending` one ("review again"). Ending is once: `pending` → a final status |
+| `recommendation_decisions` | `accepted` or `rejected` for one review, the `operation_id` an acceptance started, `voided_at` | The API inserts as an Owner or Editor. Only the database voids one, when its accepted action fails |
+| `content_selections` | One row per campaign: the selected visual and text (item and version each) and `revision` | The API for a member. Two changes are made by database triggers only: "follow the item" and "clear the side" |
+| `item_operations.review_id` | The review whose recommendation an action carries out | The API, on an acceptance |
+
+At most one `pending` or `reviewed` review per version (partial unique index). Failed and skipped reviews stay as history.
+
+**Routes.** Reads are open to every member in every campaign state. Writes need a writable business, an Owner or Editor and an idempotency key. Another business's IDs answer 404.
+
+| Route | Body | Answer | Limit bucket |
+| --- | --- | --- | --- |
+| `GET /v1/campaigns/{id}/reviews` | | The latest review of every version the campaign shows now; exactly one entry has `prioritized: true`; `unreviewed` counts shown versions with no review yet | read |
+| `POST /v1/campaigns/{id}/reviews` | `version_id` | 202 `review_id`, `job_id` ("review again") | free edit |
+| `POST /v1/campaigns/{id}/reviews/{review}/recommendation` | `decision`, `rate_version?` | accept: 202 with the started action; reject: 200 | generation |
+| `GET /v1/campaigns/{id}/selection` | | Both sides (item, version, review id, review status, score), `revision`, `fingerprint`, `blockers`, `ready_for_approval`, `approved`, `prioritized_review_id`, every G2 decision | read |
+| `PUT /v1/campaigns/{id}/selection` | `visual_version_id?`, `copy_version_id?`, `expected_revision` (0 before the first selection) | 200, the selection plus `approval_withdrawn` | free edit |
+| `POST /v1/campaigns/{id}/decisions` (existed for G1) | `gate: "g2"`, `target_version` = the selection's `revision`, `fingerprint`, `decision`, `feedback?` | 202; `job_id` is null for G2 because nothing runs after it | decision |
+
+Set detail (`GET …/generations/{set}`) now carries a compact `review {id, status, score}` and `selected` on each item. The full review is read from `GET reviews`; the selection's sides are compact for the same reason. A recommendation's price is not repeated on the review: its `operation` is quoted through the existing `GET /v1/billing/quote`.
+
+**The reviewer's answer is read, never trusted** (`domain/creative/review.py`). The reviewer returns sub-scores with one suggestion each, a short explanation, brand judgements, a Feed suitability judgement and policy flags. Our code decides everything stored:
+
+| Stored | How it is decided |
+| --- | --- |
+| `score` | Weighted sub-scores, rounded halves up (D44). Visual: garment fidelity 35, brand fit 25, plan fit 20, format fit 10, clarity 10. Text: brand fit 30, plan fit 30, clarity 25, format fit 15. Caps apply whatever the reviewer said: a language mismatch 4, an unverified number 6; a format problem our own check found caps the format sub-score at 5 |
+| Recommendation | The suggestion of the lowest sub-score; a tie follows the weight order, so garment fidelity wins on a visual. Always exactly one, even when every sub-score is 10 (FR-075). Kind: `regenerate` when a visual's lowest is garment fidelity, otherwise `instruct`; `rewrite` for a text |
+| `brand_findings` | `language`, `tone` and, for a visual, `visual_style`: `match` or `mismatch` (FR-070) |
+| `channel_findings` | `suitability` (the reviewer's judgement for Facebook Feed) and `compatibility` (our own format check: ratio, size, overlay area, text limits) (FR-071) |
+| `policy_flags` | Up to 5, each with a rule of the fixed checklist `meta_policy.v1`, the element and the concern. Unknown rules are dropped. Our code adds flags for listed risky phrases. Always shown with "AdAura advice, not Meta's review decision"; a flag never blocks (FR-072) |
+| `unverified_number` | Any number, percentage or price in a text that appears nowhere in the product description, key message, plan or overlays (LI-4) |
+
+An answer that cannot be read (bad JSON, a sub-score outside 1 to 10, a missing criterion, a link, hidden characters) gets one corrected call and is then stored as `review_failed` with `review_invalid`. The rubric (`rubric.v1`), the prompt (`review.v1`) and the checklist version are stored with every review.
+
+**How a review is queued.** One path (`queue_review` under the campaign lock), used by four callers:
+
+1. The worker that closes a set with at least one visual and one text queues one review per shown version, in the closing transaction.
+2. The worker that finishes an item action queues the review of the new version.
+3. `PUT selection` queues the review of a selected version that has none (a visual of a visuals-only set can be selected with a text of another set).
+4. The scheduler tick `reconcile_reviews` (every 60 s, 50 per pass) queues what is missing and what is due again. It looks only at campaigns at `content_review` of businesses that are not removed.
+
+A crop, an overlay or a restored version costs no model call: the judgement of its parent version is read back, our own checks are computed again for the new version, and the review stores `reused_from`. A review whose version is no longer shown when its turn comes is `skipped` without a call. So is a review of a business that was removed after the review was queued (`ReviewJob.outdated`): nobody can approve its content, and the sweep leaves such a business out for the same reason.
+
+**Failed reviews and when they are tried again** (`domain/creative/review_queue.py`; owner's condition B). The job retries a rate limit or an outage itself (3 attempts). When that is used up the review is stored `review_failed` with a `failure_code` and, when waiting can help, a `retry_at`:
+
+| `failure_code` | `retry_at` |
+| --- | --- |
+| `rate_limited` | 15 minutes; after one earlier retried failure 1 hour; after two the provider's reset |
+| `provider_unavailable`, `timed_out` | 15 minutes; then 1 hour |
+| `quota_exhausted` (a 429 naming a per-day quota) | The next 08:05 UTC, just after the provider's midnight-Pacific reset in summer and winter. No job retry. The worker process makes no further review call until then; reviews that start meanwhile fail at once with the same time |
+| `ai_budget_reached` (our own daily cap) | The next 00:00 UTC |
+| `review_invalid`, `ai_paused`, `generation_unavailable`, `read_only`, `attempts_exhausted` | None. Only a member asks again |
+
+The scheduler queues a new review only when `retry_at` has passed, the version is still shown and it has fewer than 5 reviews. "Review again" answers 409 `review_in_progress`, `already_reviewed` or `too_many_reviews`. A review whose job died for good is ended by the same tick (`stuck_reviews`). When the last waiting review of a set ends, the member who asked for the set gets one notice (`content_reviewed`: how many were reviewed, how many were not); the set row is locked first, so two reviews ending together write one.
+
+**Selection.** A member selects one visual and one text, each the version its item shows now, from a set of this campaign that is `complete` or `partial`. The two may come from different current sets. One side alone is stored. A shown version can be selected before it is reviewed; the review is required at G2. Selecting the same pair again changes nothing and returns the same `revision`.
+
+**G2 is a database gate (D42).** No workflow thread waits and no job starts. The approval row and the stage change to `content_approved` are one transaction. `guard_approval` checks, for gate `g2`: an acting Owner or Editor (`AD005`, `AD007`), a standing G1 on the latest plan, stage `content_review`, the selection's ID and revision, the fingerprint, both versions still shown, both reviews `reviewed`, and no running operation on either item (`AD006`). A worker has no insert grant on approvals. A rejection stores the feedback and leaves the stage.
+
+`blockers`, in this fixed order: `plan_not_approved`, `generation_in_progress`, then for the visual and for the text `no_visual` / `no_copy`, `…_in_progress`, `…_review_missing`, `…_review_pending` or `…_review_failed`. A decision is refused for the most lasting reason first (`decision_refusal`), so a member is told to reload only when a reload would help: `already_approved`, `plan_not_approved`, `generation_in_progress`, `not_in_review`, `selection_invalid` (with `reasons`), then `stale_approval` (with `current_revision` and `current_fingerprint`).
+
+**The fingerprint (`g2.v1`).** sha256 over the recipe name, the campaign, the visual version, the text version, the review of each, and the approved plan version, in that order; null while any is missing. The recipe exists twice: `adaura.selection_fingerprint(business, campaign)` in SQL (the guard uses it) and `selection_fingerprint(...)` in `domain/creative/selection.py` (what a member is shown). **Change both together and rename the recipe.** `Desk.sound` in `tests/integration/review_desk.py` compares them after every step of the cloud tests.
+
+**What withdraws G2.** Only the database does it (`withdraw_content_approval`), so no route or worker can forget. It marks the standing approval superseded, moves `content_approved` back to `content_review` and writes the audit row `content.approval_withdrawn` with `details.reason`.
+
+| Change | Trigger | Reason | Effect |
+| --- | --- | --- | --- |
+| A selected item shows a new version | `creative_items_selection_follows` | `item_changed` | The selection follows the item, `revision` + 1, G2 withdrawn |
+| A different version is selected | `content_selections_withdraw` | `selection_changed` | G2 withdrawn |
+| A set with a selected item becomes `stale` | `generation_sets_selection_leaves` | `set_stale` | That side is cleared, `revision` + 1, G2 withdrawn |
+| An input changes while a selected item's set is running again ("retry missing") | `invalidate_content` clears the side in the member's transaction | `set_stale` | G2 withdrawn at once; the worker later closes that set as stale |
+| A new plan version | `supersede_on_new_plan` | `new_plan` | G1 and G2 withdrawn |
+| A failed action on a selected item, a change to an unselected item, a new set, "retry missing" alone, a brand profile edit | | | Nothing: G2 stands. While a set runs again the stage is `generating`; when it closes the stage returns to `content_approved` |
+
+A write that withdrew G2 says so: the answer of `PUT selection` and the progress event of the job carry `approval_withdrawn`. The campaign row's `revision` rises with the stage, so an open campaign edit form becomes stale (409 on save) and must reload.
+
+**The two invariants.** Every test of this slice asserts both after every step:
+
+1. A standing G2 always names what is selected now: its fingerprint equals `selection_fingerprint` of its campaign.
+2. A campaign at stage `content_approved` always has a standing G2 (`campaigns_guard_content_approved` refuses the stage without one; `approvals_reopen_content` moves it back when the approval is superseded).
+
+**What P4 reads.** `approved_content(conn, business, campaign)` in `adapters/selections.py` returns the standing G2 with the exact visual version, text version and plan version, or raises `ContentNotApproved`. It also requires stage `content_approved`. The package builder must use it and nothing else (FR-077, FR-121).
+
+**Refusals.**
+
+| Code | Status | When |
+| --- | --- | --- |
+| `selection_invalid` | 409 | A choice that cannot be selected (`reasons`: `wrong_kind`, `item_not_ready`, `not_shown`, `set_not_current`) or a decision that is still blocked (`reasons`: the blockers) |
+| `stale_revision` | 409 | `expected_revision` is not the selection's; carries `current_revision` |
+| `stale_approval` | 409 | The decision's revision or fingerprint is not what stands now; carries both current values |
+| `already_approved`, `not_in_review`, `plan_not_approved`, `generation_in_progress`, `content_locked` | 409 | As named |
+| `stale_version` | 409 | A recommendation of a version its item no longer shows. The one code for "not the version shown", as for item actions |
+| `already_decided` | 409 | A second decision on a recommendation. The same idempotency key replays the first answer |
+| `review_in_progress`, `already_reviewed`, `too_many_reviews` | 409 | "Review again" |
+| `forbidden` / `not_found` | 403 / 404 | Role; another business or campaign |
+
+An acceptance that cannot be paid (402) or whose rate changed (409 `quote_changed`) stores no decision. An accepted action that fails charges nothing and voids the decision (`item_operations_void_acceptance`), so the member can decide again.
+
+**Lock order, for every later slice:** campaign → set → item → selection → approval. Every transaction that can change a shown version, the selection or an approval locks the campaign row first. The triggers above touch the selection and the approval from inside an item or set update, which is safe only because the campaign is already locked.
+
+**Database roles.** The selection guard runs with the owner's rights, where `current_user` is the owner and not the calling role, so it does not tell the roles apart by `current_user` for the two trigger-made changes: it allows exactly "follow the item" and "clear the side" from a trigger and nothing else. The worker cannot write a selection or an approval; the API cannot end a review or write a version.
+
+**Known limits.** The reviewer is proven with a fixture only: our reading, scoring and limits are proven, a real model's judgement is not (FR-070 especially). The weights, caps and the checklist `meta_policy.v1` are working values until model selection and the P4 check against Meta's current policy. Reviews are free for the customer and count against the same daily AI caps as paid work. The sweep does not retry a failed review of a campaign that is at `content_approved`; it does once the approval is withdrawn. `invalidate_content` clears a selection only while the campaign is editable; what a locked campaign's selection does when an input changes is a P4 decision. The planner still has its own provider error classification.
 
 ## Lifecycle and external effects
 

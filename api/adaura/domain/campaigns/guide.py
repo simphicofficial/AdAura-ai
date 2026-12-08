@@ -1,8 +1,8 @@
 """Guided mode (FR-031): each stage of a campaign, what it needs and what to do next.
 
 The campaign's ``stage`` drives the guide (D29): ``brief`` → ``planning`` → ``plan_review`` →
-``creative_input`` → ``generating`` → ``content_review``. Publishing appears as upcoming until
-its milestone adds it.
+``creative_input`` → ``generating`` → ``content_review`` → ``content_approved``. Publishing is
+the current step once the content is approved; its own screens come with its milestone.
 """
 
 from dataclasses import dataclass
@@ -42,7 +42,8 @@ _STAGES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
      "model and accept a fitting.",
      ("product_image",)),
     ("content_review", "Approve the content",
-     "Review the generated images and copy, then approve the selection.", ("approval",)),
+     "Read each review, select one visual and one text, then an Owner or Editor approves "
+     "exactly that pair.", ("selection", "review", "approval")),
     ("publish", "Publish",
      "The Owner confirms the Facebook Feed preview, account, budget and schedule.",
      ("meta_connection", "approval")),
@@ -50,7 +51,7 @@ _STAGES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
 
 # Where each campaign stage sits in the list above.
 _POSITION = {"brief": 1, "planning": 1, "plan_review": 2, "creative_input": 3,
-             "generating": 4, "content_review": 4}
+             "generating": 4, "content_review": 4, "content_approved": 5}
 
 _NEXT = {
     "brief": "Generate a plan.",
@@ -60,8 +61,11 @@ _NEXT = {
                       "the visuals and text.",
     "generating": "The visuals and text are being generated. They appear here as each one "
                   "is ready.",
-    "content_review": "Look through the visuals and text. You can add an overlay, retry "
-                      "anything that is missing, or change the inputs and generate again.",
+    "content_review": "Look through the visuals and text and their reviews. Edit or "
+                      "regenerate anything, select one visual and one text, then approve "
+                      "the selection.",
+    "content_approved": "The content is approved. Changing a selected item or an input "
+                        "withdraws the approval. Publishing comes next.",
 }
 # The on-model path has two more steps before content can be generated.
 _NEXT_ON_MODEL = {

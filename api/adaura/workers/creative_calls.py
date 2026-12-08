@@ -19,17 +19,17 @@ What must stay true:
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
-from adaura.adapters.ai.copy import CopyRequest, CopyResult, CopyWriter, CopyWriterError
+from adaura.adapters.ai.copy import CopyRequest, CopyResult, CopyWriter
 from adaura.adapters.ai.image import (
     TREATMENTS,
     VARIATION,
@@ -39,6 +39,8 @@ from adaura.adapters.ai.image import (
     ImageRequest,
     InputImage,
 )
+from adaura.adapters.ai.provider_errors import QUOTA_EXHAUSTED, ModelCallError
+from adaura.adapters.ai.reviewer import ContentReviewer, ReviewRequest, ReviewResult
 from adaura.adapters.ai_usage import Stopwatch, UsageMeter, UsageRecord, outcome_of, spend_today
 from adaura.adapters.assets import StoredFiles, stored_files
 from adaura.adapters.generations import SetWork
@@ -113,6 +115,17 @@ class Text:
     copy: Copy
     outcome: str
     findings: tuple[Finding, ...]
+
+
+class _Counted(Protocol):
+    """What every text model's result says about the call that made it."""
+
+    @property
+    def model(self) -> str: ...
+    @property
+    def input_tokens(self) -> int: ...
+    @property
+    def output_tokens(self) -> int: ...
 
 
 class Calls:
@@ -204,7 +217,7 @@ class Calls:
 
     # Models ------------------------------------------------------------------------------
 
-    async def _meter(self, tag: Tag, capability: Literal["image", "edit", "copy"],
+    async def _meter(self, tag: Tag, capability: Literal["image", "edit", "copy", "review"],
                      provider: str, model: str,
                      watch: Stopwatch, code: str | None, tokens: tuple[int, int] = (0, 0),
                      images: int = 0) -> None:
@@ -261,18 +274,22 @@ class Calls:
             raise Miss(code)
         return chosen, result.model, result.prompt_version
 
-    async def copy(self, writer: CopyWriter, request: CopyRequest, tag: Tag) -> CopyResult:
-        """One copy call, metered whatever its outcome."""
+    async def _text[R: _Counted](self, tag: Tag, capability: Literal["copy", "review"],
+                                 provider: str, model: str, call: Awaitable[R]) -> R:
+        """One call to a text model and one usage row, whatever its outcome. A provider that
+        is switched off made no call and writes no row. The provider's daily quota is not
+        the job's to retry: it raises ``Miss`` with ``model_quota_exhausted`` and the caller
+        waits for the reset."""
         watch = Stopwatch()
-        result: CopyResult | None = None
+        result: R | None = None
         code: str | None = None
         tokens = (0, 0)
         try:
-            result = await asyncio.wait_for(writer.write(request), self.call_timeout)
+            result = await asyncio.wait_for(call, self.call_timeout)
             tokens = (result.input_tokens, result.output_tokens)
-        except CopyWriterError as error:
+        except ModelCallError as error:
             code, tokens = error.code, (error.input_tokens, error.output_tokens)
-            if error.failure in TRANSIENT:
+            if error.failure in TRANSIENT and code != QUOTA_EXHAUSTED:
                 raise JobFailure(error.failure, error.code, RETRY_MESSAGE) from error
             raise Miss(error.code) from error
         except TimeoutError as error:
@@ -286,9 +303,21 @@ class Calls:
             raise
         finally:
             if code != "generation_unavailable":
-                await self._meter(tag, "copy", writer.provider,
-                                  result.model if result else writer.model, watch, code, tokens)
+                await self._meter(tag, capability, provider,
+                                  result.model if result else model, watch, code, tokens)
         return result
+
+    async def copy(self, writer: CopyWriter, request: CopyRequest, tag: Tag) -> CopyResult:
+        """One copy call, metered whatever its outcome."""
+        return await self._text(tag, "copy", writer.provider, writer.model,
+                                writer.write(request))
+
+    async def review(self, reviewer: ContentReviewer, request: ReviewRequest,
+                     tag: Tag) -> ReviewResult:
+        """One reviewer call, metered whatever its outcome. The answer is raw material: the
+        review rules decide whether it is usable (``domain/creative/review.py``)."""
+        return await self._text(tag, "review", reviewer.provider, reviewer.model,
+                                reviewer.review(request))
 
 
 # Requests -----------------------------------------------------------------------------------

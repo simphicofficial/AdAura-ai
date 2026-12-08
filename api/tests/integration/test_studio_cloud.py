@@ -15,7 +15,8 @@ the API writing at once, one settlement per hold, and a restore that copies a re
 import asyncio
 import hashlib
 import io
-from typing import Any
+from collections.abc import Awaitable, Callable
+from typing import Any, Self
 from uuid import UUID, uuid4
 
 import psycopg
@@ -153,17 +154,30 @@ class Studio:
         self.worker = studio_worker(wk, storage)
         self.campaign = self.set_id = self.product = uuid4()
 
-    async def deliver(self, url: str) -> "Studio":
+    async def deliver(self, url: str, model_for: Callable[[UUID], Any] | None = None,
+                      spare: bool = False,
+                      wait: Callable[[UUID], Awaitable[None]] | None = None) -> Self:
+        """Generate the set. ``model_for`` gives the image model for the set's job (to make
+        a slot fail); ``spare`` adds a second product image that a test can take away;
+        ``wait`` leaves the job to a real worker process and returns when it has ended."""
         self.campaign = await approved(self.api, self.wk, url, self.owner)
         self.product = await ready_upload(self.assets, self.wk, self.storage, self.owner,
                                           AssetKind.PRODUCT, 60)
-        await self.assets.save_creative_input(self.owner, self.campaign, [self.product],
+        images = [self.product]
+        if spare:
+            images.append(await ready_upload(self.assets, self.wk, self.storage, self.owner,
+                                             AssetKind.PRODUCT, 200))
+        await self.assets.save_creative_input(self.owner, self.campaign, images,
                                               self.product, 0)
         requested, job_id = await self.sets.request(
             self.owner, self.campaign, check_request(3, ["warm"], None),
             await revision(self.api, self.owner, self.campaign), GATE)
         self.set_id = requested.set.id
-        async with Checkpoints(self.wk, url, self.storage) as worker:
+        if wait is not None:
+            await wait(job_id)
+            return self
+        model = model_for(job_id) if model_for else None
+        async with Checkpoints(self.wk, url, self.storage, model) as worker:
             assert await worker.generate_set(self.business, job_id, self.set_id) == "succeeded"
         return self
 

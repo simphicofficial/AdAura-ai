@@ -22,6 +22,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from adaura.adapters.ai import provider_errors
 from adaura.domain.campaigns.campaigns import Objective
 from adaura.domain.campaigns.jobs import FailureClass
 from adaura.domain.creative.format_rules import (
@@ -85,15 +86,8 @@ class CopyResult:
     output_tokens: int = 0
 
 
-class CopyWriterError(Exception):
-    def __init__(self, failure: FailureClass, code: str, message: str, *,
-                 input_tokens: int = 0, output_tokens: int = 0) -> None:
-        super().__init__(code)
-        self.failure = failure
-        self.code = code
-        self.message = message
-        self.input_tokens = input_tokens
-        self.output_tokens = output_tokens
+class CopyWriterError(provider_errors.ModelCallError):
+    """A copy call that gave no usable text."""
 
 
 class CopyWriter(Protocol):
@@ -340,14 +334,13 @@ def build_prompt(request: CopyRequest) -> str:
     return "\n\n".join(parts)
 
 
+_MESSAGES = {provider_errors.RATE_LIMITED: BUSY, provider_errors.UNAVAILABLE: SILENT}
+
+
 def classify(code: int | None) -> CopyWriterError:
-    if code == 429:
-        return CopyWriterError(FailureClass.RATE_LIMITED, "model_rate_limited", BUSY)
-    if code is None or code >= 500 or code == 408:
-        return CopyWriterError(FailureClass.TRANSIENT, "model_unavailable", SILENT)
-    if code == 404:
-        return CopyWriterError(FailureClass.INVALID_INPUT, "model_gone", REFUSED)
-    return CopyWriterError(FailureClass.INVALID_INPUT, "model_refused", REFUSED)
+    """An HTTP status from the provider as a failure the worker can act on."""
+    failure, name = provider_errors.classify(code)
+    return CopyWriterError(failure, name, _MESSAGES.get(name, REFUSED))
 
 
 def read_response(text: str | None, model: str, tokens: tuple[int, int],
@@ -396,10 +389,8 @@ class GeminiCopyWriter:
                 model=self.model, contents=build_prompt(request), config=config)
         except errors.APIError as error:
             raise classify(error.code) from error
-        except (TimeoutError, OSError) as error:
-            raise classify(None) from error
         except Exception as error:
-            if type(error).__module__.split(".")[0] in ("httpx", "httpcore", "aiohttp"):
+            if provider_errors.is_transport_error(error):
                 raise classify(None) from error
             raise
         usage = getattr(response, "usage_metadata", None)

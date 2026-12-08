@@ -2,11 +2,13 @@
 order, as the Postgres store, so the routes are tested against real refusals. Actions on one
 item are in ``studio_fakes.py``, on the same sets, items and versions."""
 
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
+from adaura.adapters.content_state import Mark
 from adaura.adapters.generations import GenerationSet, SetDetail, SetSummary, Version
 from adaura.adapters.item_operations import Operation
 from adaura.adapters.quotes import PaidRefused, QuoteLine, SetGate, SetQuote
@@ -61,6 +63,8 @@ class FakeGenerations:
         self.versions: dict[UUID, Version] = {}
         # Studio actions, oldest first; ``studio_fakes.FakeStudio`` writes them.
         self.operations: list[Operation] = []
+        # Each item's review and selection; ``review_fakes`` supplies them.
+        self.marks: Callable[[tuple[Item, ...]], dict[UUID, Mark]] = lambda items: {}
         self.database_error: Exception | None = None
 
     # Pricing -----------------------------------------------------------------------------
@@ -111,7 +115,7 @@ class FakeGenerations:
         ids = {item.id for item in items}
         latest = {op.item_id: op for op in self.operations if op.item_id in ids}
         return SetDetail(found, items, versions, current, self.state.editable, absent, quote,
-                         latest)
+                         latest, self.marks(items))
 
     async def quote(self, member: Member, campaign_id: UUID,
                     target_visuals: int) -> SetQuote | None:

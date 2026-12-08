@@ -1,6 +1,9 @@
 """Per-process worker resources: a database pool, the planner, the image models, the copy
-writer, private file storage, the image checker and one Redis client for event wakeups. The
-interactive worker also opens a checkpoint pool for LangGraph threads.
+writer, the content reviewer, private file storage, the image checker and one Redis client
+for event wakeups. The interactive worker also opens a checkpoint pool for LangGraph threads.
+
+``calls`` is the one copy of the model, storage and metering calls. The interactive pool
+uses it for set generation and studio actions, the batch pool for reviews.
 
 Each worker process listens on a single pool. Startup and shutdown hooks are registered on all
 brokers, and only the listening broker fires them, so the pool opens exactly once. Pool sizes
@@ -15,6 +18,8 @@ from taskiq import TaskiqEvents, TaskiqState
 from adaura.adapters.ai.copy import make_copy_writer
 from adaura.adapters.ai.image import ImageModelError, make_image_model
 from adaura.adapters.ai.planner import make_planner
+from adaura.adapters.ai.reviewer import make_reviewer
+from adaura.adapters.ai_usage import PostgresUsageMeter
 from adaura.adapters.checkpointer import checkpoint_pool
 from adaura.adapters.events import Wakeups
 from adaura.adapters.image_processing import ImageChecker
@@ -22,6 +27,7 @@ from adaura.adapters.postgres import database_pool
 from adaura.adapters.storage import ObjectStore, UnavailableStorage, make_storage
 from adaura.workers import process
 from adaura.workers.brokers import brokers, settings
+from adaura.workers.creative_calls import Calls
 
 log = logging.getLogger(__name__)
 _serving = process.serving or "interactive"
@@ -49,6 +55,12 @@ edit_model = (
     if settings.gemini_image_edit_model else image_model
 )
 copy_writer = make_copy_writer(settings.text_generation, _secret, settings.gemini_text_model)
+reviewer = make_reviewer(settings.text_generation, _secret,
+                         settings.gemini_review_model or settings.gemini_text_model)
+calls = (
+    Calls(pool, storage, image_checker, settings.ai_caps, PostgresUsageMeter(pool))
+    if pool is not None else None
+)
 _redis: Redis = Redis.from_url(
     settings.redis_url.get_secret_value(), socket_connect_timeout=5, socket_timeout=5
 )

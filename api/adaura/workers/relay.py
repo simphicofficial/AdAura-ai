@@ -30,6 +30,7 @@ from adaura.adapters.models import MODEL_TASK
 from adaura.adapters.planning import ADVANCE_TASK
 from adaura.adapters.postgres import database_pool
 from adaura.adapters.references import RETRIEVE_TASK
+from adaura.adapters.reviews import REVIEW_TASK
 from adaura.adapters.studio import GENERATE_TASK, RENDER_TASK
 
 log = logging.getLogger("adaura.relay")
@@ -38,6 +39,7 @@ log = logging.getLogger("adaura.relay")
 # a typo must not reach a consumer that would ignore it.
 ROUTES: dict[str, str] = {
     RETRIEVE_TASK: "batch",
+    REVIEW_TASK: "batch",
     ADVANCE_TASK: "interactive",
     VALIDATE_TASK: "interactive",
     MODEL_TASK: "interactive",

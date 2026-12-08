@@ -27,6 +27,7 @@ from typing import Any, Protocol
 
 from PIL import Image, ImageDraw
 
+from adaura.adapters.ai import provider_errors
 from adaura.domain.campaigns.jobs import FailureClass
 
 PROMPT_VERSION = "image.v1"
@@ -95,18 +96,8 @@ class ImageResult:
     output_tokens: int = 0
 
 
-class ImageModelError(Exception):
-    """A call that produced no usable result. It still carries the tokens the provider
-    counted, so a refused call is metered too."""
-
-    def __init__(self, failure: FailureClass, code: str, message: str, *,
-                 input_tokens: int = 0, output_tokens: int = 0) -> None:
-        super().__init__(code)
-        self.failure = failure
-        self.code = code
-        self.message = message
-        self.input_tokens = input_tokens
-        self.output_tokens = output_tokens
+class ImageModelError(provider_errors.ModelCallError):
+    """An image call that gave no usable picture."""
 
 
 class ImageModel(Protocol):
@@ -324,15 +315,14 @@ def read_response(response: Any, model: str,
     return ImageResult(tuple(images), model, prompt_version, tokens_in, tokens_out)
 
 
+_MESSAGES = {provider_errors.RATE_LIMITED: BUSY, provider_errors.UNAVAILABLE: SILENT,
+             provider_errors.GONE: GONE}
+
+
 def classify(code: int | None) -> ImageModelError:
     """An HTTP status from the provider as a failure the worker can act on."""
-    if code == 429:
-        return ImageModelError(FailureClass.RATE_LIMITED, "model_rate_limited", BUSY)
-    if code == 404:
-        return ImageModelError(FailureClass.INVALID_INPUT, "model_gone", GONE)
-    if code is None or code >= 500 or code == 408:
-        return ImageModelError(FailureClass.TRANSIENT, "model_unavailable", SILENT)
-    return ImageModelError(FailureClass.INVALID_INPUT, "model_refused", REFUSED)
+    failure, name = provider_errors.classify(code)
+    return ImageModelError(failure, name, _MESSAGES.get(name, REFUSED))
 
 
 class GeminiImageModel:
@@ -366,11 +356,9 @@ class GeminiImageModel:
                 model=self.model, contents=contents, config=config)
         except errors.APIError as error:
             raise classify(error.code) from error
-        except (TimeoutError, OSError) as error:
-            # A timeout or a dropped connection; httpx and aiohttp errors derive from these.
-            raise classify(None) from error
         except Exception as error:
-            if type(error).__module__.split(".")[0] in ("httpx", "httpcore", "aiohttp"):
+            # A timeout or a dropped connection below the SDK reads as an outage.
+            if provider_errors.is_transport_error(error):
                 raise classify(None) from error
             raise
         return read_response(response, self.model, prompt_version_of(request.purpose))

@@ -55,13 +55,14 @@ from adaura.domain.creative.generation import (
 )
 from adaura.workers import creative_calls as calls
 from adaura.workers import generation as worker
+from adaura.workers import review as review_worker
 from adaura.workers import runtime, studio_makers
 from adaura.workers import studio as studio_worker
 from tests.unit.creative_fakes import CAPS, NOW
 
 BUSINESS, CAMPAIGN, PRODUCT = uuid4(), uuid4(), uuid4()
 # Every module that reads or writes creative state. A fake is put into each one that uses it.
-MODULES = (worker, store, calls, studio_worker, studio_makers, studio_store)
+MODULES = (worker, store, calls, studio_worker, studio_makers, studio_store, review_worker)
 PRODUCT_KEY = object_key(BUSINESS, PRODUCT, Rendition.CLEAN, ContentType.PNG)
 
 
@@ -170,6 +171,12 @@ class State:
         self.runs: dict[UUID, str] = {}
         self.run_status: dict[UUID, str] = {}
         self.locks: list[str] = []
+        # A G2 approval stands over the campaign's selection; ``selected`` are the items it
+        # names, so showing a new version of one withdraws it, as the database does.
+        self.approved = False
+        self.selected: set[UUID] = set()
+        # What was asked to be reviewed: ("set", set id) or ("item", item id).
+        self.review_requests: list[tuple[str, UUID]] = []
         self.orphan_job_status = "failed"
         self.after_call: Callable[[int], None] | None = None
         # The job.
@@ -329,6 +336,7 @@ def install(s: State, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: C901, P
     async def load_work(conn: Any, business_id: UUID, found: GenerationSet) -> SetWork | None:
         brief = SimpleNamespace(audience="women who dress for summer", tone="warm",
                                 key_message="Light and hand finished.",
+                                rationale="Summer is when lawn sells.",
                                 hashtags=("#SummerLawn",), occasion=None)
         return SetWork(found, Objective.SALES, "Lawn suit", "Three piece, embroidered.",
                        brief, dict(s.brand), s.references, PRODUCT, ())  # type: ignore[arg-type]
@@ -384,6 +392,8 @@ def install(s: State, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: C901, P
         if item.status is not ItemStatus.READY or item.current_version_id != shown:
             return False
         s.items[item_id] = replace(item, current_version_id=version_id)
+        if item_id in s.selected:
+            s.approved = False  # the database withdraws G2 when a selected item changes
         return True
 
     async def mark_undelivered(conn: Any, item_id: UUID, status: ItemStatus,
@@ -409,6 +419,18 @@ def install(s: State, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: C901, P
             return False
         s.campaign = replace(s.campaign, stage=stage)
         return True
+
+    async def content_approved(conn: Any, business_id: UUID, campaign_id: UUID) -> bool:
+        return s.approved
+
+    async def queue_missing_reviews(conn: Any, business_id: UUID, campaign_id: UUID, *,
+                                    set_id: UUID | None = None,
+                                    item_ids: Any = None, created_by: Any = None) -> list[Any]:
+        assert "campaign" in s.locks, "a review is queued under the campaign lock"
+        if set_id is not None:
+            s.review_requests.append(("set", set_id))
+        s.review_requests.extend(("item", item_id) for item_id in item_ids or ())
+        return []
 
     async def reviewable_exists(conn: Any, business_id: UUID, campaign_id: UUID,
                                 fingerprint: str | None) -> bool:
@@ -492,6 +514,7 @@ def install(s: State, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: C901, P
         "mark_ready": mark_ready, "show_version": show_version,
         "mark_undelivered": mark_undelivered, "close_set": close_set,
         "set_stage_after": set_stage_after, "reviewable_exists": reviewable_exists,
+        "content_approved": content_approved, "queue_missing_reviews": queue_missing_reviews,
         "workflow_run": workflow_run, "set_run_status": set_run_status,
         "find_hold": find_hold, "held_for_job": held_for_job,
         "settle_credits": settle_credits, "record_progress": record_progress,

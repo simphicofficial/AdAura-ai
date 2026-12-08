@@ -9,6 +9,10 @@ those inputs applies them through this module:
 - **Staleness.** After a change, every delivered set whose fingerprint no longer matches is
   marked ``stale``, and a campaign that was waiting for content review goes back to
   ``creative_input``.
+- **Nothing selected or approved outlives its inputs** (D42). The database clears a selection
+  side when its set becomes stale and withdraws the G2 approval over it. A side in a set that
+  is running again ("retry missing") is not reached by that trigger, so ``invalidate_content``
+  clears it here, in the same transaction as the change.
 
 This module reads fittings and creative inputs with its own queries, so the stores that write
 them can import it without a cycle. Callers have already superseded fittings that no longer
@@ -21,6 +25,7 @@ from uuid import UUID
 from psycopg import AsyncConnection
 
 from adaura.domain.creative.generation import (
+    STAGE_APPROVED,
     STAGE_GENERATING,
     STAGE_INPUT,
     STAGE_REVIEW,
@@ -130,29 +135,103 @@ async def reviewable_exists(conn: AsyncConnection, business_id: UUID, campaign_i
     return await cursor.fetchone() is not None
 
 
+async def content_approved(conn: AsyncConnection, business_id: UUID,
+                           campaign_id: UUID) -> bool:
+    """Whether a G2 approval stands over the campaign's selection."""
+    cursor = await conn.execute(
+        "select 1 from adaura.approvals where business_id = %s and campaign_id = %s"
+        " and gate = 'g2' and decision = 'approved' and superseded_at is null",
+        (business_id, campaign_id),
+    )
+    return await cursor.fetchone() is not None
+
+
+@dataclass(frozen=True)
+class Mark:
+    """Where one item stands on the way to G2: the latest review of the version it shows, and
+    whether the campaign's selection names it. The full review is read from the review list."""
+
+    review_id: UUID | None = None
+    review_status: str | None = None
+    score: int | None = None
+    selected: bool = False
+
+
+async def item_marks(conn: AsyncConnection, business_id: UUID, campaign_id: UUID,
+                     set_id: UUID) -> dict[UUID, Mark]:
+    """The mark of every item of a set that has one, in one query."""
+    cursor = await conn.execute(
+        "select i.id, r.id, r.status, r.score,"
+        " coalesce(i.id in (s.visual_item_id, s.copy_item_id), false)"
+        " from adaura.creative_items i"
+        " left join lateral (select r.id, r.status, r.score from adaura.content_reviews r"
+        "   where r.business_id = i.business_id and r.version_id = i.current_version_id"
+        "   order by r.number desc limit 1) r on true"
+        " left join adaura.content_selections s"
+        "   on s.business_id = i.business_id and s.campaign_id = %s"
+        " where i.business_id = %s and i.set_id = %s",
+        (campaign_id, business_id, set_id),
+    )
+    return {row[0]: Mark(row[1], row[2], row[3], bool(row[4]))
+            for row in await cursor.fetchall() if row[1] is not None or row[4]}
+
+
+# Clears each side of the selection whose item is not in a set made from the campaign as it
+# stands (``current``). The database's own trigger does this for a set that becomes stale;
+# this also reaches a set that is running again. A cleared side withdraws G2 by trigger.
+_CURRENT_ITEMS = ("select i.id from adaura.creative_items i join adaura.generation_sets s"
+                  " on s.business_id = i.business_id and s.id = i.set_id"
+                  " where i.business_id = %(business)s and s.campaign_id = %(campaign)s"
+                  " and s.status <> 'stale' and s.input_fingerprint = %(fingerprint)s")
+_CLEAR_UNMATCHED = (
+    f"with current as ({_CURRENT_ITEMS})"  # noqa: S608 -- constants only, values bound
+    " update adaura.content_selections c set"
+    " visual_item_id = case when v.id is not null then c.visual_item_id end,"
+    " visual_version_id = case when v.id is not null then c.visual_version_id end,"
+    " copy_item_id = case when t.id is not null then c.copy_item_id end,"
+    " copy_version_id = case when t.id is not null then c.copy_version_id end"
+    " from adaura.content_selections s"
+    " left join current v on v.id = s.visual_item_id"
+    " left join current t on t.id = s.copy_item_id"
+    " where c.id = s.id and s.business_id = %(business)s and s.campaign_id = %(campaign)s"
+    " and ((s.visual_item_id is not null and v.id is null)"
+    "   or (s.copy_item_id is not null and t.id is null))")
+
+
 async def invalidate_content(conn: AsyncConnection, business_id: UUID,
                              campaign_id: UUID) -> tuple[UUID, ...]:
-    """Mark the delivered sets that no longer match the campaign as stale, and send a campaign
-    that has nothing left to review back to its inputs. Call it in the transaction that
-    changed an input, as the acting member. A running set is left to its worker, which
-    rechecks the inputs before it closes the set. Returns the sets marked."""
+    """Mark the delivered sets that no longer match the campaign as stale, clear what was
+    selected from content that no longer matches, and send a campaign that has nothing left
+    to review back to its inputs. Call it in the transaction that changed an input, as the
+    acting member. A running set is left to its worker, which rechecks the inputs before it
+    closes the set. Returns the sets marked.
+
+    The stage is read again after the writes: marking a set stale or clearing a side makes
+    the database withdraw a standing G2, which moves ``content_approved`` to
+    ``content_review`` before this decides whether anything is left to review."""
     snapshot = await load_snapshot(conn, business_id, campaign_id, lock=True)
     if snapshot is None:
         return ()
+    fingerprint = snapshot.state.fingerprint
     cursor = await conn.execute(
         "update adaura.generation_sets set status = 'stale'"
         " where business_id = %s and campaign_id = %s"
         " and status in ('complete', 'partial', 'failed')"
         " and input_fingerprint is distinct from %s returning id",
-        (business_id, campaign_id, snapshot.state.fingerprint),
+        (business_id, campaign_id, fingerprint),
     )
     stale = tuple(row[0] for row in await cursor.fetchall())
-    if snapshot.state.stage == STAGE_REVIEW:
-        if not await reviewable_exists(conn, business_id, campaign_id,
-                                       snapshot.state.fingerprint):
-            await conn.execute(
-                "update adaura.campaigns set stage = %s"
-                " where business_id = %s and id = %s and stage = %s",
-                (STAGE_INPUT, business_id, campaign_id, STAGE_REVIEW),
-            )
+    if snapshot.state.editable:
+        # The audit row of a withdrawal names its cause; the default is "selection_changed".
+        await conn.execute("select set_config('adaura.withdraw_reason', 'set_stale', true)")
+        await conn.execute(_CLEAR_UNMATCHED, {"business": business_id, "campaign": campaign_id,
+                                              "fingerprint": fingerprint})
+        await conn.execute("select set_config('adaura.withdraw_reason', '', true)")
+    if (snapshot.state.stage in (STAGE_REVIEW, STAGE_APPROVED)
+            and not await reviewable_exists(conn, business_id, campaign_id, fingerprint)):
+        await conn.execute(
+            "update adaura.campaigns set stage = %s"
+            " where business_id = %s and id = %s and stage = %s",
+            (STAGE_INPUT, business_id, campaign_id, STAGE_REVIEW),
+        )
     return stale

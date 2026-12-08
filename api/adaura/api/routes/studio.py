@@ -20,20 +20,13 @@ History reads are open to every member and work in any campaign state, for stale
 from typing import Annotated, Any
 from uuid import UUID
 
-import psycopg
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from adaura.adapters.quotes import PaidRefused
-from adaura.adapters.studio import (
-    HISTORY_PAGE,
-    MAX_HISTORY_PAGE,
-    HistoryEntry,
-    Started,
-    StudioStore,
-)
+from adaura.adapters.studio import HISTORY_PAGE, MAX_HISTORY_PAGE, HistoryEntry
 from adaura.adapters.tenancy import Member
+from adaura.api.actions import ActionOut, begin_action, studio_store
 from adaura.api.content import VersionOut, not_found, refused, version_out
 from adaura.api.dependencies.auth import current_member
 from adaura.api.dependencies.guards import (
@@ -44,23 +37,14 @@ from adaura.api.dependencies.guards import (
     WritableMember,
     run_idempotent,
 )
-from adaura.api.errors import ApiError
-from adaura.api.paid import paid_gate, paid_refused
 from adaura.domain.campaigns.campaigns import CampaignRefused, decode_cursor, encode_cursor
-from adaura.domain.creative.generation import (
-    GenerationRefusal,
-    GenerationRefused,
-    ItemKind,
-    SetStatus,
-)
-from adaura.domain.creative.studio import Action, Work
+from adaura.domain.creative.generation import GenerationRefused, ItemKind, SetStatus
+from adaura.domain.creative.studio import Action
 
 router = APIRouter(prefix="/v1", tags=["studio"])
 
 CurrentMember = Annotated[Member, Depends(current_member)]
 ITEM = "/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}"
-# A picture comes from the image provider, a text from the other one.
-TEXT_WORKS = frozenset({Work.WRITE_COPY})
 
 
 class ActionRequest(BaseModel):
@@ -116,20 +100,6 @@ class EditRequest(ActionRequest):
     cta: Annotated[str | None, Field(max_length=40)] = None
 
 
-class ActionOut(BaseModel):
-    operation_id: UUID
-    # Follow it on the job list or the event stream.
-    job_id: UUID
-    action: Action
-    # What the action means for this item: new_visual, edit_visual, write_copy, crop, overlay,
-    # restore or edit_copy.
-    work: Work
-    # Held now and charged only when the new version is delivered. 0 for a free action.
-    credits: int
-    # What of the version it replaces the result will not carry: "overlay", "crop".
-    dropped: list[str]
-
-
 class HistoryEntryOut(BaseModel):
     version: VersionOut
     item_id: UUID
@@ -160,56 +130,19 @@ class ContentHistoryOut(BaseModel):
     next_cursor: str | None
 
 
-def _store(request: Request) -> StudioStore:
-    store: StudioStore | None = getattr(request.app.state, "studio", None)
-    if store is None:
-        raise ApiError(503, "generation_unavailable", "Generation is not available right now.")
-    return store
-
-
-# The database's own rules, reached only by a race the campaign, set and item locks should
-# prevent. Each reads as the refusal the member would have got a moment later.
-_RACED: dict[str, GenerationRefusal] = {
-    "AD006": "content_locked",
-    "AD007": "forbidden",
-    "23505": "item_in_progress",
-    "23514": "stale_version",
-}
-
-
-def _raced(error: psycopg.errors.Error) -> ApiError | None:
-    code = _RACED.get(error.sqlstate or "")
-    return refused(GenerationRefused(code)) if code else None
-
-
-def _action_out(action: Action, started: Started) -> ActionOut:
-    return ActionOut(operation_id=started.operation_id, job_id=started.job_id, action=action,
-                     work=started.work, credits=started.credits, dropped=list(started.dropped))
-
-
 async def _start(request: Request, member: Member, action: Action, campaign_id: UUID,
                  set_id: UUID, item_id: UUID, wanted: ActionRequest) -> JSONResponse:
     """Begin any action. The body's own values go to the planner as they are; the price gate
     is built only when the action turns out to be paid."""
-    store = _store(request)
+    store = studio_store(request)
     rate_version: int | None = getattr(wanted, "rate_version", None)
     args: dict[str, Any] = wanted.model_dump(exclude={"expected_version", "rate_version"})
 
     async def handler() -> tuple[int, ActionOut]:
-        try:
-            started = await store.start(
-                member, campaign_id, set_id, item_id, action, args, wanted.expected_version,
-                lambda work: paid_gate(request, rate_version, text=work in TEXT_WORKS))
-        except GenerationRefused as refusal:
-            raise refused(refusal) from refusal
-        except PaidRefused as refusal:
-            raise paid_refused(refusal) from refusal
-        except psycopg.errors.Error as error:
-            raced = _raced(error)
-            if raced is None:
-                raise
-            raise raced from error
-        return 202, _action_out(action, started)
+        return 202, await begin_action(
+            request, action, rate_version,
+            lambda gate: store.start(member, campaign_id, set_id, item_id, action, args,
+                                     wanted.expected_version, gate))
 
     payload = {"campaign_id": str(campaign_id), "set_id": str(set_id),
                "item_id": str(item_id), **wanted.model_dump()}
@@ -282,7 +215,7 @@ async def get_item_history(request: Request, campaign_id: UUID, set_id: UUID, it
                            member: CurrentMember) -> ItemHistoryOut:
     """Every version of one item, newest first: where it came from, who asked for it and its
     Facebook Feed format check."""
-    entries = await _store(request).history(member, campaign_id, set_id, item_id)
+    entries = await studio_store(request).history(member, campaign_id, set_id, item_id)
     if entries is None:
         raise not_found()
     return ItemHistoryOut(item_id=item_id, versions=[_entry_out(entry) for entry in entries])
@@ -301,7 +234,7 @@ async def get_content_history(
         after = decode_cursor(cursor) if cursor else None
     except CampaignRefused as refusal:
         raise refused(GenerationRefused("invalid_cursor")) from refusal
-    page = await _store(request).content_history(member, campaign_id, after, limit)
+    page = await studio_store(request).content_history(member, campaign_id, after, limit)
     if page is None:
         raise not_found()
     return ContentHistoryOut(

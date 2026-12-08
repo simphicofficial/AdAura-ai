@@ -31,7 +31,14 @@ from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
-from adaura.adapters.content_state import Snapshot, load_snapshot, reviewable_exists
+from adaura.adapters.content_state import (
+    Mark,
+    Snapshot,
+    content_approved,
+    item_marks,
+    load_snapshot,
+    reviewable_exists,
+)
 from adaura.adapters.credits import held_for_job, settle_credits
 from adaura.adapters.item_operations import Operation, latest_operations, running_operations
 from adaura.adapters.jobs import enqueue_job
@@ -43,8 +50,6 @@ from adaura.domain.creative.format_rules import PROFILE, Finding
 from adaura.domain.creative.generation import (
     COPY_VARIANTS,
     STAGE_GENERATING,
-    STAGE_INPUT,
-    STAGE_REVIEW,
     GenerationRefused,
     Item,
     ItemKind,
@@ -60,6 +65,7 @@ from adaura.domain.creative.generation import (
     treatments,
 )
 from adaura.domain.creative.overlays import Overlay
+from adaura.domain.creative.selection import stage_after
 from adaura.domain.creative.studio import Crop
 from adaura.domain.planning.plans import Brief, from_document
 
@@ -160,6 +166,8 @@ class SetDetail:
     retry_quote: SetQuote | None
     # The newest studio action on each item that has had one, by item.
     operations: dict[UUID, Operation] = field(default_factory=dict)
+    # The latest review and the selection, for each item that has either, by item.
+    marks: dict[UUID, Mark] = field(default_factory=dict)
 
     @property
     def visuals_ready(self) -> int:
@@ -341,8 +349,9 @@ class PostgresGenerationStore:
                 and found.status is not SetStatus.RUNNING):
             quote = await quote_set(conn, member.business_id, len(absent.visuals),
                                     copy=bool(absent.copy), new=False)
+        marks = await item_marks(conn, member.business_id, found.campaign_id, found.id)
         return SetDetail(found, items, versions, current, snapshot.state.editable, absent,
-                         quote, operations)
+                         quote, operations, marks)
 
     async def quote(self, member: Member, campaign_id: UUID,
                     target_visuals: int) -> SetQuote | None:
@@ -754,8 +763,11 @@ async def close_generation(conn: AsyncConnection, business_id: UUID, set_id: UUI
         await settle_credits(conn, hold.id, 0)
     reviewable = snapshot is not None and await reviewable_exists(
         conn, business_id, found.campaign_id, snapshot.state.fingerprint)
+    # Approved content stays approved while another set is made (D42): the stage returns to
+    # where the standing G2 put it.
+    approved = await content_approved(conn, business_id, found.campaign_id)
     await set_stage_after(conn, business_id, found.campaign_id,
-                          STAGE_REVIEW if reviewable else STAGE_INPUT)
+                          stage_after(approved, reviewable))
     return Closed(result.status, visuals, texts, failure_code)
 
 

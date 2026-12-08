@@ -98,6 +98,15 @@ ENDPOINT_POLICY: dict[str, Policy] = {
        for name in ("crop_item", "add_item_overlay", "restore_item", "edit_item")},
     "get_item_history": Policy("member", bucket=READ, tenant_ids=ITEM),
     "get_content_history": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "list_reviews": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "review_again": Policy("member", EDIT, writable=True, bucket=Bucket.FREE_EDIT,
+                           tenant_ids=("campaign_id",)),
+    # Accepting starts a paid action, so the route is limited like one.
+    "decide_recommendation": Policy("member", EDIT, writable=True, bucket=Bucket.GENERATION,
+                                    tenant_ids=("campaign_id", "review_id")),
+    "get_selection": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "put_selection": Policy("member", EDIT, writable=True, bucket=Bucket.FREE_EDIT,
+                            tenant_ids=("campaign_id",)),
     "create_campaign": Policy("member", EDIT, writable=True, bucket=WRITE),
     "list_campaigns": Policy("member", bucket=READ),
     "get_campaign_prefill": Policy("member", EDIT, bucket=READ),
@@ -182,7 +191,8 @@ class ReadOnly:
 
 
 STORES = ("members", "team", "brand", "campaigns", "occasions", "plans", "references", "assets",
-          "jobs", "models", "fittings", "quotes", "generations", "studio",
+          "jobs", "models", "fittings", "quotes", "generations", "studio", "reviews",
+          "selections",
           "invitations", "notifications", "events", "idempotency", "clerk_directory", "clerk_inbox")
 
 

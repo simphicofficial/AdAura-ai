@@ -58,9 +58,10 @@ RefusalCode = Literal["forbidden", "stale_revision", "not_editable", "brand_inco
                       "generation_in_progress"]
 
 # Stages that hold a plan, its approval or content made from it. A material edit there sends
-# the campaign back to the brief and withdraws the G1 approval (FR-095, D29), which also makes
-# the generated sets stale. During drafting or generation it waits.
-PLANNED_STAGES = frozenset({"plan_review", "creative_input", "content_review"})
+# the campaign back to the brief and withdraws every approval, G1 and G2 (FR-095, D29, D42),
+# which also makes the generated sets stale. During drafting or generation it waits.
+PLANNED_STAGES = frozenset({"plan_review", "creative_input", "content_review",
+                            "content_approved"})
 DRAFTING_STAGE = "planning"
 GENERATING_STAGE = "generating"
 

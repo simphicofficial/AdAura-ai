@@ -1549,9 +1549,16 @@
             "$ref": "#/components/schemas/ApprovalOut"
           },
           "job_id": {
-            "format": "uuid",
-            "title": "Job Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
           },
           "stage": {
             "title": "Stage",
@@ -2572,9 +2579,23 @@
               }
             ]
           },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemReviewOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "revision": {
             "title": "Revision",
             "type": "integer"
+          },
+          "selected": {
+            "title": "Selected",
+            "type": "boolean"
           },
           "slot": {
             "title": "Slot",
@@ -2623,9 +2644,43 @@
           "revision",
           "version",
           "will_drop",
-          "operation"
+          "operation",
+          "review",
+          "selected"
         ],
         "title": "ItemOut",
+        "type": "object"
+      },
+      "ItemReviewOut": {
+        "description": "The latest review of the version an item shows, in short. ``GET \u2026/reviews`` has the\nexplanation, the findings and the recommendation.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "score"
+        ],
+        "title": "ItemReviewOut",
         "type": "object"
       },
       "ItemStatus": {
@@ -4265,6 +4320,105 @@
         "title": "ReadinessOut",
         "type": "object"
       },
+      "RecommendationDecision": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "accepted",
+              "rejected"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "rate_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Version"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "RecommendationDecision",
+        "type": "object"
+      },
+      "RecommendationDecisionOut": {
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "enum": [
+              "accepted",
+              "rejected"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "review_id": {
+            "format": "uuid",
+            "title": "Review Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id",
+          "decision",
+          "action"
+        ],
+        "title": "RecommendationDecisionOut",
+        "type": "object"
+      },
+      "RecommendationOut": {
+        "description": "The one improvement a review recommends (FR-075).",
+        "properties": {
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "operation": {
+            "title": "Operation",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "operation",
+          "decision"
+        ],
+        "title": "RecommendationOut",
+        "type": "object"
+      },
       "ReferenceOut": {
         "properties": {
           "excerpt": {
@@ -4549,6 +4703,312 @@
         "title": "RetryMissingRequest",
         "type": "object"
       },
+      "ReviewEntryOut": {
+        "properties": {
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ItemKind"
+          },
+          "prioritized": {
+            "title": "Prioritized",
+            "type": "boolean"
+          },
+          "review": {
+            "$ref": "#/components/schemas/ReviewOut"
+          },
+          "set_id": {
+            "format": "uuid",
+            "title": "Set Id",
+            "type": "string"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "integer"
+          },
+          "version_number": {
+            "title": "Version Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "review",
+          "item_id",
+          "set_id",
+          "kind",
+          "slot",
+          "version_number",
+          "prioritized"
+        ],
+        "title": "ReviewEntryOut",
+        "type": "object"
+      },
+      "ReviewListOut": {
+        "properties": {
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewEntryOut"
+            },
+            "title": "Reviews",
+            "type": "array"
+          },
+          "unreviewed": {
+            "title": "Unreviewed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "reviews",
+          "unreviewed"
+        ],
+        "title": "ReviewListOut",
+        "type": "object"
+      },
+      "ReviewOut": {
+        "properties": {
+          "brand_findings": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Findings"
+          },
+          "brand_version": {
+            "title": "Brand Version",
+            "type": "integer"
+          },
+          "channel_findings": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Findings"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "criteria": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criteria"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "failure_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Message"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "plan_version_id": {
+            "format": "uuid",
+            "title": "Plan Version Id",
+            "type": "string"
+          },
+          "policy_checklist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Checklist"
+          },
+          "policy_flags": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Policy Flags",
+            "type": "array"
+          },
+          "policy_label": {
+            "title": "Policy Label",
+            "type": "string"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecommendationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At"
+          },
+          "reused": {
+            "title": "Reused",
+            "type": "boolean"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "version_id": {
+            "format": "uuid",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version_id",
+          "number",
+          "status",
+          "reused",
+          "score",
+          "explanation",
+          "recommendation",
+          "criteria",
+          "brand_findings",
+          "channel_findings",
+          "policy_flags",
+          "policy_checklist",
+          "policy_label",
+          "plan_version_id",
+          "brand_version",
+          "failure_code",
+          "failure_message",
+          "retry_at",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "ReviewOut",
+        "type": "object"
+      },
+      "ReviewQueuedOut": {
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "review_id": {
+            "format": "uuid",
+            "title": "Review Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id",
+          "job_id"
+        ],
+        "title": "ReviewQueuedOut",
+        "type": "object"
+      },
+      "ReviewRequest": {
+        "properties": {
+          "version_id": {
+            "format": "uuid",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id"
+        ],
+        "title": "ReviewRequest",
+        "type": "object"
+      },
       "RoleChangeRequest": {
         "properties": {
           "expected_revision": {
@@ -4687,6 +5147,242 @@
           "expected_revision"
         ],
         "title": "SelectModelRequest",
+        "type": "object"
+      },
+      "SelectionChangedOut": {
+        "properties": {
+          "approval_withdrawn": {
+            "title": "Approval Withdrawn",
+            "type": "boolean"
+          },
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "copy_text": {
+            "$ref": "#/components/schemas/SideOut"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalOut"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "prioritized_review_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prioritized Review Id"
+          },
+          "ready_for_approval": {
+            "title": "Ready For Approval",
+            "type": "boolean"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "visual": {
+            "$ref": "#/components/schemas/SideOut"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "id",
+          "revision",
+          "visual",
+          "copy_text",
+          "stage",
+          "fingerprint",
+          "blockers",
+          "ready_for_approval",
+          "approved",
+          "prioritized_review_id",
+          "decisions",
+          "approval_withdrawn"
+        ],
+        "title": "SelectionChangedOut",
+        "type": "object"
+      },
+      "SelectionOut": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "copy_text": {
+            "$ref": "#/components/schemas/SideOut"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalOut"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "prioritized_review_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prioritized Review Id"
+          },
+          "ready_for_approval": {
+            "title": "Ready For Approval",
+            "type": "boolean"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "visual": {
+            "$ref": "#/components/schemas/SideOut"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "id",
+          "revision",
+          "visual",
+          "copy_text",
+          "stage",
+          "fingerprint",
+          "blockers",
+          "ready_for_approval",
+          "approved",
+          "prioritized_review_id",
+          "decisions"
+        ],
+        "title": "SelectionOut",
+        "type": "object"
+      },
+      "SelectionRequest": {
+        "description": "A side left out keeps what it has.",
+        "properties": {
+          "copy_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copy Version Id"
+          },
+          "expected_revision": {
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "visual_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visual Version Id"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "title": "SelectionRequest",
         "type": "object"
       },
       "SetDetailOut": {
@@ -5045,6 +5741,78 @@
         ],
         "title": "SetupState",
         "type": "string"
+      },
+      "SideOut": {
+        "description": "One side of the selection. Read the review in full from the review list.",
+        "properties": {
+          "item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "review_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Id"
+          },
+          "review_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Status"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          }
+        },
+        "required": [
+          "item_id",
+          "version_id",
+          "review_id",
+          "review_status",
+          "score"
+        ],
+        "title": "SideOut",
+        "type": "object"
       },
       "StatusChangeOut": {
         "properties": {
@@ -6792,7 +7560,7 @@
     },
     "/v1/campaigns/{campaign_id}/decisions": {
       "post": {
-        "description": "Approve or reject the exact plan version reviewed (G1, FR-030, FR-031).",
+        "description": "Approve or reject exactly what was reviewed: the plan version (G1, FR-030, FR-031) or\nthe selected content (G2, FR-077). A G2 answer carries ``job_id: null``.",
         "operationId": "record_decision",
         "parameters": [
           {
@@ -8047,6 +8815,272 @@
         "summary": "Edit Plan",
         "tags": [
           "planning"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/reviews": {
+      "get": {
+        "description": "The latest review of every version the campaign shows now (FR-073 to FR-075).",
+        "operationId": "list_reviews",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Reviews",
+        "tags": [
+          "reviews"
+        ]
+      },
+      "post": {
+        "description": "Ask for a new review of a shown version whose last one failed or was skipped. Free.\n409 while one is under way, when one is in force, or after 5 reviews of that version.",
+        "operationId": "review_again",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewQueuedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Again",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/reviews/{review_id}/recommendation": {
+      "post": {
+        "description": "Accept or reject a review's recommendation (FR-076). Accepting starts the paid action\nthe recommendation names, on the words the review stored, and answers 202; 0 is charged\nwhen nothing usable comes back, and the recommendation is then open again. Rejecting\nstores the decision and answers 200; the content is not touched.",
+        "operationId": "decide_recommendation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Review Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecommendationDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationDecisionOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationDecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Recommendation",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/selection": {
+      "get": {
+        "description": "The selected visual and text, with what an approval would name and what still blocks\none (FR-048, FR-064, FR-093).",
+        "operationId": "get_selection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Selection",
+        "tags": [
+          "reviews"
+        ]
+      },
+      "put": {
+        "description": "Select a visual, a text or both: each the version its item shows now, from a set made\nfrom the campaign as it stands. A selected version without a review gets one. Selecting\nwhat is already selected changes nothing and leaves an approval standing.",
+        "operationId": "put_selection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectionChangedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Selection",
+        "tags": [
+          "reviews"
         ]
       }
     },

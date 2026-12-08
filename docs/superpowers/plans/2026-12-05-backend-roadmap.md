@@ -328,7 +328,7 @@
   - `POST …/reviews/{id}/recommendation` with accept or reject (FR-076). Accepting costs 2 credits (`item_regenerate`) and returns 202. Rejecting changes nothing.
   - `GET …/items/{item}/history`.
   - G2 goes through the existing `POST /v1/campaigns/{id}/decisions` endpoint with `gate=G2` (Approver role). The approval rechecks that every selected version is current, reviewed and unblocked, and the fingerprint. A stale approval returns 409 (FR-077).
-- **Graph:** the `gate_g2` interrupt resumes the same way G1 does. An approval moves the stage to `content_approved`, the point where P4 builds the package.
+- **Graph:** *superseded on 8 December 2026 by [D42](../../agent/ALIGNMENT.md):* G2 is a database gate, not a `gate_g2` interrupt. The approval row and the move to `content_approved` are one transaction, and no thread waits. `content_approved` is still the point where P4 builds the package, which must read the approved versions through `approved_content` (`api/adaura/adapters/selections.py`).
 - **Tests:**
   - Unit: invalidation over the full table of changes; scores are refused outside 1–10; exactly one recommendation; restoring keeps history.
   - Matrix: a row for every route.
@@ -360,6 +360,8 @@
 - The defaults and decisions are in the [P3 plan](2026-12-06-p3-creative.md). Where this summary differs on charging, partial sets or G2, that plan wins.
 
 ### P4 · Meta connections, package, G3, publish saga, lifecycle: FR-006–015, FR-066–068, FR-078–091, FR-095
+**Before any G3 code (owner's condition C on the P3.4 plan, 8 December 2026):** the P4 plan states at its top whether G3 is a graph interrupt (as G1) or a database gate (as G2, D42), and why. It also decides what a locked campaign's selection does when an input changes, checks `facebook_feed.v1` and `meta_policy.v1` against Meta's current documentation, and decides on an automatic check for text or logos drawn into a picture.
+
 **Migrations:**
 - `meta_connections`:
   - `oauth_states`: hashed, single use, 10 minutes, bound to user, business, redirect and operation.

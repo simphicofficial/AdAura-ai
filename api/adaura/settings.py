@@ -118,6 +118,8 @@ class WorkerSettings(Settings):
                                     pattern=r"^[a-z0-9.\-]{1,80}$")
     # The model that changes an existing picture by instruction. Unset, it is the image model.
     gemini_image_edit_model: str | None = Field(default=None, pattern=r"^[a-z0-9.\-]{1,80}$")
+    # The model that reviews content. Unset: the text model.
+    gemini_review_model: str | None = Field(default=None, pattern=r"^[a-z0-9.\-]{1,80}$")
     # Connections per worker process. Only the interactive worker runs LangGraph threads, so
     # only it opens the checkpoint pool.
     interactive_pool_size: int = Field(default=3, ge=1, le=10)

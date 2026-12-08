@@ -15,10 +15,10 @@ from adaura.adapters.studio import GENERATE_TASK, RENDER_TASK
 from adaura.workers import assets
 from adaura.workers.brokers import interactive, settings
 from adaura.workers.creative import CreativeRuntime
-from adaura.workers.creative_calls import Calls
 from adaura.workers.generation import GenerationRuntime
 from adaura.workers.planning import PlanningRuntime
 from adaura.workers.resources import (
+    calls,
     checkpoints,
     copy_writer,
     edit_model,
@@ -42,12 +42,6 @@ planning = (
 creative = (
     CreativeRuntime(pool, image_model, storage, image_checker, settings.ai_caps,
                     PostgresUsageMeter(pool))
-    if pool is not None else None
-)
-
-# One copy of the model, storage and metering calls for set generation and studio actions.
-calls = (
-    Calls(pool, storage, image_checker, settings.ai_caps, PostgresUsageMeter(pool))
     if pool is not None else None
 )
 generation = (

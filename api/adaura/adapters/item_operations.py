@@ -122,15 +122,18 @@ async def running_operations(conn: AsyncConnection, business_id: UUID,
 
 async def insert_operation(conn: AsyncConnection, business_id: UUID, campaign_id: UUID,
                            set_id: UUID, item_id: UUID, job_id: UUID, action: Action,
-                           base_version_id: UUID, params: dict[str, Any]) -> UUID:
+                           base_version_id: UUID, params: dict[str, Any],
+                           review_id: UUID | None = None) -> UUID:
     """Record that an item is being worked on. Runs as the member: the database checks the
-    role, the item and the set again, and fills in who asked."""
+    role, the item and the set again, and fills in who asked. ``review_id`` is the review
+    whose recommendation the action carries out; the database accepts it only for a finished
+    review of the base version, and reopens the recommendation if the action fails."""
     cursor = await conn.execute(
         "insert into adaura.item_operations (business_id, campaign_id, set_id, item_id,"
-        " job_id, action, base_version_id, params)"
-        " values (%s, %s, %s, %s, %s, %s, %s, %s) returning id",
+        " job_id, action, base_version_id, params, review_id)"
+        " values (%s, %s, %s, %s, %s, %s, %s, %s, %s) returning id",
         (business_id, campaign_id, set_id, item_id, job_id, action.value, base_version_id,
-         Jsonb(params)))
+         Jsonb(params), review_id))
     row = await cursor.fetchone()
     assert row is not None
     return UUID(str(row[0]))

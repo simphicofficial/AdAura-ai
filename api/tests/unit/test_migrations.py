@@ -33,6 +33,8 @@ APPLIED_CLOUD_VERSIONS = [
     "20261207062722",
     # P3.4 item operations (studio actions), applied 2026-12-08.
     "20261208114417",
+    # P3.4 reviews, selection and G2 (content_review), applied 2026-12-08 (UTC).
+    "20261208181619",
 ]
 
 

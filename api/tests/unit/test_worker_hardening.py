@@ -182,3 +182,33 @@ def test_storage_settings_are_optional_and_normalized() -> None:
                     supabase_secret_key="sb_secret_x")
     assert made.supabase_url == "https://project.supabase.co"
     assert "sb_secret_x" not in repr(made) and made.storage_bucket == "adaura-private"
+
+
+def test_a_batch_worker_takes_the_review_task_its_job_queues(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reviews are queued on the batch pool. Without a batch worker that knows the task no
+    review ever finishes and G2 stays blocked (critical point B6)."""
+    import inspect
+
+    from adaura.adapters.reviews import REVIEW_TASK
+    from adaura.workers import brokers, process
+    from adaura.workers.relay import ROUTES
+
+    fixed = WorkerSettings(_env_file=None, worker_database_url=DATABASE)  # type: ignore[call-arg]
+    monkeypatch.setattr(brokers, "settings", fixed)
+    monkeypatch.setattr(process, "serving", "batch")
+    modules = ("adaura.workers.resources", "adaura.workers.batch_tasks")
+    for name in modules:
+        sys.modules.pop(name, None)
+    try:
+        tasks = importlib.import_module("adaura.workers.batch_tasks")
+        assert ROUTES[REVIEW_TASK] == "batch"
+        assert brokers.batch.find_task(REVIEW_TASK) is not None
+        assert brokers.interactive.find_task(REVIEW_TASK) is None
+        # The relay sends the job's payload as keyword arguments.
+        assert {"business_id", "job_id", "review_id"} <= set(
+            inspect.signature(tasks.review_content.original_func).parameters)
+        assert tasks.reviews is not None and tasks.reviews.calls is tasks.calls
+    finally:
+        for name in modules:
+            sys.modules.pop(name, None)

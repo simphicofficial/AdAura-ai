@@ -63,6 +63,7 @@ from adaura.adapters.generations import (
 from adaura.adapters.image_processing import Visual, fit_to_feed
 from adaura.adapters.jobs import record_progress
 from adaura.adapters.planning import set_run_status
+from adaura.adapters.reviews import queue_missing_reviews
 from adaura.domain.campaigns.jobs import FailureClass, JobFailure, should_retry
 from adaura.domain.creative.format_rules import Copy, check_image
 from adaura.domain.creative.generation import (
@@ -490,6 +491,11 @@ class GenerationRuntime:
             message = _summary(closed.visuals, found.target_visuals, closed.texts)
             await record_progress(conn, job_id, "set_done", outcome=closed.status.value,
                                   message=message)
+            if closed.status in (SetStatus.COMPLETE, SetStatus.PARTIAL):
+                # Every delivered version is reviewed without anyone asking (FR-069). A set
+                # with no text yet has nothing queued: nobody can approve it as it is.
+                await queue_missing_reviews(conn, business_id, found.campaign_id,
+                                            set_id=found.id)
             if closed.status is SetStatus.FAILED:
                 reason = closed.failure_code or code
                 await ctx.fail(conn, failure_message(reason) or message, reason)

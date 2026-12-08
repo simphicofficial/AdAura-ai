@@ -44,8 +44,11 @@ COPY_OPERATION = "creative.copy_set"
 STAGE_INPUT = "creative_input"
 STAGE_GENERATING = "generating"
 STAGE_REVIEW = "content_review"
-# Where a new set, or a retry of one, may be asked for.
-REQUEST_STAGES = frozenset({STAGE_INPUT, STAGE_REVIEW})
+# A G2 approval stands over the selected content (``selection.py``, D42).
+STAGE_APPROVED = "content_approved"
+# Where a new set, or a retry of one, may be asked for. Approved content stays approved while
+# another set is made: the stage returns to ``content_approved`` when that set closes.
+REQUEST_STAGES = frozenset({STAGE_INPUT, STAGE_REVIEW, STAGE_APPROVED})
 
 
 class Treatment(StrEnum):
@@ -83,6 +86,8 @@ GenerationRefusal = Literal[
     "not_a_text", "set_not_delivered", "item_in_progress", "too_many_versions",
     "invalid_instruction", "invalid_edit", "nothing_to_change", "crop_not_possible",
     "already_current", "invalid_cursor",
+    # Reviews and their recommendations (``review.py``).
+    "review_in_progress", "already_reviewed", "too_many_reviews", "already_decided",
 ]
 
 

@@ -155,6 +155,10 @@ REFUSALS: dict[str, tuple[int, str]] = {
     "crop_not_possible": (409, "This picture is too small to crop to that shape."),
     "already_current": (409, "The item already shows that version."),
     "invalid_cursor": (422, "The page cursor is not valid. Start from the first page."),
+    "review_in_progress": (409, "This is being reviewed now. Try again when it is done."),
+    "already_reviewed": (409, "This version already has its review."),
+    "too_many_reviews": (409, "This version has reached its limit of 5 reviews."),
+    "already_decided": (409, "This recommendation was already accepted or rejected."),
 }
 
 
