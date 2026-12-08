@@ -31,6 +31,8 @@ APPLIED_CLOUD_VERSIONS = [
     "20261206210748",
     # P3.3 creative generation, applied 2026-12-07.
     "20261207062722",
+    # P3.4 item operations (studio actions), applied 2026-12-08.
+    "20261208114417",
 ]
 
 

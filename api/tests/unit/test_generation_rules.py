@@ -38,7 +38,6 @@ from adaura.domain.creative.generation import (
     missing,
     outcome,
     output_slot,
-    overlay_key,
     ready_count,
     seed_of,
     set_fingerprint,
@@ -237,7 +236,6 @@ def test_keys_are_stable_and_separate() -> None:
     assert visual_key(job, 2) == f"creative.visual:{job}:2"
     assert copy_credit_key(job) == f"creative.copy_set:{job}"
     assert copy_key(job, 1) == f"creative.copy:{job}:1"
-    assert overlay_key(job) == f"creative.overlay:{job}"
     assert len({visual_key(job, 1), visual_key(job, 2), copy_key(job, 1), copy_credit_key(job),
                 visual_key(uuid4(), 1)}) == 5
     assert {output_slot(s, a) for s in range(1, 6) for a in (1, 2)} == {

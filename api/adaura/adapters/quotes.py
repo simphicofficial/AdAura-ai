@@ -30,13 +30,14 @@ from adaura.domain.creative.generation import (
     copy_credit_key,
     visual_key,
 )
+from adaura.domain.creative.studio import PAID_OPERATIONS
 
 log = logging.getLogger(__name__)
 
 MODEL_OPERATION = "model.generate"
 FITTING_OPERATION = "fitting.generate"
 # What a member can ask the price of as one operation. A set of visuals has its own quote.
-QUOTABLE = frozenset({MODEL_OPERATION, FITTING_OPERATION})
+QUOTABLE = frozenset({MODEL_OPERATION, FITTING_OPERATION}) | PAID_OPERATIONS
 
 PaidRefusal = Literal[
     "ai_budget_reached", "ai_paused", "generation_unavailable", "quote_changed",

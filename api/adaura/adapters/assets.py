@@ -439,6 +439,8 @@ class StoredFiles:
     preview_key: str | None
     original_key: str | None
     removed: bool
+    # Of the clean file, as recorded when it was stored.
+    sha256: str | None = None
 
     @property
     def keys(self) -> list[str]:
@@ -447,15 +449,15 @@ class StoredFiles:
 
 async def stored_files(conn: AsyncConnection, asset_id: UUID) -> StoredFiles | None:
     cursor = await conn.execute(
-        "select content_type, clean_key, preview_key, original_key, removed_at is not null"
-        " from adaura.assets where id = %s and status = 'ready'",
+        "select content_type, clean_key, preview_key, original_key, removed_at is not null,"
+        " sha256 from adaura.assets where id = %s and status = 'ready'",
         (asset_id,),
     )
     row = await cursor.fetchone()
     if row is None:
         return None
     return StoredFiles(asset_id, ContentType(row[0]) if row[0] else None, row[1], row[2], row[3],
-                       bool(row[4]))
+                       bool(row[4]), row[5])
 
 
 async def generated_asset(conn: AsyncConnection, business_id: UUID, job_id: UUID) -> UUID | None:

@@ -19,17 +19,20 @@ from adaura.adapters.image_processing import (
     Processed,
     Rejected,
     ShapingUnavailable,
+    difference,
     draw_overlays,
     fit_to_feed,
     perceptual_hash,
     process_upload,
+    render,
     shaping_available,
     working_copy,
 )
 from adaura.domain.creative.assets import MAX_BYTES, PREVIEW_SIDE, ContentType, RejectionReason
 from adaura.domain.creative.format_rules import check_image
-from adaura.domain.creative.generation import hamming
+from adaura.domain.creative.generation import MIN_DISTANCE, hamming
 from adaura.domain.creative.overlays import Overlay, OverlayKind, box
+from adaura.domain.creative.studio import MIN_CHANGE
 
 pytestmark = pytest.mark.anyio
 
@@ -402,3 +405,43 @@ async def test_the_checker_runs_any_image_work_off_the_loop() -> None:
     checker = ImageChecker(1)
     assert await checker.run(perceptual_hash, scene((1080, 1080)).clean) \
         == perceptual_hash(scene((1080, 1080)).clean)
+
+
+# Drawing a picture again from its source (P3.4) ---------------------------------------------
+
+
+def test_a_crop_is_cut_before_the_overlays_are_drawn() -> None:
+    base = scene((1080, 1350)).clean
+    window = (0, 270, 1080, 1350)
+    drawn = render(base, window, (CTA,), "#B5179E")
+    assert (drawn.width, drawn.height) == (1080, 1080) and check_image(1080, 1080) == []
+    after, before = opened(drawn.clean).convert("RGB"), opened(base).convert("RGB")
+    left, top, right, bottom = box(OverlayKind.CTA, 1080, 1080)
+    # The overlay sits in the box of the cropped picture, not cut through by the window.
+    assert after.getpixel((left + 12, (top + bottom) // 2)) == (181, 23, 158)
+    assert after.getpixel((5, 5)) == before.getpixel((5, 275))
+    plain = render(base, window, (), None)
+    assert opened(plain.clean).convert("RGB").getpixel((540, 1000)) == before.getpixel(
+        (540, 1270))
+
+
+def test_rendering_the_whole_picture_is_what_drawing_overlays_always_did() -> None:
+    base = scene((1080, 1350)).clean
+    assert render(base, None, (DISCOUNT,), None).sha256 == draw_overlays(
+        base, (DISCOUNT,), None).sha256
+
+
+def test_a_crop_that_does_not_leave_a_feed_size_is_not_drawn() -> None:
+    with pytest.raises(ValueError, match="Feed-size"):
+        render(scene((1080, 1350)).clean, (0, 0, 1000, 1000), (), None)
+
+
+def test_the_difference_sees_an_even_change_that_the_hash_misses() -> None:
+    base = scene((1080, 1350))
+    darker = accepted(encode(opened(base.clean).convert("RGB").point(lambda v: v * 0.85), "PNG"))
+    other = scene((1080, 1350), seed=2)
+    assert difference(base.clean, base.clean) == 0.0
+    assert difference(base.clean, base.preview) < MIN_CHANGE  # re-encoding is not a change
+    assert MIN_CHANGE < difference(base.clean, darker.clean) < difference(base.clean,
+                                                                         other.clean)
+    assert hamming(perceptual_hash(base.clean), perceptual_hash(darker.clean)) < MIN_DISTANCE

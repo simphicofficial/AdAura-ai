@@ -1,5 +1,5 @@
-"""Quoting, requesting, reading and retrying a generation set, and adding an overlay, on an
-in-memory store that applies the domain rules."""
+"""Quoting, requesting, reading and retrying a generation set, on an in-memory store that
+applies the domain rules. Actions on one item are in ``test_studio_routes.py``."""
 
 from dataclasses import replace
 from typing import Any
@@ -55,12 +55,6 @@ def retry(client: TestClient, set_id: Any, revision: int, name: str = "retry",
           **body: Any) -> Any:
     return client.post(f"{BASE}/{set_id}/retry-missing",
                        json={"expected_revision": revision, **body}, headers=key(name))
-
-
-def overlay(client: TestClient, set_id: Any, item_id: Any, name: str = "overlay",
-            **body: Any) -> Any:
-    return client.post(f"{BASE}/{set_id}/items/{item_id}/overlays",
-                       json={"expected_version": 1, **body}, headers=key(name))
 
 
 def delivered(visuals: int = 4, texts: int = 3, target: int = 4,
@@ -349,83 +343,6 @@ def test_a_retry_meets_the_same_paid_checks() -> None:
     assert store.sets[set_id].status.value == "partial" and store.credits == 16
 
 
-# Overlays --------------------------------------------------------------------------------
-
-
-def test_an_overlay_becomes_a_new_version_of_the_same_visual() -> None:
-    client, store, set_id = delivered()
-    item = client.get(f"{BASE}/{set_id}").json()["items"][0]
-    response = overlay(client, set_id, item["id"], kind="discount", percent=20)
-    assert response.status_code == 202
-    job_id = UUID(response.json()["job_id"])
-    assert store.overlay_jobs[job_id][2].text == "20% OFF" and store.credits == 12  # free
-    replay = overlay(client, set_id, item["id"], kind="discount", percent=20)
-    assert replay.json() == response.json() and len(store.overlay_jobs) == 1
-    store.draw(job_id)
-    shown = client.get(f"{BASE}/{set_id}").json()["items"][0]
-    assert shown["id"] == item["id"] and shown["revision"] == item["revision"] + 1
-    version = shown["version"]
-    assert (version["number"], version["origin"]) == (2, "overlay")
-    assert version["parent_version_id"] == item["version"]["id"]
-    assert version["overlays"] == [{"kind": "discount", "text": "20% OFF"}]
-    assert version["overlay_coverage_high"] is False and version["model"] is None
-    # The member was looking at version 1; version 2 is now shown.
-    late = overlay(client, set_id, item["id"], "late", kind="cta")
-    assert late.status_code == 409 and late.json()["code"] == "stale_version"
-    assert overlay(client, set_id, item["id"], "next", kind="cta",
-                   expected_version=2).status_code == 202
-
-
-def test_default_and_custom_overlay_wording() -> None:
-    client, store, set_id = delivered()
-    item_id = client.get(f"{BASE}/{set_id}").json()["items"][1]["id"]
-    for name, body, text in [
-        ("offer", {"kind": "limited_offer"}, "Limited offer"),
-        ("cta", {"kind": "cta"}, "Shop Now"),
-        ("own", {"kind": "limited_offer", "text": "  Eid  sale "}, "Eid sale"),
-        ("urdu", {"kind": "limited_offer", "text": "صرف اس ہفتے"}, "صرف اس ہفتے"),
-    ]:
-        job_id = UUID(overlay(client, set_id, item_id, name, **body).json()["job_id"])
-        assert store.overlay_jobs[job_id][2].text == text
-
-
-@pytest.mark.parametrize(("body", "field"), [
-    ({"kind": "sticker"}, "kind"),
-    ({"kind": "discount"}, "percent"),
-    ({"kind": "discount", "percent": 95}, "percent"),
-    ({"kind": "cta", "text": "x" * 41}, "text"),
-    ({"kind": "cta", "text": "visit www.example.com"}, "text"),
-])
-def test_a_bad_overlay_names_its_field(body: dict[str, Any], field: str) -> None:
-    client, store, set_id = delivered()
-    item_id = client.get(f"{BASE}/{set_id}").json()["items"][0]["id"]
-    refused = overlay(client, set_id, item_id, **body)
-    assert refused.status_code == 422 and refused.json()["code"] == "invalid_overlay"
-    assert refused.json()["fields"] == [field] and store.overlay_jobs == {}
-
-
-def test_overlays_are_for_delivered_visuals_of_a_current_set() -> None:
-    client, store, set_id = delivered(visuals=3)
-    items = client.get(f"{BASE}/{set_id}").json()["items"]
-    text = overlay(client, set_id, items[4]["id"], "text", kind="cta")
-    assert text.status_code == 422 and text.json()["code"] == "not_a_visual"
-    failed = overlay(client, set_id, items[3]["id"], "failed", kind="cta")
-    assert failed.status_code == 409 and failed.json()["code"] == "item_not_ready"
-    assert overlay(client, set_id, uuid4(), "unknown", kind="cta").status_code == 404
-    assert overlay(client, uuid4(), items[0]["id"], "set", kind="cta").status_code == 404
-    store.state = replace(store.state, images=(uuid4(),))
-    old = overlay(client, set_id, items[0]["id"], "old", kind="cta")
-    assert old.status_code == 409 and old.json()["code"] == "set_stale"
-    assert store.overlay_jobs == {}
-
-
-def test_nothing_is_drawn_while_a_set_is_running() -> None:
-    client, store = build()
-    made = ask(client).json()["set"]
-    running = overlay(client, made["id"], made["items"][0]["id"], kind="cta")
-    assert running.status_code == 409 and running.json()["code"] == "generation_in_progress"
-
-
 # Access ----------------------------------------------------------------------------------
 
 
@@ -440,18 +357,16 @@ def test_another_campaign_is_a_plain_404() -> None:
     assert posted.status_code == 404 and posted.json()["code"] == "not_found"
 
 
-def test_viewers_can_read_but_not_generate_retry_or_draw() -> None:
+def test_viewers_can_read_but_not_generate_or_retry() -> None:
     client, store, set_id = delivered(visuals=2)
     viewer, _ = build(MemberRole.VIEWER, store)
     assert viewer.get(f"{BASE}/quote").status_code == 200
     assert viewer.get(BASE).status_code == 200
     detail = viewer.get(f"{BASE}/{set_id}")
     assert detail.status_code == 200 and detail.json()["can_edit"] is False
-    item_id = detail.json()["items"][0]["id"]
-    for refused in (ask(viewer), retry(viewer, set_id, 2),
-                    overlay(viewer, set_id, item_id, kind="cta")):
+    for refused in (ask(viewer), retry(viewer, set_id, 2)):
         assert refused.status_code == 403
-    assert store.credits == 16 and store.overlay_jobs == {}
+    assert store.credits == 16
 
 
 def test_writes_need_an_idempotency_key() -> None:

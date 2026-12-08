@@ -1,5 +1,8 @@
-"""In-memory state for the generation worker tests: the database replaced by dictionaries,
-storage by a dictionary, and an image model whose answer is chosen per slot and attempt."""
+"""In-memory state for the creative worker tests: the database replaced by dictionaries,
+storage by a dictionary, and an image model whose answer is chosen per slot and attempt.
+
+``install`` puts one set of fakes into every creative worker module, so the set worker and the
+studio worker (``studio_worker_state``) are tested against the same state."""
 
 import asyncio
 import contextlib
@@ -17,6 +20,7 @@ from PIL import Image
 from test_asset_worker import FakeStorage
 
 from adaura.adapters import generations as store
+from adaura.adapters import studio as studio_store
 from adaura.adapters.ai.copy import FixtureCopyWriter
 from adaura.adapters.ai.image import GeneratedImage, ImageRequest, ImageResult, draw_fixture
 from adaura.adapters.ai_usage import UsageRecord
@@ -24,8 +28,8 @@ from adaura.adapters.assets import StoredFiles
 from adaura.adapters.content_state import Snapshot
 from adaura.adapters.credits import Reservation
 from adaura.adapters.generations import (
+    MODEL_ORIGINS,
     GenerationSet,
-    OverlayJob,
     SetWork,
     Version,
     WorkflowRun,
@@ -49,11 +53,15 @@ from adaura.domain.creative.generation import (
     treatments,
     visual_key,
 )
+from adaura.workers import creative_calls as calls
 from adaura.workers import generation as worker
-from adaura.workers import runtime
+from adaura.workers import runtime, studio_makers
+from adaura.workers import studio as studio_worker
 from tests.unit.creative_fakes import CAPS, NOW
 
 BUSINESS, CAMPAIGN, PRODUCT = uuid4(), uuid4(), uuid4()
+# Every module that reads or writes creative state. A fake is put into each one that uses it.
+MODULES = (worker, store, calls, studio_worker, studio_makers, studio_store)
 PRODUCT_KEY = object_key(BUSINESS, PRODUCT, Rendition.CLEAN, ContentType.PNG)
 
 
@@ -162,7 +170,6 @@ class State:
         self.runs: dict[UUID, str] = {}
         self.run_status: dict[UUID, str] = {}
         self.locks: list[str] = []
-        self.overlay_job: OverlayJob | None = None
         self.orphan_job_status = "failed"
         self.after_call: Callable[[int], None] | None = None
         # The job.
@@ -242,8 +249,8 @@ class State:
 
 
 class Conn:
-    """The statements the worker writes itself: giving an attempt back, reading the brand
-    colour for an overlay, and reading an orphaned set's job."""
+    """The statements the worker writes itself: giving an attempt back and reading an
+    orphaned set's job."""
 
     def __init__(self, state: State) -> None:
         self.state = state
@@ -255,8 +262,6 @@ class Conn:
             if item.status is ItemStatus.PENDING and item.attempts > 0:
                 s.items[item.id] = replace(item, attempts=item.attempts - 1)
             return Cursor(None)
-        if "accent_color" in query:
-            return Cursor((s.brand.get("accent_color"),))
         if "from adaura.jobs" in query:
             return Cursor((s.orphan_job_status,))
         raise AssertionError(f"unexpected SQL: {query[:60]}")
@@ -309,6 +314,8 @@ def install(s: State, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: C901, P
 
     async def load_item(conn: Any, business_id: UUID, item_id: UUID,
                         lock: bool = False) -> tuple[Item, UUID] | None:
+        if lock:
+            s.locks.append("item")
         item = s.items.get(item_id)
         return (item, s.set.id) if item is not None and s.set is not None else None
 
@@ -336,8 +343,7 @@ def install(s: State, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: C901, P
                                lock: bool = False) -> list[str]:
         if lock:
             s.locks.append("set")
-        return [v.phash for v in s.versions.values()
-                if v.phash and v.origin in ("generated", "repaired")]
+        return [v.phash for v in s.versions.values() if v.phash and v.origin in MODEL_ORIGINS]
 
     async def count_attempt(conn: Any, item_id: UUID) -> int | None:
         item = s.items[item_id]
@@ -353,7 +359,7 @@ def install(s: State, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: C901, P
         number = 1 + sum(1 for v in s.versions.values() if v.item_id == item_id)
         values: dict[str, Any] = {
             "asset_id": None, "phash": None, "width": None, "height": None, "aspect": None,
-            "copy": None, "overlays": (), "parent_version_id": None, **fields}
+            "copy": None, "overlays": (), "parent_version_id": None, "crop": None, **fields}
         values["overlays"] = tuple(values["overlays"])
         version = Version(id=uuid4(), item_id=item_id, number=number, origin=origin,
                           operation_key=operation_key, job_id=job_id, created_at=NOW,
@@ -449,7 +455,7 @@ def install(s: State, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: C901, P
                                **facts: Any) -> None:
         s.assets[asset_id] = facts
         s.files[asset_id] = StoredFiles(asset_id, facts["content_type"], facts["clean_key"],
-                                        facts["preview_key"], None, False)
+                                        facts["preview_key"], None, False, facts["sha256"])
 
     async def current_entitlement(conn: Any) -> Entitlement:
         mode = WriteMode.FULL if s.writable else WriteMode.READ_ONLY
@@ -457,9 +463,6 @@ def install(s: State, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: C901, P
 
     async def spend_today(conn: Any) -> Spend:
         return s.spend
-
-    async def load_overlay_job(conn: Any, job_id: UUID) -> OverlayJob | None:
-        return s.overlay_job
 
     # Storage must never run while a transaction holds a connection.
     def outside(call: Callable[..., Any]) -> Callable[..., Any]:
@@ -471,8 +474,9 @@ def install(s: State, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: C901, P
     for name in ("download", "upload", "delete"):
         setattr(s.storage, name, outside(getattr(s.storage, name)))
 
-    for module in (runtime, worker, store):
-        monkeypatch.setattr(module, "business_transaction", transaction)
+    for module in (runtime, *MODULES):
+        if hasattr(module, "business_transaction"):
+            monkeypatch.setattr(module, "business_transaction", transaction)
     monkeypatch.setattr(runtime, "start_job", start_job)
     monkeypatch.setattr(runtime, "finish_job", finish_job)
     monkeypatch.setattr(runtime, "schedule_retry", schedule_retry)
@@ -493,18 +497,28 @@ def install(s: State, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: C901, P
         "settle_credits": settle_credits, "record_progress": record_progress,
         "stored_files": stored_files, "record_generated": record_generated,
         "current_entitlement": current_entitlement, "spend_today": spend_today,
-        "load_overlay_job": load_overlay_job,
     }
+    put(monkeypatch, fakes)
+
+
+def put(monkeypatch: pytest.MonkeyPatch, fakes: dict[str, Any]) -> None:
+    """Replace each named function in every creative module that uses it."""
     for name, fake in fakes.items():
-        for module in (worker, store):
+        for module in MODULES:
             if hasattr(module, name):
                 monkeypatch.setattr(module, name, fake)
 
 
+def shared(s: State, **options: Any) -> calls.Calls:
+    """The calls every creative worker makes, over the state's storage and meter."""
+    return calls.Calls(None, s.storage, ImageChecker(2), CAPS, s,  # type: ignore[arg-type]
+                       clock=lambda: NOW, **options)
+
+
 def generation(s: State, **options: Any) -> worker.GenerationRuntime:
-    return worker.GenerationRuntime(
-        None, s.image_model, s.copy_writer, s.storage, ImageChecker(2), CAPS, s,  # type: ignore[arg-type]
-        s.saver, clock=lambda: NOW, **options)
+    limit = {"call_timeout": options.pop("call_timeout")} if "call_timeout" in options else {}
+    return worker.GenerationRuntime(shared(s, **limit), s.image_model, s.copy_writer, s.saver,
+                                    **options)
 
 
 async def run(s: State, **options: Any) -> str:

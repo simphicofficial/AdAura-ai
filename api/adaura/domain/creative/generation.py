@@ -20,7 +20,7 @@ from enum import StrEnum
 from typing import Literal
 from uuid import UUID
 
-from adaura.domain.creative.format_rules import LINK, is_hidden
+from adaura.domain.creative.format_rules import LINK, Finding, is_hidden
 
 MIN_VISUALS = 3
 MAX_VISUALS = 5
@@ -79,14 +79,23 @@ GenerationRefusal = Literal[
     "inputs_missing", "fitting_required", "generation_in_progress", "content_locked",
     "set_stale", "nothing_missing", "not_a_visual", "item_not_ready", "stale_version",
     "invalid_overlay",
+    # Studio actions on one item (``studio.py``).
+    "not_a_text", "set_not_delivered", "item_in_progress", "too_many_versions",
+    "invalid_instruction", "invalid_edit", "nothing_to_change", "crop_not_possible",
+    "already_current", "invalid_cursor",
 ]
 
 
 class GenerationRefused(Exception):
-    def __init__(self, code: GenerationRefusal, fields: tuple[str, ...] = ()) -> None:
+    """``fields`` names the request fields at fault; ``findings`` carries the Feed rules a
+    member's own text breaks, so the screen can show each one."""
+
+    def __init__(self, code: GenerationRefusal, fields: tuple[str, ...] = (),
+                 findings: tuple[Finding, ...] = ()) -> None:
         super().__init__(code)
         self.code: GenerationRefusal = code
         self.fields = fields
+        self.findings = findings
 
 
 # What a member reads when a slot or a set did not deliver.
@@ -109,7 +118,9 @@ FAILURE_MESSAGES = {
     "generation_unavailable": "Generation is not available right now.",
     "urdu_not_supported": "Urdu text cannot be drawn on this server yet.",
     "overlay_too_long": "The overlay text is too long for the picture. Use fewer words.",
-    "stale_version": "The visual changed before the overlay was drawn. Try again.",
+    "stale_version": "The item changed before this finished. Try again.",
+    "not_changed": "The edit made no visible change. Try a different instruction.",
+    "version_unavailable": "That version's picture is no longer available.",
     "gone": "This was removed before it could be generated.",
     "unexpected_error": "Something went wrong. Try again.",
 }
@@ -331,10 +342,6 @@ def copy_credit_key(job_id: UUID) -> str:
 def copy_key(job_id: UUID, slot: int) -> str:
     """The delivered version of one copy slot of one job."""
     return f"creative.copy:{job_id}:{slot}"
-
-
-def overlay_key(job_id: UUID) -> str:
-    return f"creative.overlay:{job_id}"
 
 
 def output_slot(slot: int, attempt: int) -> int:

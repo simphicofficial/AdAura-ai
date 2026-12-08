@@ -1,16 +1,18 @@
 """An in-memory generation store for route tests. It applies the same domain rules, in the same
-order, as the Postgres store, so the routes are tested against real refusals."""
+order, as the Postgres store, so the routes are tested against real refusals. Actions on one
+item are in ``studio_fakes.py``, on the same sets, items and versions."""
 
 from dataclasses import replace
+from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
 from adaura.adapters.generations import GenerationSet, SetDetail, SetSummary, Version
+from adaura.adapters.item_operations import Operation
 from adaura.adapters.quotes import PaidRefused, QuoteLine, SetGate, SetQuote
 from adaura.adapters.tenancy import Member
 from adaura.domain.billing.spend_guard import Spend, check
 from adaura.domain.campaigns.campaigns import Objective
-from adaura.domain.creative.format_rules import CTAS
 from adaura.domain.creative.generation import (
     COPY_OPERATION,
     COPY_VARIANTS,
@@ -34,7 +36,6 @@ from adaura.domain.creative.generation import (
     treatments,
     visual_key,
 )
-from adaura.domain.creative.overlays import Overlay, OverlayRefused, build
 from tests.unit.creative_fakes import NOW
 
 COPY = {"primary_text": "A lawn suit for summer.", "headline": "Summer lawn",
@@ -58,7 +59,8 @@ class FakeGenerations:
         self.sets: dict[UUID, GenerationSet] = {}
         self.items: dict[UUID, list[Item]] = {}
         self.versions: dict[UUID, Version] = {}
-        self.overlay_jobs: dict[UUID, tuple[UUID, UUID, Overlay]] = {}
+        # Studio actions, oldest first; ``studio_fakes.FakeStudio`` writes them.
+        self.operations: list[Operation] = []
         self.database_error: Exception | None = None
 
     # Pricing -----------------------------------------------------------------------------
@@ -106,7 +108,10 @@ class FakeGenerations:
         if (current and not absent.nothing and self.state.editable
                 and found.status is not SetStatus.RUNNING):
             quote = self._quote(len(absent.visuals), copy=bool(absent.copy), new=False)
-        return SetDetail(found, items, versions, current, self.state.editable, absent, quote)
+        ids = {item.id for item in items}
+        latest = {op.item_id: op for op in self.operations if op.item_id in ids}
+        return SetDetail(found, items, versions, current, self.state.editable, absent, quote,
+                         latest)
 
     async def quote(self, member: Member, campaign_id: UUID,
                     target_visuals: int) -> SetQuote | None:
@@ -135,6 +140,7 @@ class FakeGenerations:
         fingerprint = check_can_generate(self.state)
         if self.revision != expected_revision:
             raise GenerationRefused("stale_revision")
+        self._nothing_running()
         quote = self._admit(wanted.target_visuals, gate)
         if self.database_error is not None:
             raise self.database_error
@@ -158,7 +164,11 @@ class FakeGenerations:
         self.state = replace(self.state, stage=STAGE_GENERATING)
         return self._detail(self.sets[set_id]), job_id
 
-    def _open(self, campaign_id: UUID, set_id: UUID) -> GenerationSet:
+    def _nothing_running(self) -> None:
+        if any(operation.running for operation in self.operations):
+            raise GenerationRefused("item_in_progress")
+
+    def open(self, campaign_id: UUID, set_id: UUID) -> GenerationSet:
         found = self.sets.get(set_id)
         if campaign_id != self.campaign_id or found is None:
             raise GenerationRefused("not_found")
@@ -172,9 +182,10 @@ class FakeGenerations:
 
     async def retry_missing(self, member: Member, campaign_id: UUID, set_id: UUID,
                             expected_revision: int, gate: SetGate) -> tuple[SetDetail, UUID]:
-        found = self._open(campaign_id, set_id)
+        found = self.open(campaign_id, set_id)
         if found.revision != expected_revision:
             raise GenerationRefused("stale_revision")
+        self._nothing_running()
         absent = missing(self.items[set_id])
         if absent.nothing:
             raise GenerationRefused("nothing_missing")
@@ -193,38 +204,17 @@ class FakeGenerations:
         self.state = replace(self.state, stage=STAGE_GENERATING)
         return self._detail(self.sets[set_id]), job_id
 
-    async def add_overlay(self, member: Member, campaign_id: UUID, set_id: UUID,
-                          item_id: UUID, kind: str, percent: int | None, text: str | None,
-                          expected_version: int) -> UUID:
-        self._open(campaign_id, set_id)
-        item = next((i for i in self.items[set_id] if i.id == item_id), None)
-        if item is None:
-            raise GenerationRefused("not_found")
-        if item.kind is not ItemKind.VISUAL:
-            raise GenerationRefused("not_a_visual")
-        if item.status is not ItemStatus.READY or item.current_version_id is None:
-            raise GenerationRefused("item_not_ready")
-        version = self.versions[item.current_version_id]
-        if version.number != expected_version:
-            raise GenerationRefused("stale_version")
-        try:
-            overlay = build(kind, percent=percent, text=text, cta=CTAS[self.objective][0])
-        except OverlayRefused as refusal:
-            raise GenerationRefused("invalid_overlay", (refusal.field,)) from refusal
-        job_id = uuid4()
-        self.overlay_jobs[job_id] = (item_id, version.id, overlay)
-        return job_id
-
     # What the worker would do ------------------------------------------------------------
 
-    def _version(self, item: Item, job_id: UUID, **fields: Any) -> Version:
+    def version(self, item: Item, job_id: UUID, **fields: Any) -> Version:
         number = 1 + sum(1 for v in self.versions.values() if v.item_id == item.id)
         defaults: dict[str, Any] = {
             "id": uuid4(), "item_id": item.id, "number": number, "origin": "generated",
             "parent_version_id": None, "asset_id": None, "phash": None, "width": None,
             "height": None, "aspect": None, "copy": None, "overlays": (), "model": "fixture",
             "prompt_version": "v1", "operation_key": f"k:{uuid4()}", "job_id": job_id,
-            "created_at": NOW, "check_outcome": "passed", "check_findings": ()}
+            "created_at": NOW + timedelta(seconds=len(self.versions)),
+            "check_outcome": "passed", "check_findings": ()}
         version = Version(**{**defaults, **fields})
         self.versions[version.id] = version
         return version
@@ -242,14 +232,14 @@ class FakeGenerations:
             if left[item.kind] > 0:
                 left[item.kind] -= 1
                 if item.kind is ItemKind.VISUAL:
-                    version = self._version(
+                    version = self.version(
                         item, found.job_id, asset_id=uuid4(), phash="0" * 16, width=1080,
                         height=1350, aspect="4:5", origin="repaired",
                         check_outcome="repaired",
                         check_findings=({"field": "image", "code": "dimensions"},),
                         operation_key=visual_key(found.job_id, item.slot))
                 else:
-                    version = self._version(item, found.job_id, copy=dict(COPY),
+                    version = self.version(item, found.job_id, copy=dict(COPY),
                                             operation_key=copy_key(found.job_id, item.slot))
                 done.append(replace(item, status=ItemStatus.READY, attempts=1,
                                     current_version_id=version.id, failure_code=None,
@@ -271,18 +261,3 @@ class FakeGenerations:
                                     failure_code="not_distinct" if failed else None)
         self.state = replace(self.state, stage=result.stage)
         self.held.pop(found.job_id, None)
-
-    def draw(self, job_id: UUID) -> Version:
-        """Finish an overlay job as its worker would."""
-        item_id, version_id, overlay = self.overlay_jobs.pop(job_id)
-        base = self.versions[version_id]
-        set_id = next(s for s, items in self.items.items() if any(i.id == item_id for i in items))
-        item = next(i for i in self.items[set_id] if i.id == item_id)
-        version = self._version(item, job_id, asset_id=uuid4(), width=base.width,
-                                height=base.height, aspect=base.aspect, origin="overlay",
-                                parent_version_id=base.id, overlays=(*base.overlays, overlay),
-                                model=None, prompt_version=None)
-        self.items[set_id] = [replace(i, current_version_id=version.id,
-                                      revision=i.revision + 1) if i.id == item_id else i
-                              for i in self.items[set_id]]
-        return version

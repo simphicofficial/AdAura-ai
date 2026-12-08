@@ -22,6 +22,7 @@ from adaura.adapters.storage import make_storage
 from adaura.domain.billing.spend_guard import Caps
 from adaura.domain.creative.generation import seed_of
 from adaura.settings import WorkerSettings
+from adaura.workers.creative_calls import Calls
 from adaura.workers.generation import GenerationRuntime
 
 OPEN = Caps(calls_per_business=100_000, usd_micros_per_business=10**12,
@@ -55,10 +56,11 @@ async def main(business: UUID, job: UUID, set_id: UUID, slots: tuple[int, ...]) 
         await checkpoints.open()
         # Every slot starts at once, so the slots that answer finish beside the stuck ones,
         # and a stuck call outlives the test.
+        calls = Calls(worker, storage, ImageChecker(1), OPEN, PostgresUsageMeter(worker),
+                      call_timeout=900.0)
         runtime = GenerationRuntime(
-            worker, Stuck(job, slots), FixtureCopyWriter(), storage, ImageChecker(1), OPEN,
-            PostgresUsageMeter(worker), postgres_checkpointer(checkpoints),
-            slot_concurrency=5, call_timeout=900.0, attempt_timeout=900.0)
+            calls, Stuck(job, slots), FixtureCopyWriter(), postgres_checkpointer(checkpoints),
+            slot_concurrency=5, attempt_timeout=900.0)
         print(await runtime.generate_set(business, job, set_id), flush=True)
 
 

@@ -1,4 +1,4 @@
-"""Per-process worker resources: a database pool, the planner, the image model, the copy
+"""Per-process worker resources: a database pool, the planner, the image models, the copy
 writer, private file storage, the image checker and one Redis client for event wakeups. The
 interactive worker also opens a checkpoint pool for LangGraph threads.
 
@@ -43,6 +43,11 @@ _key = settings.gemini_api_key
 _secret = _key.get_secret_value() if _key else None
 planner = make_planner(settings.text_generation, _secret, settings.gemini_text_model)
 image_model = make_image_model(settings.image_generation, _secret, settings.gemini_image_model)
+# Editing a picture by instruction may use a different model; by default it is the same one.
+edit_model = (
+    make_image_model(settings.image_generation, _secret, settings.gemini_image_edit_model)
+    if settings.gemini_image_edit_model else image_model
+)
 copy_writer = make_copy_writer(settings.text_generation, _secret, settings.gemini_text_model)
 _redis: Redis = Redis.from_url(
     settings.redis_url.get_secret_value(), socket_connect_timeout=5, socket_timeout=5

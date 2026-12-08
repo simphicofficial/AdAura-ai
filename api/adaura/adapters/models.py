@@ -262,7 +262,7 @@ async def fail_model(conn: AsyncConnection, model_id: UUID, code: str) -> bool:
 @dataclass(frozen=True)
 class OrphanedGeneration:
     business_id: UUID
-    subject: str  # 'model', 'fitting' or 'set'
+    subject: str  # 'model', 'fitting', 'set' or 'operation'
     subject_id: UUID
 
 

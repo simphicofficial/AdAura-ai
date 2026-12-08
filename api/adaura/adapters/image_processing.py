@@ -18,7 +18,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeVar
 
-from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps, features
+from PIL import (
+    Image,
+    ImageChops,
+    ImageCms,
+    ImageDraw,
+    ImageFont,
+    ImageOps,
+    ImageStat,
+    features,
+)
 
 from adaura.domain.creative.assets import (
     MAX_BYTES,
@@ -288,13 +297,18 @@ def _font(text: str, size: int) -> tuple[ImageFont.FreeTypeFont, dict[str, Any]]
     return font, {}
 
 
-def draw_overlays(data: bytes, overlays: Sequence[Overlay], accent: str | None) -> Processed:
-    """Draw each overlay in its fixed box on a Feed-size picture: the brand colour as the
-    fill, black or white letters, the letters shrunk until the text fits. Raises
-    ``OverlayTooLong`` or ``ShapingUnavailable``; never draws broken text."""
+def render(data: bytes, crop: tuple[int, int, int, int] | None,
+           overlays: Sequence[Overlay], accent: str | None) -> Processed:
+    """A picture drawn again from its source: cut to ``crop`` first (left, top, right,
+    bottom; None keeps the whole picture), then each overlay in its fixed box with the brand
+    colour as the fill, black or white letters, the letters shrunk until the text fits. The
+    order matters: an overlay is placed on the picture a viewer will see, never cut through.
+    Raises ``OverlayTooLong`` or ``ShapingUnavailable``; never draws broken text."""
     pixels = _flat(_open(data)).copy()
+    if crop is not None:
+        pixels = pixels.crop(crop)
     if pixels.size not in SIZES.values():
-        raise ValueError("overlays are drawn on a Feed-size picture")
+        raise ValueError("only a Feed-size picture is drawn")
     draw = ImageDraw.Draw(pixels)
     fill, ink = colours(accent)
     for overlay in overlays:
@@ -316,6 +330,25 @@ def draw_overlays(data: bytes, overlays: Sequence[Overlay], accent: str | None) 
     if drawn is None:
         raise ValueError("the drawn picture is too large to store")
     return drawn
+
+
+def draw_overlays(data: bytes, overlays: Sequence[Overlay], accent: str | None) -> Processed:
+    """Overlays on the whole picture."""
+    return render(data, None, overlays, accent)
+
+
+_COMPARE_SIDE = 64
+
+
+def difference(first: bytes, second: bytes) -> float:
+    """How far two pictures are apart: the mean difference per colour channel, 0 to 255, of
+    small copies of both. Unlike the perceptual hash it sees an even change, such as a darker
+    background, so it answers "did the edit change anything?" (``studio.MIN_CHANGE``)."""
+    size = (_COMPARE_SIDE, _COMPARE_SIDE)
+    small = [_flat(_open(data)).resize(size, Image.Resampling.BILINEAR)
+             for data in (first, second)]
+    means = ImageStat.Stat(ImageChops.difference(small[0], small[1])).mean
+    return float(sum(means) / len(means))
 
 
 class ImageChecker:

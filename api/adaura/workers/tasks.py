@@ -8,17 +8,20 @@ from adaura.adapters.assets import VALIDATE_TASK
 from adaura.adapters.brand_context import PostgresBrandContextReader
 from adaura.adapters.checkpointer import postgres_checkpointer
 from adaura.adapters.fittings import FITTING_TASK
-from adaura.adapters.generations import OVERLAY_TASK, SET_TASK
+from adaura.adapters.generations import SET_TASK
 from adaura.adapters.models import MODEL_TASK
 from adaura.adapters.planning import ADVANCE_TASK
+from adaura.adapters.studio import GENERATE_TASK, RENDER_TASK
 from adaura.workers import assets
 from adaura.workers.brokers import interactive, settings
 from adaura.workers.creative import CreativeRuntime
+from adaura.workers.creative_calls import Calls
 from adaura.workers.generation import GenerationRuntime
 from adaura.workers.planning import PlanningRuntime
 from adaura.workers.resources import (
     checkpoints,
     copy_writer,
+    edit_model,
     image_checker,
     image_model,
     planner,
@@ -27,6 +30,7 @@ from adaura.workers.resources import (
     storage,
     wakeups,
 )
+from adaura.workers.studio import StudioRuntime
 from adaura.workflows.smoke import compile_smoke
 
 workflow = compile_smoke(pool)
@@ -41,11 +45,18 @@ creative = (
     if pool is not None else None
 )
 
+# One copy of the model, storage and metering calls for set generation and studio actions.
+calls = (
+    Calls(pool, storage, image_checker, settings.ai_caps, PostgresUsageMeter(pool))
+    if pool is not None else None
+)
 generation = (
-    GenerationRuntime(pool, image_model, copy_writer, storage, image_checker, settings.ai_caps,
-                      PostgresUsageMeter(pool), postgres_checkpointer(checkpoints),
+    GenerationRuntime(calls, image_model, copy_writer, postgres_checkpointer(checkpoints),
                       slot_concurrency=settings.creative_slot_concurrency)
-    if pool is not None and checkpoints is not None else None
+    if calls is not None and checkpoints is not None else None
+)
+studio = (
+    StudioRuntime(calls, image_model, edit_model, copy_writer) if calls is not None else None
 )
 
 
@@ -53,6 +64,12 @@ def _generation() -> GenerationRuntime:
     if generation is None:
         raise RuntimeError("Generation workers need ADAURA_WORKER_DATABASE_URL.")
     return generation
+
+
+def _studio() -> StudioRuntime:
+    if studio is None:
+        raise RuntimeError("Studio workers need ADAURA_WORKER_DATABASE_URL.")
+    return studio
 
 
 def _creative() -> CreativeRuntime:
@@ -104,9 +121,14 @@ async def generate_set(business_id: str, job_id: str, set_id: str) -> str:
                                             wakeups)
 
 
-@interactive.task(task_name=OVERLAY_TASK)
-async def render_overlay(business_id: str, job_id: str, item_id: str | None = None,
-                         version_id: str | None = None,
-                         overlay: dict[str, Any] | None = None) -> str:
-    """The job row names the slot and the overlay; the message only names the job."""
-    return await _generation().render_overlay(UUID(business_id), UUID(job_id), wakeups)
+# One runner serves both item tasks. They are two names so the job list and the logs tell a
+# paid action, which calls a model, from a free one. The operation row names the item and
+# what to do; the message only names the job.
+@interactive.task(task_name=GENERATE_TASK)
+async def item_generate(business_id: str, job_id: str, item_id: str | None = None) -> str:
+    return await _studio().run(UUID(business_id), UUID(job_id), GENERATE_TASK, wakeups)
+
+
+@interactive.task(task_name=RENDER_TASK)
+async def item_render(business_id: str, job_id: str, item_id: str | None = None) -> str:
+    return await _studio().run(UUID(business_id), UUID(job_id), RENDER_TASK, wakeups)

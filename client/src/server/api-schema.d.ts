@@ -316,6 +316,27 @@ export interface paths {
         patch: operations["update_campaign"];
         trace?: never;
     };
+    "/v1/campaigns/{campaign_id}/content-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Content History
+         * @description Every version the campaign ever held, across all its sets, one page at a time. Stale
+         *     sets are included, and it reads the same in every campaign state (FR-065, FR-094).
+         */
+        get: operations["get_content_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/campaigns/{campaign_id}/creative-input": {
         parameters: {
             query?: never;
@@ -470,6 +491,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/crop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crop Item
+         * @description Crop a visual to 1:1 or 4:5 around a focus point. Free. Always cut from the picture the
+         *     model made, with the overlays the item shows, so cropping twice never stacks.
+         */
+        post: operations["crop_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Edit Item
+         * @description Change a text by hand (FR-062). Free. A text that breaks a Facebook Feed rule answers
+         *     422 with every finding and nothing is stored.
+         */
+        post: operations["edit_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Item History
+         * @description Every version of one item, newest first: where it came from, who asked for it and its
+         *     Facebook Feed format check.
+         */
+        get: operations["get_item_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/instruct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Instruct Item
+         * @description Change a visual by a written instruction. Paid: 0 is charged when the picture comes
+         *     back unchanged or as a near-copy of another one.
+         */
+        post: operations["instruct_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/overlays": {
         parameters: {
             query?: never;
@@ -480,11 +585,52 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add Generation Overlay
+         * Add Item Overlay
          * @description Draw a discount, limited-offer or call-to-action overlay on a visual. Free. The result
          *     is a new version of that visual; the earlier one stays readable.
          */
-        post: operations["add_generation_overlay"];
+        post: operations["add_item_overlay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerate Item
+         * @description Make one visual or one text again; the other items are not touched (FR-049, FR-063).
+         *     Paid: 0 is charged when nothing usable comes back.
+         */
+        post: operations["regenerate_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Item
+         * @description Bring back any earlier version of an item as a new version (FR-065). Free.
+         */
+        post: operations["restore_item"];
         delete?: never;
         options?: never;
         head?: never;
@@ -972,6 +1118,32 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Action
+         * @description What a member asks for. Stored on the operation row; the database checks the same
+         *     list.
+         * @enum {string}
+         */
+        Action: "regenerate" | "instruct" | "recommendation" | "crop" | "overlay" | "restore" | "edit";
+        /** ActionOut */
+        ActionOut: {
+            action: components["schemas"]["Action"];
+            /** Credits */
+            credits: number;
+            /** Dropped */
+            dropped: string[];
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Operation Id
+             * Format: uuid
+             */
+            operation_id: string;
+            work: components["schemas"]["Work"];
+        };
         /** ApprovalOut */
         ApprovalOut: {
             /**
@@ -1355,6 +1527,18 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** ContentHistoryOut */
+        ContentHistoryOut: {
+            /**
+             * Campaign Id
+             * Format: uuid
+             */
+            campaign_id: string;
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Versions */
+            versions: components["schemas"]["HistoryEntryOut"][];
+        };
         /**
          * ContentType
          * @enum {string}
@@ -1405,6 +1589,26 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
+        /** CropOut */
+        CropOut: {
+            /** Aspect */
+            aspect: string;
+            /** Focus X */
+            focus_x: number;
+            /** Focus Y */
+            focus_y: number;
+        };
+        /** CropRequest */
+        CropRequest: {
+            /** Aspect */
+            aspect: string;
+            /** Expected Version */
+            expected_version: number;
+            /** Focus X */
+            focus_x?: number | null;
+            /** Focus Y */
+            focus_y?: number | null;
+        };
         /**
          * Decision
          * @enum {string}
@@ -1447,6 +1651,24 @@ export interface components {
             /** Direction */
             direction: string;
             pose: components["schemas"]["Pose"];
+        };
+        /**
+         * EditRequest
+         * @description A field left out keeps its value. The language and the tone are not editable.
+         */
+        EditRequest: {
+            /** Cta */
+            cta?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Expected Version */
+            expected_version: number;
+            /** Hashtags */
+            hashtags?: string[] | null;
+            /** Headline */
+            headline?: string | null;
+            /** Primary Text */
+            primary_text?: string | null;
         };
         /**
          * FailureReason
@@ -1667,6 +1889,31 @@ export interface components {
              */
             status: "ok";
         };
+        /** HistoryEntryOut */
+        HistoryEntryOut: {
+            action: components["schemas"]["Action"] | null;
+            /** Current */
+            current: boolean;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            kind: components["schemas"]["ItemKind"];
+            /** Operation Id */
+            operation_id: string | null;
+            /**
+             * Set Id
+             * Format: uuid
+             */
+            set_id: string;
+            set_status: components["schemas"]["SetStatus"];
+            /** Shown */
+            shown: boolean;
+            /** Slot */
+            slot: number;
+            version: components["schemas"]["VersionOut"];
+        };
         /** InputImageOut */
         InputImageOut: {
             /**
@@ -1678,6 +1925,15 @@ export interface components {
             is_primary: boolean;
             /** Position */
             position: number;
+        };
+        /** InstructRequest */
+        InstructRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Instruction */
+            instruction: string;
+            /** Rate Version */
+            rate_version?: number | null;
         };
         /** InvitationOut */
         InvitationOut: {
@@ -1723,6 +1979,16 @@ export interface components {
              */
             role: "owner" | "editor" | "viewer";
         };
+        /** ItemHistoryOut */
+        ItemHistoryOut: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Versions */
+            versions: components["schemas"]["HistoryEntryOut"][];
+        };
         /**
          * ItemKind
          * @enum {string}
@@ -1740,6 +2006,7 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["ItemKind"];
+            operation: components["schemas"]["OperationOut"] | null;
             /** Revision */
             revision: number;
             /** Slot */
@@ -1748,6 +2015,8 @@ export interface components {
             /** Treatment */
             treatment: string | null;
             version: components["schemas"]["VersionOut"] | null;
+            /** Will Drop */
+            will_drop: string[];
         };
         /**
          * ItemStatus
@@ -2044,13 +2313,36 @@ export interface components {
             /** Tone */
             tone: string;
         };
-        /** OverlayJobOut */
-        OverlayJobOut: {
+        /**
+         * OperationOut
+         * @description The newest studio action on an item.
+         */
+        OperationOut: {
+            /** Action */
+            action: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Failure Code */
+            failure_code: string | null;
+            /** Failure Message */
+            failure_message: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /**
              * Job Id
              * Format: uuid
              */
             job_id: string;
+            /** Status */
+            status: string;
         };
         /** OverlayOut */
         OverlayOut: {
@@ -2337,6 +2629,15 @@ export interface components {
             /** References */
             references: components["schemas"]["ReferenceOut"][];
         };
+        /** RegenerateRequest */
+        RegenerateRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Rate Version */
+            rate_version?: number | null;
+            /** Tone */
+            tone?: string | null;
+        };
         /**
          * Region
          * @enum {string}
@@ -2369,6 +2670,16 @@ export interface components {
              */
             job_id: string;
             set: components["schemas"]["SetDetailOut"];
+        };
+        /** RestoreRequest */
+        RestoreRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
         };
         /** RetryMissingRequest */
         RetryMissingRequest: {
@@ -2707,6 +3018,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Created By */
+            created_by: string | null;
+            crop: components["schemas"]["CropOut"] | null;
+            /** Derivative */
+            derivative: boolean;
             format_check: components["schemas"]["FormatCheckOut"] | null;
             /** Height */
             height: number | null;
@@ -2744,6 +3060,12 @@ export interface components {
          * @enum {string}
          */
         VisualTreatment: "studio" | "lifestyle" | "promotional";
+        /**
+         * Work
+         * @description What the worker does. Several actions can mean the same work.
+         * @enum {string}
+         */
+        Work: "new_visual" | "edit_visual" | "write_copy" | "crop" | "overlay" | "restore" | "edit_copy";
         /** WorkspaceResponse */
         WorkspaceResponse: {
             /**
@@ -3040,7 +3362,7 @@ export interface operations {
     get_quote: {
         parameters: {
             query: {
-                operation: "model.generate" | "fitting.generate";
+                operation: "model.generate" | "fitting.generate" | "creative.item_regenerate" | "creative.copy_regenerate" | "creative.item_edit";
             };
             header?: never;
             path?: never;
@@ -3430,6 +3752,40 @@ export interface operations {
             };
         };
     };
+    get_content_history: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_creative_input: {
         parameters: {
             query?: never;
@@ -3764,7 +4120,151 @@ export interface operations {
             };
         };
     };
-    add_generation_overlay: {
+    crop_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                set_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CropRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                set_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_item_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                set_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    instruct_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                set_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstructRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_item_overlay: {
         parameters: {
             query?: never;
             header?: never;
@@ -3787,7 +4287,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OverlayJobOut"];
+                    "application/json": components["schemas"]["ActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regenerate_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                set_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                set_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionOut"];
                 };
             };
             /** @description Validation Error */

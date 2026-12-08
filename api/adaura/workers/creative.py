@@ -58,6 +58,7 @@ from adaura.adapters.fittings import (
 )
 from adaura.adapters.generations import close_orphaned_set
 from adaura.adapters.image_processing import ImageChecker, Processed, working_copy
+from adaura.adapters.item_operations import close_orphaned_operation
 from adaura.adapters.models import (
     CREATIVE_POLICY,
     MODEL_TASK,
@@ -447,11 +448,11 @@ class CreativeRuntime:
 
 async def reconcile_reservations(pool: AsyncConnectionPool,
                                  limit: int = RECONCILE_LIMIT) -> dict[str, int]:
-    """Clean up after a worker that died for good. A model, fitting or generation set still
-    in progress although its job failed is ended, and a credit hold whose job failed more than five
-    minutes ago is released in full. Only failed jobs are looked at, and a failed job is final,
-    so a hold whose job is queued, running, retrying or succeeded is never touched. Safe to
-    repeat: every write is conditional and settling happens once."""
+    """Clean up after a worker that died for good. A model, fitting, generation set or item
+    action still in progress although its job failed is ended, and a credit hold whose job
+    failed more than five minutes ago is released in full. Only failed jobs are looked at, and
+    a failed job is final, so a hold whose job is queued, running, retrying or succeeded is
+    never touched. Safe to repeat: every write is conditional and settling happens once."""
     counts = {"generations": 0, "holds": 0, "errors": 0}
     for orphan in await orphaned_generations(pool, limit):
         try:
@@ -459,6 +460,9 @@ async def reconcile_reservations(pool: AsyncConnectionPool,
                 # Closed from what it delivered: those slots stay charged, the rest is
                 # released and the campaign leaves ``generating``.
                 await close_orphaned_set(pool, orphan.business_id, orphan.subject_id)
+            elif orphan.subject == "operation":
+                # The item is free to be worked on again and its hold goes back.
+                await close_orphaned_operation(pool, orphan.business_id, orphan.subject_id)
             else:
                 async with business_transaction(pool, orphan.business_id) as conn:
                     if orphan.subject == "model":

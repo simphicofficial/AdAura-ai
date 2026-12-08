@@ -30,6 +30,7 @@ from adaura.adapters.quotes import QuoteStore
 from adaura.adapters.rate_limit import RedisRateLimiter, RedisStreamSlots
 from adaura.adapters.references import PostgresReferenceStore
 from adaura.adapters.storage import UnavailableStorage, make_storage
+from adaura.adapters.studio import PostgresStudioStore
 from adaura.adapters.team import PostgresTeamStore
 from adaura.adapters.telemetry import configure_telemetry, instrument_app
 from adaura.adapters.tenancy import PostgresMemberStore
@@ -50,6 +51,7 @@ from adaura.api.routes.models import router as models_router
 from adaura.api.routes.occasions import router as occasions_router
 from adaura.api.routes.planning import router as planning_router
 from adaura.api.routes.references import router as references_router
+from adaura.api.routes.studio import router as studio_router
 from adaura.api.routes.webhooks import router as webhooks_router
 from adaura.api.routes.workspace import router as workspace_router
 from adaura.settings import ApiSettings
@@ -105,6 +107,7 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
             app.state.models = PostgresModelStore(app.state.postgres)
             app.state.fittings = PostgresFittingStore(app.state.postgres)
             app.state.generations = PostgresGenerationStore(app.state.postgres)
+            app.state.studio = PostgresStudioStore(app.state.postgres)
             app.state.quotes = QuoteStore(app.state.postgres)
             key = settings.supabase_secret_key
             storage = make_storage(settings.supabase_url,
@@ -152,6 +155,7 @@ ROUTERS: tuple[APIRouter, ...] = (
     health_router, identity_router, brand_router, campaigns_router, occasions_router,
     planning_router,
     references_router, assets_router, models_router, fittings_router, generations_router,
+    studio_router,
     billing_router,
     jobs_router, webhooks_router, workspace_router, events_router,
 )

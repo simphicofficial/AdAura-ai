@@ -9,7 +9,11 @@ the campaign's inputs cannot disagree at the moment of a request:
   ``generating``.
 - ``retry_missing`` reopens the failed slots of a delivered set under a new job, holding only
   what is retried.
-- ``add_overlay`` queues a free rendering job for one visual.
+
+Both wait while an item of the campaign is being worked on (``item_in_progress``), so a paid
+result is never thrown away because the set changed under it. Actions on one delivered item
+(regenerate, edit, crop, overlay, restore) are in ``adapters/studio.py``; ``open_set`` here
+is the check every change to a delivered set shares.
 
 The database guards the same rules again: only a member can ask for a set or reopen a slot,
 and only the worker can write a version, a format check or an outcome.
@@ -18,7 +22,7 @@ Worker helpers take a connection opened with ``business_transaction``.
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Protocol
 from uuid import UUID, uuid4
@@ -29,12 +33,13 @@ from psycopg_pool import AsyncConnectionPool
 
 from adaura.adapters.content_state import Snapshot, load_snapshot, reviewable_exists
 from adaura.adapters.credits import held_for_job, settle_credits
+from adaura.adapters.item_operations import Operation, latest_operations, running_operations
 from adaura.adapters.jobs import enqueue_job
 from adaura.adapters.quotes import SetGate, SetQuote, admit_set, hold_set, quote_set
 from adaura.adapters.tenancy import Member, business_transaction, tenant_transaction
 from adaura.domain.campaigns.campaigns import Objective
 from adaura.domain.campaigns.jobs import QueuePool, RetryPolicy
-from adaura.domain.creative.format_rules import CTAS, PROFILE, Finding
+from adaura.domain.creative.format_rules import PROFILE, Finding
 from adaura.domain.creative.generation import (
     COPY_VARIANTS,
     STAGE_GENERATING,
@@ -54,18 +59,16 @@ from adaura.domain.creative.generation import (
     ready_count,
     treatments,
 )
-from adaura.domain.creative.overlays import Overlay, OverlayRefused, build
+from adaura.domain.creative.overlays import Overlay
+from adaura.domain.creative.studio import Crop
 from adaura.domain.planning.plans import Brief, from_document
 
 SET_KIND = "creative.generate_set"
 SET_TASK = "adaura.creative.generate_set"
-OVERLAY_KIND = "creative.render_overlay"
-OVERLAY_TASK = "adaura.creative.render_overlay"
 GRAPH_NAME = "creative_generation"
 GRAPH_VERSION = "1"
 # Rate limits, timeouts and outages are retried; a slot's own two attempts are counted apart.
 SET_POLICY = RetryPolicy(max_attempts=3)
-OVERLAY_POLICY = RetryPolicy(max_attempts=3)
 MAX_SETS = 20
 # Origins of a picture a model made, as opposed to one our code drew on.
 MODEL_ORIGINS = ("generated", "repaired", "regenerated", "instructed", "recommendation")
@@ -75,12 +78,17 @@ _SET_COLUMNS = ("id, campaign_id, plan_version_id, fitting_id, brand_version,"
                 " failure_code, job_id, requested_by, revision, created_at, updated_at")
 _ITEM_COLUMNS = ("id, kind, slot, treatment, status, attempts, failure_code,"
                  " current_version_id, revision")
-_VERSION = ("select v.id, v.item_id, v.number, v.origin, v.parent_version_id, v.asset_id,"
-            " v.phash, v.width, v.height, v.aspect, v.copy, v.overlays, v.model,"
-            " v.prompt_version, v.operation_key, v.job_id, v.created_at, f.outcome, f.findings"
-            " from adaura.creative_versions v"
-            " left join adaura.format_checks f on f.business_id = v.business_id"
-            "   and f.version_id = v.id and f.profile = %s")
+# A version with its format check. Every read of a version uses these two, so a column is
+# added in one place; ``version_of`` reads them by position. ``VERSION_FROM`` takes the format
+# profile as its first bound value.
+VERSION_COLUMNS = ("v.id, v.item_id, v.number, v.origin, v.parent_version_id, v.asset_id,"
+                   " v.phash, v.width, v.height, v.aspect, v.copy, v.overlays, v.model,"
+                   " v.prompt_version, v.operation_key, v.job_id, v.created_at, f.outcome,"
+                   " f.findings, v.crop, v.created_by")
+VERSION_FROM = ("from adaura.creative_versions v"
+                " left join adaura.format_checks f on f.business_id = v.business_id"
+                "   and f.version_id = v.id and f.profile = %s")
+_VERSION = f"select {VERSION_COLUMNS} {VERSION_FROM}"  # noqa: S608 -- constants only
 
 
 @dataclass(frozen=True)
@@ -125,6 +133,10 @@ class Version:
     created_at: datetime
     check_outcome: str | None
     check_findings: tuple[dict[str, Any], ...]
+    # The part of its source picture a cropped version shows; None is the whole picture.
+    crop: Crop | None = None
+    # The member whose request made it.
+    created_by: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -146,6 +158,8 @@ class SetDetail:
     missing: Missing
     # The price of "retry missing", when there is something to retry.
     retry_quote: SetQuote | None
+    # The newest studio action on each item that has had one, by item.
+    operations: dict[UUID, Operation] = field(default_factory=dict)
 
     @property
     def visuals_ready(self) -> int:
@@ -172,14 +186,15 @@ def item_of(row: tuple[Any, ...]) -> Item:
                 revision=int(row[8]))
 
 
-def version_of(row: tuple[Any, ...]) -> Version:
+def version_of(row: Sequence[Any]) -> Version:
     return Version(
         id=row[0], item_id=row[1], number=int(row[2]), origin=row[3],
         parent_version_id=row[4], asset_id=row[5], phash=row[6], width=row[7], height=row[8],
         aspect=row[9], copy=dict(row[10]) if row[10] is not None else None,
         overlays=tuple(Overlay.from_payload(o) for o in (row[11] or ())), model=row[12],
         prompt_version=row[13], operation_key=row[14], job_id=row[15], created_at=row[16],
-        check_outcome=row[17], check_findings=tuple(row[18] or ()))
+        check_outcome=row[17], check_findings=tuple(row[18] or ()),
+        crop=Crop.from_payload(row[19]) if row[19] else None, created_by=row[20])
 
 
 # Shared reads ---------------------------------------------------------------------------------
@@ -242,8 +257,9 @@ async def version_by_key(conn: AsyncConnection, business_id: UUID,
     return version_of(row) if row else None
 
 
-async def _audit(conn: AsyncConnection, member: Member, action: str, campaign_id: UUID,
-                 details: dict[str, Any]) -> None:
+async def audit(conn: AsyncConnection, member: Member, action: str, campaign_id: UUID,
+                details: dict[str, Any]) -> None:
+    """One audit row for a member's request about a campaign's content."""
     await conn.execute(
         "insert into adaura.audit_log"
         " (business_id, actor_user_id, actor_role, action, target_type, target_id, details)"
@@ -280,14 +296,28 @@ class GenerationStore(Protocol):
     async def retry_missing(self, member: Member, campaign_id: UUID, set_id: UUID,
                             expected_revision: int, gate: SetGate) -> tuple[SetDetail, UUID]: ...
 
-    async def add_overlay(self, member: Member, campaign_id: UUID, set_id: UUID,
-                          item_id: UUID, kind: str, percent: int | None, text: str | None,
-                          expected_version: int) -> UUID: ...
-
 
 def _is_current(found: GenerationSet, snapshot: Snapshot) -> bool:
     return (found.status is not SetStatus.STALE
             and found.input_fingerprint == snapshot.state.fingerprint)
+
+
+async def open_set(conn: AsyncConnection, member: Member, campaign_id: UUID,
+                   set_id: UUID) -> tuple[Snapshot, GenerationSet]:
+    """The campaign locked, then the set locked, with the checks every change to a
+    delivered set shares. Callers lock an item only after this, never before."""
+    snapshot = await load_snapshot(conn, member.business_id, campaign_id, lock=True)
+    found = (await load_set(conn, member.business_id, set_id, lock=True)
+             if snapshot is not None else None)
+    if snapshot is None or found is None or found.campaign_id != campaign_id:
+        raise GenerationRefused("not_found")
+    if not snapshot.state.editable:
+        raise GenerationRefused("content_locked")
+    if found.status is SetStatus.RUNNING or snapshot.state.stage == STAGE_GENERATING:
+        raise GenerationRefused("generation_in_progress")
+    if not _is_current(found, snapshot):
+        raise GenerationRefused("set_stale")
+    return snapshot, found
 
 
 class PostgresGenerationStore:
@@ -302,6 +332,8 @@ class PostgresGenerationStore:
         versions = await load_versions(
             conn, member.business_id,
             [item.current_version_id for item in items if item.current_version_id])
+        operations = await latest_operations(conn, member.business_id,
+                                             [item.id for item in items])
         current = _is_current(found, snapshot)
         absent = missing(items)
         quote: SetQuote | None = None
@@ -310,7 +342,7 @@ class PostgresGenerationStore:
             quote = await quote_set(conn, member.business_id, len(absent.visuals),
                                     copy=bool(absent.copy), new=False)
         return SetDetail(found, items, versions, current, snapshot.state.editable, absent,
-                         quote)
+                         quote, operations)
 
     async def quote(self, member: Member, campaign_id: UUID,
                     target_visuals: int) -> SetQuote | None:
@@ -330,6 +362,8 @@ class PostgresGenerationStore:
             fingerprint = check_can_generate(state)
             if snapshot.revision != expected_revision:
                 raise GenerationRefused("stale_revision")
+            if await running_operations(conn, business_id, campaign_id):
+                raise GenerationRefused("item_in_progress")
             assert state.plan_version_id is not None
             cursor = await conn.execute(
                 "select v.snapshot from adaura.campaigns c join adaura.brand_versions v"
@@ -373,10 +407,10 @@ class PostgresGenerationStore:
                     (business_id, set_id, slot),
                 )
             await _set_stage(conn, business_id, campaign_id, STAGE_GENERATING)
-            await _audit(conn, member, "generation.requested", campaign_id,
-                         {"set_id": str(set_id), "job_id": str(job_id),
-                          "target_visuals": wanted.target_visuals, "credits": quote.credits,
-                          "quote_token": quote.token})
+            await audit(conn, member, "generation.requested", campaign_id,
+                        {"set_id": str(set_id), "job_id": str(job_id),
+                         "target_visuals": wanted.target_visuals, "credits": quote.credits,
+                         "quote_token": quote.token})
             created = await load_set(conn, business_id, set_id)
             assert created is not None
             after = await load_snapshot(conn, business_id, campaign_id)
@@ -415,30 +449,15 @@ class PostgresGenerationStore:
                 return None
             return await self._detail(conn, member, found, snapshot)
 
-    async def _open_set(self, conn: AsyncConnection, member: Member, campaign_id: UUID,
-                        set_id: UUID) -> tuple[Snapshot, GenerationSet]:
-        """The campaign locked, then the set locked, with the checks every change to a
-        delivered set shares."""
-        snapshot = await load_snapshot(conn, member.business_id, campaign_id, lock=True)
-        found = (await load_set(conn, member.business_id, set_id, lock=True)
-                 if snapshot is not None else None)
-        if snapshot is None or found is None or found.campaign_id != campaign_id:
-            raise GenerationRefused("not_found")
-        if not snapshot.state.editable:
-            raise GenerationRefused("content_locked")
-        if found.status is SetStatus.RUNNING or snapshot.state.stage == STAGE_GENERATING:
-            raise GenerationRefused("generation_in_progress")
-        if not _is_current(found, snapshot):
-            raise GenerationRefused("set_stale")
-        return snapshot, found
-
     async def retry_missing(self, member: Member, campaign_id: UUID, set_id: UUID,
                             expected_revision: int, gate: SetGate) -> tuple[SetDetail, UUID]:
         business_id = member.business_id
         async with tenant_transaction(self._pool, member) as conn:
-            snapshot, found = await self._open_set(conn, member, campaign_id, set_id)
+            snapshot, found = await open_set(conn, member, campaign_id, set_id)
             if found.revision != expected_revision:
                 raise GenerationRefused("stale_revision")
+            if await running_operations(conn, business_id, campaign_id):
+                raise GenerationRefused("item_in_progress")
             absent = missing(await load_items(conn, business_id, set_id))
             if absent.nothing:
                 raise GenerationRefused("nothing_missing")
@@ -463,50 +482,13 @@ class PostgresGenerationStore:
                 (job_id, business_id, set_id),
             )
             await _set_stage(conn, business_id, campaign_id, STAGE_GENERATING)
-            await _audit(conn, member, "generation.retry_requested", campaign_id,
-                         {"set_id": str(set_id), "job_id": str(job_id), "visual_slots": slots,
-                          "copy": bool(absent.copy), "credits": quote.credits,
-                          "quote_token": quote.token})
+            await audit(conn, member, "generation.retry_requested", campaign_id,
+                        {"set_id": str(set_id), "job_id": str(job_id), "visual_slots": slots,
+                         "copy": bool(absent.copy), "credits": quote.credits,
+                         "quote_token": quote.token})
             reopened = await load_set(conn, business_id, set_id)
             assert reopened is not None
             return await self._detail(conn, member, reopened, snapshot), job_id
-
-    async def add_overlay(self, member: Member, campaign_id: UUID, set_id: UUID,
-                          item_id: UUID, kind: str, percent: int | None, text: str | None,
-                          expected_version: int) -> UUID:
-        business_id = member.business_id
-        async with tenant_transaction(self._pool, member) as conn:
-            snapshot, _ = await self._open_set(conn, member, campaign_id, set_id)
-            loaded = await load_item(conn, business_id, item_id, lock=True)
-            if loaded is None or loaded[1] != set_id:
-                raise GenerationRefused("not_found")
-            item = loaded[0]
-            if item.kind is not ItemKind.VISUAL:
-                raise GenerationRefused("not_a_visual")
-            if item.status is not ItemStatus.READY or item.current_version_id is None:
-                raise GenerationRefused("item_not_ready")
-            version = await load_version(conn, business_id, item.current_version_id)
-            assert version is not None
-            if version.number != expected_version:
-                raise GenerationRefused("stale_version")
-            try:
-                overlay = build(kind, percent=percent, text=text,
-                                cta=CTAS[Objective(snapshot.objective)][0])
-            except OverlayRefused as refusal:
-                raise GenerationRefused("invalid_overlay", (refusal.field,)) from refusal
-            job_id = await enqueue_job(
-                conn, business_id=business_id, kind=OVERLAY_KIND, subject_id=item_id,
-                pool=QueuePool.INTERACTIVE, task_name=OVERLAY_TASK,
-                description="Add an overlay to a visual", created_by=member.user_id,
-                payload={"item_id": str(item_id), "version_id": str(version.id),
-                         "overlay": overlay.to_payload()},
-                policy=OVERLAY_POLICY,
-            )
-            await _audit(conn, member, "generation.overlay_requested", campaign_id,
-                         {"set_id": str(set_id), "item_id": str(item_id),
-                          "version": version.number, "kind": overlay.kind.value,
-                          "job_id": str(job_id)})
-        return job_id
 
 
 # Worker side: inside business_transaction, with no acting user. --------------------------------
@@ -619,20 +601,21 @@ async def insert_version(
     asset_id: UUID | None = None, phash: str | None = None, width: int | None = None,
     height: int | None = None, aspect: str | None = None, copy: dict[str, Any] | None = None,
     overlays: Sequence[Overlay] = (), parent_version_id: UUID | None = None,
+    crop: Crop | None = None,
 ) -> UUID | None:
     """Store what a job made for a slot, once per key. None when the key already has its
     version: the caller then reuses that one."""
     cursor = await conn.execute(
         "insert into adaura.creative_versions (business_id, item_id, origin,"
         " parent_version_id, asset_id, phash, width, height, aspect, copy, overlays, model,"
-        " prompt_version, operation_key, job_id)"
-        " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+        " prompt_version, operation_key, job_id, crop)"
+        " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
         " on conflict (business_id, operation_key) do nothing returning id",
         (business_id, item_id, origin, parent_version_id, asset_id, phash, width, height,
          aspect, Jsonb(copy) if copy is not None else None,
          Jsonb([overlay.to_payload() for overlay in overlays]),
          model[:100] if model else None, prompt_version[:50] if prompt_version else None,
-         operation_key, job_id),
+         operation_key, job_id, Jsonb(crop.to_payload()) if crop is not None else None),
     )
     row = await cursor.fetchone()
     return row[0] if row else None
@@ -727,27 +710,6 @@ async def workflow_run(conn: AsyncConnection, business_id: UUID, set_id: UUID) -
         row = await cursor.fetchone()
         assert row is not None
     return WorkflowRun(row[0], row[1])
-
-
-@dataclass(frozen=True)
-class OverlayJob:
-    item_id: UUID
-    version_id: UUID
-    overlay: Overlay
-
-
-async def load_overlay_job(conn: AsyncConnection, job_id: UUID) -> OverlayJob | None:
-    cursor = await conn.execute(
-        "select payload from adaura.jobs where id = %s and kind = %s", (job_id, OVERLAY_KIND))
-    row = await cursor.fetchone()
-    if row is None:
-        return None
-    payload: dict[str, Any] = dict(row[0] or {})
-    try:
-        return OverlayJob(UUID(str(payload["item_id"])), UUID(str(payload["version_id"])),
-                          Overlay.from_payload(dict(payload["overlay"])))
-    except (KeyError, ValueError, TypeError):
-        return None
 
 
 @dataclass(frozen=True)

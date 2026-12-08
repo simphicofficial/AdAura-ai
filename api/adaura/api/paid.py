@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from adaura.adapters.quotes import PaidGate, PaidRefused, Quote, SetGate, SetQuote
 from adaura.api.errors import ApiError
 
-UNAVAILABLE = "Image generation is not available right now."
+UNAVAILABLE = "Generation is not available right now."
 
 
 class QuoteOut(BaseModel):
@@ -77,13 +77,14 @@ def set_gate(request: Request, quote_token: str | None) -> SetGate:
     return SetGate(caps, on, quote_token)
 
 
-def paid_gate(request: Request, rate_version: int | None) -> PaidGate:
-    """The caps and the provider switch come from the server's settings, never the request."""
+def paid_gate(request: Request, rate_version: int | None, *, text: bool = False) -> PaidGate:
+    """The caps and the provider switch come from the server's settings, never the request.
+    ``text`` is for work the text model does; a picture needs the image provider."""
     caps = getattr(request.app.state, "ai_caps", None)
     if caps is None:
         raise ApiError(503, "generation_unavailable", UNAVAILABLE)
-    return PaidGate(caps, bool(getattr(request.app.state, "image_generation_on", False)),
-                    rate_version)
+    switch = "text_generation_on" if text else "image_generation_on"
+    return PaidGate(caps, bool(getattr(request.app.state, switch, False)), rate_version)
 
 
 def paid_refused(refusal: PaidRefused) -> ApiError:
@@ -94,7 +95,7 @@ def paid_refused(refusal: PaidRefused) -> ApiError:
                         "Today's AI limit for this business was reached. Try again tomorrow.",
                         {"Retry-After": str(refusal.retry_after)}, extra)
     if refusal.code == "ai_paused":
-        return ApiError(503, refusal.code, "Image generation is paused for today.",
+        return ApiError(503, refusal.code, "Generation is paused for today.",
                         {"Retry-After": str(refusal.retry_after)})
     if refusal.code == "generation_unavailable":
         return ApiError(503, refusal.code, UNAVAILABLE)

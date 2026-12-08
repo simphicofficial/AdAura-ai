@@ -40,6 +40,8 @@ WRITE = Bucket.WRITE
 TEAM = Capability.MANAGE_TEAM_ACCOUNTS_BILLING
 EDIT = Capability.EDIT_BRAND_AND_DRAFTS
 APPROVE = Capability.APPROVE_PLAN_AND_CONTENT
+# One item of one set of one campaign: every ID in a studio route is tenant-scoped.
+ITEM = ("campaign_id", "set_id", "item_id")
 
 ENDPOINT_POLICY: dict[str, Policy] = {
     "health": Policy("public"),
@@ -90,8 +92,12 @@ ENDPOINT_POLICY: dict[str, Policy] = {
     "retry_missing_generation": Policy("member", EDIT, writable=True,
                                        bucket=Bucket.GENERATION,
                                        tenant_ids=("campaign_id", "set_id")),
-    "add_generation_overlay": Policy("member", EDIT, writable=True, bucket=Bucket.FREE_EDIT,
-                                     tenant_ids=("campaign_id", "set_id", "item_id")),
+    **{name: Policy("member", EDIT, writable=True, bucket=Bucket.GENERATION, tenant_ids=ITEM)
+       for name in ("regenerate_item", "instruct_item")},
+    **{name: Policy("member", EDIT, writable=True, bucket=Bucket.FREE_EDIT, tenant_ids=ITEM)
+       for name in ("crop_item", "add_item_overlay", "restore_item", "edit_item")},
+    "get_item_history": Policy("member", bucket=READ, tenant_ids=ITEM),
+    "get_content_history": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
     "create_campaign": Policy("member", EDIT, writable=True, bucket=WRITE),
     "list_campaigns": Policy("member", bucket=READ),
     "get_campaign_prefill": Policy("member", EDIT, bucket=READ),
@@ -176,7 +182,7 @@ class ReadOnly:
 
 
 STORES = ("members", "team", "brand", "campaigns", "occasions", "plans", "references", "assets",
-          "jobs", "models", "fittings", "quotes", "generations",
+          "jobs", "models", "fittings", "quotes", "generations", "studio",
           "invitations", "notifications", "events", "idempotency", "clerk_directory", "clerk_inbox")
 
 

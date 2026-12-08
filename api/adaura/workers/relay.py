@@ -25,11 +25,12 @@ from taskiq.kicker import AsyncKicker
 
 from adaura.adapters.assets import VALIDATE_TASK
 from adaura.adapters.fittings import FITTING_TASK
-from adaura.adapters.generations import OVERLAY_TASK, SET_TASK
+from adaura.adapters.generations import SET_TASK
 from adaura.adapters.models import MODEL_TASK
 from adaura.adapters.planning import ADVANCE_TASK
 from adaura.adapters.postgres import database_pool
 from adaura.adapters.references import RETRIEVE_TASK
+from adaura.adapters.studio import GENERATE_TASK, RENDER_TASK
 
 log = logging.getLogger("adaura.relay")
 
@@ -42,7 +43,8 @@ ROUTES: dict[str, str] = {
     MODEL_TASK: "interactive",
     FITTING_TASK: "interactive",
     SET_TASK: "interactive",
-    OVERLAY_TASK: "interactive",
+    GENERATE_TASK: "interactive",
+    RENDER_TASK: "interactive",
 }
 BATCH_SIZE = 50
 IDLE_SECONDS = 1.0

@@ -26,6 +26,7 @@ from adaura.domain.campaigns.jobs import JobFailure
 from adaura.domain.creative.format_rules import CTAS, check_copy
 from adaura.domain.creative.generation import MIN_COPY
 from adaura.settings import WorkerSettings
+from adaura.workers.creative_calls import Calls
 from adaura.workers.generation import GenerationRuntime
 
 pytestmark = [pytest.mark.integration, pytest.mark.live, pytest.mark.anyio]
@@ -61,8 +62,8 @@ class Meter:
 def runtime(copy_writer: CopyWriter, meter: Meter) -> GenerationRuntime:
     """The worker's own text step, with no database: the call, the Feed rules, the one
     corrected call and the usage rows."""
-    return GenerationRuntime(None, UnavailableImageModel(), copy_writer,  # type: ignore[arg-type]
-                             None, None, OPEN, meter, None)  # type: ignore[arg-type]
+    calls = Calls(None, None, None, OPEN, meter)  # type: ignore[arg-type]
+    return GenerationRuntime(calls, UnavailableImageModel(), copy_writer, None)
 
 
 async def written(copy_writer: CopyWriter, meter: Meter,

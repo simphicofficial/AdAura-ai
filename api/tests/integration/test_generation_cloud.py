@@ -52,6 +52,7 @@ from adaura.adapters.models import PostgresModelStore, orphaned_generations
 from adaura.adapters.planning import PostgresPlanStore
 from adaura.adapters.quotes import PaidGate, PaidRefused, SetGate
 from adaura.adapters.storage import SupabaseStorage
+from adaura.adapters.studio import RENDER_TASK, PostgresStudioStore
 from adaura.adapters.tenancy import Member, business_transaction, tenant_transaction
 from adaura.domain.brand.rules import plan_save
 from adaura.domain.campaigns.campaigns import CampaignInputs, Objective, PresentationMode
@@ -70,12 +71,15 @@ from adaura.domain.creative.generation import (
     visual_key,
 )
 from adaura.domain.creative.models import CONSENT_VERSION
+from adaura.domain.creative.studio import Action, Work
 from adaura.domain.planning.plans import PlanRequest
 from adaura.settings import WorkerSettings
 from adaura.workers.creative import reconcile_reservations
+from adaura.workers.creative_calls import Calls
 from adaura.workers.generation import SET_POLICY, SET_TASK, GenerationRuntime
 from adaura.workers.planning import PlanningRuntime
 from adaura.workers.runtime import TaskContext, run_durable
+from adaura.workers.studio import StudioRuntime
 from tests.fixtures.tenants import Tenants
 from tests.integration.test_models_cloud import (  # noqa: F401 -- urls and tenants are fixtures
     BRAND,
@@ -100,6 +104,23 @@ VISUAL = 2  # the sandbox rate of one delivered visual; the copy set is included
 FITTING = 4  # the sandbox rate of one fitting
 
 
+def shared_calls(worker: AsyncConnectionPool, storage: Any) -> Calls:
+    """What one worker process shares between set generation and the studio."""
+    return Calls(worker, storage, ImageChecker(1), OPEN, PostgresUsageMeter(worker))
+
+
+def studio_worker(worker: AsyncConnectionPool, storage: Any, image_model: Any = None,
+                  edit_model: Any = None, copy_writer: Any = None) -> StudioRuntime:
+    model = image_model or FixtureImageModel()
+    return StudioRuntime(shared_calls(worker, storage), model, edit_model or model,
+                         copy_writer or FixtureCopyWriter())
+
+
+def item_gate(work: Work) -> PaidGate:
+    """Both providers on, and no quoted rate to compare."""
+    return PaidGate(OPEN, True, None)
+
+
 class Checkpoints:
     """One worker process: its own checkpoint pool and graph."""
 
@@ -107,9 +128,8 @@ class Checkpoints:
                  image_model: Any = None, copy_writer: Any = None) -> None:
         self.pool = checkpoint_pool(url)
         self.runtime = GenerationRuntime(
-            worker, image_model or FixtureImageModel(), copy_writer or FixtureCopyWriter(),
-            storage, ImageChecker(1), OPEN, PostgresUsageMeter(worker),
-            postgres_checkpointer(self.pool))
+            shared_calls(worker, storage), image_model or FixtureImageModel(),
+            copy_writer or FixtureCopyWriter(), postgres_checkpointer(self.pool))
 
     async def __aenter__(self) -> GenerationRuntime:
         await self.pool.open()
@@ -321,15 +341,22 @@ def test_a_product_only_set_is_delivered_charged_once_and_closed_to_shortcuts(
         # A free overlay: a new version of the same slot, drawn by our worker, no charge.
         first = done.items[0]
         shown = done.versions[first.current_version_id]  # type: ignore[index]
+        studio, discount = PostgresStudioStore(api), {"kind": "discount", "percent": 30}
+
+        async def overlay(member: Member, version: int, wanted: dict[str, Any]) -> UUID:
+            started = await studio.start(member, campaign, set_id, first.id, Action.OVERLAY,
+                                         wanted, version, item_gate)
+            assert started.credits == 0 and started.dropped == ()
+            return started.job_id
+
         with pytest.raises(GenerationRefused, match="stale_version"):
-            await sets.add_overlay(editor, campaign, set_id, first.id, "discount", 30, None, 7)
+            await overlay(editor, 7, discount)
         with pytest.raises(GenerationRefused, match="not_found"):
-            await sets.add_overlay(owner_b, campaign, set_id, first.id, "discount", 30, None, 1)
-        overlay_job = await sets.add_overlay(editor, campaign, set_id, first.id, "discount",
-                                             30, None, shown.number)
-        async with Checkpoints(wk, urls[1], storage) as worker:
-            assert await worker.render_overlay(business, overlay_job) == "succeeded"
-            assert await worker.render_overlay(business, overlay_job) == "duplicate"
+            await overlay(owner_b, 1, discount)
+        overlay_job = await overlay(editor, shown.number, discount)
+        drawer = studio_worker(wk, storage)
+        assert await drawer.run(business, overlay_job, RENDER_TASK) == "succeeded"
+        assert await drawer.run(business, overlay_job, RENDER_TASK) == "duplicate"
         after = await detail(sets, owner, campaign, set_id)
         drawn = after.versions[after.items[0].current_version_id]  # type: ignore[index]
         assert (drawn.number, drawn.origin, drawn.parent_version_id) == (2, "overlay", shown.id)
@@ -356,7 +383,7 @@ def test_a_product_only_set_is_delivered_charged_once_and_closed_to_shortcuts(
         assert not stale.current and stale.retry_quote is None
         assert await stage(api, owner, campaign) == "creative_input"
         with pytest.raises(GenerationRefused, match="set_stale"):
-            await sets.add_overlay(editor, campaign, set_id, first.id, "cta", None, None, 2)
+            await overlay(editor, 2, {"kind": "cta"})
 
         # Retention ticks run as the worker and leave a fresh run alone.
         purged = await purge_history(wk)
@@ -802,7 +829,8 @@ def test_the_queue_delivers_a_set_to_the_interactive_worker(
 ) -> None:
     """The whole path with real processes on the fixture models: the API commits the job with
     its outbox row and holds, the scheduler relays it to Redis, and the interactive worker
-    generates, stores and charges."""
+    generates, stores and charges. Both item tasks take the same road: a free overlay
+    (``item_render``) and a paid new picture (``item_generate``)."""
     prefix = f"adaura-test-{uuid4()}"
     env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix, "ADAURA_AI_PROVIDER": "fixture",
            "ADAURA_IMAGE_PROVIDER": "fixture", "ADAURA_TEXT_PROVIDER": "fixture"}
@@ -811,7 +839,7 @@ def test_the_queue_delivers_a_set_to_the_interactive_worker(
                        storage: SupabaseStorage, t: Tenants) -> None:
         owner = await member_of(api, t, "a", "u1")
         business = owner.business_id
-        grant(urls[2], business, 9)
+        grant(urls[2], business, 11)
         campaign = await approved_campaign(api, wk, urls[1], owner)
         assets, sets = PostgresAssetStore(api, storage), PostgresGenerationStore(api)
         product = await ready_upload(assets, wk, storage, owner, AssetKind.PRODUCT, 60)
@@ -836,14 +864,23 @@ def test_the_queue_delivers_a_set_to_the_interactive_worker(
         done = await detail(sets, owner, campaign, requested.set.id)
         assert done.set.status is SetStatus.COMPLETE
         assert statuses(done) == ["ready"] * 4 and done.copy_ready == 3
-        assert await balance(wk, business) == 0
+        assert await balance(wk, business) == 2
         first = done.items[0]
-        overlay_job = await sets.add_overlay(owner, campaign, requested.set.id, first.id,
-                                             "limited_offer", None, None, 1)
-        await finished(overlay_job)
+        overlay = await PostgresStudioStore(api).start(
+            owner, campaign, requested.set.id, first.id, Action.OVERLAY,
+            {"kind": "limited_offer"}, 1, item_gate)
+        await finished(overlay.job_id)
         after = await detail(sets, owner, campaign, requested.set.id)
         drawn = after.versions[after.items[0].current_version_id]  # type: ignore[index]
         assert (drawn.number, drawn.origin) == (2, "overlay")
+        assert await balance(wk, business) == 2
+        paid = await PostgresStudioStore(api).start(
+            owner, campaign, requested.set.id, first.id, Action.REGENERATE, {}, 2, item_gate)
+        assert paid.dropped == ("overlay",)
+        await finished(paid.job_id)
+        after = await detail(sets, owner, campaign, requested.set.id)
+        fresh = after.versions[after.items[0].current_version_id]  # type: ignore[index]
+        assert (fresh.number, fresh.origin, fresh.overlays) == (3, "regenerated", ())
         assert await balance(wk, business) == 0
 
     processes = [
