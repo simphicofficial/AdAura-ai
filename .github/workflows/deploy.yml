@@ -107,12 +107,11 @@ jobs:
             echo "No SUPABASE_MIGRATION_DB_URL in the mvp environment: migrations must already be applied." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          # Newer CLIs name the target with --remote; older ones with --db-url.
-          if supabase db push --help | grep -q -- '--remote'; then
-            supabase db push --remote="$DB_URL" --yes
-          else
-            supabase db push --db-url "$DB_URL" --yes
-          fi
+          # Newer CLIs name the target with --remote; older ones with --db-url. Not every
+          # version has --yes, so the confirmation prompt is answered on standard input.
+          target=(--db-url "$DB_URL")
+          if supabase db push --help | grep -q -- '--remote'; then target=(--remote="$DB_URL"); fi
+          echo y | supabase db push "${target[@]}"
 
       - name: Deploy the API as a new revision with no traffic
         if: env.API_APP != ''
