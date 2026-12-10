@@ -12,10 +12,12 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | Approvals (G1–G5) and their fingerprints | Postgres | A forged or replayed approval spends money or publishes content |
 | Credits, slots and entitlements | Postgres ledger with definer functions | Free use or a double charge |
 | Meta access tokens (P4) | `meta_credentials`, AES-256-GCM envelope | Control of a merchant's ad account |
-| Clerk, Paddle and Gemini secrets | Environment or Secret Manager only | Impersonation of the platform |
+| Clerk, Paddle and Gemini secrets | Environment locally; Azure Key Vault when deployed, one secret per value, readable only by the identity that needs it (D45) | Impersonation of the platform |
 | Product images (originals, checked copies, previews) | Private Supabase Storage bucket `adaura-private` | Unreleased products, and location or device data in photo metadata |
-| Supabase secret key | Environment or Secret Manager only; read by the storage adapter | It bypasses row-level security for the whole project |
-| Queue messages and progress events | Upstash Redis and Postgres | Integrity of background work |
+| Supabase secret key | Environment locally; Azure Key Vault when deployed; read by the storage adapter and the backup job | It bypasses row-level security for the whole project |
+| Queue messages and progress events | Redis (Upstash in development, VM-A in the MVP) and Postgres | Integrity of background work |
+| Backups (database dumps and file copies) | Private Azure Blob container, Entra ID only (no shared keys) | A copy of every tenant's data |
+| Release control (registry push, run-command, Terraform state) | GitHub environment `mvp`, the OIDC deploy identity, the state storage account | Whoever holds it runs code with every runtime secret |
 
 ## Trust boundaries
 
@@ -25,6 +27,7 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 4. **Workers and scheduler → Postgres.** `adaura_worker` role. Business-scoped transactions; cross-tenant scans go only through definer functions that return IDs.
 5. **API and workers → Redis.** Queue streams, wakeups and rate-limit keys. Redis holds only references, never secrets or tenant data.
 6. **Workers → providers.** Reached only through adapters (enforced by import-linter and Semgrep).
+7. **Deployment (Azure MVP, D45).** GitHub Actions reaches Azure through OIDC, and Terraform runs from the owner's PC. The API and the VMs reach Key Vault, the registry, Log Analytics and Blob through their own managed identities.
 
 ## STRIDE by boundary
 
@@ -137,8 +140,26 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | **I** Reading another business's files | The bucket is private with no `storage.objects` policies. Paths are built from the caller's own rows, and a view link is signed for 300 s only after the row is read under RLS | Live check on 6 December 2026 (anonymous and public reads refused); `test_assets_cloud.py` (business B gets 404) |
 | **T** Overwriting a stored upload, or uploading another type | A signed upload link accepts one new file at one path. The bucket refuses other MIME types and files above 10 MB, and the worker checks the bytes again | Live check on 6 December 2026; `test_assets_cloud.py` (second upload refused) |
 
+### 7. Deployment and hosting (Azure MVP, D45)
+
+Controls are written in `infra/azure/` and `.github/workflows/deploy.yml`. **None is verified on Azure yet**; the checks are listed in [DEPLOYMENT.md](DEPLOYMENT.md) under "Verification still to do".
+
+| Threat | Control | Proof |
+| --- | --- | --- |
+| **S** A fork, branch or other workflow deploys | The federated credential accepts only `repo:<repo>:environment:mvp`. The environment requires the owner's approval and allows only `main`. No Azure password exists | `deployer.tf`; environment rules set by the owner |
+| **E** The deploy identity used beyond releases | `Reader` on the resource group, `AcrPush`/`AcrDelete` on the registry, `Contributor` on the API app only and `Virtual Machine Contributor` per VM. Terraform runs only from the owner's PC | `deployer.tf` |
+| **T** A foreign or mutable image deployed | `deploy.sh` accepts only our registry, pinned by digest. The API and both VMs run the same digest | `infra/azure/vm/deploy.sh` |
+| **I** Secrets in images, state, logs or readable files | Container Apps uses Key Vault references. The VMs read secrets into `/run` (memory, root-only); Docker keeps the containers' environment in root-only config on the OS disk, which Azure encrypts at rest. Terraform stores only the placeholder `unset`, and the password script prints nothing | `fetch-secrets.sh`, `secrets.tf`, `set-db-passwords.ps1` |
+| **I/E** One process reading another's secrets | One managed identity per runtime, with `Key Vault Secrets User` per secret | `secrets.tf` |
+| **S/T** Redis reached from outside | Bound to the private IP and loopback, with a password. The NSG allows 6379 only from the API subnet and the VM subnet, and there is no public IP | `network.tf`, `redis.conf` |
+| **E** Inbound access to the VMs | No public IP and no inbound rule. The SSH key exists only in Terraform state. Administration uses run-command, recorded in the Activity log | `network.tf`, `vms.tf` |
+| **I** Backups leaking | Private container with shared keys off; only VM-A's identity writes; 14-day retention | `backup.tf` |
+| **D** Credit or free limits exhausted | Budget emails at 50% and 100% of $6 a month. The subscription stops at $0 instead of billing. Scale caps and a daily log cap | `monitoring.tf`, `main.tf`, `api.tf` |
+
 ## Accepted risks
 
+- **Redis traffic inside the VNet is not encrypted** in the Azure MVP. It stays on the private network, and the password and the NSG are the controls. Managed Redis with TLS is a paid-launch item.
+- **Migrations and backups use the `postgres` URL** until a migration role and a read-only backup role exist (open follow-up in PROGRESS).
 - **Rate-limit fail-open.** A Redis outage removes throttling until it recovers. Availability is preferred, and the outage is logged.
 - **SSE authorization at connect.** A stream is authorized once. Membership is then rechecked every 60 s and the stream is capped at 15 minutes. Clerk tokens live 60 s, so closing at token expiry would reconnect every minute.
 - **Coverage limit of the unit ZAP scan.** CI scans the real middleware and validation without data, so data routes answer 503 and ZAP's generic server-error rule is ignored. The job instead fails on any other 5xx in the API's access log. The authenticated scan against seeded data is P7.

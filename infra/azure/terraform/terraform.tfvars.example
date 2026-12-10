@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. No secrets belong here.
+subscription_id          = "00000000-0000-0000-0000-000000000000"
+location                 = "centralindia"
+owner_email              = "you@example.com"
+github_repository        = "owner/AdAura-ai"
+supabase_url             = "https://<ref>.supabase.co"
+clerk_issuer             = "https://<your-instance>.clerk.accounts.dev"
+clerk_authorized_parties = ["http://localhost:3000"]
+# The first day of the month in which you first apply.
+budget_start = "2026-12-01T00:00:00Z"
+# After the first image is pushed (DEPLOYMENT.md, first setup):
+# api_image = "<registry>.azurecr.io/adaura-api@sha256:<digest>"

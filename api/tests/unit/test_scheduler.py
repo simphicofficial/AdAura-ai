@@ -101,7 +101,7 @@ async def test_the_hold_reconciler_and_the_model_purge_are_wired(
 
 async def test_a_broker_that_cannot_connect_at_first_is_started_again() -> None:
     """One slow Redis connection at start must not stop the relay and every sweep with it."""
-    from adaura.workers.scheduler import STARTUP_ATTEMPTS, start_brokers
+    from adaura.workers.startup import STARTUP_ATTEMPTS, start_brokers
 
     class Flaky:
         def __init__(self, failures: int) -> None:

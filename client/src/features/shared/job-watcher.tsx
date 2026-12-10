@@ -10,7 +10,7 @@ const GIVE_UP_MS = 90_000;
 
 /**
  * Follows one background job and refreshes the page when it ends, so the server component
- * renders the result. Progress events (SSE) replace this polling in a later slice (D45).
+ * renders the result. Progress events (SSE) replace this polling in a later slice (D46).
  */
 export function JobWatcher({ jobId, label }: { jobId: string; label: string }) {
   const router = useRouter();

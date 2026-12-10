@@ -1,0 +1,4 @@
+# Files that run on Linux (VM scripts, cloud-init, Compose, redis.conf) keep LF line endings
+# on every checkout, including Windows with core.autocrlf=true. A CR breaks bash and YAML.
+*.sh text eol=lf
+infra/azure/vm/** text eol=lf

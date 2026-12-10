@@ -1,0 +1,314 @@
+# Deploying the AdAura backend (Azure for Students MVP)
+
+**Status (10 December 2026):** the code, Terraform, VM files and release pipeline are in the repository. **Nothing is provisioned yet.** Step 0 below needs the owner. The decision is [D45](ALIGNMENT.md); the approved plan with a reason for every practice is [AZURE-STUDENT-PLAN.md](deploy/AZURE-STUDENT-PLAN.md). The [GCP free-tier plan](deploy/GCP-FREE-TIER-PLAN.md) is kept as an alternative and is not active.
+
+This runbook covers first setup, releases, rollback, secret rotation, backups and restore, logs and alerts, and the free limits. Commands are PowerShell on the owner's PC unless a step says otherwise.
+
+## What runs where
+
+| Process | Where | Size | Notes |
+|---|---|---|---|
+| FastAPI API | Azure Container Apps `ca-adaura-mvp-api` | 0.5 vCPU, 1 GiB, scale 0–1 | Managed HTTPS; probes on `/health`; multiple-revision mode for rollback |
+| Redis (queues) | VM-A `vm-adaura-mvp-queue`, 10.20.1.10 | B1s (1 vCPU, 1 GiB) | Ubuntu package; password; `noeviction`; AOF; reachable only from the API subnet and the VM subnet |
+| Scheduler and batch worker | VM-A, Docker Compose | — | `compose.queue.yaml` |
+| Interactive worker | VM-B `vm-adaura-mvp-media`, 10.20.1.11 | B2ats v2 (2 vCPU, 1 GiB) | `compose.media.yaml`; the publish worker joins in P4 |
+| Postgres and files | Supabase Free project `adaura-mvp` | — | In the Supabase region beside the Azure region |
+| Images | Azure Container Registry Standard | — | Pulled by managed identity; admin user off |
+| Secrets | Key Vault `kv-adaura-mvp-<suffix>` | — | RBAC; one secret per value; each identity reads only its own |
+| Logs | Log Analytics `log-adaura-mvp` | 0.15 GB/day cap | Container Apps logs, plus the VM table `AdauraVm_CL` |
+| Backups | Storage account `stadauramvp<suffix>`, container `backups` | — | Nightly at 02:00 UTC from VM-A |
+
+Every Python process runs the **same image digest**. The VMs have no public IP and no inbound rule. They reach the internet through the subnet's default outbound access and are administered only with `az vm run-command`.
+
+Files:
+- `infra/azure/terraform/`: all Azure resources.
+- `infra/azure/vm/`: the cloud-init template, Compose files, `redis.conf` and the VM scripts.
+- `infra/azure/scripts/`: the owner's one-time scripts.
+- `.github/workflows/deploy.yml`: releases.
+
+## Free amounts this design relies on (checked 10 December 2026)
+
+| Item | Free amount | Period |
+|---|---|---|
+| Student credit | $100, no card. The subscription is **disabled at $0, never billed**. | 12 months |
+| Linux VMs | 750 h a month **per size**: B1s, B2ats v2, B2pts v2. That is why VM-A and VM-B are different sizes. | 12 months |
+| Container Apps | 180,000 vCPU-s, 360,000 GiB-s and 2 M requests a month | Always |
+| Container Registry | One Standard registry | 12 months |
+| Data out | First 100 GB a month | Always |
+| Log Analytics | First 5 GB a month per billing account | Always |
+| Not free | Public IPv4 (none used); Key Vault operations (cents); log alert rules (about $1–2 a month); Blob storage and managed disks (not on Microsoft's student pages, so **check the portal's Free services blade in step 0**) | — |
+
+Expected use of the credit is $1–4 a month, about $8 at worst if the disks are billed. The budget emails at 50% and 100% of $6 a month.
+
+**Rules to remember:**
+- **The 90-day rule.** Azure for Students may remove resources after 90 days with no activity. Terraform rebuilds everything, and backups live in the storage account. Sign in to the portal at least once a month.
+- **Month 12.** The free VMs and registry end after 12 months. Before then, renew the student offer if still eligible, or move to Pay-As-You-Go. A paid setup would run the workers on Container Apps with KEDA scaling.
+- **Supabase Free.** It has 500 MB of database, **1 GB of files** and **no backups**, and it pauses after 7 idle days. The scheduler's queries keep it active; this is unverified until a quiet week passes. An alert fires at 70% of file storage.
+- **Gemini.** The free tier has no image quota, so keep `ai_provider = "fixture"` for images. Use real text only with test data: Google may use free-tier prompts.
+
+## First setup
+
+### 0. Owner only: account and checks
+
+1. Activate **Azure for Students** from the GitHub Student Developer Pack and sign in to the portal.
+2. Read your allowed regions under **Policy → Assignments → "Allowed resource deployment regions"**. Pick the first allowed region in this list, with its Supabase region:
+   1. Central India ↔ ap-south-1 Mumbai.
+   2. Southeast Asia ↔ ap-southeast-1 Singapore.
+   3. West Europe or Germany West Central ↔ eu-central-1 Frankfurt.
+   4. East US ↔ us-east-1 N. Virginia.
+3. In **Subscriptions → Free services**, check and write down, with the date:
+   - that B1s and B2ats v2 are offered in that region;
+   - whether **P6 managed disks** and **Blob storage** appear;
+   - the Log Analytics free amount.
+
+   If P6 is not listed, set `os_disk_type = "StandardSSD_LRS"` and `os_disk_size_gb = 32`. If B2ats v2 is missing, use `media_vm_size = "Standard_B2pts_v2"` (Arm). CI must then build an arm64 image too; see Open follow-ups in PROGRESS.
+4. Create a free Supabase project **`adaura-mvp`** in the matching region. Note its project ref and its **session pooler** host from **Connect** (the pooler is reachable over IPv4).
+5. Use a Clerk **development** instance and a Paddle **sandbox**. Live money stays out (AGENTS.md).
+
+### 1. Tools and sign-in
+
+```powershell
+winget install --source winget --id Microsoft.AzureCLI
+```
+
+```powershell
+winget install --source winget --id Hashicorp.Terraform
+```
+
+```powershell
+az login
+```
+
+`az login` opens the browser. The owner types the password and MFA; Claude never sees them.
+
+### 2. Database
+
+Apply the migrations to `adaura-mvp`, in order:
+- **With the Supabase CLI:** `supabase db push --db-url "<postgres URL>" --yes` from `api/`.
+- **Or with the pipeline:** add the `SUPABASE_MIGRATION_DB_URL` environment secret described in step 5.
+
+Then, in the Supabase dashboard:
+- **Storage** shows the private bucket `adaura-private`, created by migration `20261206184245_creative_assets.sql`.
+- **Advisors** shows no security errors.
+
+The migrations create the runtime roles `adaura_api` and `adaura_worker` without login; step 4 gives them passwords.
+
+### 3. Terraform
+
+```powershell
+.\infra\azure\scripts\bootstrap-state.ps1 -SubscriptionId <subscription id> -Location <region>
+```
+
+This creates the state storage account and writes `infra/azure/terraform/backend.hcl` (git-ignored, no secret).
+
+Copy `terraform.tfvars.example` to `terraform.tfvars` (git-ignored) and fill it in. Leave `api_image` out for now. Then, from `infra/azure/terraform`:
+
+```powershell
+terraform init -backend-config=backend.hcl
+```
+
+```powershell
+terraform plan -out tfplan
+```
+
+Set `budget_start` to the first day of the current month. Read the plan before applying it. It creates:
+- the resource group, VNet, NSG, two VMs, registry, Key Vault with placeholder secrets, Log Analytics and alerts;
+- the backup storage, identities, the Container Apps environment and the budget.
+
+It must not create a public IP.
+
+```powershell
+terraform apply tfplan
+```
+
+If the apply stops with a 403 on a Key Vault secret, the role it just gave you has not reached Key Vault yet. Wait two minutes, then run `terraform plan -out tfplan` and `terraform apply tfplan` again.
+
+```powershell
+terraform output github_variables
+```
+
+### 4. Secrets (owner only)
+
+The runtime-role and Redis passwords come from one script. It generates them, stores the URLs in Key Vault and puts the `ALTER ROLE` statements on the clipboard for the Supabase SQL editor. Nothing is printed or written to disk.
+
+```powershell
+.\infra\azure\scripts\set-db-passwords.ps1 -VaultName <key_vault_name> -ProjectRef <ref> -PoolerHost <pooler host>
+```
+
+Set each remaining secret from a file, then delete the file. A file keeps the value out of the shell history.
+
+```powershell
+az keyvault secret set --vault-name <key_vault_name> --name supabase-secret-key --file <path> --output none
+```
+
+| Secret | Read by | Value |
+|---|---|---|
+| `database-url` | API | Set by the script (`adaura_api`) |
+| `worker-database-url` | Both VMs | Set by the script (`adaura_worker`) |
+| `redis-password`, `redis-url` | VM-A (password); API and both VMs (URL) | Set by the script |
+| `supabase-secret-key` | API and both VMs | Supabase → Settings → API keys → secret key |
+| `clerk-jwt-key`, `clerk-secret-key`, `clerk-webhook-secret` | API | The Clerk development instance |
+| `gemini-api-key` | Both VMs | Only if `ai_provider` or `text_provider` is `gemini`; otherwise leave it `unset` |
+| `backup-database-url` | VM-A | For now, the `postgres` session-pooler URL, because no read-only backup role exists yet (Open follow-ups) |
+
+VMs read their secrets into `/run` (memory) at boot and before every deploy. Compose hands them to the containers as environment variables, which Docker keeps in each container's root-only config on the OS disk; Azure encrypts that disk at rest.
+
+Terraform created every secret with the value `unset` and never changes the value afterwards. A process that reads `unset` fails visibly. `ADAURA_ENVIRONMENT=mvp` also refuses to start a process that lacks a required setting, and names each missing one.
+
+### 5. GitHub
+
+1. Create the environment **`mvp`**, with the owner as **required reviewer** and only `main` allowed to deploy.
+2. Add the `github_variables` output as **environment variables** of `mvp`. None of them is a secret.
+3. Optional: add the environment secret `SUPABASE_MIGRATION_DB_URL` so the pipeline applies migrations. It is the `postgres` URL until a migration role exists.
+4. Set the repository variable `AZURE_DEPLOY_ENABLED` to `true`. Until it is set, the Deploy workflow does nothing, which is why it is safe on `main` before Azure exists.
+
+### 6. First release (two phases)
+
+The Container Apps app is created only once an image exists.
+
+1. Run **Deploy (Azure MVP)** by hand (workflow_dispatch) and approve it. It builds and pushes the image and deploys both VMs. It skips the API steps and prints the image digest in the run summary.
+2. Set `api_image = "<that digest>"` in `terraform.tfvars`, then `terraform plan -out tfplan` and `terraform apply tfplan`. This creates the API app, gives the deployer `Contributor` on it and turns the log alerts on. They stay off until then, because there is no heartbeat before the first release.
+3. Add `AZURE_API_APP` from `terraform output github_variables` to the `mvp` environment, then run the workflow again. From now on every green push to `main` asks for approval and releases.
+
+### 7. Owner only: uptime monitor
+
+Create a free external monitor, for example UptimeRobot, on `https://<api>/health` and `https://<api>/ready` every 5 minutes, alerting your email. Azure's standard availability tests are billed per run, so they are not used.
+
+## Releasing
+
+Every push to `main` whose **Foundation** run succeeds starts the Deploy workflow. It waits for **Security** and **CodeQL** on the same commit, then for the owner's approval in the `mvp` environment. Then it:
+
+1. Builds `api/Dockerfile` once and pushes it to the registry by digest.
+2. Applies migrations, if `SUPABASE_MIGRATION_DB_URL` is set. Migrations are additive only (TECHNICAL-PLAN), so the running revision keeps working.
+3. Pins API traffic to the current revision and creates a new revision of the same digest with no traffic.
+4. Checks `/health` and `/ready` on the new revision's own URL, then moves 100% of traffic to it.
+5. Runs `/opt/adaura/deploy.sh <digest>` on VM-A and VM-B with run-command. Each VM re-reads its secrets, signs in to the registry with its identity, pulls the digest and restarts Compose. VM-A also restarts Redis so a rotated password takes effect. Workers go after the API, so a consumer never meets a message from code it does not know.
+6. Runs the queue round trip: `python -m adaura.workers.smoke --persist` on VM-A sends a task through Redis to VM-B's interactive worker and checks its receipt in Postgres.
+7. Keeps the last three images and deactivates old revisions, except the one before this release.
+
+`deploy.sh` refuses any image that is not from our registry and pinned by digest.
+
+## Rollback
+
+**API (seconds).** The previous revision stays active with no traffic.
+
+```powershell
+az containerapp ingress traffic set -n ca-adaura-mvp-api -g rg-adaura-mvp --revision-weight <previous revision>=100
+```
+
+**Workers (minutes).** Take the previous digest from the earlier run's summary and run it on each VM:
+
+```powershell
+az vm run-command invoke -g rg-adaura-mvp -n vm-adaura-mvp-media --command-id RunShellScript --scripts "/opt/adaura/deploy.sh '<previous digest>'"
+```
+
+**Schema.** Never roll back a migration. Migrations are additive, so older code runs on the newer schema.
+
+Interrupted jobs are not lost on a restart, deploy or rollback. Compose gives each container 20 s to stop, and a job whose lease expires is picked up again by the reconcilers (proven by the P3 kill tests).
+
+## Rotating secrets
+
+- **Database and Redis passwords:** run `set-db-passwords.ps1` again, run the SQL it copies, then release, or restart the VMs and the API revision.
+- **Any other secret:** `az keyvault secret set ... --file`, then the same restart. VMs read secrets at boot and before every deploy.
+- **Container Apps:** it re-reads Key Vault references only when a revision restarts:
+
+  ```powershell
+  az containerapp revision restart -n ca-adaura-mvp-api -g rg-adaura-mvp --revision <active revision>
+  ```
+
+## Backups and restore
+
+`backup.sh` runs on VM-A every night at 02:00 UTC (`adaura-backup.timer`; a missed run starts at the next boot). It writes:
+- `backups/db/<date>.dump`: a `pg_dump` (client 17) of the schemas `adaura`, `adaura_internal`, `adaura_checkpoint` and `storage`. Kept 14 days.
+- `backups/files/<path>`: every new or changed object of the `adaura-private` bucket. The bucket is versioned, so old copies are kept 14 days after a change.
+- One `supabase usage` log line with the file and database sizes, which feeds the storage alert.
+
+**Restore test** (before testers arrive, then every month):
+1. Download a dump:
+
+   ```powershell
+   az storage blob download --auth-mode login --account-name <account> -c backups -n db/<date>.dump -f db.dump
+   ```
+
+2. Restore it into a **local** Postgres 17:
+
+   ```powershell
+   pg_restore --no-owner --dbname <local url> db.dump
+   ```
+
+3. Compare row counts of the main tables with the live project.
+4. Download a few files with `az storage blob download-batch` and compare their checksums with Supabase.
+
+Record the result in PROGRESS.
+
+A real restore into Supabase uses the same dump with `pg_restore --clean --if-exists --data-only` after the migrations. The files are uploaded back with the storage adapter. Write down the steps you used the first time.
+
+## Logs and alerts
+
+- **API logs:** Container Apps sends them to `log-adaura-mvp` (`ContainerAppConsoleLogs_CL`).
+- **VM logs:** `ship-logs.sh` runs every minute. It posts the containers' lines, the backup job's lines and one `vm resources` line (memory, swap and disk percentages) to the table **`AdauraVm_CL`** through the Logs Ingestion API, using the VM's identity. It is about 60 lines of shell instead of an agent, which would need 100 MB or more of a 1 GiB VM.
+- **Scheduler heartbeat:** the scheduler logs one `scheduler heartbeat` line a minute with the lease holder and, per pool, how many messages are `waiting` (not yet delivered), `running` (delivered, not acknowledged) and how many `consumers` read it (`api/adaura/workers/health.py`).
+
+Alerts email the owner once when they fire and once when they resolve. They are evaluated every 15 minutes, the cheapest frequency:
+
+| Alert | Fires when |
+|---|---|
+| `scheduler-silent` | No heartbeat for 15 minutes |
+| `queue-not-draining` | A pool had messages waiting on 3 or more heartbeats in a row |
+| `vm-memory` | A VM used more than 85% of its memory on 3 or more minutes |
+| `supabase-storage` | Supabase files above 700 MB, 70% of the free 1 GB (checked hourly over a day) |
+| Budget | 50% and 100% of $6 a month |
+| Uptime monitor (external) | `/health` or `/ready` fails |
+
+Useful queries:
+
+```kusto
+AdauraVm_CL | where Service == "interactive" | order by TimeGenerated desc | take 100
+```
+
+```kusto
+AdauraVm_CL | where RawData has "scheduler heartbeat" | project TimeGenerated, RawData | take 20
+```
+
+## Decisions made while building (10 December 2026)
+
+All of these can be changed later.
+
+- **VM logs go through a short script, not Fluent Bit.** Fluent Bit's managed-identity support for the Logs Ingestion API was uncertain. The script uses only `curl`, `jq` and the VM's identity.
+- **There is no migration role yet.** TECHNICAL-PLAN intends one; until it exists, `SUPABASE_MIGRATION_DB_URL` and `backup-database-url` hold the `postgres` URL. They are stored only in the `mvp` environment and in Key Vault (read by VM-A). A dedicated migration role and a read-only backup role are open follow-ups.
+- **The API app is created in a second apply,** from the first pushed image (`api_image`), instead of from a placeholder image that would fail our probes.
+- **Old images are pruned by the pipeline** (the last three are kept). The Standard registry has no retention policy.
+- **Deploy identity:**
+  - `Reader` on the resource group, to find resources by name.
+  - `AcrPush` and `AcrDelete` on the registry.
+  - `Contributor` on the API app only.
+  - `Virtual Machine Contributor` on each VM, for run-command.
+  - It signs in only from jobs in the `mvp` environment (federated subject `repo:<owner>/<repo>:environment:mvp`).
+  - Terraform runs only from the owner's PC.
+- **The pipeline reuses the existing worker smoke command** (`adaura.workers.smoke --persist`) for the queue round trip, instead of a new script. An authenticated read with a test user is an open follow-up.
+- **The VM SSH key exists only in Terraform state.** Azure requires one, but no rule lets SSH in.
+- **A VM keeps the setup it was built with.** Terraform ignores later changes to the cloud-init template, because a change would otherwise replace the VM without warning. A change in `infra/azure/vm/` therefore reaches a VM only when you rebuild it. Its disk and Redis data are lost; queue truth is in Postgres, and the backups are in Blob:
+
+  ```powershell
+  terraform apply -replace='azurerm_linux_virtual_machine.vm[\"queue\"]'
+  ```
+
+  Then run the last release again so the VM gets its image.
+- **Redis restarts on every deploy of VM-A,** so a rotated password applies at once. Queue truth is in Postgres, and Redis keeps its AOF.
+- **Supabase is reached through the session pooler** (IPv4). The direct host is IPv6-only, and the VMs have IPv4 outbound only.
+- **Container memory limits:** scheduler 256 MB, batch worker 320 MB, interactive worker 720 MB. The 1.5 GB swap file absorbs peaks. On 10 December 2026, importing the scheduler took about 90 MB and importing the worker tasks about 120 MB (measured on Windows; Linux is similar). Watch the `vm resources` lines during the first fixture sets.
+- **The release smoke test uses `docker run`** with the deployed image and the VM's settings, without a memory limit, so it cannot be killed by the scheduler's limit.
+
+## Verification still to do
+
+None of the following has been exercised; each is in PROGRESS → Open follow-ups.
+- Owner step 0, then `terraform apply`.
+- Nothing public: no public IP, and Redis unreachable from outside.
+- Each identity can read only its own secrets.
+- The first release, and a fixture set end to end.
+- Restart VM-B in the middle of a set.
+- Stop Redis for a minute while the API stays up.
+- A 15-minute SSE stream through ingress.
+- Backup, then a restore test.
+- Trigger each alert once.
+- After a week: the cost report and Supabase activity.

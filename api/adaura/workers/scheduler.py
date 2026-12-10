@@ -13,6 +13,7 @@ Ticks run in-process and are safe to repeat: each one only moves work toward a c
 - reconcile_holds  every 5 minutes    release credit holds and fail generations whose job died
 - sweep_uploads    every 15 minutes   delete abandoned and rejected uploads (needs storage)
 - purge_models     every day          delete the files of long-archived models (needs storage)
+- heartbeat        every minute       log queue depths per pool and the lease holder (health.py)
 
 Later milestones add their own ticks (insights, digests, publish reconcile).
 
@@ -25,14 +26,14 @@ import os
 import signal
 import socket
 import time
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
 from types import FrameType
-from typing import Protocol
 from uuid import UUID, uuid4
 
 from psycopg_pool import AsyncConnectionPool
+from redis.asyncio import Redis
 
 from adaura.adapters.generations import purge_history
 from adaura.adapters.jobs import requeue_stalled
@@ -41,9 +42,11 @@ from adaura.adapters.storage import ObjectStore, make_storage
 from adaura.adapters.tenancy import business_transaction
 from adaura.workers.assets import sweep_uploads
 from adaura.workers.creative import purge_archived_models, reconcile_reservations
+from adaura.workers.health import heartbeat
 from adaura.workers.occasions import scan_occasion_alerts
 from adaura.workers.relay import BATCH_SIZE, PostgresOutbox, relay_once, taskiq_sender
 from adaura.workers.review import reconcile_reviews
+from adaura.workers.startup import start_brokers
 
 log = logging.getLogger("adaura.scheduler")
 HOLDER = f"{socket.gethostname()}:{os.getpid()}:{uuid4().hex[:8]}"
@@ -142,33 +145,6 @@ async def run_due(pool: AsyncConnectionPool, ticks: list[Periodic], now: float) 
     return ran
 
 
-class Startable(Protocol):
-    async def startup(self) -> None: ...
-
-
-# How often a broker's start is tried before the process gives up, and the longest wait
-# between two tries. One slow Redis connection at start must not stop the relay and every
-# sweep with it; a Redis that stays away still ends the process, for its supervisor to see.
-STARTUP_ATTEMPTS = 5
-STARTUP_WAIT = 8.0
-
-
-async def start_brokers(brokers: Iterable[Startable], attempts: int = STARTUP_ATTEMPTS,
-                        pause: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:
-    """Start every broker, trying each again after 1, 2, 4 and 8 seconds."""
-    for broker in brokers:
-        for attempt in range(1, attempts + 1):
-            try:
-                await broker.startup()
-                break
-            except Exception as error:  # noqa: BLE001 -- any connection failure is tried again
-                if attempt == attempts:
-                    raise
-                log.warning("broker start failed (attempt %s of %s): %s", attempt, attempts,
-                            type(error).__name__)
-                await pause(min(2.0 ** (attempt - 1), STARTUP_WAIT))
-
-
 async def serve(stopped: asyncio.Event) -> None:
     from adaura.settings import WorkerSettings
     from adaura.workers.brokers import brokers
@@ -183,6 +159,10 @@ async def serve(stopped: asyncio.Event) -> None:
     async with database_pool(settings.worker_database_url.get_secret_value(),
                              settings.scheduler_pool_size) as pool:
         await start_brokers(brokers.values())
+        any_broker = next(iter(brokers.values()))
+        redis = Redis(connection_pool=any_broker.connection_pool)
+        ticks.append(Periodic("heartbeat", 60.0,
+                              heartbeat(redis, settings.queue_prefix, list(brokers), HOLDER)))
         outbox, send = PostgresOutbox(pool), taskiq_sender(brokers)
         leader = False
         renew_at = 0.0
