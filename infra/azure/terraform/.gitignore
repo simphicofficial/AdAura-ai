@@ -4,3 +4,5 @@
 terraform.tfvars
 backend.hcl
 crash.log
+tfplan
+*.tfplan
