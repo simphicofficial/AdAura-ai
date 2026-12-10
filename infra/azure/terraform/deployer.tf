@@ -15,7 +15,16 @@ resource "azurerm_federated_identity_credential" "github" {
   audience                  = ["api://AzureADTokenExchange"]
   issuer                    = "https://token.actions.githubusercontent.com"
   # Only jobs that run in the approval-gated GitHub Environment may sign in.
-  subject = "repo:${var.github_repository}:environment:${var.environment}"
+  subject = "repo:${local.github_subject_repository}:environment:${var.environment}"
+}
+
+locals {
+  github_owner_and_name = split("/", var.github_repository)
+  # GitHub's immutable subject names the owner and repository with their IDs, so a renamed or
+  # re-created repository of the same name cannot sign in.
+  github_subject_repository = var.github_ids == null ? var.github_repository : format(
+    "%s@%d/%s@%d", local.github_owner_and_name[0], var.github_ids.owner,
+  local.github_owner_and_name[1], var.github_ids.repository)
 }
 
 locals {

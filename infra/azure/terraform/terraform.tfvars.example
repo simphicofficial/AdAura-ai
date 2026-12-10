@@ -3,6 +3,7 @@ subscription_id          = "00000000-0000-0000-0000-000000000000"
 location                 = "centralindia"
 owner_email              = "you@example.com"
 github_repository        = "owner/AdAura-ai"
+# github_ids = { owner = 123, repository = 456 } # when the repo's OIDC subject uses immutable IDs
 supabase_url             = "https://<ref>.supabase.co"
 clerk_issuer             = "https://<your-instance>.clerk.accounts.dev"
 clerk_authorized_parties = ["http://localhost:3000"]

@@ -181,6 +181,7 @@ Terraform created every secret with the value `unset` and never changes the valu
 
 ### 5. GitHub
 
+0. Check the repository's OIDC subject format: `gh api repos/<owner>/<name>/actions/oidc/customization/sub`. If `use_immutable_subject` is true (GitHub's default for new repositories; true for `simphicofficial/AdAura-ai`), set `github_ids` in `terraform.tfvars` to the owner and repository IDs it shows and apply. Otherwise the release fails at `azure/login` with AADSTS700213 ("No matching federated identity record"), as the first release did on 10 December 2026.
 1. Create the environment **`mvp`**, with the owner as **required reviewer** and only `main` allowed to deploy.
 2. Add the `github_variables` output as **environment variables** of `mvp`. None of them is a secret.
 3. Optional: add the environment secret `SUPABASE_MIGRATION_DB_URL` so the pipeline applies migrations. It is the `postgres` URL until a migration role exists.

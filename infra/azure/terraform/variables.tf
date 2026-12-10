@@ -25,6 +25,20 @@ variable "github_repository" {
   type        = string
 }
 
+variable "github_ids" {
+  description = <<-EOT
+    GitHub's numeric owner and repository IDs, for a repository whose OIDC subject uses
+    immutable IDs (repo:<owner>@<id>/<name>@<id>:..., shown by
+    `gh api repos/<owner>/<name>/actions/oidc/customization/sub`). Null for the plain
+    repo:<owner>/<name>:... form.
+  EOT
+  type = object({
+    owner      = number
+    repository = number
+  })
+  default = null
+}
+
 variable "supabase_url" {
   description = "https://<ref>.supabase.co of the MVP Supabase project."
   type        = string
