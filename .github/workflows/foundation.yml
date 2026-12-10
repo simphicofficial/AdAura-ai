@@ -26,6 +26,8 @@ jobs:
         working-directory: client
       - run: uv sync --frozen
         working-directory: api
+      # Pillow shapes right-to-left overlay text only when FriBiDi is installed (as in the image).
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libfribidi0
       - name: Check API contract and Python
         working-directory: api
         run: |
@@ -35,7 +37,7 @@ jobs:
           uv run --frozen mypy adaura
           uv run --frozen lint-imports
           # Unit, property and endpoint-matrix tests. Gates: domain branch coverage >= 90%;
-          # overall unit coverage floor 77% (78.4% today) (Postgres adapters are covered by cloud tests).
+          # overall unit coverage floor 77% (80.2% today) (Postgres adapters are covered by cloud tests).
           uv run --frozen pytest -m 'not integration' --cov=adaura --cov-branch --cov-report= --cov-fail-under=77
           uv run --frozen coverage report --include='adaura/domain/*' --fail-under=90
       - name: Build the API image and check it starts

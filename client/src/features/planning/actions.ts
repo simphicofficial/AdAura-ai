@@ -104,7 +104,8 @@ export async function decidePlan(_previous: ActionState, form: FormData): Promis
   const campaignId = String(form.get("campaign_id") ?? "");
   const decision = form.get("decision") === "approved" ? "approved" : "rejected";
   const feedback = String(form.get("feedback") ?? "").trim();
-  let jobId: string;
+  // G1 always queues a job; the shared decision route answers null only for G2.
+  let jobId: string | null;
   try {
     const client = await getAuthorizedApiClient();
     const { data, error, response } = await client.POST("/v1/campaigns/{campaign_id}/decisions", {
@@ -125,5 +126,11 @@ export async function decidePlan(_previous: ActionState, form: FormData): Promis
   }
   revalidatePath(`/campaigns/${campaignId}`);
   revalidatePath("/desk");
-  redirect(decision === "approved" ? `/campaigns/${campaignId}?approved=1` : `/campaigns/${campaignId}?job=${jobId}`);
+  redirect(
+    decision === "approved"
+      ? `/campaigns/${campaignId}?approved=1`
+      : jobId
+        ? `/campaigns/${campaignId}?job=${jobId}`
+        : `/campaigns/${campaignId}`,
+  );
 }

@@ -8,9 +8,10 @@
 - ``GET /v1/campaigns/{campaign_id}/plans/{version}``: one version in full.
 - ``PATCH /v1/campaigns/{campaign_id}/plans/{version}``: edit the latest version. The result
   is a new version that must be approved on its own.
-- ``POST /v1/campaigns/{campaign_id}/decisions``: approve or reject the exact plan version and
-  fingerprint that was reviewed (G1). A rejection asks for a new draft. Send
-  ``Idempotency-Key``.
+- ``POST /v1/campaigns/{campaign_id}/decisions``: every gate's decision. ``g1`` approves or
+  rejects the exact plan version and fingerprint that was reviewed; a rejection asks for a
+  new draft. ``g2`` approves or rejects the selected content by the selection's revision and
+  fingerprint (``api/approvals.py``); nothing runs after it. Send ``Idempotency-Key``.
 
 A campaign of another business answers 404, the same as an unknown one.
 """
@@ -24,8 +25,9 @@ from fastapi import APIRouter, Depends, Path, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from adaura.adapters.planning import Approval, PlanRefused, PlanStore, PlanVersion
+from adaura.adapters.planning import PlanRefused, PlanStore, PlanVersion
 from adaura.adapters.tenancy import Member
+from adaura.api.approvals import ApprovalOut, DecisionOut, approval_out, decide_content
 from adaura.api.dependencies.auth import current_member
 from adaura.api.dependencies.guards import (
     APPROVERS,
@@ -138,33 +140,12 @@ class PlanOut(PlanSummary):
     input_refs: dict[str, Any]
 
 
-class ApprovalOut(BaseModel):
-    id: UUID
-    gate: str
-    target_id: UUID
-    target_version: int
-    fingerprint: str
-    decision: str
-    feedback: str | None
-    decided_by: UUID
-    role_at_decision: str
-    decided_at: datetime
-    superseded_at: datetime | None
-    standing: bool
-
-
 class PlanList(BaseModel):
     versions: list[PlanSummary]
     decisions: list[ApprovalOut]
 
 
 class PlanAccepted(BaseModel):
-    job_id: UUID
-    stage: str
-
-
-class DecisionOut(BaseModel):
-    approval: ApprovalOut
     job_id: UUID
     stage: str
 
@@ -228,13 +209,6 @@ def _plan(plan: PlanVersion) -> PlanOut:
     return PlanOut(**_summary(plan).model_dump(), brief=brief, input_refs=plan.input_refs)
 
 
-def _approval(a: Approval) -> ApprovalOut:
-    return ApprovalOut(id=a.id, gate=a.gate, target_id=a.target_id,
-                       target_version=a.target_version, fingerprint=a.fingerprint,
-                       decision=a.decision, feedback=a.feedback, decided_by=a.decided_by,
-                       role_at_decision=a.role_at_decision, decided_at=a.decided_at,
-                       superseded_at=a.superseded_at, standing=a.standing)
-
 
 @router.post("/campaigns/{campaign_id}/plans", status_code=202, response_model=PlanAccepted,
              dependencies=GENERATIONS + EDITORS)
@@ -266,7 +240,7 @@ async def list_plans(request: Request, campaign_id: UUID, member: CurrentMember)
         raise _refused(PlanRefused("not_found"))
     approvals = await store.approvals(member, campaign_id)
     return PlanList(versions=[_summary(v) for v in versions],
-                    decisions=[_approval(a) for a in approvals])
+                    decisions=[approval_out(a) for a in approvals])
 
 
 @router.get("/campaigns/{campaign_id}/plans/{version}", response_model=PlanOut,
@@ -301,10 +275,14 @@ async def edit_plan(request: Request, campaign_id: UUID, version: VersionNumber,
              dependencies=DECISIONS + APPROVERS)
 async def record_decision(request: Request, campaign_id: UUID, body: DecisionBody,
                           member: WritableMember) -> JSONResponse:
-    """Approve or reject the exact plan version reviewed (G1, FR-030, FR-031)."""
-    store = _store(request)
+    """Approve or reject exactly what was reviewed: the plan version (G1, FR-030, FR-031) or
+    the selected content (G2, FR-077). A G2 answer carries ``job_id: null``."""
 
     async def handler() -> tuple[int, object]:
+        if body.gate == "g2":
+            return 202, await decide_content(request, member, campaign_id, body.target_version,
+                                             body.fingerprint, body.decision, body.feedback)
+        store = _store(request)
         try:
             result = await store.decide(member, campaign_id, body.gate, body.target_version,
                                         body.fingerprint, body.decision, body.feedback)
@@ -315,8 +293,8 @@ async def record_decision(request: Request, campaign_id: UUID, body: DecisionBod
             raise _refused(refusal, extra) from refusal
         except BillingError as error:
             raise _billing(error) from error
-        return 202, DecisionOut(approval=_approval(result.approval), job_id=result.job_id,
-                                stage=result.stage)
+        return 202, DecisionOut(approval=approval_out(result.approval),
+                                job_id=result.job_id, stage=result.stage)
 
     payload = {"campaign_id": str(campaign_id), **body.model_dump(mode="json")}
     return await run_idempotent(request, member, "plans.decide", payload, handler)

@@ -80,8 +80,12 @@ def _phase_dates(starts: date, ends: date, with_day: bool) -> list[tuple[str, da
 
 
 def _allocate(total: int, weights: list[int]) -> list[int]:
+    """Split ``total`` by weight. Every phase gets at least 1, because a plan refuses a phase
+    with no budget; the caller makes sure ``total`` covers that. Each phase takes 1 first and
+    the rest is shared by weight, with the rounding left over going to the last phase."""
+    spare = total - len(weights)
     weight_sum = sum(weights)
-    shares = [total * w // weight_sum for w in weights]
+    shares = [1 + spare * w // weight_sum for w in weights]
     shares[-1] += total - sum(shares)
     return shares
 

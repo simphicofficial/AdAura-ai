@@ -163,7 +163,7 @@ def test_plan_requests_need_a_key_valid_hints_and_credit() -> None:
     assert bad.status_code == 422
     store.credits = 0
     broke = client.post(PLANS, json={}, headers=key("d"))
-    assert broke.status_code == 409 and broke.json()["code"] == "insufficient_credits"
+    assert broke.status_code == 402 and broke.json()["code"] == "insufficient_credits"
     store.stage = "creative_input"
     store.credits = 1
     late = client.post(PLANS, json={}, headers=key("e"))

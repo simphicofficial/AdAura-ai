@@ -14,12 +14,12 @@ from psycopg_pool import AsyncConnectionPool
 CHECKPOINT_SCHEMA = "adaura_checkpoint"
 
 
-def checkpoint_pool(url: str) -> AsyncConnectionPool:
+def checkpoint_pool(url: str, max_size: int = 1) -> AsyncConnectionPool:
     """Open inside the worker's event loop and close at shutdown."""
     return AsyncConnectionPool(
         url,
         min_size=0,
-        max_size=2,
+        max_size=max_size,
         open=False,
         timeout=10,
         kwargs={

@@ -104,7 +104,7 @@ Billing errors from the definer functions map as follows:
 
 | SQLSTATE | Response |
 | --- | --- |
-| AD001 | 409 `insufficient_credits` |
+| AD001 | 402 `insufficient_credits` |
 | AD002 | 409 `operation_unavailable` |
 | AD003 | 403 `read_only` |
 | AD004 | 409 `no_capacity` |
@@ -128,7 +128,7 @@ Billing errors from the definer functions map as follows:
 
 **Durable task runtime (`adaura.workers.runtime.run_durable`).**
 - **Claiming.** A job is claimed with a fresh `lease_token`. A finished job, or a live lease held by another attempt, is a duplicate and does nothing.
-- **Leases.** A heartbeat runs every lease/3, with a 5 minute default. If the lease is lost, the body is cancelled, and finishing with a stale token writes nothing.
+- **Leases.** A heartbeat runs every lease/3, with a 5 minute default. If the lease is lost, the body is cancelled, and finishing with a stale token writes nothing. A worker that is killed keeps its claim until the lease ends, at most 5 minutes after its last heartbeat; `reconcile_jobs` then queues the job again, so recovery takes up to about 6 minutes and the job's attempt number goes up by one.
 - **Failure handling.** Failures are classified with `FailureClass`:
   - A transient or rate-limited failure with attempts left is retried through the outbox (key `{op}:retry:{n}`). The delay is full-jitter backoff that honours `retry_after`.
   - Anything else, or the last attempt, fails the job and notifies whoever started it.
@@ -238,7 +238,7 @@ Running the scan again sends nothing new. Deleting a custom occasion removes its
 
 | Route | Who | Behavior |
 | --- | --- | --- |
-| `POST /v1/campaigns/{id}/plans` | Owner, Editor | 202 with `job_id`. Optional hints: `occasion_id`, `occurrence`, `starts_on`, `budget_minor`, `budget_kind`, `currency`, `notes`. Needs `Idempotency-Key`. Allowed from `brief` or `plan_review`, or from `planning` when the previous job has ended. In one transaction it locks the campaign, enqueues an interactive `planning.generate` job, holds one credit under `plan.generate:{job}` and sets the stage to `planning`. Errors: 409 `plan_in_progress`, 409 `not_plannable` with `stage`, 422 `unknown_occasion`, 409 `insufficient_credits`, 403 `read_only`. |
+| `POST /v1/campaigns/{id}/plans` | Owner, Editor | 202 with `job_id`. Optional hints: `occasion_id`, `occurrence`, `starts_on`, `budget_minor`, `budget_kind`, `currency`, `notes`. Needs `Idempotency-Key`. Allowed from `brief` or `plan_review`, or from `planning` when the previous job has ended. In one transaction it locks the campaign, enqueues an interactive `planning.generate` job, holds one credit under `plan.generate:{job}` and sets the stage to `planning`. Errors: 409 `plan_in_progress`, 409 `not_plannable` with `stage`, 422 `unknown_occasion`, 402 `insufficient_credits`, 403 `read_only`. |
 | `GET /v1/campaigns/{id}/plans` | Any member | Versions, newest first (up to 50), and the decisions on them, with `standing`. |
 | `GET /v1/campaigns/{id}/plans/{version}` | Any member | The plan in full: dates, `days`, budget and `total_minor`, phases, hashtags, occasion, rationale, `fingerprint` and `input_refs`. |
 | `PATCH /v1/campaigns/{id}/plans/{version}` | Owner, Editor | Edits the latest version while the campaign is in `plan_review`. The editable fields are audience, key message, tone, dates, budget, phases and hashtags. The result is validated and stored as a new `edited` version; an unchanged result returns the current one. Errors: 409 `stale_version` with `current_version`, 409 `not_reviewable`, 422 `invalid_plan` with `field_errors`. |
@@ -250,6 +250,376 @@ Running the scan again sends nothing new. Deleting a custom occasion removes its
 - **Inputs.** The draft reads the campaign, its brand snapshot version, the latest text of competitor references, the business's local date and region, the occasion occurrence (lead time, tone, hashtags), reviewer feedback and the previous plan. All text goes to the model in data-only sections.
 - **Charging.** The job closes in one transaction with the charge and the stage. It charges one credit if it stored a plan, otherwise 0, and moves `planning → plan_review`.
 - **Failure.** Throttling and transient errors retry with backoff. A final failure releases the hold, returns the campaign to where it came from, and puts the thread back at G1 when a reviewable plan exists.
+
+## Product images and creative inputs (P3.1 · FR-040 · D32)
+
+**Storage.** One private bucket, `adaura-private` (10 MB per file, JPEG and PNG only). It has row-level security on and no `storage.objects` policies, so Supabase's own `anon` and `authenticated` roles can do nothing. Only the server reaches files, through the secret key and signed links. The API builds every path from IDs it created:
+
+| File | Path | Served |
+| --- | --- | --- |
+| Uploaded original | `b/{business}/a/{asset}/original.{jpg\|png}` | Never |
+| Checked copy | `b/{business}/a/{asset}/clean.{jpg\|png}` | Signed link, 300 s |
+| Preview (JPEG, longest side up to 1024 px) | `b/{business}/a/{asset}/preview.jpg` | Signed link, 300 s |
+
+**Tables.**
+- `assets`: `kind` (`product`), `status` (`pending`, `ready` or `rejected`), the declared type and size, `original_key`, and the facts the check sets: `clean_key`, `preview_key`, `content_type`, `byte_size`, `width`, `height`, `sha256`, `original_sha256`, `rejection_reason`, `checked_at`. `job_id` links the check job once.
+- `upload_intents`: one per asset. A trigger sets `expires_at` to 10 minutes after creation, and `used_at` is set once.
+- `campaign_creative_inputs`: one row per campaign with a `revision` that a trigger raises on every save.
+- `campaign_creative_input_images`: the chosen assets with `position` (1–5) and `is_primary`.
+
+**Writers.**
+- The API inserts a pending asset and its intent, marks the intent used, links `job_id`, and replaces a campaign's image list. Its column grants leave out `status` and every file fact, so it can never mark an asset ready.
+- The worker updates `status` and the file facts of a pending asset, once (a trigger refuses a second decision with `42501`), and deletes abandoned uploads. It cannot insert an asset.
+- A trigger refuses an expired or used intent with `AD006`, and a creative-input write on a campaign outside `draft` and `review` with `AD006`.
+- A deferred constraint trigger checks at commit that a creative input has 1 to 5 images, each a ready product image of the same business, with exactly one primary.
+- `stale_uploads(limit)` is a worker-only definer function that returns IDs and paths for the sweep.
+
+**Commands.**
+
+| Route | Who | Behavior |
+| --- | --- | --- |
+| `POST /v1/assets/upload-intents` | Owner, Editor | `{content_type, byte_size}`. Needs `Idempotency-Key`. 201 with the pending `asset`, `upload` (`url`, `method` `PUT`, `headers`), `expires_at` and `max_bytes`. The link accepts one new file at that path. Storage refuses a second upload. |
+| `POST /v1/assets/{id}/complete` | Owner, Editor | Needs `Idempotency-Key`. Marks the intent used and queues the check in the same transaction: 202 with `job_id`. |
+| `GET /v1/assets?status=&limit=` | Any member | Up to 100 uploads, newest first, with `can_upload`. |
+| `GET /v1/assets/{id}` | Any member | One upload. `rejection_message` is the plain text for `rejection_reason`. |
+| `GET /v1/assets/{id}/view?rendition=preview\|clean` | Any member | `{url, expires_in: 300}` for a ready asset. The link is signed after the caller's row is read under RLS. |
+| `GET /v1/campaigns/{id}/creative-input` | Any member | `revision` (0 before the first save), `images`, `primary_asset_id`, `max_images` and `can_edit`. |
+| `PUT /v1/campaigns/{id}/creative-input` | Owner, Editor | `{asset_ids, primary_asset_id, expected_revision}`. Replaces the list in the order given under the campaign's row lock and writes the audit event `campaign.creative_input_saved`. |
+
+**Errors.**
+
+| Code | Status | When |
+| --- | --- | --- |
+| `unsupported_type`, `too_large` | 422 with `field_errors` | The declared type is not `image/jpeg` or `image/png`, or the size is 0 or above 10 MB |
+| `not_found` | 404 | An unknown ID, or one that belongs to another business |
+| `upload_expired`, `upload_used` | 409 | `complete` after 10 minutes, or a second time with a new key |
+| `asset_not_ready` | 409 on `view`, 422 on `PUT creative-input` | The image is pending or rejected |
+| `invalid_images`, `invalid_primary` | 422 | Fewer than 1 or more than 5 images, a repeated ID, or a main image outside the list |
+| `stale_revision` | 409 | `expected_revision` is not the current revision |
+| `content_locked` | 409 | The campaign's status is past Draft and Review |
+| `storage_unavailable` | 503 with `Retry-After: 5` | Storage is not configured or did not answer |
+
+**Worker (`adaura.assets.validate_upload`, interactive pool, 3 attempts).** The check trusts only the stored bytes. No transaction is open while it talks to storage or decodes.
+1. Download the original with a cap of 10 MB.
+2. The first bytes must match the declared type.
+3. Read the header and refuse a size outside the limits before decoding: at least 600 px on the shortest side, at most 10,000 px a side and 40 megapixels. Pillow's decompression-bomb limit is set to the same pixel count.
+4. Decode the full image, apply the EXIF orientation, convert to 8-bit sRGB, and re-encode. Re-encoding drops EXIF, GPS, XMP and any other metadata. PNG keeps its alpha channel; the preview is flattened to white.
+5. Store the clean copy and the preview, then mark the asset `ready` with its size and hashes in the transaction that ends the job.
+
+A bad file ends as `rejected` with one reason, and its original is deleted: `unsupported_type`, `too_large`, `too_small`, `too_many_pixels`, `corrupt` or `missing_upload`. A storage failure is retried; when the attempts run out the asset is rejected as `storage_unavailable`, so the person can upload again and nothing stays pending. Decoding runs in a worker thread, at most `ADAURA_IMAGE_CONCURRENCY` (default 2) at a time, and never in the API process.
+
+**Sweep (`sweep_uploads`, scheduler, every 15 minutes).** It deletes the stored original and forgets the asset of an upload left pending for 24 hours. It deletes the original of a rejected upload once more 3 hours after the decision, after the signed upload link can no longer be used. A row changes only after storage confirms the delete.
+
+**Connection budget.** The session pooler's pool size on the test project is 26. One stack uses at most 13 (`STACK_CONNECTION_LIMIT`): API 3, interactive 3 plus 1 for checkpoints, publish 2, batch 2, scheduler 2. A unit test fails when the configured sizes pass that total.
+
+## Models and fittings (P3.2 · FR-042 · D2, D35, D37, D40)
+
+A campaign in the on-model presentation mode needs three things before content can be generated: a selected model, a main product image, and one accepted fitting made from exactly those two. A product-only campaign skips this step.
+
+**Tables.**
+- `fashion_models`: one per business. `source` is `uploaded` or `generated`; `status` is `generating`, `ready` or `failed`. An uploaded model points at a checked `model_photo` asset and carries `consent_statement_version`, `consent_confirmed_by` and `consent_confirmed_at`, which a trigger stamps from the transaction's user. A generated model carries its `description` (`appearance`, `pose`, `direction`), `job_id`, `model`, `prompt_version` and, on failure, `failure_code`. `archived_at` and `files_removed_at` are set once.
+- `campaigns.model_id`: the selected model. Setting it raises the campaign's `revision`.
+- `campaign_fittings`: `model_id`, `product_asset_id` (the main image when requested), `input_fingerprint`, `status` (`generating`, `generated`, `accepted`, `rejected`, `superseded` or `failed`), `result_asset_id`, `job_id`, `decided_by`, `decided_at` and `revision`. Unique indexes allow one `accepted` and one `generating` fitting per campaign.
+- `assets.kind` gains `model_photo` (an upload) and `generated` (written by the worker only, one per job, under `b/{business}/g/{asset}/`). `removed_at` marks an asset whose files were deleted.
+- `ai_usage`: one append-only row per model call, including refused and failed calls: `job_id`, `operation_key`, `attempt`, `capability` (`plan`, `image`, `copy`, `review`, `edit`), `provider`, `model`, token counts, `image_count`, `latency_ms`, `outcome`, `estimated_usd_micros` and `price_table_version`.
+
+**Writers.**
+- The API inserts a model and archives it, sets `campaigns.model_id`, inserts a fitting request, and moves a fitting `generated → accepted | rejected | superseded` or `accepted → superseded`. A trigger requires an active Owner or Editor for a decision (`AD007`), an editable campaign (`AD006`), and, to accept, that the fitting still matches the campaign's model and main image (`AD006`).
+- The worker finishes a generation once: `generating → ready | failed` for a model, `generating → generated | failed | superseded` for a fitting, and only with the generated image its own job made (`23514` otherwise). It inserts usage rows and generated assets. It cannot create a model or a fitting, decide one, or archive.
+- Neither role can update or delete `ai_usage`. The API can only read its own business's rows.
+- `ai_spend_today()` returns totals only: the business's calls and estimated cost since midnight UTC, and the platform's estimated cost.
+- `orphaned_reservations`, `orphaned_generations` and `models_to_purge` are worker-only definer functions that return IDs for the scheduler ticks.
+
+**Fingerprint and supersession.** A fitting's fingerprint is a hash of the model, the model's image and the main product image. Whenever one of those changes (another or no model, another main image, the presentation mode, an archived model), the transaction that makes the change marks the `generated` and `accepted` fittings that no longer match as `superseded`. A fitting still being generated is left to its worker.
+
+**Paid requests (D40).** `POST /v1/models/generate` and `POST /v1/campaigns/{id}/fittings` check in this order and write nothing when refused:
+
+| Order | Check | Refusal |
+| --- | --- | --- |
+| 1 | The request's own rules | 422 or 409, see below |
+| 2 | The business's daily AI caps | 429 `ai_budget_reached` with `Retry-After` and `resets_at` |
+| 3 | The platform's daily cap | 503 `ai_paused` with `Retry-After` |
+| 4 | The image provider is switched on | 503 `generation_unavailable` |
+| 5 | The optional `rate_version` matches the active rate | 409 `quote_changed` with the current `quote` |
+| 6 | Credits for the hold | 402 `insufficient_credits` with `required` and `available` |
+
+On success one transaction writes the job with its outbox message, the credit hold under `model.generate:{job}` or `fitting.generate:{job}`, and the row. A 429 or 503 is not stored for the idempotency key, so the same key can be sent again later.
+
+**Commands.** Every write needs `Idempotency-Key` except `PUT …/model`, which is compare-and-set on the campaign revision.
+
+| Route | Who | Behavior |
+| --- | --- | --- |
+| `GET /v1/models/consent` | Any member | `{statement_version, text}`: the statement a member confirms before using a photo of a person. |
+| `POST /v1/models/upload` | Owner, Editor | `{asset_id, display_name, consent: {statement_version, confirmed}}`. The asset must be a ready `model_photo` of this business that no model uses yet. 201 with the model. |
+| `POST /v1/models/generate` | Owner, Editor | `{display_name, appearance?, pose, direction, rate_version?}`. `pose` is `standing_front` or `standing_three_quarter`; `direction` is 1–500 characters, `appearance` up to 120. 202 with `{model, job_id}`. |
+| `GET /v1/models?include_archived=` | Any member | Up to 200 models, newest first, with `can_edit`. |
+| `GET /v1/models/{id}` | Any member | One model with `usable` and, for a failed generation, `failure_message`. |
+| `POST /v1/models/{id}/archive` | Owner, Editor | `{expected_revision}`. One way. Supersedes the `generated` and `accepted` fittings made with it on campaigns still in Draft or Review. |
+| `PUT /v1/campaigns/{id}/model` | Owner, Editor | `{model_id \| null, expected_revision}`. Returns the same body as `GET …/fittings`. |
+| `POST /v1/campaigns/{id}/fittings` | Owner, Editor | `{rate_version?}`. 202 with `{fitting, job_id}`. One fitting can be generating per campaign. |
+| `GET /v1/campaigns/{id}/fittings` | Any member | `campaign_revision`, `presentation_mode`, `model`, `primary_asset_id`, up to 50 `fittings` (each with `matches_campaign`), `readiness` (`ready`, `missing`, `accepted_fitting_id`), `can_edit` and `can_decide`. |
+| `POST /v1/campaigns/{id}/fittings/{fitting_id}/decision` | Owner, Editor | `{decision: accepted \| rejected, expected_revision}`. Accepting replaces an earlier accepted fitting in the same transaction. |
+| `GET /v1/billing/quote?operation=` | Any member | `operation` is `model.generate` or `fitting.generate`. Returns `{operation, credits, rate_version, available, affordable}` and holds nothing. |
+
+The asset routes changed with this slice: `POST /v1/assets/upload-intents` takes an optional `kind` (`product` by default, or `model_photo`), `GET /v1/assets` takes `kind` and lists uploads only unless `kind=generated` is asked for, and an asset whose files were deleted answers 404 `asset_removed` on `view`.
+
+**Errors.**
+
+| Code | Status | When |
+| --- | --- | --- |
+| `consent_required` | 422 with `field_errors` | The consent is not confirmed, or names another statement version |
+| `invalid_name`, `invalid_description` | 422 with `field_errors` | An empty or over-long value, a URL, or a control or zero-width character |
+| `asset_not_usable` | 422 | The asset is unknown, not a ready model photo, removed, or already a model |
+| `model_not_ready` | 409 | Selecting a model that is generating, failed or archived |
+| `already_archived` | 409 | A second archive |
+| `not_on_model` | 409 | The campaign is product-only |
+| `fitting_inputs_missing` | 409 with `missing` | No usable model or no main product image |
+| `fitting_in_progress` | 409 | Another fitting is generating |
+| `not_decidable` | 409 | The fitting is still generating or failed |
+| `already_decided` | 409 | The fitting was accepted or rejected before |
+| `fitting_stale` | 409 | The fitting no longer matches the campaign's model and main image |
+| `stale_revision` | 409 | `expected_revision` is not current |
+| `content_locked` | 409 | The campaign's status is past Draft and Review |
+| `models_unavailable`, `fittings_unavailable`, `billing_unavailable` | 503 | The store is not configured |
+
+**Workers (`adaura.creative.generate_model` and `adaura.creative.generate_fitting`, interactive pool, 3 attempts).** No transaction is open during a storage call, the model call or image work.
+1. Load the row. If this job already stored its image, go to step 5.
+2. Recheck before any cost: the hold is still held, the business is writable, the daily caps allow a call, and a fitting's inputs still match. A refusal fails the row with a reason and releases the hold.
+3. Download the checked copies of the inputs and call the image model once. One `ai_usage` row is written whatever the outcome; a switched-off provider makes no call and writes none.
+4. The first returned image that passes the same check as an upload is re-encoded and stored as `clean` and `preview` under `g/`, and the generated asset is recorded in its own transaction. The asset ID comes from the job ID, so a rerun writes the same paths and finds the stored image.
+5. One transaction delivers the row, charges the hold in full and ends the job. A fitting whose inputs moved during the call is delivered as `superseded` and charged, because the image was made (D35).
+
+Rate limits, timeouts and storage outages are retried. A refusal, an unusable image or the last failed attempt ends the row as `failed` with `failure_code`, releases the hold and charges nothing. Failure codes: `model_refused`, `model_output_invalid`, `model_unavailable`, `model_rate_limited`, `model_gone`, `generation_unavailable`, `ai_budget_reached`, `ai_paused`, `read_only`, `inputs_changed`, `storage_unavailable`, `attempts_exhausted`.
+
+**Scheduler ticks.**
+- `reconcile_holds` (every 5 minutes) marks a model or fitting as `failed` when its job failed without finishing it, and releases a credit hold whose job failed more than five minutes ago. It reads failed jobs only, so a queued, running or retrying job's hold is never touched.
+- `purge_models` (daily, only with storage) deletes the files of a model archived more than 30 days ago and marks the asset removed. Fitting results are campaign content and are kept.
+
+**Known limits.** A generated image whose job then fails for good stays as an unreferenced asset with its files. The planner's calls are metered in `ai_usage` too, from this slice on.
+
+## Creative generation (P3.3 · FR-041, FR-043 to FR-047, FR-050 to FR-061 · D33, D34, D36, D39, D40)
+
+**Tables** (migration `20261207062722_creative_generation`, all with `business_id` and RLS):
+
+| Table | Holds | Who writes |
+| --- | --- | --- |
+| `generation_sets` | One request: the plan version, fitting, brand version and input fingerprint it was made from, `target_visuals` (3 to 5), tones, language, scene, `status` (`running`, `complete`, `partial`, `failed`, `stale`), its current `job_id` and a `revision` | The API creates and reopens; only the worker closes a running set |
+| `creative_items` | One slot: `kind` (`visual` or `copy`), `slot`, treatment, `status` (`pending`, `ready`, `failed`, `blocked`), `attempts`, `failure_code`, `current_version_id` | The API creates and resets to pending; the worker delivers |
+| `creative_versions` | Append-only content: origin, parent, the image asset with its perceptual hash and size, or the text; overlays, model, prompt version and a unique `operation_key` | The worker only. No role can update or delete |
+| `format_checks` | The `facebook_feed.v1` outcome of a version (`passed`, `repaired`, `blocked`) with findings | The worker only |
+
+Generated pictures are `generated` assets under `b/{business}/g/{asset}/…`, served only through the signed view link.
+
+**Endpoints.**
+
+| Route | Roles | Result |
+| --- | --- | --- |
+| `GET /v1/campaigns/{id}/generations/quote?target_visuals=N` | any member | Lines per operation, credits, balance, `max_affordable_target`, `token`. Holds nothing |
+| `POST /v1/campaigns/{id}/generations` | Owner, Editor | 202 with the job and the set. Body: the number of visuals, 1 or 2 tones, an optional scene, the quote token and the campaign's revision |
+| `GET /v1/campaigns/{id}/generations` and `/{set}` | any member | Sets with counts; one set with items, current versions, checks, what is missing and the retry price |
+| `POST /v1/campaigns/{id}/generations/{set}/retry-missing` | Owner, Editor | 202. Only the slots that delivered nothing, under a new job |
+| `POST /v1/campaigns/{id}/generations/{set}/items/{item}/overlays` | Owner, Editor | 202 with the job. Body: kind, percentage or text, and the version the member saw. Free. Since P3.4 it is one of the studio actions below |
+
+Exact field names are in `client/openapi.json`. Writes are idempotent by key and refused in read-only mode. A request is checked in this order and writes nothing when refused: the campaign and its revision (404, 409 `stale_revision`), an approved plan (409 `plan_not_approved`), inputs (409 `inputs_missing`, `fitting_required`), no set running (409 `generation_in_progress`), the daily caps (429 `ai_budget_reached`, 503 `ai_paused`), providers on (503 `generation_unavailable`), the quote token (409 `quote_changed`), the balance (402 `insufficient_credits`). Then, in one transaction: the job, its outbox row, one hold per slot, the set, its items, and stage `generating`. Other refusals: 409 `set_stale`, `content_locked`, `nothing_missing`, `item_not_ready`, `stale_version`; 422 `invalid_request`, `invalid_overlay`, `not_a_visual`.
+
+**The job.** `creative.generate_set` runs on the interactive pool, at most 3 attempts, with a time limit per model call and 10 minutes per attempt.
+
+1. `prepare` refuses when the set is no longer this job's, the business is read-only, or the campaign's inputs no longer match the set's fingerprint.
+2. Each pending slot runs beside the others (`ADAURA_CREATIVE_SLOT_CONCURRENCY`, default 2). A slot first reuses a version already stored under its key. Otherwise it checks its hold and the caps, counts an attempt, calls the model with a reduced copy of the product picture (or the accepted fitting), and takes the first image that decodes, fits the format after one repair and is distinct. Delivery is one transaction: the asset, the version, its check, the slot `ready`, the hold charged in full and a progress event. Two slots that finish with the same picture cannot both deliver.
+3. The text branch makes one call, and one corrected call when fewer than two variants fit. Variants that read the same count once.
+4. Closing is one transaction that locks the campaign and then the set: pending slots become `failed`, the set gets its outcome, every hold still held is released, the stage moves to `content_review` when a visual and a text can be reviewed and back to `creative_input` otherwise, and the job ends. A set whose inputs changed during the run is `stale`: what was delivered stays charged and nothing goes to review.
+
+A rate limit, timeout or storage outage gives the slot's attempt back and retries the job; the thread continues with only the unfinished branches. After the last attempt the set is closed with what it has. Every model call writes one `ai_usage` row.
+
+**Overlay job.** Replaced in P3.4 by the item operation `overlay` on task `adaura.creative.item_render`; see the studio section below. The old task name `creative.render_overlay` no longer exists, and its refusal `stale_version` for a changed campaign now reads `inputs_changed`.
+
+**Scheduler ticks.** `reconcile_holds` also closes a set that is still `running` although its job failed for good, from what it delivered. `purge_history` (daily) deletes checkpoints of runs ended over 30 days ago and progress events older than 30 days.
+
+**Known limits.** The format profile is a fixture until P4 checks Meta's documentation. A delivered set is reviewed, selected from and approved as described under "Reviews, selection and G2" below; `content_approved` is the last stage a campaign reaches until P4. A first request's role is checked at the route; reopening a set is also checked in the database (`AD007`).
+
+## Studio actions and content history (P3.4 push 1 · FR-048, FR-049, FR-062 to FR-065, FR-094 · D38, D43)
+
+Everything a member does to one delivered item is the same thing: an **item operation**. It starts from the version the item shows, runs as a background job, and ends with one new version or a reason. Nothing is overwritten or deleted. The review of each new version, the selection and G2 are in the next section.
+
+**Tables** (migration `20261208114417_item_operations`, with `business_id` and RLS):
+
+| Table or column | Holds | Who writes |
+| --- | --- | --- |
+| `item_operations` | One action on one item: `action`, `base_version_id` (the version the member saw), `params` (what was asked, as the planner wrote it), `job_id` (unique), `status` (`running`, `done`, `failed`), `attempts` (counted model calls, 0 to 2), `failure_code`, `result_version_id`, `requested_by` | The API inserts as an Owner or Editor; only the worker ends one, once |
+| `creative_versions.crop` | The window of the source picture a cropped version shows (`aspect`, `x`, `y`); null is the whole picture | The worker |
+| `operation_rates` | `creative.item_regenerate` 2 (existed), new `creative.copy_regenerate` 1 and `creative.item_edit` 2. Sandbox placeholders | Migration |
+
+**One pipeline, seven actions (D43).** The table in `domain/creative/studio.py` is the single source: which action fits which kind of item, the work it means, its price and the origin its version gets.
+
+| Action | Item | Work | Price | Version origin |
+| --- | --- | --- | --- | --- |
+| `regenerate` | visual | `new_visual`: a new picture from the campaign's inputs | `creative.item_regenerate` 2 | `regenerated` |
+| `regenerate` | text | `write_copy`: the text written again, optionally in another tone | `creative.copy_regenerate` 1 | `regenerated` |
+| `instruct` | visual | `edit_visual`: the picture changed by a written instruction, with the edit model | `creative.item_edit` 2 | `instructed` |
+| `crop` | visual | `crop`: cut by our code to 1:1 or 4:5 around a focus point | free | `cropped` |
+| `overlay` | visual | `overlay`: drawn by our code | free | `overlay` |
+| `restore` | visual, text | `restore`: an earlier version of the same item brought back as a new one | free | `restored` |
+| `edit` | text | `edit_copy`: the member's own text | free | `edited` |
+| `recommendation` | either | the work its kind names (`instruct`, `regenerate`, `rewrite`) | as that work | `recommendation` (started by accepting a review's recommendation, see the next section) |
+
+**Endpoints.** `…` is `/v1/campaigns/{id}/generations/{set}/items/{item}`. Every action answers 202 with `operation_id`, `job_id`, `action`, `work`, `credits` (held now) and `dropped`. Writes are idempotent by key, need a writable business and an Owner or Editor.
+
+| Route | Body (besides `expected_version`) | Rate bucket |
+| --- | --- | --- |
+| `POST …/regenerate` | `rate_version?`, `tone?` (text only) | generation |
+| `POST …/instruct` | `instruction` (3 to 300 characters, no links), `rate_version?` | generation |
+| `POST …/crop` | `aspect` (`1:1`, `4:5`), `focus_x?`, `focus_y?` (shares of the picture, 0 to 1) | free edit |
+| `POST …/overlays` | `kind`, `percent?`, `text?` (unchanged from P3.3) | free edit |
+| `POST …/restore` | `version_id` | free edit |
+| `POST …/edit` | any of `primary_text`, `headline`, `description`, `hashtags`, `cta` | free edit |
+| `GET …/history` | | read; every member |
+| `GET /v1/campaigns/{id}/content-history?cursor&limit` | | read; every member |
+
+The price of a paid action is `GET /v1/billing/quote?operation=creative.item_regenerate|creative.copy_regenerate|creative.item_edit`. The set read (`GET …/generations/{set}`) now gives each item `will_drop` and `operation` (its newest action with status and failure reason), and each version `crop`, `derivative` and `created_by`.
+
+**A request is checked in this order** and writes nothing when refused. All of it happens in one transaction under the campaign, set and item locks:
+
+1. The campaign, set and item exist for this business (404). The campaign is editable (409 `content_locked`), no set is generating (409 `generation_in_progress`), the set is current (409 `set_stale`).
+2. The action fits the kind of item (422 `not_a_visual`, `not_a_text`). This is reported before anything about the body.
+3. The item: the set delivered something (409 `set_not_delivered`), the item is ready (409 `item_not_ready`), it shows `expected_version` (409 `stale_version`), no other action is running on it (409 `item_in_progress`), it has fewer than 50 versions (409 `too_many_versions`).
+4. The action's own values: 422 `invalid_instruction`, `invalid_overlay` (with `fields`), `invalid_edit` (with `findings`, one per Facebook Feed rule broken), `invalid_request` (with `fields`); 409 `nothing_to_change`, `crop_not_possible`, `already_current`; 404 for a version of another item.
+5. For a paid action, the same gate as every paid request (D40): daily caps (429 `ai_budget_reached`, 503 `ai_paused`), the provider for that work (503 `generation_unavailable`; a text needs the text provider, a picture the image provider), the quoted rate (409 `quote_changed`), then the balance when the hold is taken (402 `insufficient_credits`).
+6. Then: the job with its outbox row, the hold under `creative.item:{job}`, the operation row and an audit row `content.{action}_requested`.
+
+The database repeats the important part as a backstop (`guard_item_operation_insert`): an acting Owner or Editor (`AD007`), an editable campaign and a delivered set (`AD006`), a ready item that shows `base_version_id` and a job that member queued (`23514`), one running operation per item (unique index, `23505`). The route maps these to `forbidden`, `content_locked`, `stale_version` and `item_in_progress`.
+
+**A new set and "retry missing" answer 409 `item_in_progress`** while any operation is running in the campaign, and item actions answer 409 `generation_in_progress` while a set is generating. So a paid result is never thrown away because another job changed the set under it.
+
+**The job.** Kind `creative.item_action`, tasks `adaura.creative.item_generate` (paid works) and `adaura.creative.item_render` (free works), interactive pool, at most 3 job attempts, 75 seconds per model call, 180 seconds per attempt. Both tasks run the same code: `workers/studio.py` is the run loop (rechecks, counted calls, storing, charging, ending) and `workers/studio_makers.py` holds one maker per work, which turns an operation into a checked picture or text with no transaction open. The model calls, metering, uploads and input loading are shared with set generation (`workers/creative_calls.py`). **To add an action:** one row each in `ROUTES`, `WORKS` and `ORIGINS` in `domain/creative/studio.py`, the value in the `action` check of `item_operations` and, for a new origin, in the `origin` check of `creative_versions` (a migration), one maker with its row in `_MAKERS` when it is a new kind of work, one typed route body, one endpoint-matrix row and one row in the `ACTIONS` table of `tests/unit/test_studio_routes.py`. The start, the run loop and the refusals do not change.
+
+1. In one short transaction the worker reads the operation with its campaign, set and item and refuses when: the business is read-only (`read_only`); the campaign is no longer editable, the set is not delivered or its inputs changed (`inputs_changed`); the item no longer shows the base version (`stale_version`); for a paid work, the hold was released (`attempts_exhausted`), both counted calls were used, or a daily cap is reached. A paid work then counts one call (`attempts`), before the call, so a crash mid-call errs toward fewer calls.
+2. With no transaction open it makes the result. A new picture is always asked as a different take and must differ from every picture of the set, the item's own earlier versions included (perceptual hash, fewer than 10 of 64 bits is "the same"). An edited picture must differ visibly from its source (mean pixel difference of two small copies at least 2.0; `not_changed` otherwise) and must not drift into another item's picture. A rewritten text must not repeat a sibling. Crop and overlay are always drawn from the picture the model made, with the crop and overlays the item shows, so nothing is ever drawn twice. A restored picture is a copy of the stored file, checked against its recorded sha256 (`version_unavailable` when the file is gone or changed). A manual edit and a restored text are checked against the Feed rules again.
+3. One transaction, **campaign locked first, then set, then item**, rechecks step 1 and then stores the asset, the version, its format check, shows the version, charges the hold in full, ends the operation and ends the job. Of two pictures finishing together that look alike, the second sees the first and is turned away.
+
+A refusal, no image, an unusable image, a blocked format, a near-copy or an unchanged edit uses a counted call; after two the operation fails, the hold is released and the item is as it was (0 charged). A rate limit, timeout or storage outage gives the call back and retries the job. Failure codes on an operation: the model codes of P3.3 plus `not_changed`, `not_distinct`, `copy_invalid`, `format_blocked`, `overlay_too_long`, `urdu_not_supported`, `version_unavailable`, `inputs_changed`, `stale_version`, `read_only`, `ai_budget_reached`, `ai_paused`, `attempts_exhausted`. Progress events: `item_started`, `item_ready`, `item_failed`.
+
+**A paid new picture is clean (owner's answer 8).** `regenerate` and `instruct` on a visual do not carry the overlay and crop of the version they replace. The item's `will_drop` (`overlay`, `crop`) says so before the click and the answer's `dropped` after it; both can be added again, free. `restore` brings a version back exactly, overlay and crop included.
+
+**Derivatives.** A cropped or overlaid version stores the picture it was drawn from as `parent_version_id` and reads `derivative: true`. Every other version stores the version it replaced.
+
+**History (FR-065, FR-094).** `GET …/history` returns every version of one item, newest first. `GET /v1/campaigns/{id}/content-history` returns every version the campaign ever held across all sets, stale ones included, newest first, by keyset on `(created_at, id)` (`limit` 1 to 200, default 50; `next_cursor` is null on the last page; a bad cursor answers 422 `invalid_cursor`). Each entry has the version with its format check and author, its item, slot and set, `shown`, `current` (false for a stale set; only a current set's versions can be restored), and the action and operation that made it (null for a version a set delivered). Both reads work in every campaign state.
+
+**Scheduler.** `reconcile_holds` also ends an operation that is still `running` although its job failed for good (`attempts_exhausted`) and releases its hold in the same transaction. A job that is queued, running or retrying is never touched.
+
+**Lock order, for every later slice:** campaign → set → item → selection → approval. Storing a version locks the item row inside the database (`guard_creative_version_insert`), so any code that writes a version must have locked the campaign first. The API does it in `open_set`, the worker in `load_item_job(lock=True)`.
+
+**Known limits.** The three models (new picture, edit, rewrite) are proven with fixtures only. A model call made by an attempt that then failed is metered and paid by AdAura while the customer is charged 0 (at most two calls per action). A file uploaded by an attempt whose transaction never ran stays in storage with no row pointing at it. A version in a stale set cannot be restored; its text can be typed into `edit` on a current item.
+
+## Reviews, selection and G2 (P3.4 push 2 · FR-048, FR-064, FR-069 to FR-077, FR-122 · D42, D44)
+
+A campaign reaches `content_approved` when one visual and one text are **reviewed**, **selected by a person** and **approved by an Owner or Editor**. Every shown version gets a review with no user action. The review is advice: no code path reads a score to approve or publish anything (LI-5).
+
+**Tables** (migration `20261208181619_content_review`, each with `business_id` and RLS):
+
+| Table or column | Holds | Who writes |
+| --- | --- | --- |
+| `content_reviews` | One review of one exact version: `number` (1 to 5 per version), `status` (`pending`, `reviewed`, `review_failed`, `skipped`), `job_id`, `reused_from`, `score` (1 to 10, checked), `explanation` (≤ 280), `recommendation_kind` and `recommendation_text` (two plain columns, so a second recommendation cannot exist), `criteria`, `brand_findings`, `channel_findings`, `policy_flags`, `policy_checklist`, `plan_version_id`, `brand_version`, `model`, `prompt_version`, `failure_code`, `retry_at` | The worker queues and ends them. A member may insert a `pending` one ("review again"). Ending is once: `pending` → a final status |
+| `recommendation_decisions` | `accepted` or `rejected` for one review, the `operation_id` an acceptance started, `voided_at` | The API inserts as an Owner or Editor. Only the database voids one, when its accepted action fails |
+| `content_selections` | One row per campaign: the selected visual and text (item and version each) and `revision` | The API for a member. Two changes are made by database triggers only: "follow the item" and "clear the side" |
+| `item_operations.review_id` | The review whose recommendation an action carries out | The API, on an acceptance |
+
+At most one `pending` or `reviewed` review per version (partial unique index). Failed and skipped reviews stay as history.
+
+**Routes.** Reads are open to every member in every campaign state. Writes need a writable business, an Owner or Editor and an idempotency key. Another business's IDs answer 404.
+
+| Route | Body | Answer | Limit bucket |
+| --- | --- | --- | --- |
+| `GET /v1/campaigns/{id}/reviews` | | The latest review of every version the campaign shows now; exactly one entry has `prioritized: true`; `unreviewed` counts shown versions with no review yet | read |
+| `POST /v1/campaigns/{id}/reviews` | `version_id` | 202 `review_id`, `job_id` ("review again") | free edit |
+| `POST /v1/campaigns/{id}/reviews/{review}/recommendation` | `decision`, `rate_version?` | accept: 202 with the started action; reject: 200 | generation |
+| `GET /v1/campaigns/{id}/selection` | | Both sides (item, version, review id, review status, score), `revision`, `fingerprint`, `blockers`, `ready_for_approval`, `approved`, `prioritized_review_id`, every G2 decision | read |
+| `PUT /v1/campaigns/{id}/selection` | `visual_version_id?`, `copy_version_id?`, `expected_revision` (0 before the first selection) | 200, the selection plus `approval_withdrawn` | free edit |
+| `POST /v1/campaigns/{id}/decisions` (existed for G1) | `gate: "g2"`, `target_version` = the selection's `revision`, `fingerprint`, `decision`, `feedback?` | 202; `job_id` is null for G2 because nothing runs after it | decision |
+
+Set detail (`GET …/generations/{set}`) now carries a compact `review {id, status, score}` and `selected` on each item. The full review is read from `GET reviews`; the selection's sides are compact for the same reason. A recommendation's price is not repeated on the review: its `operation` is quoted through the existing `GET /v1/billing/quote`.
+
+**The reviewer's answer is read, never trusted** (`domain/creative/review.py`). The reviewer returns sub-scores with one suggestion each, a short explanation, brand judgements, a Feed suitability judgement and policy flags. Our code decides everything stored:
+
+| Stored | How it is decided |
+| --- | --- |
+| `score` | Weighted sub-scores, rounded halves up (D44). Visual: garment fidelity 35, brand fit 25, plan fit 20, format fit 10, clarity 10. Text: brand fit 30, plan fit 30, clarity 25, format fit 15. Caps apply whatever the reviewer said: a language mismatch 4, an unverified number 6; a format problem our own check found caps the format sub-score at 5 |
+| Recommendation | The suggestion of the lowest sub-score; a tie follows the weight order, so garment fidelity wins on a visual. Always exactly one, even when every sub-score is 10 (FR-075). Kind: `regenerate` when a visual's lowest is garment fidelity, otherwise `instruct`; `rewrite` for a text |
+| `brand_findings` | `language`, `tone` and, for a visual, `visual_style`: `match` or `mismatch` (FR-070) |
+| `channel_findings` | `suitability` (the reviewer's judgement for Facebook Feed) and `compatibility` (our own format check: ratio, size, overlay area, text limits) (FR-071) |
+| `policy_flags` | Up to 5, each with a rule of the fixed checklist `meta_policy.v1`, the element and the concern. Unknown rules are dropped. Our code adds flags for listed risky phrases. Always shown with "AdAura advice, not Meta's review decision"; a flag never blocks (FR-072) |
+| `unverified_number` | Any number, percentage or price in a text that appears nowhere in the product description, key message, plan or overlays (LI-4) |
+
+An answer that cannot be read (bad JSON, a sub-score outside 1 to 10, a missing criterion, a link, hidden characters) gets one corrected call and is then stored as `review_failed` with `review_invalid`. The rubric (`rubric.v1`), the prompt (`review.v1`) and the checklist version are stored with every review.
+
+**How a review is queued.** One path (`queue_review` under the campaign lock), used by four callers:
+
+1. The worker that closes a set with at least one visual and one text queues one review per shown version, in the closing transaction.
+2. The worker that finishes an item action queues the review of the new version.
+3. `PUT selection` queues the review of a selected version that has none (a visual of a visuals-only set can be selected with a text of another set).
+4. The scheduler tick `reconcile_reviews` (every 60 s, 50 per pass) queues what is missing and what is due again. It looks only at campaigns at `content_review` of businesses that are not removed.
+
+A crop, an overlay or a restored version costs no model call: the judgement of its parent version is read back, our own checks are computed again for the new version, and the review stores `reused_from`. A review whose version is no longer shown when its turn comes is `skipped` without a call. So is a review of a business that was removed after the review was queued (`ReviewJob.outdated`): nobody can approve its content, and the sweep leaves such a business out for the same reason.
+
+**Failed reviews and when they are tried again** (`domain/creative/review_queue.py`; owner's condition B). The job retries a rate limit or an outage itself (3 attempts). When that is used up the review is stored `review_failed` with a `failure_code` and, when waiting can help, a `retry_at`:
+
+| `failure_code` | `retry_at` |
+| --- | --- |
+| `rate_limited` | 15 minutes; after one earlier retried failure 1 hour; after two the provider's reset |
+| `provider_unavailable`, `timed_out` | 15 minutes; then 1 hour |
+| `quota_exhausted` (a 429 naming a per-day quota) | The next 08:05 UTC, just after the provider's midnight-Pacific reset in summer and winter. No job retry. The worker process makes no further review call until then; reviews that start meanwhile fail at once with the same time |
+| `ai_budget_reached` (our own daily cap) | The next 00:00 UTC |
+| `review_invalid`, `ai_paused`, `generation_unavailable`, `read_only`, `attempts_exhausted` | None. Only a member asks again |
+
+The scheduler queues a new review only when `retry_at` has passed, the version is still shown and it has fewer than 5 reviews. "Review again" answers 409 `review_in_progress`, `already_reviewed` or `too_many_reviews`. A review whose job died for good is ended by the same tick (`stuck_reviews`). When the last waiting review of a set ends, the member who asked for the set gets one notice (`content_reviewed`: how many were reviewed, how many were not); the set row is locked first, so two reviews ending together write one.
+
+**Selection.** A member selects one visual and one text, each the version its item shows now, from a set of this campaign that is `complete` or `partial`. The two may come from different current sets. One side alone is stored. A shown version can be selected before it is reviewed; the review is required at G2. Selecting the same pair again changes nothing and returns the same `revision`.
+
+**G2 is a database gate (D42).** No workflow thread waits and no job starts. The approval row and the stage change to `content_approved` are one transaction. `guard_approval` checks, for gate `g2`: an acting Owner or Editor (`AD005`, `AD007`), a standing G1 on the latest plan, stage `content_review`, the selection's ID and revision, the fingerprint, both versions still shown, both reviews `reviewed`, and no running operation on either item (`AD006`). A worker has no insert grant on approvals. A rejection stores the feedback and leaves the stage.
+
+`blockers`, in this fixed order: `plan_not_approved`, `generation_in_progress`, then for the visual and for the text `no_visual` / `no_copy`, `…_in_progress`, `…_review_missing`, `…_review_pending` or `…_review_failed`. A decision is refused for the most lasting reason first (`decision_refusal`), so a member is told to reload only when a reload would help: `already_approved`, `plan_not_approved`, `generation_in_progress`, `not_in_review`, `selection_invalid` (with `reasons`), then `stale_approval` (with `current_revision` and `current_fingerprint`).
+
+**The fingerprint (`g2.v1`).** sha256 over the recipe name, the campaign, the visual version, the text version, the review of each, and the approved plan version, in that order; null while any is missing. The recipe exists twice: `adaura.selection_fingerprint(business, campaign)` in SQL (the guard uses it) and `selection_fingerprint(...)` in `domain/creative/selection.py` (what a member is shown). **Change both together and rename the recipe.** `Desk.sound` in `tests/integration/review_desk.py` compares them after every step of the cloud tests.
+
+**What withdraws G2.** Only the database does it (`withdraw_content_approval`), so no route or worker can forget. It marks the standing approval superseded, moves `content_approved` back to `content_review` and writes the audit row `content.approval_withdrawn` with `details.reason`.
+
+| Change | Trigger | Reason | Effect |
+| --- | --- | --- | --- |
+| A selected item shows a new version | `creative_items_selection_follows` | `item_changed` | The selection follows the item, `revision` + 1, G2 withdrawn |
+| A different version is selected | `content_selections_withdraw` | `selection_changed` | G2 withdrawn |
+| A set with a selected item becomes `stale` | `generation_sets_selection_leaves` | `set_stale` | That side is cleared, `revision` + 1, G2 withdrawn |
+| An input changes while a selected item's set is running again ("retry missing") | `invalidate_content` clears the side in the member's transaction | `set_stale` | G2 withdrawn at once; the worker later closes that set as stale |
+| A new plan version | `supersede_on_new_plan` | `new_plan` | G1 and G2 withdrawn |
+| A failed action on a selected item, a change to an unselected item, a new set, "retry missing" alone, a brand profile edit | | | Nothing: G2 stands. While a set runs again the stage is `generating`; when it closes the stage returns to `content_approved` |
+
+A write that withdrew G2 says so: the answer of `PUT selection` and the progress event of the job carry `approval_withdrawn`. The campaign row's `revision` rises with the stage, so an open campaign edit form becomes stale (409 on save) and must reload.
+
+**The two invariants.** Every test of this slice asserts both after every step:
+
+1. A standing G2 always names what is selected now: its fingerprint equals `selection_fingerprint` of its campaign.
+2. A campaign at stage `content_approved` always has a standing G2 (`campaigns_guard_content_approved` refuses the stage without one; `approvals_reopen_content` moves it back when the approval is superseded).
+
+**What P4 reads.** `approved_content(conn, business, campaign)` in `adapters/selections.py` returns the standing G2 with the exact visual version, text version and plan version, or raises `ContentNotApproved`. It also requires stage `content_approved`. The package builder must use it and nothing else (FR-077, FR-121).
+
+**Refusals.**
+
+| Code | Status | When |
+| --- | --- | --- |
+| `selection_invalid` | 409 | A choice that cannot be selected (`reasons`: `wrong_kind`, `item_not_ready`, `not_shown`, `set_not_current`) or a decision that is still blocked (`reasons`: the blockers) |
+| `stale_revision` | 409 | `expected_revision` is not the selection's; carries `current_revision` |
+| `stale_approval` | 409 | The decision's revision or fingerprint is not what stands now; carries both current values |
+| `already_approved`, `not_in_review`, `plan_not_approved`, `generation_in_progress`, `content_locked` | 409 | As named |
+| `stale_version` | 409 | A recommendation of a version its item no longer shows. The one code for "not the version shown", as for item actions |
+| `already_decided` | 409 | A second decision on a recommendation. The same idempotency key replays the first answer |
+| `review_in_progress`, `already_reviewed`, `too_many_reviews` | 409 | "Review again" |
+| `forbidden` / `not_found` | 403 / 404 | Role; another business or campaign |
+
+An acceptance that cannot be paid (402) or whose rate changed (409 `quote_changed`) stores no decision. An accepted action that fails charges nothing and voids the decision (`item_operations_void_acceptance`), so the member can decide again.
+
+**Lock order, for every later slice:** campaign → set → item → selection → approval. Every transaction that can change a shown version, the selection or an approval locks the campaign row first. The triggers above touch the selection and the approval from inside an item or set update, which is safe only because the campaign is already locked.
+
+**Database roles.** The selection guard runs with the owner's rights, where `current_user` is the owner and not the calling role, so it does not tell the roles apart by `current_user` for the two trigger-made changes: it allows exactly "follow the item" and "clear the side" from a trigger and nothing else. The worker cannot write a selection or an approval; the API cannot end a review or write a version.
+
+**Known limits.** The reviewer is proven with a fixture only: our reading, scoring and limits are proven, a real model's judgement is not (FR-070 especially). The weights, caps and the checklist `meta_policy.v1` are working values until model selection and the P4 check against Meta's current policy. Reviews are free for the customer and count against the same daily AI caps as paid work. The sweep does not retry a failed review of a campaign that is at `content_approved`; it does once the approval is withdrawn. `invalidate_content` clears a selection only while the campaign is editable; what a locked campaign's selection does when an input changes is a P4 decision. The planner still has its own provider error classification.
 
 ## Lifecycle and external effects
 

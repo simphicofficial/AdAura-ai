@@ -16,7 +16,9 @@ from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
+from adaura.adapters.content_state import invalidate_content
 from adaura.adapters.credits import allocate_slot
+from adaura.adapters.fittings import supersede_stale
 from adaura.adapters.tenancy import Member, tenant_transaction
 from adaura.domain.billing.entitlements import SlotKind
 from adaura.domain.campaigns.campaigns import (
@@ -232,10 +234,21 @@ class PostgresCampaignStore:
                     " where business_id = %s and campaign_id = %s and superseded_at is null",
                     (member.business_id, campaign_id),
                 )
+            superseded: tuple[UUID, ...] = ()
+            if "presentation_mode" in plan.changed:
+                # A fitting belongs to the on-model path: leaving it ends the fittings, and
+                # coming back needs a new one.
+                superseded = await supersede_stale(conn, member.business_id, campaign_id)
+            stale: tuple[UUID, ...] = ()
+            if plan.withdraw_approvals or "presentation_mode" in plan.changed:
+                # Content generated from the old plan or mode no longer matches (D34).
+                stale = await invalidate_content(conn, member.business_id, campaign_id)
             campaign = await _fetch(conn, campaign_id)
             assert campaign is not None
             await _audit(conn, member, "campaign.updated", campaign_id,
                          {"fields": list(plan.changed), "status": plan.status.value,
                           "stage": plan.stage, "revision": campaign.revision,
-                          "approvals_withdrawn": plan.withdraw_approvals})
+                          "approvals_withdrawn": plan.withdraw_approvals,
+                          "fittings_superseded": [str(f) for f in superseded],
+                          "sets_stale": [str(s) for s in stale]})
         return campaign

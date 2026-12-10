@@ -88,7 +88,7 @@ def test_a_spent_budget_answers_429_with_retry_after() -> None:
     ("error", "status", "code"),
     [
         (ReadOnly(), 403, "read_only"),
-        (InsufficientCredits(), 409, "insufficient_credits"),
+        (InsufficientCredits(), 402, "insufficient_credits"),
         (NoCapacity(), 409, "no_capacity"),
     ],
 )

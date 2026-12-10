@@ -79,7 +79,7 @@ async def handle_validation_error(request: Request, error: Exception) -> JSONRes
 
 BILLING_ERRORS: dict[type[BillingError], tuple[int, str]] = {
     ReadOnly: (403, "This business is read-only until billing is recovered."),
-    InsufficientCredits: (409, "There are not enough credits for this. Add credits to continue."),
+    InsufficientCredits: (402, "There are not enough credits for this. Add credits to continue."),
     NoCapacity: (409, "Your plan has no free slot for this. Free one or change plan."),
     UnpricedOperation: (409, "This action is not available right now."),
 }

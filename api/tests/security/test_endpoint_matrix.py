@@ -40,6 +40,8 @@ WRITE = Bucket.WRITE
 TEAM = Capability.MANAGE_TEAM_ACCOUNTS_BILLING
 EDIT = Capability.EDIT_BRAND_AND_DRAFTS
 APPROVE = Capability.APPROVE_PLAN_AND_CONTENT
+# One item of one set of one campaign: every ID in a studio route is tenant-scoped.
+ITEM = ("campaign_id", "set_id", "item_id")
 
 ENDPOINT_POLICY: dict[str, Policy] = {
     "health": Policy("public"),
@@ -58,6 +60,53 @@ ENDPOINT_POLICY: dict[str, Policy] = {
     "save_references": Policy("member", EDIT, writable=True, bucket=WRITE),
     "retry_reference": Policy("member", EDIT, writable=True, bucket=WRITE,
                               tenant_ids=("reference_id",)),
+    "create_upload_intent": Policy("member", EDIT, writable=True, bucket=WRITE),
+    "complete_upload": Policy("member", EDIT, writable=True, bucket=WRITE,
+                              tenant_ids=("asset_id",)),
+    "list_assets": Policy("member", bucket=READ),
+    "get_asset": Policy("member", bucket=READ, tenant_ids=("asset_id",)),
+    "view_asset": Policy("member", bucket=READ, tenant_ids=("asset_id",)),
+    "get_creative_input": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "save_creative_input": Policy("member", EDIT, writable=True, bucket=WRITE,
+                                  tenant_ids=("campaign_id",)),
+    "get_model_consent": Policy("member", bucket=READ),
+    "upload_model": Policy("member", EDIT, writable=True, bucket=WRITE),
+    "generate_model": Policy("member", EDIT, writable=True, bucket=Bucket.GENERATION),
+    "list_models": Policy("member", bucket=READ),
+    "get_model": Policy("member", bucket=READ, tenant_ids=("model_id",)),
+    "archive_model": Policy("member", EDIT, writable=True, bucket=WRITE,
+                            tenant_ids=("model_id",)),
+    "select_campaign_model": Policy("member", EDIT, writable=True, bucket=WRITE,
+                                    tenant_ids=("campaign_id",)),
+    "request_fitting": Policy("member", EDIT, writable=True, bucket=Bucket.GENERATION,
+                              tenant_ids=("campaign_id",)),
+    "list_fittings": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "decide_fitting": Policy("member", APPROVE, writable=True, bucket=Bucket.DECISION,
+                             tenant_ids=("campaign_id", "fitting_id")),
+    "get_quote": Policy("member", bucket=READ),
+    "quote_generation": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "request_generation": Policy("member", EDIT, writable=True, bucket=Bucket.GENERATION,
+                                 tenant_ids=("campaign_id",)),
+    "list_generations": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "get_generation": Policy("member", bucket=READ, tenant_ids=("campaign_id", "set_id")),
+    "retry_missing_generation": Policy("member", EDIT, writable=True,
+                                       bucket=Bucket.GENERATION,
+                                       tenant_ids=("campaign_id", "set_id")),
+    **{name: Policy("member", EDIT, writable=True, bucket=Bucket.GENERATION, tenant_ids=ITEM)
+       for name in ("regenerate_item", "instruct_item")},
+    **{name: Policy("member", EDIT, writable=True, bucket=Bucket.FREE_EDIT, tenant_ids=ITEM)
+       for name in ("crop_item", "add_item_overlay", "restore_item", "edit_item")},
+    "get_item_history": Policy("member", bucket=READ, tenant_ids=ITEM),
+    "get_content_history": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "list_reviews": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "review_again": Policy("member", EDIT, writable=True, bucket=Bucket.FREE_EDIT,
+                           tenant_ids=("campaign_id",)),
+    # Accepting starts a paid action, so the route is limited like one.
+    "decide_recommendation": Policy("member", EDIT, writable=True, bucket=Bucket.GENERATION,
+                                    tenant_ids=("campaign_id", "review_id")),
+    "get_selection": Policy("member", bucket=READ, tenant_ids=("campaign_id",)),
+    "put_selection": Policy("member", EDIT, writable=True, bucket=Bucket.FREE_EDIT,
+                            tenant_ids=("campaign_id",)),
     "create_campaign": Policy("member", EDIT, writable=True, bucket=WRITE),
     "list_campaigns": Policy("member", bucket=READ),
     "get_campaign_prefill": Policy("member", EDIT, bucket=READ),
@@ -141,7 +190,9 @@ class ReadOnly:
         raise AssertionError("usage read")
 
 
-STORES = ("members", "team", "brand", "campaigns", "occasions", "plans", "references", "jobs",
+STORES = ("members", "team", "brand", "campaigns", "occasions", "plans", "references", "assets",
+          "jobs", "models", "fittings", "quotes", "generations", "studio", "reviews",
+          "selections",
           "invitations", "notifications", "events", "idempotency", "clerk_directory", "clerk_inbox")
 
 

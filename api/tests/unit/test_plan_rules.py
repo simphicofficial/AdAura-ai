@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from uuid import uuid4
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from adaura.domain.campaigns.campaigns import Objective
@@ -172,6 +172,11 @@ def test_the_draft_for_an_occasion_ends_on_its_day() -> None:
     kind=st.one_of(st.none(), st.sampled_from(["daily", "lifetime"])),
     monthly=st.one_of(st.none(), st.integers(min_value=1, max_value=10**7)),
 )
+# A budget smaller than the phase weights once rounded a phase down to nothing.
+@example(lead=1, days_ahead=1, with_occasion=False, start_in=None, budget=2, kind=None,
+         monthly=None)
+@example(lead=30, days_ahead=30, with_occasion=True, start_in=None, budget=3, kind="lifetime",
+         monthly=None)
 def test_every_draft_passes_validation(lead: int, days_ahead: int, with_occasion: bool,
                                        start_in: int | None, budget: int | None,
                                        kind: str | None, monthly: int | None) -> None:
@@ -195,3 +200,8 @@ def test_the_guide_follows_the_stage() -> None:
     creative = next(s for s in review.stages if s.key == "creative_input")
     assert creative.required_inputs == ("product_image", "model", "fitting")
     assert guide("unknown", "product_only").next_action == "Continue with the current stage."
+    # The on-model path names its two extra steps; the product-only path never mentions them.
+    on_model = guide("creative_input", "on_model").next_action
+    assert "fitting" in on_model and "model" in on_model
+    assert "fitting" not in guide("creative_input", "product_only").next_action
+    assert guide("brief", "on_model").next_action == "Generate a plan."

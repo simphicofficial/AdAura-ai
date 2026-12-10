@@ -25,6 +25,16 @@ APPLIED_CLOUD_VERSIONS = [
     "20261205154923",
     # P2.3 planning, G1 and checkpoints, applied 2026-12-05.
     "20261205161837",
+    # P3.1 product images and creative inputs, applied 2026-12-06.
+    "20261206184245",
+    # P3.2 models, fittings and AI usage, applied 2026-12-06 (UTC).
+    "20261206210748",
+    # P3.3 creative generation, applied 2026-12-07.
+    "20261207062722",
+    # P3.4 item operations (studio actions), applied 2026-12-08.
+    "20261208114417",
+    # P3.4 reviews, selection and G2 (content_review), applied 2026-12-08 (UTC).
+    "20261208181619",
 ]
 
 

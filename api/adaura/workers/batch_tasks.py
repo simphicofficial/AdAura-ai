@@ -4,11 +4,15 @@ from uuid import UUID
 
 from adaura.adapters.public_web import PublicWebFetcher
 from adaura.adapters.references import RETRIEVE_TASK
+from adaura.adapters.reviews import REVIEW_TASK
 from adaura.workers import retrieval
 from adaura.workers.brokers import batch
-from adaura.workers.resources import require_pool, wakeups
+from adaura.workers.resources import calls, require_pool, reviewer, wakeups
+from adaura.workers.review import ReviewRuntime
 
 fetcher = PublicWebFetcher()
+# One runtime per process: it remembers the provider's daily quota between reviews.
+reviews = ReviewRuntime(calls, reviewer) if calls is not None else None
 
 
 @batch.task(task_name=RETRIEVE_TASK)
@@ -21,3 +25,11 @@ async def retrieve_reference(business_id: str, job_id: str, reference_site_id: s
         UUID(reference_site_id),
         wakeups,
     )
+
+
+@batch.task(task_name=REVIEW_TASK)
+async def review_content(business_id: str, job_id: str, review_id: str | None = None) -> str:
+    """The review row names the version and holds the result; the message names the job."""
+    if reviews is None:
+        raise RuntimeError("Review workers need ADAURA_WORKER_DATABASE_URL.")
+    return await reviews.run(UUID(business_id), UUID(job_id), wakeups)

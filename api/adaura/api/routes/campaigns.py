@@ -145,6 +145,8 @@ _REFUSALS: dict[str, tuple[int, str]] = {
     "required": (422, "These fields cannot be empty."),
     "invalid_value": (422, "These fields have a value that is not allowed."),
     "plan_in_progress": (409, "A plan is being drafted. Change these fields when it is ready."),
+    "generation_in_progress": (409, "Content is being generated for this campaign. "
+                                     "Change this when it is ready."),
 }
 
 

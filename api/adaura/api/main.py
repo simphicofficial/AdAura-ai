@@ -8,37 +8,53 @@ from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
+from adaura.adapters.assets import PostgresAssetStore
 from adaura.adapters.brand import PostgresBrandStore
 from adaura.adapters.campaigns import PostgresCampaignStore
 from adaura.adapters.clerk_directory import ClerkBackendDirectory
 from adaura.adapters.clerk_inbox import PostgresClerkInbox
 from adaura.adapters.entitlements import PostgresEntitlementStore
 from adaura.adapters.events import PostgresEventStore
+from adaura.adapters.fittings import PostgresFittingStore
+from adaura.adapters.generations import PostgresGenerationStore
 from adaura.adapters.idempotency import PostgresIdempotencyStore
 from adaura.adapters.invitations import PostgresInvitationStore
 from adaura.adapters.jobs import PostgresJobStore
 from adaura.adapters.logging import configure_logging
+from adaura.adapters.models import PostgresModelStore
 from adaura.adapters.notifications import PostgresNotificationStore
 from adaura.adapters.occasions import PostgresOccasionStore
 from adaura.adapters.planning import PostgresPlanStore
 from adaura.adapters.postgres import database_pool
+from adaura.adapters.quotes import QuoteStore
 from adaura.adapters.rate_limit import RedisRateLimiter, RedisStreamSlots
 from adaura.adapters.references import PostgresReferenceStore
+from adaura.adapters.review_store import PostgresReviewStore
+from adaura.adapters.selections import PostgresSelectionStore
+from adaura.adapters.storage import UnavailableStorage, make_storage
+from adaura.adapters.studio import PostgresStudioStore
 from adaura.adapters.team import PostgresTeamStore
 from adaura.adapters.telemetry import configure_telemetry, instrument_app
 from adaura.adapters.tenancy import PostgresMemberStore
 from adaura.api.dependencies.auth import identity_config
 from adaura.api.errors import install_error_handlers
+from adaura.api.routes.assets import router as assets_router
+from adaura.api.routes.billing import router as billing_router
 from adaura.api.routes.brand import router as brand_router
 from adaura.api.routes.campaigns import router as campaigns_router
 from adaura.api.routes.events import StreamConfig
 from adaura.api.routes.events import router as events_router
+from adaura.api.routes.fittings import router as fittings_router
+from adaura.api.routes.generations import router as generations_router
 from adaura.api.routes.health import router as health_router
 from adaura.api.routes.identity import router as identity_router
 from adaura.api.routes.jobs import router as jobs_router
+from adaura.api.routes.models import router as models_router
 from adaura.api.routes.occasions import router as occasions_router
 from adaura.api.routes.planning import router as planning_router
 from adaura.api.routes.references import router as references_router
+from adaura.api.routes.reviews import router as reviews_router
+from adaura.api.routes.studio import router as studio_router
 from adaura.api.routes.webhooks import router as webhooks_router
 from adaura.api.routes.workspace import router as workspace_router
 from adaura.settings import ApiSettings
@@ -63,8 +79,22 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
         app.state.invitations = None
         app.state.notifications = None
         app.state.events = None
+        app.state.assets = None
+        app.state.models = None
+        app.state.fittings = None
+        app.state.generations = None
+        app.state.studio = None
+        app.state.reviews = None
+        app.state.selections = None
+        app.state.quotes = None
+        # A paid generation is refused before any credit is held when the daily caps are
+        # reached or the image provider is off. Both come from settings, never the request.
+        app.state.ai_caps = settings.ai_caps
+        app.state.image_generation_on = settings.image_generation != "off"
+        app.state.text_generation_on = settings.text_generation != "off"
         if settings.database_url:
-            pool = database_pool(settings.database_url.get_secret_value())
+            pool = database_pool(settings.database_url.get_secret_value(),
+                                 settings.database_pool_size)
             app.state.postgres = await resources.enter_async_context(pool)
             app.state.members = PostgresMemberStore(app.state.postgres)
             app.state.clerk_inbox = PostgresClerkInbox(app.state.postgres)
@@ -80,6 +110,23 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
             app.state.invitations = PostgresInvitationStore(app.state.postgres)
             app.state.notifications = PostgresNotificationStore(app.state.postgres)
             app.state.events = PostgresEventStore(app.state.postgres)
+            app.state.models = PostgresModelStore(app.state.postgres)
+            app.state.fittings = PostgresFittingStore(app.state.postgres)
+            app.state.generations = PostgresGenerationStore(app.state.postgres)
+            app.state.studio = PostgresStudioStore(app.state.postgres)
+            app.state.reviews = PostgresReviewStore(app.state.postgres)
+            app.state.selections = PostgresSelectionStore(app.state.postgres)
+            app.state.quotes = QuoteStore(app.state.postgres)
+            key = settings.supabase_secret_key
+            storage = make_storage(settings.supabase_url,
+                                   key.get_secret_value() if key else None,
+                                   settings.storage_bucket)
+            if storage is not None:
+                resources.push_async_callback(storage.aclose)
+            # Without storage settings the upload and view routes answer 503; creative
+            # inputs, which only read and write rows, keep working.
+            app.state.assets = PostgresAssetStore(app.state.postgres,
+                                                  storage or UnavailableStorage())
         app.state.identity = identity_config(settings)
         app.state.clerk_directory = (
             ClerkBackendDirectory(settings.clerk_secret_key.get_secret_value())
@@ -115,7 +162,9 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
 ROUTERS: tuple[APIRouter, ...] = (
     health_router, identity_router, brand_router, campaigns_router, occasions_router,
     planning_router,
-    references_router,
+    references_router, assets_router, models_router, fittings_router, generations_router,
+    studio_router, reviews_router,
+    billing_router,
     jobs_router, webhooks_router, workspace_router, events_router,
 )
 

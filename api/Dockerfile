@@ -20,7 +20,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY adaura ./adaura
 
 FROM python:3.12-slim-bookworm AS runtime
-RUN useradd --system --uid 10001 --no-create-home adaura
+# FriBiDi lets Pillow shape right-to-left text (Urdu overlays). Pillow loads it at runtime.
+RUN apt-get update     && apt-get install --yes --no-install-recommends libfribidi0     && rm -rf /var/lib/apt/lists/*     && useradd --system --uid 10001 --no-create-home adaura
 WORKDIR /app
 COPY --from=build --chown=adaura:adaura /app /app
 ENV PATH="/app/.venv/bin:$PATH" \

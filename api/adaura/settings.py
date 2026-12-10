@@ -1,9 +1,12 @@
+from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import parse_qs, urlsplit
 
 from pydantic import AfterValidator, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from adaura.domain.billing.spend_guard import Caps
 
 
 def validate_database_url(value: SecretStr) -> SecretStr:
@@ -23,6 +26,27 @@ def validate_database_url(value: SecretStr) -> SecretStr:
 CloudDatabaseUrl = Annotated[SecretStr, AfterValidator(validate_database_url)]
 
 
+def validate_supabase_url(value: str) -> str:
+    """The project's API origin only: the storage adapter sends the secret key there."""
+    url = urlsplit(value)
+    host = url.hostname or ""
+    if (url.scheme != "https" or not host.endswith(".supabase.co") or url.port is not None
+            or url.username or url.path not in ("", "/") or url.query or url.fragment):
+        raise ValueError("Use your Supabase project URL, like https://<ref>.supabase.co.")
+    return f"https://{host}"
+
+
+SupabaseUrl = Annotated[str, AfterValidator(validate_supabase_url)]
+
+AiProvider = Literal["off", "fixture", "gemini"]
+UsdPerDay = Annotated[Decimal, Field(ge=0, le=100_000, max_digits=12, decimal_places=6)]
+
+# Database connections each process may hold (D32 hardening). Supabase's session pooler gives
+# every client connection a real database connection, so one stack must fit the pool size with
+# room for a second stack during a deploy: 13 per stack against a pool of 26.
+STACK_CONNECTION_LIMIT = 13
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[1] / ".env",
@@ -36,6 +60,38 @@ class Settings(BaseSettings):
     queue_prefix: str = Field(default="adaura", pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     # OpenTelemetry export: none (default), console, or otlp once a collector exists.
     telemetry: Literal["none", "console", "otlp"] = "none"
+    # Private file storage (D32). The secret key bypasses every row rule in the project, so it
+    # is read only by the storage adapter. Without both values the asset routes answer 503.
+    supabase_url: SupabaseUrl | None = None
+    supabase_secret_key: SecretStr | None = None
+    storage_bucket: str = Field(default="adaura-private", pattern=r"^[a-z0-9-]{3,63}$")
+    # AI provider (D17). "off" refuses AI work with a clear message; "fixture" answers
+    # deterministically for local runs and tests; "gemini" calls the Gemini API with the
+    # worker's key. The API reads it too, to refuse a paid request before holding credits.
+    ai_provider: AiProvider = "off"
+    # Optional overrides per capability, for example a tuned image model later (D41).
+    image_provider: AiProvider | None = None
+    text_provider: AiProvider | None = None
+    # Daily AI spend caps (D40), per UTC day. Placeholders until real cost is measured.
+    ai_daily_calls_per_business: int = Field(default=200, ge=0, le=1_000_000)
+    ai_daily_usd_per_business: UsdPerDay = Decimal("5.00")
+    ai_daily_usd_global: UsdPerDay = Decimal("50.00")
+
+    @property
+    def image_generation(self) -> AiProvider:
+        return self.image_provider or self.ai_provider
+
+    @property
+    def text_generation(self) -> AiProvider:
+        return self.text_provider or self.ai_provider
+
+    @property
+    def ai_caps(self) -> Caps:
+        return Caps(
+            calls_per_business=self.ai_daily_calls_per_business,
+            usd_micros_per_business=int(self.ai_daily_usd_per_business * 1_000_000),
+            usd_micros_global=int(self.ai_daily_usd_global * 1_000_000),
+        )
 
 
 class ApiSettings(Settings):
@@ -49,12 +105,39 @@ class ApiSettings(Settings):
     clerk_webhook_secret: SecretStr | None = None
     # Optional cache Redis for rate limits (may evict). Falls back to ADAURA_REDIS_URL.
     cache_redis_url: SecretStr | None = None
+    database_pool_size: int = Field(default=3, ge=1, le=10)
 
 
 class WorkerSettings(Settings):
     worker_database_url: CloudDatabaseUrl | None = None
-    # Planner (D17). "off" fails planning jobs with a clear message; "fixture" drafts plans
-    # deterministically for local runs and tests; "gemini" calls the Gemini API with the key.
-    ai_provider: Literal["off", "fixture", "gemini"] = "off"
+    # The Gemini key is read only by workers. Model IDs are placeholders until the models are
+    # selected against the fashion test set (D41).
     gemini_api_key: SecretStr | None = None
-    gemini_text_model: str = Field(default="gemini-2.5-flash", pattern=r"^[a-z0-9.\-]{1,80}$")
+    gemini_text_model: str = Field(default="gemini-3.5-flash", pattern=r"^[a-z0-9.\-]{1,80}$")
+    gemini_image_model: str = Field(default="gemini-2.5-flash-image",
+                                    pattern=r"^[a-z0-9.\-]{1,80}$")
+    # The model that changes an existing picture by instruction. Unset, it is the image model.
+    gemini_image_edit_model: str | None = Field(default=None, pattern=r"^[a-z0-9.\-]{1,80}$")
+    # The model that reviews content. Unset: the text model.
+    gemini_review_model: str | None = Field(default=None, pattern=r"^[a-z0-9.\-]{1,80}$")
+    # Connections per worker process. Only the interactive worker runs LangGraph threads, so
+    # only it opens the checkpoint pool.
+    interactive_pool_size: int = Field(default=3, ge=1, le=10)
+    checkpoint_pool_size: int = Field(default=1, ge=1, le=4)
+    publish_pool_size: int = Field(default=2, ge=1, le=10)
+    batch_pool_size: int = Field(default=2, ge=1, le=10)
+    scheduler_pool_size: int = Field(default=2, ge=1, le=10)
+    # Image checks running at once in one worker; a decoded 40 MP image needs over 100 MB.
+    image_concurrency: int = Field(default=2, ge=1, le=8)
+    # Visual slots of one worker calling the image model at once.
+    creative_slot_concurrency: int = Field(default=2, ge=1, le=5)
+
+    def pool_size(self, process: str) -> int:
+        """Connections for ``interactive``, ``publish``, ``batch`` or ``scheduler``."""
+        return int(getattr(self, f"{process}_pool_size"))
+
+
+def stack_connections(api: ApiSettings, worker: WorkerSettings) -> int:
+    """The most database connections one full stack can hold at once."""
+    return (api.database_pool_size + worker.interactive_pool_size + worker.checkpoint_pool_size
+            + worker.publish_pool_size + worker.batch_pool_size + worker.scheduler_pool_size)

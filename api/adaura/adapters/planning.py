@@ -119,6 +119,8 @@ class DecisionResult:
 _VERSION = ("select id, campaign_id, version, source::text, brief, fingerprint, model,"
             " prompt_version, input_refs, job_id, created_by, created_at"
             " from adaura.plan_versions")
+# Every gate stores the same approval row. G2 reads it through ``load_approval`` and
+# ``gate_decisions`` too (``selections.py``), so the query text stays in this module.
 _APPROVAL = ("select id, campaign_id, gate::text, target_id, target_version, fingerprint,"
              " decision::text, feedback, decided_by, role_at_decision::text, decided_at,"
              " superseded_at from adaura.approvals")
@@ -129,7 +131,7 @@ def _version(row: tuple[Any, ...]) -> PlanVersion:
                        row[6], row[7], dict(row[8]), row[9], row[10], row[11])
 
 
-def _approval(row: tuple[Any, ...]) -> Approval:
+def approval_of(row: tuple[Any, ...]) -> Approval:
     return Approval(id=row[0], campaign_id=row[1], gate=row[2], target_id=row[3],
                     target_version=int(row[4]), fingerprint=row[5], decision=row[6],
                     feedback=row[7], decided_by=row[8], role_at_decision=row[9],
@@ -150,7 +152,19 @@ async def latest_plan(conn: AsyncConnection, campaign_id: UUID) -> PlanVersion |
 async def load_approval(conn: AsyncConnection, approval_id: UUID) -> Approval | None:
     cursor = await conn.execute(f"{_APPROVAL} where id = %s", (approval_id,))  # noqa: S608 -- constant query, values bound
     row = await cursor.fetchone()
-    return _approval(row) if row else None
+    return approval_of(row) if row else None
+
+
+async def gate_decisions(conn: AsyncConnection, business_id: UUID, campaign_id: UUID,
+                         gate: str, limit: int = 50) -> list[Approval]:
+    """Every decision of one gate of a campaign, newest first: standing, withdrawn and
+    rejected ones alike."""
+    cursor = await conn.execute(
+        f"{_APPROVAL} where business_id = %s and campaign_id = %s and gate::text = %s"  # noqa: S608 -- constant query, values bound
+        " order by decided_at desc, id desc limit %s",
+        (business_id, campaign_id, gate, limit),
+    )
+    return [approval_of(row) for row in await cursor.fetchall()]
 
 
 async def _lock_stage(conn: AsyncConnection, campaign_id: UUID) -> str:
@@ -289,11 +303,7 @@ class PostgresPlanStore:
 
     async def approvals(self, member: Member, campaign_id: UUID) -> list[Approval]:
         async with tenant_transaction(self._pool, member) as conn:
-            cursor = await conn.execute(
-                f"{_APPROVAL} where campaign_id = %s order by decided_at desc limit 50",  # noqa: S608 -- constant query, values bound
-                (campaign_id,),
-            )
-            return [_approval(r) for r in await cursor.fetchall()]
+            return await gate_decisions(conn, member.business_id, campaign_id, "g1")
 
     async def edit(self, member: Member, campaign_id: UUID, version: int,
                    changes: dict[str, Any]) -> PlanVersion:

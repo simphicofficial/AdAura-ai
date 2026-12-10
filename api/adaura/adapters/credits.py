@@ -12,6 +12,7 @@ from uuid import UUID
 
 from psycopg import AsyncConnection
 from psycopg import errors as pg_errors
+from psycopg_pool import AsyncConnectionPool
 
 from adaura.domain.billing.credits import (
     BillingError,
@@ -75,6 +76,27 @@ async def reserve_credits(
     return Reservation(*row) if row else None
 
 
+async def find_hold(conn: AsyncConnection, operation_key: str) -> Reservation | None:
+    """The hold made under a key, read without making one. A worker uses this for a hold the
+    API was meant to make: a missing hold then stays missing."""
+    cursor = await conn.execute(
+        f"select {_COLUMNS} from adaura.credit_reservations where operation_key = %s",  # noqa: S608 -- constant column list
+        (operation_key,),
+    )
+    row = await cursor.fetchone()
+    return Reservation(*row) if row else None
+
+
+async def held_for_job(conn: AsyncConnection, job_id: UUID) -> list[Reservation]:
+    """Every hold of a job that is still held."""
+    cursor = await conn.execute(
+        f"select {_COLUMNS} from adaura.credit_reservations"  # noqa: S608 -- constant column list
+        " where job_id = %s and status = 'held' order by operation_key",
+        (job_id,),
+    )
+    return [Reservation(*row) for row in await cursor.fetchall()]
+
+
 async def settle_credits(conn: AsyncConnection, reservation_id: UUID, charge: int) -> Reservation:
     with billing_errors():
         cursor = await conn.execute(
@@ -99,3 +121,12 @@ async def release_slot(conn: AsyncConnection, kind: SlotKind) -> int:
         cursor = await conn.execute("select adaura.release_slot(%s)", (kind.value,))
         row = await cursor.fetchone()
     return int(row[0]) if row else 0
+
+
+async def orphaned_reservations(pool: AsyncConnectionPool, limit: int) -> list[tuple[UUID, UUID]]:
+    """Holds still held although their job failed more than five minutes ago, as (business,
+    reservation) pairs. IDs only, from a worker definer function."""
+    async with pool.connection() as conn, conn.transaction():
+        cursor = await conn.execute(
+            "select business_id, reservation_id from adaura.orphaned_reservations(%s)", (limit,))
+        return [(row[0], row[1]) for row in await cursor.fetchall()]
