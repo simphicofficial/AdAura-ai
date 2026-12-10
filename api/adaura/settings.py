@@ -39,6 +39,8 @@ def validate_supabase_url(value: str) -> str:
 SupabaseUrl = Annotated[str, AfterValidator(validate_supabase_url)]
 
 AiProvider = Literal["off", "fixture", "gemini"]
+# The value Terraform gives every Key Vault secret until the owner sets it (D45).
+PLACEHOLDER = "unset"
 # Where the process runs (D45). ``local`` (default) needs nothing; ``mvp`` and ``production``
 # refuse to start without the settings a deployed process cannot work without, and
 # ``production`` also refuses fixture answers.
@@ -87,6 +89,16 @@ class Settings(BaseSettings):
 
     def required_when_deployed(self) -> list[str]:
         return list(self.REQUIRED_WHEN_DEPLOYED)
+
+    @model_validator(mode="before")
+    @classmethod
+    def drop_placeholders(cls, values: object) -> object:
+        # Terraform creates every Key Vault secret as "unset" until the owner fills it in, and
+        # Container Apps passes it on. Treated as absent, a missing required secret stops the
+        # process at start and an optional one (Clerk's secret key) stays off.
+        if isinstance(values, dict):
+            return {key: value for key, value in values.items() if value != PLACEHOLDER}
+        return values
 
     @model_validator(mode="after")
     def check_deployed(self) -> Self:

@@ -71,3 +71,14 @@ def test_the_event_stream_length_is_a_bounded_setting() -> None:
     for wrong in (10, 7200):
         with pytest.raises(ValidationError):
             api(stream_max_seconds=wrong)
+
+
+def test_the_key_vault_placeholder_counts_as_not_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Terraform creates every Key Vault secret as "unset" until the owner fills it in.
+    for name, value in {**API, "clerk_secret_key": "unset", "supabase_secret_key": "unset"}.items():
+        monkeypatch.setenv(f"ADAURA_{name.upper()}", value)
+    monkeypatch.setenv("ADAURA_ENVIRONMENT", "mvp")
+    with pytest.raises(ValidationError, match="ADAURA_SUPABASE_SECRET_KEY"):
+        api()
+    monkeypatch.setenv("ADAURA_SUPABASE_SECRET_KEY", "sb_secret_x")
+    assert api().clerk_secret_key is None

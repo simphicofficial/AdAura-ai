@@ -6,7 +6,7 @@
 | --- | --- |
 | `azure/terraform/` | Every Azure resource: the network, the two VMs, Container Apps, the registry, Key Vault, logs and alerts, backups, the deploy identity and the budget. State lives in a separate storage account created by `scripts/bootstrap-state.ps1`. |
 | `azure/vm/` | The cloud-init template both VMs are built from, their Compose files and `redis.conf`, and the scripts that read secrets, deploy an image, ship logs and back up Supabase. |
-| `azure/scripts/` | Owner scripts: create the Terraform state storage, and set the database and Redis passwords without showing them. |
+| `azure/scripts/` | Owner scripts that set every secret without anyone seeing it: Terraform state storage (`bootstrap-state.ps1`), runtime database and Redis passwords as SCRAM verifiers (`set-db-passwords.ps1`), the Supabase admin password and secret key through the Management API (`set-supabase-secrets.ps1`) and the Clerk secrets (`set-app-secrets.ps1`), with shared helpers in `common.ps1`. |
 
 Terraform runs only from the owner's signed-in PC; CI never applies it. Values that are secret never pass through Terraform: it creates each Key Vault secret with the placeholder `unset`, and the owner sets the value.
 

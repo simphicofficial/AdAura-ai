@@ -131,23 +131,37 @@ terraform output github_variables
 
 ### 4. Secrets (owner only)
 
-The runtime-role and Redis passwords come from one script. It generates them, stores the URLs in Key Vault and puts the `ALTER ROLE` statements on the clipboard for the Supabase SQL editor. Nothing is printed or written to disk.
+Three scripts set every secret without anyone seeing a value. Each value reaches the Azure or GitHub CLI through a temporary file that is deleted at once; nothing is printed or logged. They share helpers in `common.ps1`.
 
-```powershell
-.\infra\azure\scripts\set-db-passwords.ps1 -VaultName <key_vault_name> -ProjectRef <ref> -PoolerHost <pooler host>
-```
+1. **Runtime passwords**, generated: `adaura_api`, `adaura_worker` and Redis. The URLs go to Key Vault, and the script prints `ALTER ROLE` statements that carry each password as a **SCRAM-SHA-256 verifier**, never as text. A verifier cannot be used to log in, so the SQL is safe to paste into the SQL editor or to run through the Supabase connector.
 
-The values only the owner holds come from a second script. It asks for each one with hidden input, writes it to Key Vault, and at the end puts the migration URL on the clipboard for the GitHub secret:
+   ```powershell
+   .\infra\azure\scripts\set-db-passwords.ps1 -VaultName <key_vault_name> -ProjectRef <ref> -PoolerHost <pooler host>
+   ```
 
-```powershell
-.\infra\azure\scripts\set-app-secrets.ps1 -VaultName <key_vault_name> -ProjectRef <ref> -PoolerHost <pooler host>
-```
+2. **Supabase admin password and secret key**, through the Management API. Supabase refuses `ALTER ROLE postgres` from SQL ("Only superusers can alter privileged roles"), so the script sets a generated password with `PATCH /v1/projects/{ref}/database/password`, stores its URL as `backup-database-url` and as the GitHub secret `SUPABASE_MIGRATION_DB_URL`, and creates a secret API key (`adaura_backend_<timestamp>`) for `supabase-secret-key`. It needs a Supabase CLI login, which the owner approves in the browser, and a GitHub CLI login that is an admin of the repository. Sign the CLI out afterwards:
 
-It covers the database password (reset it first under Project Settings → Database), the Supabase secret key and the Clerk secret key. Any other secret can be set from a file, which keeps it out of the shell history:
+   ```powershell
+   npx -y supabase@latest login
+   .\infra\azure\scripts\set-supabase-secrets.ps1 -VaultName <key_vault_name> -ProjectRef <ref> -PoolerHost <pooler host>
+   npx -y supabase@latest logout --yes
+   ```
+
+3. **Clerk secret key and webhook secret**, which only the owner can copy from the Clerk dashboard: hidden prompts, Enter to skip.
+
+   ```powershell
+   .\infra\azure\scripts\set-app-secrets.ps1 -VaultName <key_vault_name>
+   ```
+
+Any other secret can be set from a file, which keeps it out of the shell history:
 
 ```powershell
 az keyvault secret set --vault-name <key_vault_name> --name <name> --file <path> --output none
 ```
+
+The pooler host for `adaura-mvp` is `aws-0-ap-southeast-1.pooler.supabase.com`. A wrong shard answers "tenant/user not found", the right one "user not found" or "password authentication failed".
+
+**GitHub CLI logins live in this app's private `%APPDATA%`** when Claude Code signs them in, so a script that writes a GitHub secret must run from the same app session, not from a separate terminal.
 
 `clerk-jwt-key` is Clerk's **public** key, so it needs no owner step: it is built from `https://<instance>/.well-known/jwks.json` (PEM, RS256).
 
@@ -156,14 +170,14 @@ az keyvault secret set --vault-name <key_vault_name> --name <name> --file <path>
 | `database-url` | API | Set by the script (`adaura_api`) |
 | `worker-database-url` | Both VMs | Set by the script (`adaura_worker`) |
 | `redis-password`, `redis-url` | VM-A (password); API and both VMs (URL) | Set by the script |
-| `supabase-secret-key` | API and both VMs | Supabase → Settings → API keys → secret key |
+| `supabase-secret-key` | API and both VMs | Set by `set-supabase-secrets.ps1` (a secret API key) |
 | `clerk-jwt-key`, `clerk-secret-key`, `clerk-webhook-secret` | API | The Clerk development instance |
 | `gemini-api-key` | Both VMs | Only if `ai_provider` or `text_provider` is `gemini`; otherwise leave it `unset` |
 | `backup-database-url` | VM-A | For now, the `postgres` session-pooler URL, because no read-only backup role exists yet (Open follow-ups) |
 
 VMs read their secrets into `/run` (memory) at boot and before every deploy. Compose hands them to the containers as environment variables, which Docker keeps in each container's root-only config on the OS disk; Azure encrypts that disk at rest.
 
-Terraform created every secret with the value `unset` and never changes the value afterwards. A process that reads `unset` fails visibly. `ADAURA_ENVIRONMENT=mvp` also refuses to start a process that lacks a required setting, and names each missing one.
+Terraform created every secret with the value `unset` and never changes the value afterwards. Settings treat `unset` as not set (`PLACEHOLDER` in `adaura/settings.py`): a required one stops the process at start, an optional one (the Clerk secret key and webhook secret) leaves that feature off. `ADAURA_ENVIRONMENT=mvp` also refuses to start a process that lacks a required setting, and names each missing one.
 
 ### 5. GitHub
 
@@ -218,7 +232,8 @@ Interrupted jobs are not lost on a restart, deploy or rollback. Compose gives ea
 
 ## Rotating secrets
 
-- **Database and Redis passwords:** run `set-db-passwords.ps1` again, run the SQL it copies, then release, or restart the VMs and the API revision.
+- **Database and Redis passwords:** run `set-db-passwords.ps1` again, run the SQL it prints, then release, or restart the VMs and the API revision.
+- **Supabase admin password and secret key:** run `set-supabase-secrets.ps1` again, release, then delete the older `adaura_backend_*` key in the dashboard.
 - **Any other secret:** `az keyvault secret set ... --file`, then the same restart. VMs read secrets at boot and before every deploy.
 - **Container Apps:** it re-reads Key Vault references only when a revision restarts:
 
