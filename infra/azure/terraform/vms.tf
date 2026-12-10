@@ -80,8 +80,9 @@ resource "azurerm_linux_virtual_machine" "vm" {
   source_image_reference {
     publisher = "Canonical"
     offer     = "ubuntu-24_04-lts"
-    sku       = "server"
-    version   = "latest"
+    # Arm sizes (a "p" after the vCPU count, such as B2pts_v2) need the arm64 image.
+    sku     = length(regexall("^standard_[a-z]+[0-9]+[a-z]*p", lower(each.value.size))) > 0 ? "server-arm64" : "server"
+    version = "latest"
   }
 
   # Managed boot diagnostics: the serial log when a VM does not come up.

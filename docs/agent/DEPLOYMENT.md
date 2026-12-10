@@ -1,6 +1,6 @@
 # Deploying the AdAura backend (Azure for Students MVP)
 
-**Status (10 December 2026):** the code, Terraform, VM files and release pipeline are in the repository. **Nothing is provisioned yet.** Step 0 below needs the owner. The decision is [D45](ALIGNMENT.md); the approved plan with a reason for every practice is [AZURE-STUDENT-PLAN.md](deploy/AZURE-STUDENT-PLAN.md). The [GCP free-tier plan](deploy/GCP-FREE-TIER-PLAN.md) is kept as an alternative and is not active.
+**Status (10 December 2026):** the infrastructure is provisioned in **East Asia** (70 resources; a second plan shows no drift), and the Supabase project `adaura-mvp` is in **Singapore** (`tdevpzpwtlikyhknlsqp`). Both VMs finished cloud-init. The owner's secrets, the GitHub environment and the first release are still to do (PROGRESS → Open follow-ups). The decision is [D45](ALIGNMENT.md); the approved plan with a reason for every practice is [AZURE-STUDENT-PLAN.md](deploy/AZURE-STUDENT-PLAN.md). The [GCP free-tier plan](deploy/GCP-FREE-TIER-PLAN.md) is kept as an alternative and is not active.
 
 This runbook covers first setup, releases, rollback, secret rotation, backups and restore, logs and alerts, and the free limits. Commands are PowerShell on the owner's PC unless a step says otherwise.
 
@@ -9,10 +9,10 @@ This runbook covers first setup, releases, rollback, secret rotation, backups an
 | Process | Where | Size | Notes |
 |---|---|---|---|
 | FastAPI API | Azure Container Apps `ca-adaura-mvp-api` | 0.5 vCPU, 1 GiB, scale 0–1 | Managed HTTPS; probes on `/health`; multiple-revision mode for rollback |
-| Redis (queues) | VM-A `vm-adaura-mvp-queue`, 10.20.1.10 | B1s (1 vCPU, 1 GiB) | Ubuntu package; password; `noeviction`; AOF; reachable only from the API subnet and the VM subnet |
+| Redis (queues) | VM-A `vm-adaura-mvp-queue`, 10.20.1.10 | B2pts v2 (2 Arm vCPU, 1 GiB) | Ubuntu package; password; `noeviction`; AOF; reachable only from the API subnet and the VM subnet |
 | Scheduler and batch worker | VM-A, Docker Compose | — | `compose.queue.yaml` |
 | Interactive worker | VM-B `vm-adaura-mvp-media`, 10.20.1.11 | B2ats v2 (2 vCPU, 1 GiB) | `compose.media.yaml`; the publish worker joins in P4 |
-| Postgres and files | Supabase Free project `adaura-mvp` | — | In the Supabase region beside the Azure region |
+| Postgres and files | Supabase Free project `adaura-mvp` (`tdevpzpwtlikyhknlsqp`) | — | Singapore (ap-southeast-1), about 35 ms from East Asia |
 | Images | Azure Container Registry Standard | — | Pulled by managed identity; admin user off |
 | Secrets | Key Vault `kv-adaura-mvp-<suffix>` | — | RBAC; one secret per value; each identity reads only its own |
 | Logs | Log Analytics `log-adaura-mvp` | 0.15 GB/day cap | Container Apps logs, plus the VM table `AdauraVm_CL` |
@@ -60,6 +60,8 @@ Expected use of the credit is $1–4 a month, about $8 at worst if the disks are
    - that B1s and B2ats v2 are offered in that region;
    - whether **P6 managed disks** and **Blob storage** appear;
    - the Log Analytics free amount.
+
+   **What this subscription had (10 December 2026):** allowed regions Austria East, Korea Central, Malaysia West, UAE North and East Asia. No allowed region offers B1s. Only **East Asia** offers both B2ats v2 and B2pts v2 (Malaysia West and Austria East report B2ats v2 as "NotAvailableForSubscription"; Korea Central and UAE North offer neither). So the deployment is in East Asia with VM-A on **B2pts v2 (Arm)** and VM-B on B2ats v2, and Supabase is in Singapore, the nearest Supabase region. The release builds the image for amd64 and arm64, and Terraform picks the arm64 Ubuntu image for an Arm size. The disks are `StandardSSD_LRS` 32 GB, because the free P6 disks could not be confirmed.
 
    If P6 is not listed, set `os_disk_type = "StandardSSD_LRS"` and `os_disk_size_gb = 32`. If B2ats v2 is missing, use `media_vm_size = "Standard_B2pts_v2"` (Arm). CI must then build an arm64 image too; see Open follow-ups in PROGRESS.
 4. Create a free Supabase project **`adaura-mvp`** in the matching region. Note its project ref and its **session pooler** host from **Connect** (the pooler is reachable over IPv4).
@@ -135,11 +137,19 @@ The runtime-role and Redis passwords come from one script. It generates them, st
 .\infra\azure\scripts\set-db-passwords.ps1 -VaultName <key_vault_name> -ProjectRef <ref> -PoolerHost <pooler host>
 ```
 
-Set each remaining secret from a file, then delete the file. A file keeps the value out of the shell history.
+The values only the owner holds come from a second script. It asks for each one with hidden input, writes it to Key Vault, and at the end puts the migration URL on the clipboard for the GitHub secret:
 
 ```powershell
-az keyvault secret set --vault-name <key_vault_name> --name supabase-secret-key --file <path> --output none
+.\infra\azure\scripts\set-app-secrets.ps1 -VaultName <key_vault_name> -ProjectRef <ref> -PoolerHost <pooler host>
 ```
+
+It covers the database password (reset it first under Project Settings → Database), the Supabase secret key and the Clerk secret key. Any other secret can be set from a file, which keeps it out of the shell history:
+
+```powershell
+az keyvault secret set --vault-name <key_vault_name> --name <name> --file <path> --output none
+```
+
+`clerk-jwt-key` is Clerk's **public** key, so it needs no owner step: it is built from `https://<instance>/.well-known/jwks.json` (PEM, RS256).
 
 | Secret | Read by | Value |
 |---|---|---|

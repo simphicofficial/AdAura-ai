@@ -10,10 +10,10 @@ resource "azurerm_user_assigned_identity" "deployer" {
 }
 
 resource "azurerm_federated_identity_credential" "github" {
-  name      = "github-${var.environment}"
-  parent_id = azurerm_user_assigned_identity.deployer.id
-  audience  = ["api://AzureADTokenExchange"]
-  issuer    = "https://token.actions.githubusercontent.com"
+  name                      = "github-${var.environment}"
+  user_assigned_identity_id = azurerm_user_assigned_identity.deployer.id
+  audience                  = ["api://AzureADTokenExchange"]
+  issuer                    = "https://token.actions.githubusercontent.com"
   # Only jobs that run in the approval-gated GitHub Environment may sign in.
   subject = "repo:${var.github_repository}:environment:${var.environment}"
 }

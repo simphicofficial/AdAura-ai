@@ -22,44 +22,15 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
-$random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-
-function New-Password {
-  # 32 letters and digits (about 186 bits): safe inside URLs, env files and redis.conf.
-  $alphabet = [char[]]"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
-  $limit = 256 - (256 % $alphabet.Length)  # reject bytes above this so every letter is equally likely
-  $chars = New-Object System.Collections.Generic.List[char]
-  $byte = New-Object byte[] 1
-  while ($chars.Count -lt 32) {
-    $random.GetBytes($byte)
-    if ($byte[0] -lt $limit) { $chars.Add($alphabet[$byte[0] % $alphabet.Length]) }
-  }
-  -join $chars
-}
-
-function Set-Secret([string] $Name, [string] $Value) {
-  # Through a temporary file that only this user can read, deleted at once, so the value never
-  # appears in the process list.
-  $file = New-TemporaryFile
-  try {
-    [System.IO.File]::WriteAllText($file.FullName, $Value)
-    az keyvault secret set --vault-name $VaultName --name $Name --file $file.FullName --output none
-    if ($LASTEXITCODE -ne 0) { throw "Could not write $Name to Key Vault $VaultName." }
-  } finally {
-    Remove-Item $file.FullName -Force
-  }
-}
+. (Join-Path $PSScriptRoot "common.ps1")
 
 $api = New-Password
 $worker = New-Password
 $redis = New-Password
-$database = { param($role, $password)
-  "postgresql://$role.$($ProjectRef):$password@$($PoolerHost):5432/postgres?sslmode=require" }
-
-Set-Secret "database-url" (& $database "adaura_api" $api)
-Set-Secret "worker-database-url" (& $database "adaura_worker" $worker)
-Set-Secret "redis-password" $redis
-Set-Secret "redis-url" "redis://:$redis@$($RedisHost):6379/0"
+Set-VaultSecret $VaultName "database-url" (Get-DatabaseUrl "adaura_api" $ProjectRef $api $PoolerHost)
+Set-VaultSecret $VaultName "worker-database-url" (Get-DatabaseUrl "adaura_worker" $ProjectRef $worker $PoolerHost)
+Set-VaultSecret $VaultName "redis-password" $redis
+Set-VaultSecret $VaultName "redis-url" "redis://:$redis@$($RedisHost):6379/0"
 
 Set-Clipboard -Value @"
 alter role adaura_api with login password '$api';
