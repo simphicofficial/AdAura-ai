@@ -236,11 +236,7 @@ Interrupted jobs are not lost on a restart, deploy or rollback. Compose gives ea
 - **Database and Redis passwords:** run `set-db-passwords.ps1` again, run the SQL it prints, then release, or restart the VMs and the API revision.
 - **Supabase admin password and secret key:** run `set-supabase-secrets.ps1` again, release, then delete the older `adaura_backend_*` key in the dashboard.
 - **Any other secret:** `az keyvault secret set ... --file`, then the same restart. VMs read secrets at boot and before every deploy.
-- **Container Apps:** it re-reads Key Vault references only when a revision restarts:
-
-  ```powershell
-  az containerapp revision restart -n ca-adaura-mvp-api -g rg-adaura-mvp --revision <active revision>
-  ```
+- **Container Apps:** a new value reaches the API with the **next revision**, so run a release (or wait for Container Apps' periodic secret refresh, up to about 30 minutes, and then restart). A revision restart alone keeps the cached value: on 11 December 2026 the API still answered webhooks with 503 after `az containerapp revision restart`, and accepted them after the next release.
 
 ## Backups and restore
 
