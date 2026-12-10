@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { clerkConfigured } from "@/features/identity/clerk-config";
 import { NavDrawer, NavLink } from "@/features/identity/nav-drawer";
 
-const upcoming = ["Campaigns", "Creative Studio", "Performance", "Billing"];
+const upcoming = ["Creative Studio", "Performance", "Billing"];
 
 export default async function WorkspaceLayout({ children }: Readonly<{ children: ReactNode }>) {
   if (!clerkConfigured()) {
@@ -29,6 +29,9 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
           <ul className="nav-list">
             <li>
               <NavLink href="/desk">Campaign desk</NavLink>
+            </li>
+            <li>
+              <NavLink href="/occasions">Occasion calendar</NavLink>
             </li>
             <li>
               <NavLink href="/brand">Brand profile</NavLink>

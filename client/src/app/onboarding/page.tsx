@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BrandForm } from "@/features/brand/brand-form";
+import { ReferencesPanel } from "@/features/brand/references-panel";
 import { brandSteps, clampStep } from "@/features/brand/fields";
 import { clerkConfigured } from "@/features/identity/clerk-config";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
@@ -44,6 +45,15 @@ export default async function OnboardingPage({ searchParams }: { searchParams: S
   if (!profile.can_edit || profile.is_complete) redirect(profile.is_complete ? "/brand" : "/desk");
 
   const section = brandSteps[stepId - 1];
+  // The last step also collects optional competitor websites, saved by their own form.
+  let references;
+  if (stepId === brandSteps.length) {
+    try {
+      references = await (await getAuthorizedApiClient()).GET("/v1/brand/references");
+    } catch {
+      references = undefined;
+    }
+  }
   return (
     <div className="setup-layout">
       <aside className="setup-outline" aria-label="Brand setup steps">
@@ -87,6 +97,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: S
           />
           <p className="setup-footnote">Saved to your business. Edit these details later in Brand profile.</p>
         </div>
+        {references?.data && <ReferencesPanel data={references.data} />}
       </main>
     </div>
   );

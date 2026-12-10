@@ -1,9 +1,8 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { clerkConfigured } from "@/features/identity/clerk-config";
+import { apiError, requireSession } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 import { brandFieldNames, brandSteps, stepOfFirstMissing } from "./fields";
 
@@ -27,16 +26,13 @@ const required = brandFieldNames.filter((name) => name !== "accent_color");
 type Intent = "save" | "continue" | "back" | "skip" | "finish";
 const intents = new Set<string>(["save", "continue", "back", "skip", "finish"]);
 
+/** The API reports brand field errors as `fields.<name>`; the form uses the bare name. */
 function errorBody(body: unknown): { code: string; fieldErrors: Record<string, string> } {
-  const record = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-  const raw = record.field_errors;
-  const fieldErrors: Record<string, string> = {};
-  if (raw && typeof raw === "object") {
-    for (const [key, value] of Object.entries(raw)) {
-      fieldErrors[key.replace(/^fields\./, "")] = String(value);
-    }
-  }
-  return { code: typeof record.code === "string" ? record.code : "unexpected_response", fieldErrors };
+  const { code, fieldErrors } = apiError(body);
+  return {
+    code,
+    fieldErrors: Object.fromEntries(Object.entries(fieldErrors).map(([key, value]) => [key.replace(/^fields\./, ""), value])),
+  };
 }
 
 /**
@@ -44,10 +40,7 @@ function errorBody(body: unknown): { code: string; fieldErrors: Record<string, s
  * who may edit, whether the revision is current and whether the profile is complete.
  */
 export async function saveBrand(_previous: BrandActionState, form: FormData): Promise<BrandActionState> {
-  if (!clerkConfigured()) redirect("/sign-in");
-  // Server Functions are reachable by POST from anywhere: check the session here too.
-  const { userId, orgId } = await auth();
-  if (!userId || !orgId) redirect("/sign-in");
+  await requireSession();
 
   const intent = String(form.get("intent") ?? "save");
   const mode = form.get("mode") === "wizard" ? "wizard" : "editor";

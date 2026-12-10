@@ -23,6 +23,8 @@ test("skip saves the draft and the desk offers Resume at the recorded step", asy
   await expect(page.getByRole("heading", { level: 2, name: "Brand essentials" })).toBeVisible();
 
   await page.getByLabel("Brand name").fill("Noor Threads");
+  await page.getByLabel("Fashion category").selectOption("Ready-to-wear");
+  await page.getByLabel("Product description").fill("Lawn suits");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Audience" })).toBeVisible();
 
@@ -70,10 +72,10 @@ test("a completed profile is edited on Brand profile and saves with confirmation
   await expect(page.getByRole("heading", { level: 1, name: "Noor Threads" })).toBeVisible();
   await page.getByLabel("Brand voice").selectOption("Minimal & understated");
   await page.getByRole("button", { name: "Save profile" }).click();
-  await expect(page.getByRole("status")).toContainText("Brand profile saved");
+  await expect(page.getByRole("status").filter({ hasText: "Brand profile saved" })).toBeVisible();
 
   // A second save must not be reported as stale: the page took the new revision.
   await page.getByLabel("Brand voice").selectOption("Elegant & warm");
   await page.getByRole("button", { name: "Save profile" }).click();
-  await expect(page.getByRole("status")).toContainText("Brand profile saved");
+  await expect(page.getByRole("status").filter({ hasText: "Brand profile saved" })).toBeVisible();
 });
