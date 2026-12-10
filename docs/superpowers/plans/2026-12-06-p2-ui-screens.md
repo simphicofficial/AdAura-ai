@@ -279,13 +279,13 @@ test("a Viewer sees the references without inputs", async ({ page, request }) =>
   - "keyboard only" — the guided journey with `page.keyboard` only; every control reachable and the focus ring visible (`outline-color` `rgb(130, 87, 170)` via `getComputedStyle`).
 - [ ] **Step 2:** Run the whole suite: `pnpm typecheck && pnpm lint && pnpm build && pnpm test:e2e`. Expected: all pass (or Clerk-dependent tests skipped with the known message when secrets are absent).
 - [ ] **Step 3:** Screenshot `/desk`, `/campaigns/new`, `/campaigns/{id}`, `/campaigns/{id}/plan`, `/occasions` at 1440×900 and 390×844 with Playwright; compare against the prototype PNGs; fix layout defects found.
-- [ ] **Step 4:** Record D35 in `ALIGNMENT.md`: screens show Facebook Feed only, Desk metrics and performance chart wait for P5, product images wait for P3.1, job polling stands in for SSE in the UI until a later slice.
+- [ ] **Step 4:** Record D45 (first drafted as D35) in `ALIGNMENT.md`: screens show Facebook Feed only, Desk metrics and performance chart wait for P5, product images wait for P3.1, job polling stands in for SSE in the UI until a later slice.
 - [ ] **Step 5:** Update `PROGRESS.md`: fix the stale "Next actionable slice is P2" banner; split the P2 row into "P2 API" and "P2 screens" with this evidence; move the P1b bullet list back under its own row; add a dated evidence row naming the commands and pass counts. Update `README.md` with the new routes and what is still planned.
-- [ ] **Step 6:** Commit `Document the P2 screens and record D35`.
+- [ ] **Step 6:** Commit `Document the P2 screens and record D35` (renumbered D45 at the merge with main).
 
 ---
 
 ## Owner input
 
-- **Approve D35** (Facebook Feed only on screens, no Desk metrics until P5, polling instead of SSE in the UI for now).
+- **Approve D45** (drafted as D35) (Facebook Feed only on screens, no Desk metrics until P5, polling instead of SSE in the UI for now).
 - **To run the browser tests on this machine:** Playwright needs ports 3107–3109 free and `E2E_*` Clerk secrets (or `client/.env.local` with Clerk keys). Without them the new specs are skipped, as the identity specs already are.
