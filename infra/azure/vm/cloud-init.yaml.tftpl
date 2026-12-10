@@ -1,0 +1,126 @@
+#cloud-config
+# AdAura worker VM "${role}" (D45). Rendered by infra/azure/terraform/vms.tf; runs once.
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - jq
+  - curl
+  - unattended-upgrades
+%{ if role == "queue" ~}
+  - redis-server
+%{ endif ~}
+
+write_files:
+  - path: /etc/adaura/site.env
+    permissions: "0644"
+    content: |
+      ${indent(6, site)}
+  - path: /etc/adaura/config.env
+    permissions: "0644"
+    content: |
+      ${indent(6, config)}
+  - path: /opt/adaura/compose.yaml
+    permissions: "0644"
+    content: |
+      ${indent(6, compose)}
+  - path: /opt/adaura/fetch-secrets.sh
+    permissions: "0750"
+    content: |
+      ${indent(6, fetch_secrets)}
+  - path: /opt/adaura/deploy.sh
+    permissions: "0750"
+    content: |
+      ${indent(6, deploy)}
+  - path: /opt/adaura/ship-logs.sh
+    permissions: "0750"
+    content: |
+      ${indent(6, ship_logs)}
+  - path: /etc/systemd/system/adaura-secrets.service
+    content: |
+      [Unit]
+      Description=Read this VM's AdAura secrets from Key Vault into /run/adaura
+      Wants=network-online.target
+      After=network-online.target
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      Restart=on-failure
+      RestartSec=15
+      ExecStart=/opt/adaura/fetch-secrets.sh
+      [Install]
+      WantedBy=multi-user.target
+  - path: /etc/systemd/system/adaura.service
+    content: |
+      [Unit]
+      Description=Start the deployed AdAura containers
+      Requires=docker.service adaura-secrets.service
+      After=docker.service adaura-secrets.service
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/opt/adaura/deploy.sh --start
+      [Install]
+      WantedBy=multi-user.target
+  - path: /etc/systemd/system/adaura-logs.service
+    content: |
+      [Unit]
+      Description=Send the last minute of AdAura logs to Log Analytics
+      [Service]
+      Type=oneshot
+      ExecStart=/opt/adaura/ship-logs.sh
+  - path: /etc/systemd/system/adaura-logs.timer
+    content: |
+      [Timer]
+      OnBootSec=2min
+      OnUnitActiveSec=1min
+      [Install]
+      WantedBy=timers.target
+%{ if role == "queue" ~}
+  - path: /etc/redis/adaura.conf
+    permissions: "0644"
+    content: |
+      ${indent(6, redis_conf)}
+  - path: /etc/systemd/system/redis-server.service.d/adaura.conf
+    content: |
+      [Unit]
+      Requires=adaura-secrets.service
+      After=adaura-secrets.service
+  - path: /opt/adaura/backup.sh
+    permissions: "0750"
+    content: |
+      ${indent(6, backup)}
+  - path: /etc/systemd/system/adaura-backup.service
+    content: |
+      [Unit]
+      Description=Back up the Supabase database and files to Azure Blob
+      [Service]
+      Type=oneshot
+      ExecStart=/opt/adaura/backup.sh
+  - path: /etc/systemd/system/adaura-backup.timer
+    content: |
+      [Timer]
+      OnCalendar=*-*-* 02:00:00 UTC
+      Persistent=true
+      [Install]
+      WantedBy=timers.target
+%{ endif ~}
+
+runcmd:
+  # 1.5 GB of swap: the VM has 1 GiB of memory.
+  - [sh, -c, "fallocate -l 1536M /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab"]
+  - [sh, -c, "echo 'vm.swappiness=20' > /etc/sysctl.d/90-adaura.conf && sysctl --system"]
+%{ if role == "queue" ~}
+  # pg_dump must match the Supabase server's major version (17): PostgreSQL's own apt repository.
+  - [sh, -c, "install -d /usr/share/postgresql-common/pgdg && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc && echo \"deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo $VERSION_CODENAME)-pgdg main\" > /etc/apt/sources.list.d/pgdg.list && apt-get update && apt-get install -y postgresql-client-17"]
+  - [sh, -c, "grep -q '^include /etc/redis/adaura.conf' /etc/redis/redis.conf || echo 'include /etc/redis/adaura.conf' >> /etc/redis/redis.conf"]
+%{ endif ~}
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, --now, docker.service]
+  - [systemctl, enable, --now, adaura-secrets.service]
+%{ if role == "queue" ~}
+  - [systemctl, restart, redis-server.service]
+  - [systemctl, enable, --now, adaura-backup.timer]
+%{ endif ~}
+  - [systemctl, enable, --now, adaura.service]
+  - [systemctl, enable, --now, adaura-logs.timer]

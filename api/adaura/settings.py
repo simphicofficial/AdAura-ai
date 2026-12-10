@@ -1,9 +1,9 @@
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal, Self
 from urllib.parse import parse_qs, urlsplit
 
-from pydantic import AfterValidator, Field, SecretStr
+from pydantic import AfterValidator, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from adaura.domain.billing.spend_guard import Caps
@@ -39,6 +39,10 @@ def validate_supabase_url(value: str) -> str:
 SupabaseUrl = Annotated[str, AfterValidator(validate_supabase_url)]
 
 AiProvider = Literal["off", "fixture", "gemini"]
+# Where the process runs (D45). ``local`` (default) needs nothing; ``mvp`` and ``production``
+# refuse to start without the settings a deployed process cannot work without, and
+# ``production`` also refuses fixture answers.
+Environment = Literal["local", "mvp", "production"]
 UsdPerDay = Annotated[Decimal, Field(ge=0, le=100_000, max_digits=12, decimal_places=6)]
 
 # Database connections each process may hold (D32 hardening). Supabase's session pooler gives
@@ -55,6 +59,10 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
         extra="ignore",
     )
+    environment: Environment = "local"
+    # Settings a deployed process must be given explicitly; a default does not count.
+    REQUIRED_WHEN_DEPLOYED: ClassVar[tuple[str, ...]] = (
+        "redis_url", "supabase_url", "supabase_secret_key")
     redis_url: SecretStr = SecretStr("redis://127.0.0.1:6379/0")
     # Namespaces queue streams, SSE wakeup channels and rate-limit keys. Tests use their own.
     queue_prefix: str = Field(default="adaura", pattern=r"^[a-zA-Z0-9_-]{1,80}$")
@@ -76,6 +84,22 @@ class Settings(BaseSettings):
     ai_daily_calls_per_business: int = Field(default=200, ge=0, le=1_000_000)
     ai_daily_usd_per_business: UsdPerDay = Decimal("5.00")
     ai_daily_usd_global: UsdPerDay = Decimal("50.00")
+
+    def required_when_deployed(self) -> list[str]:
+        return list(self.REQUIRED_WHEN_DEPLOYED)
+
+    @model_validator(mode="after")
+    def check_deployed(self) -> Self:
+        if self.environment == "local":
+            return self
+        missing = [f"ADAURA_{name.upper()}" for name in self.required_when_deployed()
+                   if name not in self.model_fields_set or getattr(self, name) is None]
+        if missing:
+            raise ValueError(f"ADAURA_ENVIRONMENT={self.environment} needs {', '.join(missing)}.")
+        if self.environment == "production" and "fixture" in (self.image_generation,
+                                                               self.text_generation):
+            raise ValueError("Production refuses fixture AI answers; choose gemini or off.")
+        return self
 
     @property
     def image_generation(self) -> AiProvider:
@@ -106,6 +130,13 @@ class ApiSettings(Settings):
     # Optional cache Redis for rate limits (may evict). Falls back to ADAURA_REDIS_URL.
     cache_redis_url: SecretStr | None = None
     database_pool_size: int = Field(default=3, ge=1, le=10)
+    # An event stream closes itself after this many seconds and the client reconnects with
+    # its last event ID. Shorter streams keep a scaled-to-zero API idle more often (D45).
+    stream_max_seconds: int = Field(default=900, ge=60, le=3600)
+
+    def required_when_deployed(self) -> list[str]:
+        return [*super().required_when_deployed(), "database_url", "clerk_jwt_key",
+                "clerk_issuer"]
 
 
 class WorkerSettings(Settings):
@@ -131,6 +162,12 @@ class WorkerSettings(Settings):
     image_concurrency: int = Field(default=2, ge=1, le=8)
     # Visual slots of one worker calling the image model at once.
     creative_slot_concurrency: int = Field(default=2, ge=1, le=5)
+
+    def required_when_deployed(self) -> list[str]:
+        needed = [*super().required_when_deployed(), "worker_database_url"]
+        if "gemini" in (self.image_generation, self.text_generation):
+            needed.append("gemini_api_key")
+        return needed
 
     def pool_size(self, process: str) -> int:
         """Connections for ``interactive``, ``publish``, ``batch`` or ``scheduler``."""

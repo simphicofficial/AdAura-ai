@@ -1,0 +1,182 @@
+name: Deploy (Azure MVP)
+
+# D45: release one image to the Azure for Students MVP. See docs/agent/DEPLOYMENT.md.
+# Runs after Foundation succeeds on main (and checks that Security and CodeQL passed for the
+# same commit), or by hand. Nothing happens until the repository variable
+# AZURE_DEPLOY_ENABLED is "true", so the workflow is safe before Azure exists.
+on:
+  workflow_run:
+    workflows: [Foundation]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-mvp
+  cancel-in-progress: false
+
+jobs:
+  # Before anyone is asked to approve: the commit must also have passed Security and CodeQL.
+  checks:
+    if: >-
+      vars.AZURE_DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: read
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Require Security and CodeQL to have passed for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 40); do
+            runs=$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$SHA" --json name,status,conclusion)
+            pending=$(jq '[.[] | select((.name == "Security" or .name == "CodeQL") and .status != "completed")] | length' <<<"$runs")
+            failed=$(jq '[.[] | select((.name == "Security" or .name == "CodeQL") and .status == "completed" and .conclusion != "success")] | length' <<<"$runs")
+            seen=$(jq '[.[] | select(.name == "Security" or .name == "CodeQL")] | length' <<<"$runs")
+            if [ "$failed" -gt 0 ]; then echo "Security or CodeQL failed for $SHA" >&2; exit 1; fi
+            if [ "$seen" -ge 2 ] && [ "$pending" -eq 0 ]; then echo "Security and CodeQL passed"; exit 0; fi
+            sleep 30
+          done
+          echo "Security and CodeQL did not finish in 20 minutes" >&2
+          exit 1
+
+  deploy:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # The approval gate: the `mvp` environment requires the owner's review before this job
+    # starts, and only jobs in it can sign in to Azure (federated credential subject).
+    environment: mvp
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+      REGISTRY: ${{ vars.AZURE_REGISTRY }}
+      API_APP: ${{ vars.AZURE_API_APP }}
+      QUEUE_VM: ${{ vars.AZURE_QUEUE_VM }}
+      MEDIA_VM: ${{ vars.AZURE_MEDIA_VM }}
+      MIGRATION_URL_SET: ${{ secrets.SUPABASE_MIGRATION_DB_URL != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - run: az config set extension.use_dynamic_install=yes_without_prompt
+
+      - name: Build once and push by digest
+        id: image
+        run: |
+          az acr login --name "${REGISTRY%%.*}"
+          tag="$REGISTRY/adaura-api:${SHA::12}"
+          docker build --tag "$tag" api
+          docker push "$tag"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$tag")
+          echo "ref=$digest" >> "$GITHUB_OUTPUT"
+          echo "Image: $digest" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$API_APP" ]; then
+            echo "First setup: no API app yet. Set api_image = \"$digest\" in terraform.tfvars, apply, then set AZURE_API_APP (DEPLOYMENT.md, first setup)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Migrations first and additive only (TECHNICAL-PLAN), so the running revision keeps
+      # working on the new schema. Skipped when the environment has no migration URL.
+      - uses: supabase/setup-cli@v1
+        if: ${{ env.MIGRATION_URL_SET == 'true' }}
+      - name: Apply database migrations
+        env:
+          DB_URL: ${{ secrets.SUPABASE_MIGRATION_DB_URL }}
+        working-directory: api
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "No SUPABASE_MIGRATION_DB_URL in the mvp environment: migrations must already be applied." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Newer CLIs name the target with --remote; older ones with --db-url.
+          if supabase db push --help | grep -q -- '--remote'; then
+            supabase db push --remote="$DB_URL" --yes
+          else
+            supabase db push --db-url "$DB_URL" --yes
+          fi
+
+      - name: Deploy the API as a new revision with no traffic
+        if: env.API_APP != ''
+        id: api
+        run: |
+          current=$(az containerapp ingress traffic show -n "$API_APP" -g "$RG" \
+            --query "[?weight > \`0\`] | [0].revisionName" -o tsv)
+          if [ -z "$current" ]; then
+            current=$(az containerapp show -n "$API_APP" -g "$RG" --query properties.latestRevisionName -o tsv)
+          fi
+          az containerapp ingress traffic set -n "$API_APP" -g "$RG" --revision-weight "$current=100" -o none
+          suffix="g${SHA::7}r${GITHUB_RUN_NUMBER}"
+          az containerapp update -n "$API_APP" -g "$RG" --image "${{ steps.image.outputs.ref }}" \
+            --revision-suffix "$suffix" -o none
+          revision="$API_APP--$suffix"
+          fqdn=$(az containerapp revision show -n "$API_APP" -g "$RG" --revision "$revision" \
+            --query properties.fqdn -o tsv)
+          echo "previous=$current" >> "$GITHUB_OUTPUT"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "url=https://$fqdn" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke-test the new revision before it gets traffic
+        if: env.API_APP != ''
+        env:
+          URL: ${{ steps.api.outputs.url }}
+        run: |
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 5 "$URL/health"
+          ready=$(curl --silent --retry 10 --retry-all-errors --retry-delay 5 "$URL/ready")
+          echo "ready: $ready"
+          jq -e '.postgres == true and .redis == true' <<<"$ready"
+
+      - name: Move all traffic to the new revision
+        if: env.API_APP != ''
+        run: |
+          az containerapp ingress traffic set -n "$API_APP" -g "$RG" \
+            --revision-weight "${{ steps.api.outputs.revision }}=100" -o none
+          echo "API: ${{ steps.api.outputs.revision }} (previous ${{ steps.api.outputs.previous }} stays ready for rollback)" >> "$GITHUB_STEP_SUMMARY"
+
+      # Workers after the API: consumers never meet a message from code they do not know.
+      - name: Deploy the workers on both VMs
+        run: |
+          for vm in "$QUEUE_VM" "$MEDIA_VM"; do
+            out=$(az vm run-command invoke -g "$RG" -n "$vm" --command-id RunShellScript \
+              --scripts "/opt/adaura/deploy.sh '${{ steps.image.outputs.ref }}'" \
+              --query "value[0].message" -o tsv)
+            echo "$out"
+            grep -q "running ADAURA_IMAGE=${{ steps.image.outputs.ref }}" <<<"$out"
+          done
+
+      - name: Queue round trip (VM-A Redis to the VM-B interactive worker)
+        run: |
+          out=$(az vm run-command invoke -g "$RG" -n "$QUEUE_VM" --command-id RunShellScript \
+            --scripts ". /etc/adaura/image.env && docker run --rm --network host --env-file /etc/adaura/config.env --env-file /run/adaura/env \"\$ADAURA_IMAGE\" python -m adaura.workers.smoke --persist" \
+            --query "value[0].message" -o tsv)
+          echo "$out"
+          grep -q '"status": "persisted"' <<<"$out"
+
+      - name: Keep the last three images and two inactive revisions
+        if: success()
+        run: |
+          az acr repository show-tags -n "${REGISTRY%%.*}" --repository adaura-api --orderby time_desc -o tsv \
+            | tail -n +4 | while read -r tag; do
+              az acr repository delete -n "${REGISTRY%%.*}" --image "adaura-api:$tag" --yes -o none
+            done
+          [ -n "$API_APP" ] || exit 0
+          az containerapp revision list -n "$API_APP" -g "$RG" \
+            --query "[?properties.active && properties.trafficWeight == \`0\`].name" -o tsv \
+            | grep -v "${{ steps.api.outputs.previous }}" | while read -r old; do
+              az containerapp revision deactivate -n "$API_APP" -g "$RG" --revision "$old" -o none
+            done

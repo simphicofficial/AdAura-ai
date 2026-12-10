@@ -1,0 +1,23 @@
+# VM-A "queue": the scheduler and the batch worker (reviews). Redis runs from the Ubuntu
+# package on this VM. ADAURA_IMAGE comes from /etc/adaura/image.env, written by deploy.sh.
+x-worker: &worker
+  image: ${ADAURA_IMAGE:?deploy.sh writes the image}
+  restart: unless-stopped
+  env_file: [/etc/adaura/config.env, /run/adaura/env]
+  # Running work is resumed after its lease if it does not finish in time (D45 reliability).
+  stop_grace_period: 20s
+  # Host network: Redis is on this VM's private address. Nothing here listens.
+  network_mode: host
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  scheduler:
+    <<: *worker
+    command: ["python", "-m", "adaura.workers.scheduler"]
+    mem_limit: 256m
+  batch:
+    <<: *worker
+    command: ["python", "-m", "adaura.workers.run", "batch"]
+    mem_limit: 320m

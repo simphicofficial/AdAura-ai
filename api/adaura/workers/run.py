@@ -3,11 +3,32 @@
 import argparse
 import asyncio
 import signal
+from collections.abc import Awaitable, Callable, Iterable
 from types import FrameType
+from typing import Any
 
+from taskiq import AsyncBroker
 from taskiq.receiver import Receiver
 
 from adaura.workers.brokers import brokers
+from adaura.workers.startup import Startable, start_brokers
+
+
+async def consume(broker: AsyncBroker, stopped: asyncio.Event, *,
+                  receiver: Callable[..., Any] = Receiver,
+                  start: Callable[[Iterable[Startable]], Awaitable[None]] = start_brokers) -> None:
+    """Start the broker with retries, then take messages until ``stopped`` is set.
+
+    The receiver stops fetching new messages as soon as ``stopped`` is set (SIGTERM) and
+    waits up to 15 seconds for running tasks; a task still running then is abandoned and
+    resumed after its job lease ends, so a deploy or reboot delays work but never loses it.
+    """
+    await start([broker])
+    try:
+        await receiver(broker, max_async_tasks=4, wait_tasks_timeout=15,
+                       run_startup=False).listen(stopped)
+    finally:
+        await broker.shutdown()
 
 
 async def serve(pool_name: str) -> None:
@@ -29,11 +50,7 @@ async def serve(pool_name: str) -> None:
 
     signal.signal(signal.SIGINT, request_shutdown)
     signal.signal(signal.SIGTERM, request_shutdown)
-    receiver = Receiver(broker, max_async_tasks=4, wait_tasks_timeout=15)
-    try:
-        await receiver.listen(stopped)
-    finally:
-        await broker.shutdown()
+    await consume(broker, stopped)
 
 
 def main() -> None:

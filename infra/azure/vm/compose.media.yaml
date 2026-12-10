@@ -1,0 +1,17 @@
+# VM-B "media": the interactive worker (image checks, overlays, LangGraph). The publish
+# worker joins in P4. ADAURA_IMAGE comes from /etc/adaura/image.env, written by deploy.sh.
+x-worker: &worker
+  image: ${ADAURA_IMAGE:?deploy.sh writes the image}
+  restart: unless-stopped
+  env_file: [/etc/adaura/config.env, /run/adaura/env]
+  stop_grace_period: 20s
+  network_mode: host
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  interactive:
+    <<: *worker
+    command: ["python", "-m", "adaura.workers.run", "interactive"]
+    mem_limit: 720m

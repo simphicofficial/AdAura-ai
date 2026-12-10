@@ -152,7 +152,8 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
                 )
             )
         app.state.rate_limiter = RedisRateLimiter(cache, settings.queue_prefix)
-        app.state.stream_config = StreamConfig(prefix=settings.queue_prefix)
+        app.state.stream_config = StreamConfig(prefix=settings.queue_prefix,
+                                               max_seconds=float(settings.stream_max_seconds))
         app.state.stream_slots = RedisStreamSlots(
             cache, settings.queue_prefix, int(app.state.stream_config.max_seconds) + 60
         )
