@@ -287,6 +287,13 @@ All of these can be changed later.
   - Terraform runs only from the owner's PC.
 - **The pipeline reuses the existing worker smoke command** (`adaura.workers.smoke --persist`) for the queue round trip, instead of a new script. An authenticated read with a test user is an open follow-up.
 - **The VM SSH key exists only in Terraform state.** Azure requires one, but no rule lets SSH in.
+- **A VM keeps the setup it was built with.** Terraform ignores later changes to the cloud-init template, because a change would otherwise replace the VM without warning. A change in `infra/azure/vm/` therefore reaches a VM only when you rebuild it. Its disk and Redis data are lost; queue truth is in Postgres, and the backups are in Blob:
+
+  ```powershell
+  terraform apply -replace='azurerm_linux_virtual_machine.vm[\"queue\"]'
+  ```
+
+  Then run the last release again so the VM gets its image.
 - **Redis restarts on every deploy of VM-A,** so a rotated password applies at once. Queue truth is in Postgres, and Redis keeps its AOF.
 - **Supabase is reached through the session pooler** (IPv4). The direct host is IPv6-only, and the VMs have IPv4 outbound only.
 - **Container memory limits:** scheduler 256 MB, batch worker 320 MB, interactive worker 720 MB. The 1.5 GB swap file absorbs peaks. On 10 December 2026, importing the scheduler took about 90 MB and importing the worker tasks about 120 MB (measured on Windows; Linux is similar). Watch the `vm resources` lines during the first fixture sets.
