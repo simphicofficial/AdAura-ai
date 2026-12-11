@@ -1,9 +1,16 @@
 "use client";
 
 import { useActionState } from "react";
+import { FormMessage } from "@/components/app/page";
+import { ChoiceGroup, FieldRow, FormField } from "@/components/app/form";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { formatDay } from "@/features/shared/format";
 import type { OccurrenceOut } from "@/features/shared/api-types";
 import { requestPlan } from "./actions";
+import { SparkleIcon } from "@/components/icons";
 
 type Props = {
   campaignId: string;
@@ -20,64 +27,58 @@ export function RequestPlanForm({ campaignId, occasions, occasion, idempotencyKe
   const value = (name: string, fallback = "") => state.values?.[name] ?? fallback;
 
   return (
-    <form action={formAction} className="campaign-form plan-request">
+    <form action={formAction} className="grid gap-4">
       <input type="hidden" name="campaign_id" value={campaignId} />
       <input type="hidden" name="idempotency_key" value={state.nextKey ?? idempotencyKey} />
-      <div aria-live="polite">
+      <div aria-live="polite" className="empty:hidden">
         {state.status === "error" && (
-          <p className="form-message error" role="alert">
+          <FormMessage tone="error" role="alert">
             {state.message}
-          </p>
+          </FormMessage>
         )}
       </div>
-      <p className="panel-note">Everything here is optional. AdAura fills the gaps from your brand profile.</p>
-      <div className="field">
-        <label htmlFor="occasion">Occasion</label>
-        <select id="occasion" name="occasion" defaultValue={value("occasion", occasion ?? "")}>
-          <option value="">No occasion</option>
+      <p className="text-sm text-muted-foreground">Everything here is optional. AdAura fills the gaps from your brand profile.</p>
+      <FormField label="Occasion" htmlFor="occasion">
+        <NativeSelect id="occasion" name="occasion" key={value("occasion", occasion ?? "")} defaultValue={value("occasion", occasion ?? "")}>
+          <NativeSelectOption value="">No occasion</NativeSelectOption>
           {occasions.map((o) => (
-            <option key={`${o.occasion_id}|${o.occurrence}`} value={`${o.occasion_id}|${o.occurrence}`}>
+            <NativeSelectOption key={`${o.occasion_id}|${o.occurrence}`} value={`${o.occasion_id}|${o.occurrence}`}>
               {o.name} · {formatDay(o.date)}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor="starts_on">Start date</label>
-        <input id="starts_on" name="starts_on" type="date" defaultValue={value("starts_on")} />
-      </div>
-      <div className="field-row">
-        <div className="field">
-          <label htmlFor="budget">Budget</label>
-          <input id="budget" name="budget" type="number" min={1} step={1} inputMode="numeric" defaultValue={value("budget")} />
-        </div>
-        <div className="field">
-          <label htmlFor="currency">Currency</label>
-          <select id="currency" name="currency" defaultValue={value("currency", "PKR")}>
+        </NativeSelect>
+      </FormField>
+      <FormField label="Start date" htmlFor="starts_on">
+        <Input id="starts_on" name="starts_on" type="date" defaultValue={value("starts_on")} />
+      </FormField>
+      <FieldRow>
+        <FormField label="Budget" htmlFor="budget">
+          <Input id="budget" name="budget" type="number" min={1} step={1} inputMode="numeric" defaultValue={value("budget")} />
+        </FormField>
+        <FormField label="Currency" htmlFor="currency">
+          <NativeSelect id="currency" name="currency" key={value("currency", "PKR")} defaultValue={value("currency", "PKR")}>
             {["PKR", "INR", "BDT", "USD"].map((code) => (
-              <option key={code}>{code}</option>
+              <NativeSelectOption key={code}>{code}</NativeSelectOption>
             ))}
-          </select>
-        </div>
-      </div>
-      <fieldset className="field choice-field">
-        <legend>Budget type</legend>
-        <label className="choice">
-          <input type="radio" name="budget_kind" value="lifetime" defaultChecked={value("budget_kind", "lifetime") === "lifetime"} />
-          Lifetime budget
-        </label>
-        <label className="choice">
-          <input type="radio" name="budget_kind" value="daily" defaultChecked={value("budget_kind") === "daily"} />
-          Daily budget
-        </label>
-      </fieldset>
-      <div className="field">
-        <label htmlFor="notes">Notes for the planner</label>
-        <textarea id="notes" name="notes" rows={2} maxLength={1000} defaultValue={value("notes")} />
-      </div>
-      <button type="submit" disabled={pending}>
+          </NativeSelect>
+        </FormField>
+      </FieldRow>
+      <ChoiceGroup
+        legend="Budget type"
+        name="budget_kind"
+        defaultValue={value("budget_kind", "lifetime")}
+        options={[
+          { value: "lifetime", label: "Lifetime budget" },
+          { value: "daily", label: "Daily budget" },
+        ]}
+      />
+      <FormField label="Notes for the planner" htmlFor="notes">
+        <Textarea id="notes" name="notes" rows={2} maxLength={1000} defaultValue={value("notes")} />
+      </FormField>
+      <Button type="submit" size="lg" disabled={pending}>
+        <SparkleIcon aria-hidden="true" />
         {pending ? "Requesting…" : retry ? "Draft the plan again" : "Draft the plan"}
-      </button>
+      </Button>
     </form>
   );
 }

@@ -1,26 +1,65 @@
+import { Loader2, Settings2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { WarningIcon } from "@/components/icons";
+
+function Notice({
+  id,
+  icon,
+  title,
+  role,
+  children,
+  action,
+}: {
+  id: string;
+  icon: ReactNode;
+  title: string;
+  role: "status" | "alert";
+  children: ReactNode;
+  action?: string;
+}) {
+  return (
+    <Card className="max-w-xl" role={role} aria-labelledby={id}>
+      <CardContent className="flex gap-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground" aria-hidden="true">
+          {icon}
+        </span>
+        <div className="min-w-0 space-y-2">
+          <h2 id={id} className="text-base font-semibold">
+            {title}
+          </h2>
+          <div className="text-sm text-muted-foreground">{children}</div>
+          {action && (
+            <form action="/desk" method="get" className="pt-2">
+              <Button type="submit">{action}</Button>
+            </form>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 /** Shown for 409 membership_pending: Clerk knows the member but AdAura has not mirrored them yet. */
 export function MembershipPending() {
   return (
-    <section className="card notice" aria-labelledby="pending-title" role="status">
-      <h2 id="pending-title">Finishing setup for this business</h2>
+    <Notice id="pending-title" role="status" title="Finishing setup for this business" icon={<Loader2 className="size-5 animate-spin" />} action="Retry">
       <p>Your access is still being prepared. This usually takes a few seconds.</p>
-      <form action="/desk" method="get">
-        <button type="submit">Retry</button>
-      </form>
-    </section>
+    </Notice>
   );
 }
 
 /** Shown in place of Clerk's forms when the client has no Clerk keys. */
 export function SignInUnavailable() {
   return (
-    <section className="card notice" aria-labelledby="signin-off-title" role="status">
-      <h2 id="signin-off-title">Sign-in is not configured</h2>
+    <Notice id="signin-off-title" role="status" title="Sign-in is not configured" icon={<Settings2 className="size-5" />}>
       <p>
-        Set <code>NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY</code> and <code>CLERK_SECRET_KEY</code> in{" "}
-        <code>client/.env.local</code>, then restart the app.
+        Set <code className="rounded bg-muted px-1 py-0.5 text-xs">NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY</code> and{" "}
+        <code className="rounded bg-muted px-1 py-0.5 text-xs">CLERK_SECRET_KEY</code> in{" "}
+        <code className="rounded bg-muted px-1 py-0.5 text-xs">client/.env.local</code>, then restart the app.
       </p>
-    </section>
+    </Notice>
   );
 }
 
@@ -53,12 +92,8 @@ export function WorkspaceProblem({ code }: { code: string }) {
     detail: "The workspace could not be loaded. Try again in a moment.",
   };
   return (
-    <section className="card notice" aria-labelledby="problem-title" role="alert">
-      <h2 id="problem-title">{problem.title}</h2>
+    <Notice id="problem-title" role="alert" title={problem.title} icon={<WarningIcon className="size-5 text-warning" />} action="Try again">
       <p>{problem.detail}</p>
-      <form action="/desk" method="get">
-        <button type="submit">Try again</button>
-      </form>
-    </section>
+    </Notice>
   );
 }

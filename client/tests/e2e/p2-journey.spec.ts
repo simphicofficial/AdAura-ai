@@ -88,8 +88,17 @@ test("keyboard only: create a campaign and approve its plan", async ({ page, req
 
   const draft = page.getByRole("button", { name: "Draft the plan" });
   await draft.focus();
-  const outline = await draft.evaluate((el) => getComputedStyle(el).outlineColor);
-  expect(outline).toBe("rgb(130, 87, 170)");
+  // The shared focus outline: 2 px, solid, in the theme's --ring color.
+  const focus = await draft.evaluate((el) => {
+    const style = getComputedStyle(el);
+    const probe = document.createElement("span");
+    probe.style.color = "var(--ring)";
+    document.body.append(probe);
+    const ring = getComputedStyle(probe).color;
+    probe.remove();
+    return { color: style.outlineColor, ring, width: style.outlineWidth, style: style.outlineStyle };
+  });
+  expect(focus).toEqual({ color: focus.ring, ring: focus.ring, width: "2px", style: "solid" });
   await page.keyboard.press("Enter");
   await expect(page.getByRole("link", { name: "Review full plan" })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("link", { name: "Review full plan" }).focus();

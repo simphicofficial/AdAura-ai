@@ -1,8 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Eyebrow } from "@/components/app/page";
+import { cn } from "@/lib/utils";
 import { clerkConfigured } from "./clerk-config";
 import { SignInUnavailable } from "./membership-pending";
+import { CheckIcon, ShieldIcon } from "@/components/icons";
 
 export type OnboardingStep = "account" | "business" | "brand";
 
@@ -25,70 +28,45 @@ const steps: { id: OnboardingStep; label: string; detail: string }[] = [
 ];
 
 /** Split authentication layout: an editorial panel on the left, the form on the right. */
-export function AuthShell({
-  eyebrow,
-  title,
-  lead,
-  aside,
-  step,
-  visual = "campaign",
-  children,
-}: AuthShellProps) {
+export function AuthShell({ eyebrow, title, lead, aside, step, visual = "campaign", children }: AuthShellProps) {
   return (
-    <div className="auth-page">
-      <section className="auth-visual" aria-label="About AdAura">
-        <Image
-          src="/brand/auth-editorial.png"
-          alt=""
-          fill
-          priority
-          sizes="(max-width: 960px) 0px, 50vw"
-          className="auth-photo"
+    <div className="grid min-h-svh bg-background lg:grid-cols-2">
+      <section
+        aria-label="About AdAura"
+        className="relative hidden h-svh flex-col justify-between overflow-hidden bg-sidebar p-10 text-white lg:sticky lg:top-0 lg:flex xl:p-14"
+      >
+        <Image src="/brand/auth-editorial.png" alt="" fill priority sizes="(max-width: 1024px) 0px, 50vw" className="object-cover object-[center_18%]" />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-[linear-gradient(180deg,rgb(29_27_31/0.6)_0%,transparent_25%),linear-gradient(180deg,transparent_35%,rgb(29_27_31/0.9)_75%,rgb(29_27_31)_100%)]"
         />
-        <Image
-          src="/brand/adaura.svg"
-          alt="AdAura"
-          width={132}
-          height={40}
-          className="auth-wordmark"
-        />
-        {visual === "business" ? <BusinessStory /> : <CampaignStory />}
+        <Image src="/brand/adaura.svg" alt="AdAura" width={124} height={38} className="relative z-10" />
+        <div className="relative z-10 max-w-md">{visual === "business" ? <BusinessStory /> : <CampaignStory />}</div>
       </section>
 
-      <main className="auth-main">
-        <header className="auth-header">
-          <Image
-            src="/brand/adaura-dark.svg"
-            alt="AdAura"
-            width={108}
-            height={33}
-            className="auth-wordmark-compact"
-          />
+      <main className="flex min-h-svh flex-col px-5 py-6 sm:px-10 lg:px-16">
+        <header className="flex min-h-9 items-center justify-between gap-4 lg:justify-end">
+          <Image src="/brand/adaura-dark.svg" alt="AdAura" width={104} height={32} className="lg:hidden" />
           {aside && (
-            <p className="auth-aside">
-              {aside.prompt} <Link href={aside.href}>{aside.label} →</Link>
+            <p className="text-sm text-muted-foreground">
+              {aside.prompt}{" "}
+              <Link href={aside.href} className="inline-flex items-center gap-1 font-bold text-foreground hover:underline">
+                {aside.label} →
+              </Link>
             </p>
           )}
         </header>
 
-        <div className="auth-column">
+        <div className="mx-auto my-auto w-full max-w-[25rem] py-10">
           {step && <OnboardingProgress current={step} />}
-          <p className="eyebrow">{eyebrow}</p>
-          <h1>{title}</h1>
-          <p className="auth-lead">{lead}</p>
+          <Eyebrow className="mb-2">{eyebrow}</Eyebrow>
+          <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">{title}</h1>
+          <p className="mt-2 mb-8 text-muted-foreground">{lead}</p>
           <div className="auth-form">{clerkConfigured() ? children : <SignInUnavailable />}</div>
         </div>
 
-        <footer className="auth-footer">
-          <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
-            <path
-              d="M8 1.5 3 3.5v4c0 3.1 2.1 5.9 5 6.9 2.9-1 5-3.8 5-6.9v-4L8 1.5Z"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.3"
-              strokeLinejoin="round"
-            />
-          </svg>
+        <footer className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+          <ShieldIcon className="size-3.5" aria-hidden="true" />
           Each business workspace is private to its own team.
         </footer>
       </main>
@@ -99,24 +77,35 @@ export function AuthShell({
 function OnboardingProgress({ current }: { current: OnboardingStep }) {
   const currentIndex = steps.findIndex((item) => item.id === current);
   return (
-    <nav className="onboarding-steps" aria-label="Setup progress">
-      <ol>
+    <nav className="mb-8" aria-label="Setup progress">
+      <ol className="grid grid-cols-3 gap-2">
         {steps.map((item, index) => {
           const state = index < currentIndex ? "done" : index === currentIndex ? "current" : "next";
           return (
             <li
               key={item.id}
-              className={`onboarding-step ${state}`}
               aria-current={state === "current" ? "step" : undefined}
+              className={cn(
+                "flex flex-col gap-2 border-t-[3px] pt-3",
+                state === "done" && "border-foreground",
+                state === "current" && "border-sun",
+                state === "next" && "border-border",
+              )}
             >
-              <span className="onboarding-marker" aria-hidden="true">
-                {state === "done" ? "✓" : index + 1}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "grid size-6 place-items-center rounded-full text-xs font-semibold",
+                  state === "done" && "bg-foreground text-background",
+                  state === "current" && "bg-sun text-foreground ring-4 ring-sun-soft",
+                  state === "next" && "bg-card text-muted-foreground ring-1 ring-border",
+                )}
+              >
+                {state === "done" ? <CheckIcon className="size-3.5" /> : index + 1}
               </span>
-              <span className="onboarding-text">
-                <span className="onboarding-label">{item.label}</span>
-                <span className="onboarding-detail">
-                  {state === "done" ? "Done" : item.detail}
-                </span>
+              <span className="grid gap-0.5">
+                <span className={cn("text-sm font-bold", state === "next" && "text-muted-foreground")}>{item.label}</span>
+                <span className="hidden text-xs text-muted-foreground sm:block">{state === "done" ? "Done" : item.detail}</span>
               </span>
             </li>
           );
@@ -129,31 +118,38 @@ function OnboardingProgress({ current }: { current: OnboardingStep }) {
 /** Sign-in and sign-up: what the workspace does, stated within the Phase 1 scope (Facebook Feed). */
 function CampaignStory() {
   return (
-    <div className="auth-story">
-      <div className="auth-preview" aria-hidden="true">
-        <div className="auth-preview-head">
-          <span className="auth-preview-dot" />
-          <span>Eid edit · Facebook Feed</span>
+    <div>
+      <div className="mb-8 w-full max-w-72 rounded-2xl bg-white/95 p-4 text-foreground shadow-2xl ring-1 ring-black/5 backdrop-blur" aria-hidden="true">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="size-2 rounded-full bg-sun" />
+          Eid edit · Facebook Feed
         </div>
-        <p className="auth-preview-status">Awaiting your approval</p>
-        <div className="auth-preview-row">
-          <span>Plan</span>
-          <span className="auth-preview-tick">Approved</span>
-        </div>
-        <div className="auth-preview-row">
-          <span>Content</span>
-          <span className="auth-preview-tick">Approved</span>
-        </div>
-        <div className="auth-preview-row">
-          <span>Publish</span>
-          <span className="auth-preview-wait">Your call</span>
-        </div>
+        <p className="mt-1.5 mb-2.5 font-extrabold">Awaiting your approval</p>
+        {[
+          ["Plan", "Approved", "text-success"],
+          ["Content", "Approved", "text-success"],
+          ["Publish", "Your call", "text-stage-creative-ink"],
+        ].map(([label, value, tone]) => (
+          <div key={label} className="flex items-center justify-between border-t py-2 text-sm">
+            <span>{label}</span>
+            <span className={cn("font-medium", tone)}>{value}</span>
+          </div>
+        ))}
       </div>
-      <p className="auth-headline">Campaigns that look like your collection.</p>
-      <ul className="auth-points">
-        <li>Plan around the occasions your customers shop for</li>
-        <li>Generate on-brand visuals and copy from your own products</li>
-        <li>Nothing goes live or spends without a person approving it</li>
+      <p className="font-heading text-4xl leading-[1.05] font-extrabold tracking-tight xl:text-5xl">Campaigns that look like your collection.</p>
+      <ul className="mt-6 grid gap-2.5">
+        {[
+          "Plan around the occasions your customers shop for",
+          "Generate on-brand visuals and copy from your own products",
+          "Nothing goes live or spends without a person approving it",
+        ].map((point) => (
+          <li key={point} className="flex items-start gap-2.5 text-[0.9375rem] text-white/85">
+            <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-sun text-foreground" aria-hidden="true">
+              <CheckIcon className="size-3" strokeWidth={3} />
+            </span>
+            {point}
+          </li>
+        ))}
       </ul>
     </div>
   );
@@ -162,25 +158,23 @@ function CampaignStory() {
 /** Business setup: one Clerk organization is one business with its own team and data (D4). */
 function BusinessStory() {
   return (
-    <div className="auth-story">
-      <p className="auth-headline">One workspace per business.</p>
-      <p className="auth-story-lead">
-        Brand, campaigns, ad account and billing stay inside the business they belong to. Invite
-        your team and give each person a role.
+    <div>
+      <p className="font-heading text-4xl leading-[1.05] font-extrabold tracking-tight xl:text-5xl">One workspace per business.</p>
+      <p className="mt-4 mb-6 text-[0.9375rem] text-white/80">
+        Brand, campaigns, ad account and billing stay inside the business they belong to. Invite your team and give each person a
+        role.
       </p>
-      <dl className="auth-roles">
-        <div>
-          <dt>Owner</dt>
-          <dd>Manages the team, ad account, billing and approves spend</dd>
-        </div>
-        <div>
-          <dt>Editor</dt>
-          <dd>Prepares campaigns and approves plans and content</dd>
-        </div>
-        <div>
-          <dt>Viewer</dt>
-          <dd>Follows campaigns and results</dd>
-        </div>
+      <dl className="grid gap-2.5">
+        {[
+          ["Owner", "Manages the team, ad account, billing and approves spend"],
+          ["Editor", "Prepares campaigns and approves plans and content"],
+          ["Viewer", "Follows campaigns and results"],
+        ].map(([role, detail]) => (
+          <div key={role} className="grid grid-cols-[5.5rem_1fr] items-baseline gap-3 rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/15 backdrop-blur-md">
+            <dt className="text-sm font-bold">{role}</dt>
+            <dd className="text-sm text-white/80">{detail}</dd>
+          </div>
+        ))}
       </dl>
     </div>
   );

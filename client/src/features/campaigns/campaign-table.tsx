@@ -1,4 +1,13 @@
+import { HangerIllustration, StageChip, stageFamily } from "@/components/app/sunny";
+import { ArrowIcon, SearchIcon } from "@/components/icons";
 import Link from "next/link";
+import { SectionTitle } from "@/components/app/page";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import type { components } from "@/server/api-schema";
 import { deskHref, deskTabs, nextStep, statusLabel, type DeskTab } from "./stages";
 
@@ -18,97 +27,140 @@ type Props = {
 /** Campaigns at a glance (FR-092): tabs, search and one row per campaign with its next step. */
 export function CampaignTable({ campaigns, noneYet, tab, query, selected, canCreate, nextCursor }: Props) {
   return (
-    <section className="card campaign-register" aria-labelledby="register-title">
-      <div className="register-head">
-        <h2 id="register-title">Campaigns at a glance</h2>
-        <form method="get" action="/desk" className="register-search" role="search">
+    <Card role="region" aria-labelledby="register-title" className="min-w-0 gap-0 pb-0">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3 pb-4">
+        <div>
+          <SectionTitle id="register-title">Campaigns at a glance</SectionTitle>
+          <p className="mt-0.5 text-sm text-muted-foreground">Select a campaign to see its details.</p>
+        </div>
+        <form method="get" action="/desk" role="search" className="relative w-full sm:w-64">
           {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
-          <label htmlFor="campaign-search" className="visually-hidden">
+          <label htmlFor="campaign-search" className="sr-only">
             Search campaigns
           </label>
-          <input id="campaign-search" type="search" name="q" defaultValue={query} placeholder="Search campaigns…" />
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input id="campaign-search" type="search" name="q" defaultValue={query} placeholder="Search campaigns…" className="h-10 bg-muted pl-10" />
         </form>
-      </div>
-      <nav aria-label="Campaign filters" className="register-tabs">
-        {deskTabs.map((item) => (
-          <Link key={item.id} href={deskHref({ tab: item.id, q: query })} aria-current={item.id === tab ? "page" : undefined}>
-            {item.label}
-          </Link>
-        ))}
+      </CardHeader>
+      <nav aria-label="Campaign filters" className="mx-(--card-spacing) mb-4 flex w-fit flex-wrap gap-1 rounded-xl bg-muted p-1">
+        {deskTabs.map((item) => {
+          const current = item.id === tab;
+          return (
+            <Link
+              key={item.id}
+              href={deskHref({ tab: item.id, q: query })}
+              aria-current={current ? "page" : undefined}
+              className={cn(
+                "rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors",
+                current ? "bg-card text-foreground shadow-[0_1px_3px_rgb(29_27_31/0.1)]" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
       </nav>
 
       {noneYet ? (
-        <div className="register-empty">
-          <p>No campaigns yet.</p>
+        <Empty className="py-12">
+          <EmptyHeader>
+            <EmptyMedia>
+              <HangerIllustration className="size-16" />
+            </EmptyMedia>
+            <EmptyDescription className="text-base font-bold text-foreground">No campaigns yet.</EmptyDescription>
+            <EmptyDescription>Start with a product: AdAura plans the rest.</EmptyDescription>
+          </EmptyHeader>
           {canCreate && (
-            <Link className="button-link" href="/campaigns/new">
-              Create campaign
-            </Link>
+            <EmptyContent>
+              <Button asChild>
+                <Link href="/campaigns/new">Create campaign</Link>
+              </Button>
+            </EmptyContent>
           )}
-        </div>
+        </Empty>
       ) : campaigns.length === 0 ? (
-        <div className="register-empty">
-          <p>No campaigns match these filters.</p>
-          <Link className="text-link" href="/desk">
-            Clear filters
-          </Link>
-        </div>
+        <Empty className="py-12">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <SearchIcon />
+            </EmptyMedia>
+            <EmptyDescription className="text-base text-foreground">No campaigns match these filters.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button asChild variant="outline">
+              <Link href="/desk">Clear filters</Link>
+            </Button>
+          </EmptyContent>
+        </Empty>
       ) : (
         <>
-          <div className="table-scroll">
-            <table className="campaign-table" aria-label="Campaigns">
-              <thead>
-                <tr>
-                  <th scope="col">Campaign</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Placement</th>
-                  <th scope="col">Next step</th>
-                </tr>
-              </thead>
-              <tbody>
-                {campaigns.map((campaign) => {
-                  const next = nextStep(campaign);
-                  const current = campaign.id === selected;
-                  return (
-                    <tr key={campaign.id} className={current ? "selected" : undefined} aria-current={current ? "true" : undefined}>
-                      <td>
-                        <Link className="campaign-name" href={deskHref({ tab, q: query, campaign: campaign.id })} scroll={false}>
-                          {campaign.name}
+          <Table aria-label="Campaigns">
+            <TableHeader className="bg-muted/60">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="pl-(--card-spacing)">Campaign</TableHead>
+                <TableHead>Stage</TableHead>
+                <TableHead>Placement</TableHead>
+                <TableHead className="pr-(--card-spacing) text-right">Next step</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {campaigns.map((campaign) => {
+                const next = nextStep(campaign);
+                const current = campaign.id === selected;
+                return (
+                  <TableRow
+                    key={campaign.id}
+                    aria-current={current ? "true" : undefined}
+                    data-state={current ? "selected" : undefined}
+                    className="data-[state=selected]:bg-sun-soft data-[state=selected]:shadow-[inset_4px_0_0_var(--foreground)]"
+                  >
+                    <TableCell className="py-3 pl-(--card-spacing)">
+                      <Link
+                        className="block font-bold text-foreground hover:underline"
+                        href={deskHref({ tab, q: query, campaign: campaign.id })}
+                        scroll={false}
+                      >
+                        {campaign.name}
+                      </Link>
+                      <span className="text-xs text-muted-foreground">{campaign.product_name}</span>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col items-start gap-1">
+                        <StageChip family={stageFamily(campaign.stage)} />
+                        <span className="text-xs text-muted-foreground">{statusLabel(campaign.status)}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">Facebook Feed</TableCell>
+                    <TableCell className="pr-(--card-spacing) text-right">
+                      {next.href ? (
+                        <Link className="inline-flex items-center gap-1 font-bold text-foreground hover:underline" href={next.href}>
+                          {next.label}
+                          <ArrowIcon className="size-4" />
                         </Link>
-                        <span className="campaign-sub">{campaign.product_name}</span>
-                      </td>
-                      <td>
-                        <span className={`status-badge status-${campaign.status}`}>{statusLabel(campaign.status)}</span>
-                      </td>
-                      <td>Facebook Feed</td>
-                      <td className="next-cell">
-                        {next.href ? (
-                          <Link className="text-link" href={next.href}>
-                            {next.label}
-                          </Link>
-                        ) : (
-                          <span className="muted">{next.label}</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <p className="register-foot">
-            Showing {campaigns.length} {campaigns.length === 1 ? "campaign" : "campaigns"}
-            {nextCursor && (
-              <>
-                {" · "}
-                <Link className="text-link" href={`/desk?cursor=${encodeURIComponent(nextCursor)}`}>
-                  Load more
-                </Link>
-              </>
-            )}
-          </p>
+                      ) : (
+                        <span className="text-muted-foreground">{next.label}</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+          <CardContent className="border-t py-3 text-sm text-muted-foreground">
+            <p>
+              Showing {campaigns.length} {campaigns.length === 1 ? "campaign" : "campaigns"}
+              {nextCursor && (
+                <>
+                  {" · "}
+                  <Link className="font-bold text-foreground underline-offset-2 hover:underline" href={`/desk?cursor=${encodeURIComponent(nextCursor)}`}>
+                    Load more
+                  </Link>
+                </>
+              )}
+            </p>
+          </CardContent>
         </>
       )}
-    </section>
+    </Card>
   );
 }

@@ -1,7 +1,12 @@
 "use client";
 
+import { CheckIcon, FeedbackIcon } from "@/components/icons";
 import Link from "next/link";
 import { useActionState } from "react";
+import { FormMessage } from "@/components/app/page";
+import { FormField } from "@/components/app/form";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { decidePlan } from "./actions";
 
 type Props = {
@@ -12,7 +17,7 @@ type Props = {
   rejectKey: string;
 };
 
-/** G1: approve or ask for changes to the exact version and fingerprint on screen. */
+/** G1: approve or ask for changes to the exact version and fingerprint on screen. Sits on the charcoal decision bar. */
 export function DecisionForms({ campaignId, version, fingerprint, approveKey, rejectKey }: Props) {
   const [approveState, approveAction, approving] = useActionState(decidePlan, { status: "idle" });
   const [rejectState, rejectAction, rejecting] = useActionState(decidePlan, { status: "idle" });
@@ -26,45 +31,51 @@ export function DecisionForms({ campaignId, version, fingerprint, approveKey, re
   );
 
   return (
-    <div className="decision">
-      <div aria-live="polite">
+    <div className="grid w-full justify-items-end gap-3 sm:w-auto">
+      <div aria-live="polite" className="empty:hidden">
         {failure && (
-          <p className="form-message error" role="alert">
+          <FormMessage tone="error" role="alert">
             {failure.message}{" "}
             {(failure.code === "stale_version" || failure.code === "not_reviewable") && (
               <Link href={`/campaigns/${campaignId}/plan`}>Load the latest plan</Link>
             )}
-          </p>
+          </FormMessage>
         )}
       </div>
-      <div className="decision-actions">
-        <Link className="button-link secondary" href={`/campaigns/${campaignId}`}>
-          Back to editing
-        </Link>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button asChild variant="secondary" className="bg-white/10 text-white hover:bg-white/15">
+          <Link href={`/campaigns/${campaignId}`}>Back to editing</Link>
+        </Button>
         <form action={approveAction}>
           {hidden}
           <input type="hidden" name="idempotency_key" value={approveState.nextKey ?? approveKey} />
           <input type="hidden" name="decision" value="approved" />
-          <button type="submit" disabled={approving || rejecting}>
+          <Button type="submit" variant="inverse" disabled={approving || rejecting}>
+            <CheckIcon strokeWidth={2.2} />
             {approving ? "Approving…" : "Approve plan"}
-          </button>
+          </Button>
         </form>
       </div>
-      <details className="decision-changes">
-        <summary>Ask for changes</summary>
-        <form action={rejectAction} className="campaign-form">
+      <details className="group w-full sm:w-[28rem]">
+        <summary className="flex cursor-pointer list-none items-center justify-end gap-1.5 text-sm font-bold text-panel-muted hover:text-white [&::-webkit-details-marker]:hidden">
+          <FeedbackIcon className="size-4" />
+          Ask for changes
+        </summary>
+        <form action={rejectAction} className="mt-3 grid gap-3 rounded-2xl bg-card p-4 text-foreground">
           {hidden}
           <input type="hidden" name="idempotency_key" value={rejectState.nextKey ?? rejectKey} />
           <input type="hidden" name="decision" value="rejected" />
-          <div className="field">
-            <label htmlFor="feedback">What should change?</label>
-            <textarea id="feedback" name="feedback" rows={3} maxLength={1000} defaultValue={rejectState.values?.feedback ?? ""} />
-            <p className="field-hint">AdAura drafts a new version with your notes. The current version stays in the history.</p>
-          </div>
+          <FormField
+            label="What should change?"
+            htmlFor="feedback"
+            hint="AdAura drafts a new version with your notes. The current version stays in the history."
+          >
+            <Textarea id="feedback" name="feedback" rows={3} maxLength={1000} defaultValue={rejectState.values?.feedback ?? ""} />
+          </FormField>
           <div>
-            <button type="submit" className="secondary" disabled={approving || rejecting}>
+            <Button type="submit" variant="outline" disabled={approving || rejecting}>
               {rejecting ? "Sending…" : "Ask for a new draft"}
-            </button>
+            </Button>
           </div>
         </form>
       </details>

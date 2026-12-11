@@ -1,3 +1,8 @@
+import { FormMessage, SectionTitle } from "@/components/app/page";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { changeMemberRole } from "./actions";
 import { RoleBadge, type RoleName } from "./role-badge";
 
@@ -19,6 +24,15 @@ const teamErrors: Record<string, string> = {
   api_unavailable: "The campaign API is unavailable. Try again.",
 };
 
+function initials(name: string) {
+  return name
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]!.toUpperCase())
+    .join("");
+}
+
 export function TeamPanel({
   members,
   canManage,
@@ -32,51 +46,63 @@ export function TeamPanel({
 }) {
   const active = members.filter((member) => member.state === "active");
   return (
-    <section className="card" aria-labelledby="team-title">
-      <h2 id="team-title">Team</h2>
-      {error && (
-        <p className="form-message error" role="alert">
-          {teamErrors[error] ?? "The role could not be changed."}
+    <Card role="region" aria-labelledby="team-title">
+      <CardHeader>
+        <SectionTitle id="team-title">Team</SectionTitle>
+        <p className="text-sm text-muted-foreground">
+          {active.length} {active.length === 1 ? "member" : "members"} in this business
         </p>
-      )}
-      {saved && !error && (
-        <p className="form-message success" role="status">
-          Role updated.
-        </p>
-      )}
-      <ul className="team-list">
-        {active.map((member) => {
-          const name = member.display_name ?? member.email ?? "Team member";
-          const fieldId = `role-${member.membership_id}`;
-          return (
-            <li key={member.membership_id} className="team-row">
-              <div>
-                <p className="team-name">{name}</p>
-                {member.email && member.display_name && <p className="team-email">{member.email}</p>}
-              </div>
-              {canManage ? (
-                <form action={changeMemberRole} className="role-form">
-                  <input type="hidden" name="membership_id" value={member.membership_id} />
-                  <input type="hidden" name="expected_revision" value={member.revision} />
-                  <label htmlFor={fieldId} className="visually-hidden">
-                    Role for {name}
-                  </label>
-                  <select id={fieldId} name="role" defaultValue={member.role}>
-                    <option value="owner">Owner</option>
-                    <option value="editor">Editor</option>
-                    <option value="viewer">Viewer</option>
-                  </select>
-                  <button type="submit" className="secondary">
-                    Save role
-                  </button>
-                </form>
-              ) : (
-                <RoleBadge role={member.role} />
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {error && (
+          <FormMessage tone="error" role="alert">
+            {teamErrors[error] ?? "The role could not be changed."}
+          </FormMessage>
+        )}
+        {saved && !error && (
+          <FormMessage tone="success" role="status">
+            Role updated.
+          </FormMessage>
+        )}
+        <ul className="divide-y">
+          {active.map((member) => {
+            const name = member.display_name ?? member.email ?? "Team member";
+            const fieldId = `role-${member.membership_id}`;
+            return (
+              <li key={member.membership_id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar className="size-9">
+                    <AvatarFallback className="bg-accent text-xs font-semibold text-accent-foreground">{initials(name)}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{name}</p>
+                    {member.email && member.display_name && <p className="truncate text-xs text-muted-foreground">{member.email}</p>}
+                  </div>
+                </div>
+                {canManage ? (
+                  <form action={changeMemberRole} className="flex items-center gap-2">
+                    <input type="hidden" name="membership_id" value={member.membership_id} />
+                    <input type="hidden" name="expected_revision" value={member.revision} />
+                    <label htmlFor={fieldId} className="sr-only">
+                      Role for {name}
+                    </label>
+                    <NativeSelect id={fieldId} name="role" defaultValue={member.role} size="sm" className="w-28">
+                      <NativeSelectOption value="owner">Owner</NativeSelectOption>
+                      <NativeSelectOption value="editor">Editor</NativeSelectOption>
+                      <NativeSelectOption value="viewer">Viewer</NativeSelectOption>
+                    </NativeSelect>
+                    <Button type="submit" variant="outline" size="sm">
+                      Save role
+                    </Button>
+                  </form>
+                ) : (
+                  <RoleBadge role={member.role} />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }

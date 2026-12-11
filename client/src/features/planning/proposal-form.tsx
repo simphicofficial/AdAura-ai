@@ -2,9 +2,15 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { FormMessage } from "@/components/app/page";
+import { FieldRow, FormField } from "@/components/app/form";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { PlanOut } from "@/features/shared/api-types";
-import { formatMoney, PLACEMENT } from "@/features/shared/format";
+import { PLACEMENT } from "@/features/shared/format";
 import { editPlan } from "./actions";
+import { BudgetHero } from "./budget-hero";
 
 /** Minor units as currency units for an input, keeping any part unit (2400050 → "24000.5"). */
 const units = (minor: number) => String(minor / 100);
@@ -17,123 +23,103 @@ export function ProposalForm({ campaignId, plan }: { campaignId: string; plan: P
   const problems = Object.values(state.fieldErrors ?? {});
 
   return (
-    <form action={formAction} className="campaign-form proposal-form">
+    <form action={formAction} className="grid gap-4">
       <input type="hidden" name="campaign_id" value={campaignId} />
       <input type="hidden" name="version" value={plan.version} />
       <input type="hidden" name="currency" value={brief.budget.currency} />
       <input type="hidden" name="phase_count" value={brief.phases.length} />
 
-      <div className="proposal-idea">
-        <p className="proposal-message">{brief.key_message}</p>
-        <p>{brief.rationale}</p>
-      </div>
-      <p className="eyebrow">Proposed campaign budget</p>
-      <p className="proposal-total">{formatMoney(brief.total_minor, brief.budget.currency)}</p>
-      <p className="panel-note">
-        {PLACEMENT} · {brief.budget.kind === "daily" ? "daily budget" : "lifetime budget"} · version {plan.version}
-      </p>
+      <BudgetHero plan={plan} amountMinor={brief.total_minor}>
+        <p className="mt-1 text-xs text-panel-muted">
+          {PLACEMENT} · {brief.budget.kind === "daily" ? "daily budget" : "lifetime budget"} · version {plan.version}
+        </p>
+      </BudgetHero>
 
-      <div aria-live="polite">
+      <div aria-live="polite" className="empty:hidden">
         {state.status === "error" && (
-          <div className="form-message error" role="alert">
+          <FormMessage tone="error" role="alert">
             <p>
               {state.message}{" "}
               {(state.code === "stale_version" || state.code === "not_reviewable") && <Link href={`/campaigns/${campaignId}`}>Reload</Link>}
             </p>
             {problems.length > 0 && (
-              <ul>
+              <ul className="list-disc pl-4">
                 {problems.map((problem) => (
                   <li key={problem}>{problem}</li>
                 ))}
               </ul>
             )}
-          </div>
+          </FormMessage>
         )}
       </div>
 
-      <div className="field">
-        <label htmlFor="audience">Audience</label>
-        <input id="audience" name="audience" type="text" maxLength={500} defaultValue={value("audience", brief.audience)} />
-      </div>
-      <div className="field">
-        <label htmlFor="key_message">Key message</label>
-        <input id="key_message" name="key_message" type="text" maxLength={300} defaultValue={value("key_message", brief.key_message)} />
-      </div>
-      <div className="field">
-        <label htmlFor="tone">Tone</label>
-        <input id="tone" name="tone" type="text" maxLength={120} defaultValue={value("tone", brief.tone)} />
-      </div>
-      <div className="field-row">
-        <div className="field">
-          <label htmlFor="plan_starts_on">Start date</label>
-          <input id="plan_starts_on" name="starts_on" type="date" defaultValue={value("starts_on", brief.starts_on)} />
-        </div>
-        <div className="field">
-          <label htmlFor="plan_ends_on">End date</label>
-          <input id="plan_ends_on" name="ends_on" type="date" defaultValue={value("ends_on", brief.ends_on)} />
-        </div>
-      </div>
-      <div className="field-row">
-        <div className="field">
-          <label htmlFor="plan_budget">
-            {brief.budget.kind === "daily" ? "Budget per day" : "Total budget"} ({brief.budget.currency})
-          </label>
-          <input id="plan_budget" name="budget" type="number" min={0.01} step={0.01} defaultValue={value("budget", units(brief.budget.amount_minor))} />
-        </div>
-        <div className="field">
-          <label htmlFor="plan_budget_kind">Budget type</label>
-          <select id="plan_budget_kind" name="budget_kind" defaultValue={value("budget_kind", brief.budget.kind)}>
-            <option value="lifetime">Lifetime</option>
-            <option value="daily">Daily</option>
-          </select>
-        </div>
-      </div>
+      <FormField label="Audience" htmlFor="audience">
+        <Input id="audience" name="audience" type="text" maxLength={500} defaultValue={value("audience", brief.audience)} />
+      </FormField>
+      <FormField label="Key message" htmlFor="key_message">
+        <Input id="key_message" name="key_message" type="text" maxLength={300} defaultValue={value("key_message", brief.key_message)} />
+      </FormField>
+      <FormField label="Tone" htmlFor="tone">
+        <Input id="tone" name="tone" type="text" maxLength={120} defaultValue={value("tone", brief.tone)} />
+      </FormField>
+      <FieldRow>
+        <FormField label="Start date" htmlFor="plan_starts_on">
+          <Input id="plan_starts_on" name="starts_on" type="date" defaultValue={value("starts_on", brief.starts_on)} />
+        </FormField>
+        <FormField label="End date" htmlFor="plan_ends_on">
+          <Input id="plan_ends_on" name="ends_on" type="date" defaultValue={value("ends_on", brief.ends_on)} />
+        </FormField>
+      </FieldRow>
+      <FieldRow>
+        <FormField label={`${brief.budget.kind === "daily" ? "Budget per day" : "Total budget"} (${brief.budget.currency})`} htmlFor="plan_budget">
+          <Input id="plan_budget" name="budget" type="number" min={0.01} step={0.01} defaultValue={value("budget", units(brief.budget.amount_minor))} />
+        </FormField>
+        <FormField label="Budget type" htmlFor="plan_budget_kind">
+          <NativeSelect id="plan_budget_kind" name="budget_kind" key={value("budget_kind", brief.budget.kind)} defaultValue={value("budget_kind", brief.budget.kind)}>
+            <NativeSelectOption value="lifetime">Lifetime</NativeSelectOption>
+            <NativeSelectOption value="daily">Daily</NativeSelectOption>
+          </NativeSelect>
+        </FormField>
+      </FieldRow>
 
-      <h3>Timeline and cadence</h3>
+      <h3 className="mt-2 text-sm font-semibold">Timeline and cadence</h3>
       {brief.phases.map((phase, i) => (
-        <fieldset key={`${phase.name}-${i}`} className="phase" aria-label={`Phase ${i + 1}`}>
-          <legend>Phase {i + 1}</legend>
+        <fieldset key={`${phase.name}-${i}`} className="grid gap-3 rounded-lg border bg-muted/30 p-4" aria-label={`Phase ${i + 1}`}>
+          <legend className="px-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Phase {i + 1}</legend>
           <input type="hidden" name={`phases.${i}.focus`} value={value(`phases.${i}.focus`, phase.focus ?? "")} />
-          <div className="field">
-            <label htmlFor={`phase-${i}-name`}>Phase name</label>
-            <input id={`phase-${i}-name`} name={`phases.${i}.name`} type="text" maxLength={60} defaultValue={value(`phases.${i}.name`, phase.name)} />
-          </div>
-          <div className="field-row">
-            <div className="field">
-              <label htmlFor={`phase-${i}-start`}>Phase start</label>
-              <input id={`phase-${i}-start`} name={`phases.${i}.starts_on`} type="date" defaultValue={value(`phases.${i}.starts_on`, phase.starts_on)} />
-            </div>
-            <div className="field">
-              <label htmlFor={`phase-${i}-end`}>Phase end</label>
-              <input id={`phase-${i}-end`} name={`phases.${i}.ends_on`} type="date" defaultValue={value(`phases.${i}.ends_on`, phase.ends_on)} />
-            </div>
-          </div>
-          <div className="field-row">
-            <div className="field">
-              <label htmlFor={`phase-${i}-ads`}>Ads per week</label>
-              <input id={`phase-${i}-ads`} name={`phases.${i}.ads_per_week`} type="number" min={1} max={14} defaultValue={value(`phases.${i}.ads_per_week`, String(phase.ads_per_week))} />
-            </div>
-            <div className="field">
-              <label htmlFor={`phase-${i}-allocation`}>Phase budget</label>
-              <input id={`phase-${i}-allocation`} name={`phases.${i}.allocation`} type="number" min={0.01} step={0.01} defaultValue={value(`phases.${i}.allocation`, units(phase.allocation_minor))} />
-            </div>
-          </div>
+          <FormField label="Phase name" htmlFor={`phase-${i}-name`}>
+            <Input id={`phase-${i}-name`} name={`phases.${i}.name`} type="text" maxLength={60} defaultValue={value(`phases.${i}.name`, phase.name)} />
+          </FormField>
+          <FieldRow>
+            <FormField label="Phase start" htmlFor={`phase-${i}-start`}>
+              <Input id={`phase-${i}-start`} name={`phases.${i}.starts_on`} type="date" defaultValue={value(`phases.${i}.starts_on`, phase.starts_on)} />
+            </FormField>
+            <FormField label="Phase end" htmlFor={`phase-${i}-end`}>
+              <Input id={`phase-${i}-end`} name={`phases.${i}.ends_on`} type="date" defaultValue={value(`phases.${i}.ends_on`, phase.ends_on)} />
+            </FormField>
+          </FieldRow>
+          <FieldRow>
+            <FormField label="Ads per week" htmlFor={`phase-${i}-ads`}>
+              <Input id={`phase-${i}-ads`} name={`phases.${i}.ads_per_week`} type="number" min={1} max={14} defaultValue={value(`phases.${i}.ads_per_week`, String(phase.ads_per_week))} />
+            </FormField>
+            <FormField label="Phase budget" htmlFor={`phase-${i}-allocation`}>
+              <Input id={`phase-${i}-allocation`} name={`phases.${i}.allocation`} type="number" min={0.01} step={0.01} defaultValue={value(`phases.${i}.allocation`, units(phase.allocation_minor))} />
+            </FormField>
+          </FieldRow>
         </fieldset>
       ))}
 
-      <div className="field">
-        <label htmlFor="hashtags">Hashtags</label>
-        <input id="hashtags" name="hashtags" type="text" defaultValue={value("hashtags", brief.hashtags.join(" "))} />
-        <p className="field-hint">Separate with spaces.</p>
-      </div>
+      <FormField label="Hashtags" htmlFor="hashtags" hint="Separate with spaces.">
+        <Input id="hashtags" name="hashtags" type="text" defaultValue={value("hashtags", brief.hashtags.join(" "))} />
+      </FormField>
 
-      <div className="proposal-actions">
-        <Link className="button-link secondary" href={`/campaigns/${campaignId}/plan`}>
-          Review full plan
-        </Link>
-        <button type="submit" className="lilac" disabled={pending}>
+      <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+        <Button asChild variant="outline">
+          <Link href={`/campaigns/${campaignId}/plan`}>Review full plan</Link>
+        </Button>
+        <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save and review plan"}
-        </button>
+        </Button>
       </div>
     </form>
   );

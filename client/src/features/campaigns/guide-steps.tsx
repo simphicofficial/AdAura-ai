@@ -1,23 +1,16 @@
+import { StepThread } from "@/components/app/sunny";
+import { SparkleIcon } from "@/components/icons";
 import type { CampaignDetail } from "@/features/shared/api-types";
 
-/** Guided mode (FR-031): every stage, what it needs, and where the campaign is now. */
+/** Guided mode (FR-031): every stage, what it needs, and where the campaign is now, as the stitched step thread. */
 export function GuideSteps({ guide }: { guide: CampaignDetail["guide"] }) {
   return (
-    <div className="guide">
-      <ol className="guide-steps" aria-label="Campaign steps">
-        {guide.stages.map((stage, index) => (
-          <li key={stage.key} className={`guide-step ${stage.state}`} aria-current={stage.state === "current" ? "step" : undefined}>
-            <span className="guide-mark" aria-hidden="true">
-              {stage.state === "done" ? "✓" : index + 1}
-            </span>
-            <span className="guide-title">{stage.title}</span>
-            <span className="visually-hidden">
-              {stage.state === "done" ? " (done)" : stage.state === "current" ? " (current step)" : " (upcoming)"}. {stage.explanation}
-            </span>
-          </li>
-        ))}
-      </ol>
-      <p className="guide-next">{guide.next_action}</p>
+    <div className="mb-6 rounded-2xl bg-card p-5 md:p-6">
+      <StepThread steps={guide.stages} />
+      <p className="mt-5 flex items-start gap-2.5 rounded-xl bg-sun-soft px-3.5 py-2.5 text-sm font-medium text-foreground">
+        <SparkleIcon className="mt-0.5 size-4 shrink-0" />
+        {guide.next_action}
+      </p>
     </div>
   );
 }

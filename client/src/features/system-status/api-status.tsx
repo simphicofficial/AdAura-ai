@@ -1,3 +1,6 @@
+import { SectionTitle, StatusBadge } from "@/components/app/page";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardAction } from "@/components/ui/card";
 import { getApiClient } from "@/server/api";
 
 type ApiState = "connected" | "unavailable" | "checking";
@@ -12,18 +15,24 @@ export function ApiStatusCard({ state }: { state: ApiState }) {
   const { label, detail } = states[state];
 
   return (
-    <section className="status-card" aria-labelledby="api-title">
-      <div className="status-heading">
-        <h2 id="api-title">Campaign API</h2>
-        <span className={`status-badge ${state}`}>{label}</span>
-      </div>
-      <p>{detail}</p>
-      {state !== "checking" && (
-        <form action="/status" method="get">
-          <button type="submit">Check connection again</button>
-        </form>
-      )}
-    </section>
+    <Card role="region" aria-labelledby="api-title" className="max-w-xl">
+      <CardHeader>
+        <SectionTitle id="api-title">Campaign API</SectionTitle>
+        <CardAction>
+          <StatusBadge status={state} className={state}>
+            {label}
+          </StatusBadge>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        <p className="text-sm text-muted-foreground">{detail}</p>
+        {state !== "checking" && (
+          <form action="/status" method="get">
+            <Button type="submit">Check connection again</Button>
+          </form>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

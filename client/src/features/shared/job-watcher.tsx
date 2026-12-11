@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { readJob } from "./job-actions";
@@ -41,8 +42,16 @@ export function JobWatcher({ jobId, label }: { jobId: string; label: string }) {
   }, [jobId, router]);
 
   return (
-    <p className="job-status" role="status" aria-live="polite">
-      {slow ? "This is taking longer than usual. Reload to check again." : `${label}…`}
-    </p>
+    <div role="status" aria-live="polite" className="grid gap-2 rounded-lg border border-info/15 bg-info-soft px-3.5 py-3 text-sm text-info">
+      <p className="flex items-center gap-2 font-medium">
+        {!slow && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+        {slow ? "This is taking longer than usual. Reload to check again." : `${label}…`}
+      </p>
+      {!slow && (
+        <span className="h-1 overflow-hidden rounded-full bg-info/15" aria-hidden="true">
+          <span className="block h-full w-1/3 animate-[progress-slide_1.4s_ease-in-out_infinite] rounded-full bg-info" />
+        </span>
+      )}
+    </div>
   );
 }

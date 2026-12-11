@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FormMessage, PageTitle, SectionTitle } from "@/components/app/page";
+import { IconTile } from "@/components/app/sunny";
+import { BriefIcon, SparkleIcon, SwatchIcon } from "@/components/icons";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
 import { DetailsForm } from "@/features/campaigns/details-form";
 import { NotFound } from "@/features/campaigns/not-found";
-import { GuideSteps } from "@/features/campaigns/guide-steps";
-import { statusLabel } from "@/features/campaigns/stages";
+import { CampaignHeader } from "@/features/campaigns/campaign-header";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { ProposalForm } from "@/features/planning/proposal-form";
@@ -57,7 +62,7 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
   } catch {
     return (
       <>
-        <h1>Campaign brief</h1>
+        <PageTitle className="mb-6">Campaign brief</PageTitle>
         <WorkspaceProblem code="api_unavailable" />
       </>
     );
@@ -68,7 +73,7 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
   if (!campaign.data) {
     return (
       <>
-        <h1>Campaign brief</h1>
+        <PageTitle className="mb-6">Campaign brief</PageTitle>
         {routeFailure(toFailure(campaign.response.status, campaign.error))}
       </>
     );
@@ -81,67 +86,93 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
 
   return (
     <>
-      <p className="eyebrow">
-        {statusLabel(c.status)} · <Link href={`/desk?campaign=${c.id}`}>Campaign desk</Link>
-      </p>
-      <h1>{c.name}</h1>
-      <GuideSteps guide={c.guide} />
-      <div aria-live="polite">
+      <CampaignHeader
+        campaign={c}
+        active="brief"
+        title={c.name}
+        eyebrow={
+          <Link className="hover:text-foreground hover:underline" href={`/desk?campaign=${c.id}`}>
+            Campaign desk
+          </Link>
+        }
+      />
+      <div aria-live="polite" className="empty:hidden mb-6 grid gap-3">
         {query.approved === "1" && c.stage === "creative_input" && (
-          <p className="form-message success" role="status">
+          <FormMessage tone="success" role="status">
             Plan approved. The next step is adding product images.
-          </p>
+          </FormMessage>
         )}
         {withdrawn && (
-          <p className="form-message info" role="status">
+          <FormMessage tone="info" role="status">
             The plan approval was withdrawn because the campaign changed. Draft or review the plan again.
-          </p>
+          </FormMessage>
         )}
       </div>
 
-      <div className="campaign-layout">
-        <div className="campaign-main">
-          <section className="card" aria-labelledby="details-title">
-            <div className="card-head">
-              <h2 id="details-title">Campaign details</h2>
-              <span className="status-badge status-ready">Guided mode</span>
-            </div>
-            <DetailsForm key={c.revision} campaign={c} />
-          </section>
-          <section className="brand-note" aria-label="Brand context">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
+        <div className="grid min-w-0 gap-6">
+          <Card role="region" aria-labelledby="details-title">
+            <CardHeader className="border-b">
+              <div className="flex items-center gap-3">
+                <IconTile icon={BriefIcon} tone="brief" />
+                <SectionTitle id="details-title">Campaign details</SectionTitle>
+              </div>
+              <CardAction>
+                <Badge variant="info">
+                  <SparkleIcon />
+                  Guided mode
+                </Badge>
+              </CardAction>
+            </CardHeader>
+            <CardContent>
+              <DetailsForm key={c.revision} campaign={c} />
+            </CardContent>
+          </Card>
+          <section aria-label="Brand context" className="flex items-start gap-3 rounded-2xl bg-stage-brief px-5 py-4 text-sm text-foreground/80">
+            <SwatchIcon className="mt-0.5 size-5 shrink-0 text-stage-brief-ink" />
             <p>
-              <strong>Your brand is already here.</strong> Brand version v{c.brand_version} informs this plan. Later brand edits do
-              not change this campaign.
+              <strong className="font-semibold text-foreground">Your brand is already here.</strong> Brand version v{c.brand_version} informs
+              this plan. Later brand edits do not change this campaign.
             </p>
           </section>
         </div>
 
-        <section className="proposal-panel" aria-labelledby="proposal-title">
-          <div className="card-head">
-            <h2 id="proposal-title">Your proposed campaign</h2>
-            {c.stage === "plan_review" && c.can_edit && <span className="status-badge status-ready">Editable proposal</span>}
-          </div>
-
-          {c.stage === "planning" &&
-            (jobId ? (
-              <JobWatcher jobId={jobId} label="Drafting your plan" />
-            ) : (
-              <p className="job-status" role="status">
-                A plan is being drafted. <Link href={`/campaigns/${c.id}`}>Reload</Link> to check.
-              </p>
-            ))}
-
-          {/* A failed draft returns to the brief, or to review when a redraft was asked for there. */}
-          {failed && c.stage !== "planning" && (
-            <div className="form-message error" role="alert">
-              <p>The plan could not be drafted.</p>
-              {failed.user_message && <p>{failed.user_message}</p>}
+        <Card role="region" aria-labelledby="proposal-title" className="min-w-0 gap-0 overflow-hidden py-0 xl:sticky xl:top-24">
+          <CardHeader className="border-b bg-sun-soft py-4">
+            <div className="flex items-center gap-3">
+              <IconTile icon={SparkleIcon} tone="sun" />
+              <SectionTitle id="proposal-title">Your proposed campaign</SectionTitle>
             </div>
-          )}
+            {c.stage === "plan_review" && c.can_edit && (
+              <CardAction>
+                <Badge variant="success">Editable proposal</Badge>
+              </CardAction>
+            )}
+          </CardHeader>
+          <CardContent className="grid gap-4 py-5">
+            {c.stage === "planning" &&
+              (jobId ? (
+                <JobWatcher jobId={jobId} label="Drafting your plan" />
+              ) : (
+                <p className="text-sm text-muted-foreground" role="status">
+                  A plan is being drafted.{" "}
+                  <Link className="font-bold text-foreground underline" href={`/campaigns/${c.id}`}>
+                    Reload
+                  </Link>{" "}
+                  to check.
+                </p>
+              ))}
 
-          {c.stage === "brief" && (
-            <>
-              {c.can_edit ? (
+            {/* A failed draft returns to the brief, or to review when a redraft was asked for there. */}
+            {failed && c.stage !== "planning" && (
+              <FormMessage tone="error" role="alert">
+                <p>The plan could not be drafted.</p>
+                {failed.user_message && <p>{failed.user_message}</p>}
+              </FormMessage>
+            )}
+
+            {c.stage === "brief" &&
+              (c.can_edit ? (
                 <RequestPlanForm
                   campaignId={c.id}
                   occasions={occasions.data?.occasions ?? []}
@@ -150,32 +181,32 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
                   retry={Boolean(failed)}
                 />
               ) : (
-                <p className="panel-note">No plan yet. An Owner or Editor can ask AdAura to draft one.</p>
-              )}
-            </>
-          )}
+                <p className="text-sm text-muted-foreground">No plan yet. An Owner or Editor can ask AdAura to draft one.</p>
+              ))}
 
-          {c.stage === "plan_review" && latest &&
-            (c.can_edit ? (
-              <ProposalForm key={latest.version} campaignId={c.id} plan={latest} />
-            ) : (
+            {c.stage === "plan_review" &&
+              latest &&
+              (c.can_edit ? (
+                <ProposalForm key={latest.version} campaignId={c.id} plan={latest} />
+              ) : (
+                <>
+                  <ProposalSummary plan={latest} />
+                  <Button asChild size="lg">
+                    <Link href={`/campaigns/${c.id}/plan`}>Review full plan</Link>
+                  </Button>
+                </>
+              ))}
+
+            {c.stage !== "brief" && c.stage !== "planning" && c.stage !== "plan_review" && latest && (
               <>
                 <ProposalSummary plan={latest} />
-                <Link className="button-link inverse" href={`/campaigns/${c.id}/plan`}>
-                  Review full plan
-                </Link>
+                <Button asChild variant="outline" size="lg">
+                  <Link href={`/campaigns/${c.id}/plan`}>View the approved plan</Link>
+                </Button>
               </>
-            ))}
-
-          {c.stage !== "brief" && c.stage !== "planning" && c.stage !== "plan_review" && latest && (
-            <>
-              <ProposalSummary plan={latest} />
-              <Link className="button-link inverse" href={`/campaigns/${c.id}/plan`}>
-                View the approved plan
-              </Link>
-            </>
-          )}
-        </section>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </>
   );

@@ -60,7 +60,8 @@ test("tabs and search filter the list and say when nothing matches", async ({ pa
 
 test("selecting a row opens the inspector with objective, brand version and history", async ({ page }) => {
   await page.goto(`${origin}/desk`);
-  await page.getByRole("link", { name: "Autumn edit · Emerald" }).click();
+  // The campaign also appears on the "Campaigns by step" board; selecting happens in the table.
+  await page.getByRole("table", { name: "Campaigns" }).getByRole("link", { name: "Autumn edit · Emerald" }).click();
   const inspector = page.getByRole("region", { name: "Autumn edit · Emerald" });
   await expect(inspector.getByText("Traffic")).toBeVisible();
   await expect(inspector.getByText("Brand version")).toBeVisible();
@@ -71,7 +72,7 @@ test("selecting a row opens the inspector with objective, brand version and hist
   await expect(inspector.getByRole("link", { name: "Review plan" })).toBeVisible();
   await expect(page.getByRole("row", { name: /Autumn edit/ })).toHaveAttribute("aria-current", "true");
 
-  await page.getByRole("link", { name: "Everyday elegance" }).click();
+  await page.getByRole("table", { name: "Campaigns" }).getByRole("link", { name: "Everyday elegance" }).click();
   await expect(page.getByRole("region", { name: "Everyday elegance" }).getByText("No plan yet")).toBeVisible();
 });
 

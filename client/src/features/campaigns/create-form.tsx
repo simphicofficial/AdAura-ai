@@ -1,6 +1,13 @@
 "use client";
 
 import { useActionState } from "react";
+import { FormMessage } from "@/components/app/page";
+import { ChoiceGroup, FormField } from "@/components/app/form";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import type { PrefillOut } from "@/features/shared/api-types";
 import { objectiveLabels, PLACEMENT, presentationLabels } from "@/features/shared/format";
 import { createCampaign } from "./actions";
@@ -25,80 +32,64 @@ export function CreateCampaignForm({ prefill, idempotencyKey, occasion, occasion
     state.values?.[name] ?? prefill[name] ?? "";
   const hint = (name: string) => {
     const source = prefill.sources[name];
-    return source ? <p className="field-hint">{sourceText[source] ?? source}</p> : null;
+    return source ? sourceText[source] ?? source : undefined;
   };
-  const error = (name: string) =>
-    state.fieldErrors?.[name] ? (
-      <p className="field-error" id={`${name}-error`}>
-        {state.fieldErrors[name]}
-      </p>
-    ) : null;
+  const error = (name: string) => state.fieldErrors?.[name];
   const invalid = (name: string) => (state.fieldErrors?.[name] ? { "aria-invalid": true, "aria-describedby": `${name}-error` } : {});
 
   return (
-    <form action={formAction} className="campaign-form">
+    <form action={formAction} className="grid gap-5">
       <input type="hidden" name="idempotency_key" value={state.nextKey ?? idempotencyKey} />
       {occasion && <input type="hidden" name="occasion" value={occasion} />}
-      <div aria-live="polite">
+      <div aria-live="polite" className="empty:hidden">
         {state.status === "error" && (
-          <p className="form-message error" role="alert">
+          <FormMessage tone="error" role="alert">
             {state.message}
-          </p>
+          </FormMessage>
         )}
       </div>
-      {occasionName && <p className="form-message info">Planning for {occasionName}. You choose the dates on the next step.</p>}
+      {occasionName && <FormMessage tone="info">Planning for {occasionName}. You choose the dates on the next step.</FormMessage>}
 
-      <div className={state.fieldErrors?.name ? "field has-error" : "field"}>
-        <label htmlFor="name">Campaign name</label>
-        <input id="name" name="name" type="text" required maxLength={120} defaultValue={value("name")} {...invalid("name")} />
-        {error("name")}
-      </div>
-      <div className={state.fieldErrors?.objective ? "field has-error" : "field"}>
-        <label htmlFor="objective">Campaign objective</label>
-        <select id="objective" name="objective" required defaultValue={value("objective")} {...invalid("objective")}>
-          <option value="">Select…</option>
+      <FormField label="Campaign name" htmlFor="name" error={error("name")} errorId="name-error">
+        <Input id="name" name="name" type="text" required maxLength={120} defaultValue={value("name")} {...invalid("name")} />
+      </FormField>
+      <FormField label="Campaign objective" htmlFor="objective" hint={hint("objective")} error={error("objective")} errorId="objective-error">
+        <NativeSelect id="objective" name="objective" required key={value("objective")} defaultValue={value("objective")} {...invalid("objective")}>
+          <NativeSelectOption value="">Select…</NativeSelectOption>
           {Object.entries(objectiveLabels).map(([key, label]) => (
-            <option key={key} value={key}>
+            <NativeSelectOption key={key} value={key}>
               {label}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-        {hint("objective")}
-        {error("objective")}
-      </div>
-      <div className={state.fieldErrors?.product_name ? "field has-error" : "field"}>
-        <label htmlFor="product_name">Product or collection</label>
-        <input id="product_name" name="product_name" type="text" required maxLength={120} defaultValue={value("product_name")} {...invalid("product_name")} />
-        {hint("product_name")}
-        {error("product_name")}
-      </div>
-      <div className="field">
-        <label htmlFor="product_description">
-          Product description <span className="required-mark">(optional)</span>
-        </label>
-        <textarea id="product_description" name="product_description" rows={3} maxLength={2000} defaultValue={value("product_description")} />
-        {hint("product_description")}
-      </div>
-      <fieldset className="field choice-field">
-        <legend>How should the product appear?</legend>
-        {Object.entries(presentationLabels).map(([key, label]) => (
-          <label key={key} className="choice">
-            <input type="radio" name="presentation_mode" value={key} required defaultChecked={value("presentation_mode") === key} />
-            {label}
-          </label>
-        ))}
-        {hint("presentation_mode")}
-        {error("presentation_mode")}
-      </fieldset>
-      <div className="placement-line">
-        <span className="eyebrow">Placement</span>
-        <span>{PLACEMENT}</span>
-      </div>
-      <div className="editor-actions">
-        <span />
-        <button type="submit" disabled={pending}>
+        </NativeSelect>
+      </FormField>
+      <FormField label="Product or collection" htmlFor="product_name" hint={hint("product_name")} error={error("product_name")} errorId="product_name-error">
+        <Input id="product_name" name="product_name" type="text" required maxLength={120} defaultValue={value("product_name")} {...invalid("product_name")} />
+      </FormField>
+      <FormField label="Product description" htmlFor="product_description" optional hint={hint("product_description")}>
+        <Textarea id="product_description" name="product_description" rows={3} maxLength={2000} defaultValue={value("product_description")} />
+      </FormField>
+      <ChoiceGroup
+        legend="How should the product appear?"
+        name="presentation_mode"
+        required
+        defaultValue={value("presentation_mode")}
+        hint={hint("presentation_mode")}
+        error={error("presentation_mode")}
+        options={Object.entries(presentationLabels).map(([key, label]) => ({
+          value: key,
+          label,
+          description: key === "on_model" ? "Your garment worn by a model" : "Your product on its own",
+        }))}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-5">
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span className="text-xs font-medium tracking-wide uppercase">Placement</span>
+          <Badge variant="outline">{PLACEMENT}</Badge>
+        </p>
+        <Button type="submit" size="lg" disabled={pending}>
           {pending ? "Creating…" : "Create draft"}
-        </button>
+        </Button>
       </div>
     </form>
   );

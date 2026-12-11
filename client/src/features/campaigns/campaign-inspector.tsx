@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { DecisionPanel, Eyebrow, Facts } from "@/components/app/page";
+import { StageChip, stageFamily } from "@/components/app/sunny";
+import { SparkleIcon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
 import type { CampaignDetail as Detail, PlanOut as Plan } from "@/features/shared/api-types";
 import { formatDay, formatMoney, objectiveLabels, PLACEMENT, presentationLabels } from "@/features/shared/format";
 import { nextStep, statusLabel } from "./stages";
@@ -7,58 +11,53 @@ import { nextStep, statusLabel } from "./stages";
 export function CampaignInspector({ campaign, plan }: { campaign: Detail; plan: Plan | null }) {
   const next = nextStep(campaign);
   return (
-    <section className="inspector" aria-labelledby="inspector-title">
-      <p className="eyebrow">Campaign details</p>
-      <h2 id="inspector-title">{campaign.name}</h2>
-      <dl className="inspector-facts">
-        <div>
-          <dt>Objective</dt>
-          <dd>{objectiveLabels[campaign.objective] ?? campaign.objective}</dd>
-        </div>
-        <div>
-          <dt>Status</dt>
-          <dd>{statusLabel(campaign.status)}</dd>
-        </div>
-        <div>
-          <dt>Placement</dt>
-          <dd>{PLACEMENT}</dd>
-        </div>
-        <div>
-          <dt>Product</dt>
-          <dd>{campaign.product_name}</dd>
-        </div>
-        <div>
-          <dt>Presentation</dt>
-          <dd>{presentationLabels[campaign.presentation_mode] ?? campaign.presentation_mode}</dd>
-        </div>
-        <div>
-          <dt>Planned budget</dt>
-          <dd>{plan ? formatMoney(plan.brief.budget.amount_minor, plan.brief.budget.currency) : "No plan yet"}</dd>
-        </div>
-        <div>
-          <dt>Brand version</dt>
-          <dd>v{campaign.brand_version}</dd>
-        </div>
-      </dl>
-      <p className="inspector-next">{campaign.guide.next_action}</p>
+    <DecisionPanel aria-labelledby="inspector-title">
+      <div className="space-y-1">
+        <Eyebrow className="text-panel-muted">Campaign details</Eyebrow>
+        <h2 id="inspector-title" className="text-xl font-extrabold tracking-tight">
+          {campaign.name}
+        </h2>
+        <StageChip family={stageFamily(campaign.stage)} className="mt-2" />
+      </div>
+      <Facts
+        tone="dark"
+        items={[
+          { label: "Objective", value: objectiveLabels[campaign.objective] ?? campaign.objective },
+          { label: "Status", value: statusLabel(campaign.status) },
+          { label: "Placement", value: PLACEMENT },
+          { label: "Product", value: campaign.product_name },
+          { label: "Presentation", value: presentationLabels[campaign.presentation_mode] ?? campaign.presentation_mode },
+          {
+            label: "Planned budget",
+            value: plan ? formatMoney(plan.brief.budget.amount_minor, plan.brief.budget.currency) : "No plan yet",
+          },
+          { label: "Brand version", value: `v${campaign.brand_version}` },
+        ]}
+      />
+      <p className="flex items-start gap-2.5 rounded-xl bg-white/[0.07] px-3.5 py-3 text-sm text-panel-muted">
+        <SparkleIcon className="mt-0.5 size-4 shrink-0 text-sun" />
+        {campaign.guide.next_action}
+      </p>
       {next.href ? (
-        <Link className="button-link inverse" href={next.href}>
-          {next.label}
-        </Link>
+        <Button asChild variant="inverse" size="lg">
+          <Link href={next.href}>{next.label}</Link>
+        </Button>
       ) : (
-        <p className="inspector-note">{next.label} opens in the next release.</p>
+        <p className="text-sm text-panel-muted">{next.label} opens in the next release.</p>
       )}
-      <h3>Status history</h3>
-      <ol className="history-list">
-        {campaign.status_history.map((change) => (
-          <li key={`${change.changed_at}-${change.to_status}`}>
-            {statusLabel(change.to_status)} · {formatDay(change.changed_at)}
-          </li>
-        ))}
-      </ol>
-      <Link className="text-link inverse" href={`/campaigns/${campaign.id}`}>
+      <div className="space-y-2">
+        <h3 className="text-sm font-bold">Status history</h3>
+        <ol className="grid gap-2.5 border-l-2 border-dashed border-panel-border pl-4 text-sm text-panel-muted">
+          {campaign.status_history.map((change) => (
+            <li key={`${change.changed_at}-${change.to_status}`} className="relative before:absolute before:top-1.5 before:-left-[1.4rem] before:size-2.5 before:rounded-full before:bg-sun">
+              {statusLabel(change.to_status)} · {formatDay(change.changed_at)}
+            </li>
+          ))}
+        </ol>
+      </div>
+      <Link className="text-sm font-bold text-sun hover:underline" href={`/campaigns/${campaign.id}`}>
         Open campaign
       </Link>
-    </section>
+    </DecisionPanel>
   );
 }

@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import { PageHeader, PageTitle } from "@/components/app/page";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { MonthGrid, OccasionList, refOf } from "@/features/occasions/calendar-parts";
@@ -7,6 +11,7 @@ import { monthBounds, regionNames, shiftMonth } from "@/features/occasions/month
 import { TimingPanel } from "@/features/occasions/timing-panel";
 import { newIdempotencyKey } from "@/server/actions";
 import { getAuthorizedApiClient, toFailure } from "@/server/api";
+import { BellIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Occasion calendar" };
@@ -34,7 +39,7 @@ export default async function OccasionsPage({ searchParams }: { searchParams: Se
   } catch {
     return (
       <>
-        <h1>Occasion calendar</h1>
+        <PageTitle className="mb-6">Occasion calendar</PageTitle>
         <WorkspaceProblem code="api_unavailable" />
       </>
     );
@@ -44,7 +49,7 @@ export default async function OccasionsPage({ searchParams }: { searchParams: Se
   if (!me.data || !ahead.data) {
     return (
       <>
-        <h1>Occasion calendar</h1>
+        <PageTitle className="mb-6">Occasion calendar</PageTitle>
         {routeFailure(me.data ? toFailure(ahead.response.status, ahead.error) : toFailure(me.response.status, me.error))}
       </>
     );
@@ -72,48 +77,51 @@ export default async function OccasionsPage({ searchParams }: { searchParams: Se
 
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <h1>Occasion calendar</h1>
-          <p className="muted">Plan campaigns around collections, launches and regional occasions.</p>
-        </div>
-        {canEdit && <AddOccasionForm idempotencyKey={newIdempotencyKey()} />}
-      </div>
+      <PageHeader
+        title="Occasion calendar"
+        description="Plan campaigns around collections, launches and regional occasions."
+        actions={canEdit && <AddOccasionForm idempotencyKey={newIdempotencyKey()} />}
+      />
 
-      <div className="calendar-layout">
-        <div className="calendar-main">
-          <section className="card" aria-labelledby="month-title">
-            <form method="get" action="/occasions" className="region-filter">
-              <input type="hidden" name="month" value={month} />
-              <label htmlFor="region-filter">Show occasions for</label>
-              <select id="region-filter" name="region" defaultValue={shownRegion}>
-                {Object.entries(regionNames).map(([code, name]) => (
-                  <option key={code} value={code}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-              <button type="submit" className="secondary small">
-                Show
-              </button>
-            </form>
-            <MonthGrid
-              month={month}
-              today={page.today}
-              occasions={inMonth.data?.occasions ?? []}
-              hrefFor={hrefFor}
-              previous={shiftMonth(month, -1)}
-              next={shiftMonth(month, 1)}
-            />
-          </section>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="grid min-w-0 gap-6">
+          <Card role="region" aria-labelledby="month-title" className="min-w-0">
+            <CardContent className="grid gap-4">
+              <form method="get" action="/occasions" className="flex flex-wrap items-center justify-end gap-2 text-sm">
+                <input type="hidden" name="month" value={month} />
+                <label htmlFor="region-filter" className="font-medium">
+                  Show occasions for
+                </label>
+                <NativeSelect id="region-filter" name="region" defaultValue={shownRegion} size="sm" className="w-40">
+                  {Object.entries(regionNames).map(([code, name]) => (
+                    <NativeSelectOption key={code} value={code}>
+                      {name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                <Button type="submit" variant="outline" size="sm">
+                  Show
+                </Button>
+              </form>
+              <MonthGrid
+                month={month}
+                today={page.today}
+                occasions={inMonth.data?.occasions ?? []}
+                hrefFor={hrefFor}
+                previous={shiftMonth(month, -1)}
+                next={shiftMonth(month, 1)}
+              />
+            </CardContent>
+          </Card>
           <OccasionList occasions={occasions} hrefFor={hrefFor} selected={selected ? refOf(selected) : undefined} />
         </div>
-        <div className="calendar-side">
+        <div className="grid min-w-0 gap-6 xl:sticky xl:top-20">
           <TimingPanel occasion={selected} region={shownRegion} canEdit={canEdit} />
-          <section className="brand-note" aria-label="Occasion reminders">
+          <section aria-label="Occasion reminders" className="flex gap-3 rounded-xl border border-info/15 bg-info-soft px-4 py-3.5 text-sm text-muted-foreground">
+            <BellIcon className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
             <p>
-              <strong>Occasion reminders.</strong> Relevant occasions appear in your notifications within 14 days. Lunar dates
-              remain estimates and can be adjusted.
+              <strong className="font-semibold text-foreground">Occasion reminders.</strong> Relevant occasions appear in your
+              notifications within 14 days. Lunar dates remain estimates and can be adjusted.
             </p>
           </section>
           {isOwner && settings.data && <SettingsForm settings={settings.data} />}

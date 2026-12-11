@@ -2,6 +2,15 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { FormMessage, SectionTitle } from "@/components/app/page";
+import { IconTile } from "@/components/app/sunny";
+import { BudgetIcon, BusinessIcon, SwatchIcon, TeamIcon } from "@/components/icons";
+import { FormField } from "@/components/app/form";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 import { saveBrand, type BrandActionState } from "./actions";
 import { defaultAccent, labelOf, type BrandField, type BrandStep } from "./fields";
 
@@ -32,46 +41,59 @@ type Props = {
   lastStep?: boolean;
 };
 
+const sectionIcons = {
+  1: { icon: BusinessIcon, tone: "brief" },
+  2: { icon: TeamIcon, tone: "approval" },
+  3: { icon: SwatchIcon, tone: "creative" },
+  4: { icon: BudgetIcon, tone: "live" },
+} as const;
+
 export function BrandForm({ mode, steps, values, revision, canEdit, highlightMissing = [], step, lastStep }: Props) {
   const [state, formAction, pending] = useActionState<BrandActionState, FormData>(saveBrand, { status: "idle" });
   const wizard = mode === "wizard";
 
   return (
-    <form action={formAction} className="brand-form">
+    <form action={formAction} className="grid gap-6">
       <input type="hidden" name="mode" value={mode} />
       <input type="hidden" name="expected_revision" value={revision} />
       {step !== undefined && <input type="hidden" name="step" value={step} />}
 
-      <div aria-live="polite">
+      <div aria-live="polite" className="empty:hidden">
         {state.status === "error" && (
-          <p className="form-message error" role="alert">
+          <FormMessage tone="error" role="alert">
             {state.message}{" "}
             {state.code === "stale_revision" && <Link href={wizard ? `/onboarding?step=${step}` : "/brand"}>Reload</Link>}
-          </p>
+          </FormMessage>
         )}
         {state.status === "saved" && (
-          <p className="form-message success" role="status">
+          <FormMessage tone="success" role="status">
             Brand profile saved. New campaigns will use these details.
-          </p>
+          </FormMessage>
         )}
       </div>
 
       {!canEdit && (
-        <p className="form-message info" role="note">
+        <FormMessage tone="info" role="note">
           You have view-only access. An Owner or Editor can change the brand profile.
-        </p>
+        </FormMessage>
       )}
 
-      <fieldset className="brand-fieldset" disabled={!canEdit || pending}>
-        {steps.map((section) => (
-          <section key={section.id} className="brand-section" id={`section-${section.id}`} aria-labelledby={`section-title-${section.id}`}>
+      <fieldset className="grid min-w-0 gap-8 disabled:opacity-70" disabled={!canEdit || pending}>
+        {steps.map((section, index) => (
+          <section key={section.id} className="grid gap-5" id={`section-${section.id}`} aria-labelledby={`section-title-${section.id}`}>
             {!wizard && (
               <>
-                <h2 id={`section-title-${section.id}`}>{section.title}</h2>
-                <p className="brand-section-note">{section.description}</p>
+                {index > 0 && <Separator />}
+                <div className="flex items-start gap-3">
+                  <IconTile icon={sectionIcons[section.id].icon} tone={sectionIcons[section.id].tone} />
+                  <div className="space-y-1">
+                    <SectionTitle id={`section-title-${section.id}`}>{section.title}</SectionTitle>
+                    <p className="text-sm text-muted-foreground">{section.description}</p>
+                  </div>
+                </div>
               </>
             )}
-            <div className="brand-fields">
+            <div className="grid gap-5 md:grid-cols-2">
               {section.fields.map((field) => {
                 const message =
                   state.fieldErrors?.[field.name] ??
@@ -93,32 +115,32 @@ export function BrandForm({ mode, steps, values, revision, canEdit, highlightMis
       </fieldset>
 
       {canEdit && wizard && (
-        <div className="wizard-actions">
+        <div className="flex items-center justify-between gap-3 border-t pt-5">
           {step && step > 1 ? (
-            <button type="submit" name="intent" value="back" className="secondary" formNoValidate>
+            <Button type="submit" name="intent" value="back" variant="outline" formNoValidate>
               Back
-            </button>
+            </Button>
           ) : (
             <span />
           )}
-          <button type="submit" name="intent" value={lastStep ? "finish" : "continue"} disabled={pending}>
+          <Button type="submit" name="intent" value={lastStep ? "finish" : "continue"} size="lg" disabled={pending}>
             {lastStep ? "Finish setup" : "Continue"}
-          </button>
+          </Button>
         </div>
       )}
       {canEdit && wizard && (
-        <p className="wizard-skip">
-          <button type="submit" name="intent" value="skip" className="text-button" formNoValidate>
+        <p className="text-sm text-muted-foreground">
+          <Button type="submit" name="intent" value="skip" variant="link" className="h-auto px-0" formNoValidate>
             Skip for now
-          </button>{" "}
+          </Button>{" "}
           <span>Your answers so far are saved and you can resume from the desk.</span>
         </p>
       )}
       {canEdit && !wizard && (
-        <div className="editor-actions">
-          <button type="submit" name="intent" value="save" disabled={pending}>
+        <div className="flex justify-end border-t pt-5">
+          <Button type="submit" name="intent" value="save" disabled={pending}>
             {pending ? "Saving…" : "Save profile"}
-          </button>
+          </Button>
         </div>
       )}
     </form>
@@ -150,58 +172,61 @@ function Field({
 
   let control;
   if (field.kind === "textarea") {
-    control = <textarea {...common} rows={4} maxLength={2000} placeholder={field.placeholder} defaultValue={value} />;
+    control = <Textarea {...common} rows={4} maxLength={2000} placeholder={field.placeholder} defaultValue={value} />;
   } else if (field.kind === "select") {
     // A stored value outside the offered list stays selectable, so an edit never drops it silently.
     const known = field.options?.some((option) => option.value === value);
     control = (
-      <select {...common} defaultValue={value}>
-        <option value="">Select…</option>
-        {!known && value && <option value={value}>{value}</option>}
+      <NativeSelect {...common} defaultValue={value}>
+        <NativeSelectOption value="">Select…</NativeSelectOption>
+        {!known && value && <NativeSelectOption value={value}>{value}</NativeSelectOption>}
         {field.options?.map((option) => (
-          <option key={option.value} value={option.value}>
+          <NativeSelectOption key={option.value} value={option.value}>
             {option.label}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
     );
   } else if (field.kind === "color") {
     control = <ColorControl {...common} initial={/^#[0-9a-f]{6}$/i.test(value) ? value : defaultAccent} />;
   } else if (field.kind === "number") {
     control = (
-      <input {...common} type="number" inputMode="decimal" min={0} step="0.01" placeholder={field.placeholder} defaultValue={value} />
+      <Input {...common} type="number" inputMode="decimal" min={0} step="0.01" placeholder={field.placeholder} defaultValue={value} />
     );
   } else {
-    control = <input {...common} type="text" maxLength={200} placeholder={field.placeholder} defaultValue={value} />;
+    control = <Input {...common} type="text" maxLength={200} placeholder={field.placeholder} defaultValue={value} />;
   }
 
   return (
-    <div className={error ? "field has-error" : "field"}>
-      <label htmlFor={id}>
-        {field.label}
-        {required && <span className="required-mark"> (required)</span>}
-      </label>
+    <FormField
+      label={field.label}
+      htmlFor={id}
+      required={required}
+      hint={field.hint}
+      hintId={`${id}-hint`}
+      error={error ? `${labelOf(field.name)}: ${error}` : undefined}
+      errorId={`${id}-error`}
+      className={field.kind === "textarea" ? "md:col-span-2" : undefined}
+    >
       {control}
-      {field.hint && (
-        <p className="field-hint" id={`${id}-hint`}>
-          {field.hint}
-        </p>
-      )}
-      {error && (
-        <p className="field-error" id={`${id}-error`}>
-          {labelOf(field.name)}: {error}
-        </p>
-      )}
-    </div>
+    </FormField>
   );
 }
 
 function ColorControl({ initial, ...props }: { initial: string; id: string; name: string } & Record<string, unknown>) {
   const [color, setColor] = useState(initial);
   return (
-    <div className="color-control">
-      <input {...props} type="color" value={color} onChange={(event) => setColor(event.target.value)} />
-      <output htmlFor={props.id}>{color}</output>
+    <div className="flex items-center gap-3">
+      <input
+        {...props}
+        type="color"
+        value={color}
+        onChange={(event) => setColor(event.target.value)}
+        className="h-10 w-14 cursor-pointer rounded-lg border border-input bg-card p-1 shadow-xs"
+      />
+      <output htmlFor={props.id} className="font-mono text-sm text-muted-foreground tabular-nums">
+        {color}
+      </output>
     </div>
   );
 }

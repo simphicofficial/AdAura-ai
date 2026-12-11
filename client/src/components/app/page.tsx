@@ -1,0 +1,140 @@
+import { AlertCircle, CheckCircle2, Info } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+
+/** The title block at the top of every workspace page. */
+export function PageHeader({
+  eyebrow,
+  title,
+  description,
+  actions,
+  className,
+  children,
+}: {
+  eyebrow?: ReactNode;
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <header className={cn("mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4", className)}>
+      <div className="min-w-0 space-y-1.5">
+        {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+        <PageTitle>{title}</PageTitle>
+        {description && <p className="max-w-2xl text-[0.95rem] leading-relaxed text-muted-foreground">{description}</p>}
+        {children}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </header>
+  );
+}
+
+export function PageTitle({ className, ...props }: ComponentProps<"h1">) {
+  return <h1 className={cn("text-[1.75rem] font-extrabold tracking-tight md:text-[2rem]", className)} {...props} />;
+}
+
+export function Eyebrow({ className, ...props }: ComponentProps<"p">) {
+  return <p className={cn("text-sm font-semibold text-muted-foreground", className)} {...props} />;
+}
+
+/** A titled section heading inside a card. */
+export function SectionTitle({ className, ...props }: ComponentProps<"h2">) {
+  return <h2 className={cn("text-[1.0625rem] font-extrabold tracking-tight", className)} {...props} />;
+}
+
+type Tone = "error" | "success" | "info";
+const toneStyles: Record<Tone, string> = {
+  error: "bg-danger-soft text-danger",
+  success: "bg-success-soft text-success",
+  info: "bg-muted text-muted-foreground",
+};
+const toneIcons = { error: AlertCircle, success: CheckCircle2, info: Info };
+
+/** An inline outcome message. Pass `role` for live announcements (alert, status or note). */
+export function FormMessage({
+  tone,
+  className,
+  children,
+  ...props
+}: { tone: Tone } & ComponentProps<"div">) {
+  const Icon = toneIcons[tone];
+  return (
+    <div
+      className={cn("flex items-start gap-3 rounded-2xl px-4 py-3 text-sm [&_a]:font-medium [&_a]:underline [&_a]:underline-offset-2", toneStyles[tone], className)}
+      {...props}
+    >
+      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <div className="min-w-0 space-y-1">{children}</div>
+    </div>
+  );
+}
+
+const statusVariant: Record<string, "success" | "warning" | "danger" | "info" | "muted"> = {
+  ready: "success",
+  active: "success",
+  approved: "success",
+  connected: "success",
+  pending: "warning",
+  review: "warning",
+  planning: "warning",
+  checking: "warning",
+  failed: "danger",
+  rejected: "danger",
+  unavailable: "danger",
+  draft: "muted",
+};
+
+/** A status pill: the colour reinforces the label, never replaces it. */
+export function StatusBadge({ status, children, className }: { status: string; children: ReactNode; className?: string }) {
+  return (
+    <Badge variant={statusVariant[status] ?? "muted"} className={cn("status-badge", className)}>
+      <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+      {children}
+    </Badge>
+  );
+}
+
+/** The dark panel for "the thing being decided": the selected campaign, the budget, the timing. */
+export function DecisionPanel({ className, ...props }: ComponentProps<"section">) {
+  return (
+    <section
+      className={cn(
+        "relative grid content-start gap-4 overflow-hidden rounded-2xl bg-panel p-5 text-panel-foreground md:p-6",
+        "[&_h2]:text-panel-foreground [&_h3]:text-panel-foreground",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** A definition list of label/value rows. */
+export function Facts({
+  items,
+  tone = "light",
+  className,
+}: {
+  items: { label: ReactNode; value: ReactNode }[];
+  tone?: "light" | "dark";
+  className?: string;
+}) {
+  return (
+    <dl className={cn("grid text-sm", className)}>
+      {items.map((item, index) => (
+        <div
+          key={index}
+          className={cn(
+            "flex items-baseline justify-between gap-4 border-b py-2.5 last:border-b-0",
+            tone === "dark" ? "border-panel-border" : "border-border",
+          )}
+        >
+          <dt className={tone === "dark" ? "text-panel-muted" : "text-muted-foreground"}>{item.label}</dt>
+          <dd className="text-right font-medium">{item.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

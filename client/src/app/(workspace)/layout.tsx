@@ -1,12 +1,17 @@
 import { OrganizationSwitcher, UserButton } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
-import Image from "next/image";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { Separator } from "@/components/ui/separator";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { clerkConfigured } from "@/features/identity/clerk-config";
-import { NavDrawer, NavLink } from "@/features/identity/nav-drawer";
+import { AppSidebar } from "@/features/shell/app-sidebar";
+import { TopBreadcrumb } from "@/features/shell/top-breadcrumb";
 
-const upcoming = ["Creative Studio", "Performance", "Billing"];
+const switcherAppearance = {
+  elements: { organizationSwitcherTrigger: "org-switcher-trigger" },
+};
 
 export default async function WorkspaceLayout({ children }: Readonly<{ children: ReactNode }>) {
   if (!clerkConfigured()) {
@@ -20,43 +25,25 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
   if (!orgId) {
     redirect("/select-business");
   }
+  // The sidebar remembers whether it was collapsed to icons.
+  const defaultOpen = (await cookies()).get("sidebar_state")?.value !== "false";
 
   return (
-    <div className="shell">
-      <NavDrawer>
-        <Image src="/brand/adaura.svg" alt="AdAura" width={112} height={34} className="sidebar-mark" />
-        <nav aria-label="Workspace">
-          <ul className="nav-list">
-            <li>
-              <NavLink href="/desk">Campaign desk</NavLink>
-            </li>
-            <li>
-              <NavLink href="/occasions">Occasion calendar</NavLink>
-            </li>
-            <li>
-              <NavLink href="/brand">Brand profile</NavLink>
-            </li>
-            {upcoming.map((item) => (
-              <li key={item}>
-                <span className="nav-item disabled" aria-disabled="true">
-                  {item} <span className="soon">Soon</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <section className="sidebar-accounts" aria-labelledby="accounts-title">
-          <h2 id="accounts-title">Ad accounts</h2>
-          <p>No Facebook Page connected yet.</p>
-        </section>
-      </NavDrawer>
-      <div className="shell-main">
-        <header className="topbar">
-          <OrganizationSwitcher hidePersonal afterSelectOrganizationUrl="/desk" />
-          <UserButton />
+    <SidebarProvider defaultOpen={defaultOpen} style={{ "--header-height": "4.5rem", "--sidebar-width": "16rem" } as CSSProperties}>
+      <AppSidebar />
+      <SidebarInset className="min-w-0">
+        <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center gap-3 bg-background/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/75 md:px-8">
+          <SidebarTrigger className="-ml-1.5 size-10 rounded-xl bg-card" aria-label="Toggle navigation" />
+          <Separator orientation="vertical" className="data-[orientation=vertical]:h-5" />
+          <TopBreadcrumb />
+          <div className="ml-auto flex items-center gap-2">
+            <OrganizationSwitcher hidePersonal afterSelectOrganizationUrl="/desk" appearance={switcherAppearance} />
+            <Separator orientation="vertical" className="data-[orientation=vertical]:h-5" />
+            <UserButton />
+          </div>
         </header>
-        <main className="workspace-body">{children}</main>
-      </div>
-    </div>
+        <main className="mx-auto w-full max-w-[90rem] flex-1 px-4 pt-2 pb-10 md:px-8">{children}</main>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

@@ -1,6 +1,13 @@
 "use client";
 
+import { IconTile } from "@/components/app/sunny";
+import { WebsiteIcon } from "@/components/icons";
 import { useActionState } from "react";
+import { FormMessage, SectionTitle, StatusBadge } from "@/components/app/page";
+import { FormField } from "@/components/app/form";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import type { components } from "@/server/api-schema";
 import { JobWatcher } from "@/features/shared/job-watcher";
 import { formatDay } from "@/features/shared/format";
@@ -23,101 +30,104 @@ export function ReferencesPanel({ data }: { data: References }) {
   const inputs = Array.from({ length: data.max_references }, (_, i) => saved[i]?.url ?? "");
 
   return (
-    <section className="card references-panel" aria-labelledby="references-title">
-      <h2 id="references-title">Competitor references</h2>
-      <p>Up to three public websites. AdAura reads them in the background for planning context.</p>
+    <Card role="region" aria-labelledby="references-title">
+      <CardHeader className="flex items-start gap-3">
+        <IconTile icon={WebsiteIcon} tone="brief" />
+        <div className="space-y-1">
+          <SectionTitle id="references-title">Competitor references</SectionTitle>
+          <p className="text-sm text-muted-foreground">Up to three public websites. AdAura reads them in the background for planning context.</p>
+        </div>
+      </CardHeader>
+      <CardContent className="grid gap-5">
+        {saved.length === 0 ? (
+          <p className="rounded-2xl border-2 border-dashed px-4 py-3 text-sm text-muted-foreground">No competitor references yet.</p>
+        ) : (
+          <ul className="divide-y rounded-2xl bg-muted/60">
+            {saved.map((site) => (
+              <ReferenceRow key={site.id} site={site} canEdit={data.can_edit} />
+            ))}
+          </ul>
+        )}
+        {reading?.job_id && <JobWatcher jobId={reading.job_id} label="Reading competitor websites" />}
 
-      {saved.length === 0 ? (
-        <p className="references-empty">No competitor references yet.</p>
-      ) : (
-        <ul className="reference-list">
-          {saved.map((site) => (
-            <ReferenceRow key={site.id} site={site} canEdit={data.can_edit} />
-          ))}
-        </ul>
-      )}
-      {reading?.job_id && <JobWatcher jobId={reading.job_id} label="Reading competitor websites" />}
-
-      {data.can_edit ? (
-        <form action={formAction} className="references-form">
-          <div aria-live="polite">
-            {state.status === "error" && (
-              <p className="form-message error" role="alert">
-                {state.message}
-              </p>
-            )}
-            {state.status === "saved" && (
-              <p className="form-message success" role="status">
-                References saved. They are read in the background.
-              </p>
-            )}
-          </div>
-          {inputs.map((saved, i) => {
-            const error = state.fieldErrors?.[`url_${i}`];
-            const url = state.values?.[`url_${i}`] ?? saved;
-            return (
-              <div key={`${i}-${url}`} className={error ? "field has-error" : "field"}>
-                <label htmlFor={`reference-${i}`}>Competitor website {i + 1}</label>
-                <input
-                  id={`reference-${i}`}
-                  name={`url_${i}`}
-                  type="url"
-                  inputMode="url"
-                  placeholder="https://"
-                  defaultValue={url}
-                  aria-invalid={error ? "true" : undefined}
-                  aria-describedby={error ? `reference-${i}-error` : undefined}
-                />
-                {error && (
-                  <p className="field-error" id={`reference-${i}-error`}>
-                    {error}
-                  </p>
-                )}
-              </div>
-            );
-          })}
-          <div className="editor-actions">
-            <button type="submit" disabled={pending} formNoValidate>
-              {pending ? "Saving…" : "Save references"}
-            </button>
-          </div>
-        </form>
-      ) : (
-        <p className="form-message info" role="note">
-          You have view-only access. An Owner or Editor can change competitor references.
-        </p>
-      )}
-    </section>
+        {data.can_edit ? (
+          <form action={formAction} className="grid gap-4">
+            <div aria-live="polite" className="empty:hidden">
+              {state.status === "error" && (
+                <FormMessage tone="error" role="alert">
+                  {state.message}
+                </FormMessage>
+              )}
+              {state.status === "saved" && (
+                <FormMessage tone="success" role="status">
+                  References saved. They are read in the background.
+                </FormMessage>
+              )}
+            </div>
+            {inputs.map((saved, i) => {
+              const error = state.fieldErrors?.[`url_${i}`];
+              const url = state.values?.[`url_${i}`] ?? saved;
+              return (
+                <FormField key={`${i}-${url}`} label={`Competitor website ${i + 1}`} htmlFor={`reference-${i}`} error={error} errorId={`reference-${i}-error`}>
+                  <Input
+                    id={`reference-${i}`}
+                    name={`url_${i}`}
+                    type="url"
+                    inputMode="url"
+                    placeholder="https://"
+                    defaultValue={url}
+                    aria-invalid={error ? "true" : undefined}
+                    aria-describedby={error ? `reference-${i}-error` : undefined}
+                  />
+                </FormField>
+              );
+            })}
+            <div className="flex justify-end">
+              <Button type="submit" disabled={pending} formNoValidate>
+                {pending ? "Saving…" : "Save references"}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <FormMessage tone="info" role="note">
+            You have view-only access. An Owner or Editor can change competitor references.
+          </FormMessage>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
 function ReferenceRow({ site, canEdit }: { site: Reference; canEdit: boolean }) {
   const [state, retryAction, pending] = useActionState(retryReference, { status: "idle" });
   return (
-    <li className="reference-row">
-      <div>
-        <p className="reference-url">{site.url}</p>
-        {site.retrieved_at && <p className="field-hint">Read {formatDay(site.retrieved_at)}</p>}
-        {site.status === "failed" && (
-          <>
-            {site.failure_message && <p className="field-hint">{site.failure_message}</p>}
-            <p className="field-hint">Campaigns can still be planned without it.</p>
-          </>
-        )}
-        {state.status === "error" && (
-          <p className="field-error" role="alert">
-            {state.message}
-          </p>
-        )}
+    <li className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+      <div className="flex min-w-0 gap-3">
+        <WebsiteIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <div className="min-w-0 space-y-0.5">
+          <p className="text-sm font-medium break-all">{site.url}</p>
+          {site.retrieved_at && <p className="text-xs text-muted-foreground">Read {formatDay(site.retrieved_at)}</p>}
+          {site.status === "failed" && (
+            <>
+              {site.failure_message && <p className="text-xs text-muted-foreground">{site.failure_message}</p>}
+              <p className="text-xs text-muted-foreground">Campaigns can still be planned without it.</p>
+            </>
+          )}
+          {state.status === "error" && (
+            <p className="text-sm font-medium text-danger" role="alert">
+              {state.message}
+            </p>
+          )}
+        </div>
       </div>
-      <div className="reference-actions">
-        <span className={`status-badge status-${site.status}`}>{statusText[site.status]}</span>
+      <div className="flex items-center gap-2">
+        <StatusBadge status={site.status}>{statusText[site.status]}</StatusBadge>
         {canEdit && site.status === "failed" && (
           <form action={retryAction}>
             <input type="hidden" name="reference_id" value={site.id} />
-            <button type="submit" className="secondary small" disabled={pending}>
+            <Button type="submit" variant="outline" size="sm" disabled={pending}>
               Try again
-            </button>
+            </Button>
           </form>
         )}
       </div>

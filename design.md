@@ -1,38 +1,82 @@
-# AdAura design theme
+# AdAura design theme: Sunny studio
 
-AdAura pairs a campaign desk with a fashion studio. Give merchants a light work surface for comparing campaigns, editing fields and reviewing visuals. Use a dark plum panel for the selected campaign, its details and the next action. Product photography carries the brand and character of each campaign.
+AdAura is a campaign workspace for fashion businesses. Its theme is **Sunny studio**, chosen by the owner on 11 December 2026 (D48 in the [alignment register](docs/agent/ALIGNMENT.md)). The page is warm linen with white cards. A charcoal sidebar frames it. Four soft pastels show which step each campaign is at. Sun yellow marks the one thing to do next. The concept boards and the reasons for the choice are in the [redesign plan](docs/superpowers/plans/2026-12-11-ui-redesign.md).
 
-On the **Campaign Desk**, selecting a row updates the inspector beside the table. In **Creative Studio**, garment variants sit together on the left while the copy editor occupies the right. Use these two screens as the starting point for new views. [Campaign Desk](Adaura-Design-Prototype/screens/04-overview.png) · [Creative Studio](Adaura-Design-Prototype/screens/07-creative-studio.png)
+The web client uses **[shadcn/ui](https://ui.shadcn.com)** (Radix primitives) on **Tailwind CSS v4** (D47). AdAura has its own icon set; the shadcn primitives still use Lucide inside. The [prototype](Adaura-Design-Prototype/index.html) is historical reference only. The shipped look follows this file.
+
+## Where the theme lives
+
+| What | File |
+| --- | --- |
+| Color tokens, font, radius, focus halo, Clerk overrides | [client/src/app/globals.css](client/src/app/globals.css) |
+| shadcn components, customized in place | [client/src/components/ui/](client/src/components/ui) |
+| Page header, status badge, decision panel, facts list, form message | [client/src/components/app/page.tsx](client/src/components/app/page.tsx) |
+| Sunny studio elements: stage chip, icon tile, step thread, date tile, hanger illustration, stitch | [client/src/components/app/sunny.tsx](client/src/components/app/sunny.tsx) |
+| AdAura icon set (37 line icons, 24 px grid, 1.75 stroke) | [client/src/components/icons/index.tsx](client/src/components/icons/index.tsx) |
+| Campaign header: stage tile, title, step thread, Brief / Plan / Photos & ads tabs | [client/src/features/campaigns/campaign-header.tsx](client/src/features/campaigns/campaign-header.tsx) |
+| Form field, field row, choice group (native radios as tiles) | [client/src/components/app/form.tsx](client/src/components/app/form.tsx) |
+| Workspace shell: collapsible sidebar and top bar | [client/src/features/shell/](client/src/features/shell) |
+| Clerk appearance | [client/src/app/layout.tsx](client/src/app/layout.tsx) and `features/identity/clerk-appearance.ts` |
+
+To add a component, run `pnpm dlx shadcn@latest add <name>` from `client/` and adjust the result in `components/ui/`. Use the app building blocks instead of one-off markup. A new icon goes in `components/icons/index.tsx` as one path on the same grid.
 
 ## Color palette
 
-| Role | Prototype value | Where to use it |
-| --- | --- | --- |
-| Canvas / surface | `--canvas` **#F8F7F6** / white **#FFFFFF** | Warm page background, white cards, forms and top bar |
-| Navigation / primary action | `--plum` **#282331** | Sidebar and primary buttons on light surfaces, with light text |
-| Detail panel | `--plum-panel` **#30283B** | Campaign Desk inspector. Studio uses **#302B3B** with a **#E6D8FC** primary button |
-| Selection | `--lilac` **#EADCF9** | Current navigation item and completed step markers |
-| Accent | `--violet` **#714C9F** | Current workflow step, checkboxes and radio controls |
-| Text | `--ink` **#26212D** / `--muted` **#625B69** | Headings and values / secondary labels and helper text |
-| Dividers | `--line` **#DEDBE2** | Card edges, section boundaries and the top-bar border |
+The tokens are CSS variables. Tailwind exposes them as `bg-<name>`, `text-<name>` and so on.
+
+| Role | Token | Value | Where to use it |
+| --- | --- | --- | --- |
+| Page | `--background` | `#F4F1EC` linen | Page background |
+| Surface | `--card` | white | Cards, inputs, tables, popovers |
+| Text | `--foreground` / `--muted-foreground` | `#1D1B1F` charcoal / `#5C5862` slate | Headings and values / labels and helper text |
+| Primary | `--primary` | charcoal | The one filled action per area, done step beads, the selected row's leading edge |
+| Sun | `--sun` / `--sun-soft` | `#FFE7A3` / `#FFF6DA` | The current step, the next-action row, the focus halo, the button on dark panels (`inverse` or `sun` variants) |
+| Stage: brief and plan | `--stage-brief` / `-ink` | `#EEE7FB` / `#4E3C86` lilac | Campaigns being briefed or planned; also the info tone |
+| Stage: approval | `--stage-approval` / `-ink` | `#FBE1E4` / `#7A3E48` blush | Waiting for an Owner or Editor to approve |
+| Stage: photos and ads | `--stage-creative` / `-ink` | `#FFF1C7` / `#6B4E0A` butter | Creative inputs and content; also the warning tone |
+| Stage: live | `--stage-live` / `-ink` | `#DFF2EA` / `#17594F` mint | Publishing and running ads; also the success tone |
+| Destructive | `--destructive` | `#B4232F` brick | Delete and remove actions |
+| Decision panel | `--panel*` | charcoal | Campaign inspector, the plan idea, budget, timing plan, the plan decision bar |
+| Sidebar | `--sidebar*` | charcoal | Navigation; the active item is a white pill |
+
+`stageFamily(stage)` in `sunny.tsx` maps every campaign stage to one of the four families. Always pair a stage color with its label (`StageChip`). Color never carries meaning by itself. There is no dark mode yet.
 
 ## Typography and spacing
 
-Use the bundled **Instrument Sans** for headings, controls and data, with Inter and system sans-serif fallbacks. Page titles scale from **29 to 43 px** at weight **650**. Standard card headings scale from **16 to 21 px**. Use **14 px** for form labels and inputs and **12 px** for supporting details. Use tabular numerals when campaign amounts line up in a column.
+**Plus Jakarta Sans** (loaded with `next/font`) is the only font. Page titles are 28–32 px extrabold with −0.015 em tracking. Card titles are 17–19 px extrabold. Labels and body text are 14–15 px, supporting text 12–13 px. Eyebrows are 14 px semibold in sentence case. Use `tabular-nums` for amounts and counts.
 
-Give work areas **20–34 px** of desktop padding. Standard cards have an **11 px** radius, a thin border and a faint shadow. Buttons have an **8 px** radius. Separate groups of fields with space and headings, and use fine dividers between dense table rows.
+The base radius is 1 rem. Cards are `rounded-2xl` with no border or shadow; feature cards (next step, campaign header, plan idea) are 1.75 rem. Controls are `rounded-xl` and 44 px high, with a 1.5 px border. The workspace header is 72 px and the sidebar 16 rem. Main content has 32 px side padding on desktop and 16 px on mobile.
 
 ## Components and interactions
 
-- **Navigation.** Use the light AdAura wordmark on plum, the dark wordmark on white and the symbol in the collapsed rail. Pair outline icons with labels. At desktop widths the sidebar is 236 px wide and collapses to 70 px. At 1020 px and below, the Desk inspector moves beneath the table. At 700 px and below, navigation opens as a dismissible drawer.
-- **Actions and selection.** Give the next action a filled button with a specific label such as “Review selected content.” Use outlined buttons for secondary actions. The selected campaign row has a pale lilac fill and a violet leading edge. A selected creative has a border and a checkmark.
-- **Status and focus.** Pair green, amber and red badges with explicit labels such as “Active” or “Awaiting approval.” Show a visible keyboard focus ring. The shared outline is 2 px **#8257AA** with a 3 px offset. Preserve accessible icon names in the collapsed rail and respect reduced-motion preferences.
-- **Photography.** Use close crops for campaign thumbnails and portrait images for comparing creative variants. In the fitting view, contain the image so the merchant can inspect the garment from neckline to hem. [Product fitting](Adaura-Design-Prototype/screens/06b-product-fitting.png)
+- **Navigation.** The shadcn `Sidebar` with `collapsible="icon"`, in charcoal, with uppercase group labels and 44 px items. The active item is a white pill. Planned sections are under "Coming next", disabled, with a "Soon" badge. A sun-yellow card in the footer says whether a Facebook Page is connected. Below 768 px the sidebar opens as a sheet.
+- **Campaign desk.** In order:
+  - a **next step** card: a stage-colored mood tile, a sun tile and the brand's accent color, with one large action;
+  - four pastel **figure tiles**;
+  - **Campaigns by step**, four pastel lanes with one white card per campaign;
+  - setup, the campaign table and its charcoal inspector;
+  - the upcoming occasion with a **date tile**;
+  - roles and the team.
+- **Campaign screens.** Each one opens with `CampaignHeader`: a stage-colored initial tile, the title and stage chip, the **step thread** and the next action in a sun-soft row. Tabs follow for Brief, Plan and the coming Photos & ads. In the step thread, done beads are charcoal with a tick, the current bead is sun with a halo, and upcoming beads are dashed. Each bead has screen-reader text for its state.
+- **Plan.** The idea is a charcoal card with a sun chip. Below it are audience, timing and budget. Timing phases are pastel blocks. Budget bars are sun yellow. The approve and ask-for-changes controls sit on a sticky charcoal decision bar.
+- **Actions.** Each area has one filled charcoal button with a specific label ("Approve plan", "Open the plan"). Secondary actions use outline buttons, and tertiary actions use secondary or ghost. On charcoal panels, use the `inverse` (sun) variant.
+- **Icons.** Section headers use `IconTile`: a 36 px rounded square tinted with a stage pastel and holding an AdAura icon. Icons are decorative (`aria-hidden`) and always sit beside a word.
+- **Forms.** Use native `<input>`, `<select>` (`NativeSelect`) and radio controls, so server-action forms work without JavaScript and `getByLabel` finds every field. Errors sit under the field with `aria-describedby`. Form-level messages use `FormMessage`.
+- **Focus and motion.** Every interactive element gets a 2 px charcoal outline plus a 6 px sun halo. Inputs show a charcoal border and a 4 px sun ring. Animations are off under `prefers-reduced-motion`.
 
 ## Authentication and setup
 
-Sign-in, sign-up and business setup use a two-column layout. The left half holds the editorial photograph under a plum gradient, with the light wordmark, a large headline and short supporting points. The right half holds the form directly on the canvas, with no card. The column is 25 rem wide and the page heading comes from AdAura, not Clerk. Clerk inputs and buttons are 44 px high with an 8 px radius. Below 960 px the photograph is hidden and the dark wordmark moves into the header. New accounts see a three-step tracker: a 3 px bar above each step, violet for the current step, lilac with a check for completed steps and the divider colour for upcoming ones. [Auth shell](client/src/features/identity/auth-shell.tsx)
+Sign-in, sign-up and business setup use a split layout:
+
+- **Left half:** the editorial photograph under a charcoal gradient, the light wordmark, an extrabold headline and short points with sun checks. It is hidden below 1024 px, where the dark wordmark moves into the header.
+- **Right half:** the heading and the Clerk form on the linen page, in a 25 rem column. Clerk inputs and buttons are 44 px and `rounded-xl`, with a sun focus ring.
+
+New accounts see a three-step tracker: charcoal beads for done steps and a sun bead for the current one. Brand onboarding has a charcoal step list (the current step is a white pill with a sun bead) beside a card with a sun progress bar. See the [auth shell](client/src/features/identity/auth-shell.tsx).
+
+## Reviewing the theme
+
+`client/tests/visual/capture.mjs` signs in as the Playwright fixture owner and saves a full-page screenshot of every screen. Add `CAPTURE_MOBILE=1` for a 390 px viewport. It needs the stub API and a client pointed at it; see the [client README section](README.md#validate-the-scaffold).
 
 ## Maintaining the theme
 
-Update this file in the same change as a shared visual decision. Record the value, its purpose and a representative screen. The active palette is in the final “Approved Campaign Desk palette” block of the [shared stylesheet](Adaura-Design-Prototype/design-system.css). The [Desk layout](Adaura-Design-Prototype/desk.css), [campaign views](Adaura-Design-Prototype/campaign-views.css) and [supporting views](Adaura-Design-Prototype/supporting-views.css) supply screen-specific treatments. The [UI contract](docs/agent/UI-CONTRACT.md) covers screen behavior and acceptance checks.
+When a shared visual decision changes, update this file in the same change: the token, its value, its purpose and a representative screen. The [UI contract](docs/agent/UI-CONTRACT.md) covers screen behavior and acceptance checks.

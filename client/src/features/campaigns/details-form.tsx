@@ -2,6 +2,12 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { Facts, FormMessage } from "@/components/app/page";
+import { ChoiceGroup, FormField } from "@/components/app/form";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import type { CampaignDetail } from "@/features/shared/api-types";
 import { objectiveLabels, presentationLabels } from "@/features/shared/format";
 import { updateCampaign } from "./actions";
@@ -18,88 +24,68 @@ export function DetailsForm({ campaign }: { campaign: CampaignDetail }) {
 
   if (!campaign.can_edit) {
     return (
-      <dl className="facts">
-        <div>
-          <dt>Objective</dt>
-          <dd>{objectiveLabels[campaign.objective] ?? campaign.objective}</dd>
-        </div>
-        <div>
-          <dt>Product or collection</dt>
-          <dd>{campaign.product_name}</dd>
-        </div>
-        {campaign.product_description && (
-          <div>
-            <dt>Product description</dt>
-            <dd>{campaign.product_description}</dd>
-          </div>
-        )}
-        <div>
-          <dt>Presentation</dt>
-          <dd>{presentationLabels[campaign.presentation_mode] ?? campaign.presentation_mode}</dd>
-        </div>
-      </dl>
+      <Facts
+        items={[
+          { label: "Objective", value: objectiveLabels[campaign.objective] ?? campaign.objective },
+          { label: "Product or collection", value: campaign.product_name },
+          ...(campaign.product_description ? [{ label: "Product description", value: campaign.product_description }] : []),
+          { label: "Presentation", value: presentationLabels[campaign.presentation_mode] ?? campaign.presentation_mode },
+        ]}
+      />
     );
   }
 
   return (
-    <form action={formAction} className="campaign-form">
+    <form action={formAction} className="grid gap-5">
       <input type="hidden" name="campaign_id" value={campaign.id} />
       <input type="hidden" name="expected_revision" value={campaign.revision} />
       {FIELDS.map((name) => (
         <input key={name} type="hidden" name={`original_${name}`} value={original(name)} />
       ))}
-      <div aria-live="polite">
+      <div aria-live="polite" className="empty:hidden">
         {state.status === "error" && (
-          <p className="form-message error" role="alert">
-            {state.message}{" "}
-            {state.code === "stale_revision" && <Link href={`/campaigns/${campaign.id}`}>Reload</Link>}
-          </p>
+          <FormMessage tone="error" role="alert">
+            {state.message} {state.code === "stale_revision" && <Link href={`/campaigns/${campaign.id}`}>Reload</Link>}
+          </FormMessage>
         )}
         {state.status === "saved" && (
-          <p className="form-message success" role="status">
+          <FormMessage tone="success" role="status">
             Campaign details saved.
-          </p>
+          </FormMessage>
         )}
       </div>
-      <div className="field">
-        <label htmlFor="name">Campaign name</label>
-        <input id="name" name="name" type="text" required maxLength={120} defaultValue={value("name")} disabled={locked("name")} />
-      </div>
-      <div className="field">
-        <label htmlFor="objective">Campaign objective</label>
-        <select id="objective" name="objective" defaultValue={value("objective")} disabled={locked("objective")}>
+      <FormField label="Campaign name" htmlFor="name">
+        <Input id="name" name="name" type="text" required maxLength={120} defaultValue={value("name")} disabled={locked("name")} />
+      </FormField>
+      <FormField label="Campaign objective" htmlFor="objective">
+        <NativeSelect id="objective" name="objective" key={value("objective")} defaultValue={value("objective")} disabled={locked("objective")}>
           {Object.entries(objectiveLabels).map(([key, label]) => (
-            <option key={key} value={key}>
+            <NativeSelectOption key={key} value={key}>
               {label}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor="product_name">Product or collection</label>
-        <input id="product_name" name="product_name" type="text" required maxLength={120} defaultValue={value("product_name")} disabled={locked("product_name")} />
-      </div>
-      <div className="field">
-        <label htmlFor="product_description">
-          Product description <span className="required-mark">(optional)</span>
-        </label>
-        <textarea id="product_description" name="product_description" rows={3} maxLength={2000} defaultValue={value("product_description")} disabled={locked("product_description")} />
-      </div>
-      <fieldset className="field choice-field" disabled={locked("presentation_mode")}>
-        <legend>How should the product appear?</legend>
-        {Object.entries(presentationLabels).map(([key, label]) => (
-          <label key={key} className="choice">
-            <input type="radio" name="presentation_mode" value={key} defaultChecked={value("presentation_mode") === key} />
-            {label}
-          </label>
-        ))}
-      </fieldset>
-      <p className="field-hint">Changing the objective, product or presentation after a plan exists asks for a new plan.</p>
-      <div className="editor-actions">
-        <span />
-        <button type="submit" className="secondary" disabled={pending}>
+        </NativeSelect>
+      </FormField>
+      <FormField label="Product or collection" htmlFor="product_name">
+        <Input id="product_name" name="product_name" type="text" required maxLength={120} defaultValue={value("product_name")} disabled={locked("product_name")} />
+      </FormField>
+      <FormField label="Product description" htmlFor="product_description" optional>
+        <Textarea id="product_description" name="product_description" rows={3} maxLength={2000} defaultValue={value("product_description")} disabled={locked("product_description")} />
+      </FormField>
+      <ChoiceGroup
+        legend="How should the product appear?"
+        name="presentation_mode"
+        defaultValue={value("presentation_mode")}
+        disabled={locked("presentation_mode")}
+        options={Object.entries(presentationLabels).map(([key, label]) => ({ value: key, label }))}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-5">
+        <p className="max-w-md text-xs text-muted-foreground">
+          Changing the objective, product or presentation after a plan exists asks for a new plan.
+        </p>
+        <Button type="submit" variant="outline" disabled={pending}>
           {pending ? "Saving…" : "Save details"}
-        </button>
+        </Button>
       </div>
     </form>
   );
