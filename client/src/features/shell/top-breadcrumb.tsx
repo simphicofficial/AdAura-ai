@@ -14,15 +14,34 @@ import {
 
 type Crumb = { label: string; href?: string };
 
+const subPages: Record<string, string> = {
+  plan: "Plan",
+  products: "Product images",
+  model: "Fashion model",
+  fitting: "Product fitting",
+  studio: "Creative studio",
+  review: "Content review",
+  publish: "Publish",
+};
+
 function crumbsFor(pathname: string): Crumb[] {
   if (pathname.startsWith("/occasions")) return [{ label: "Occasion calendar" }];
   if (pathname.startsWith("/brand")) return [{ label: "Brand profile" }];
   if (pathname.startsWith("/campaigns/new")) return [{ label: "Campaigns", href: "/desk" }, { label: "New campaign" }];
-  const campaign = pathname.match(/^\/campaigns\/([^/]+)(\/plan)?/);
+  for (const [prefix, label] of [
+    ["/performance", "Performance"],
+    ["/notifications", "Notifications"],
+    ["/accounts", "Accounts & team"],
+    ["/billing", "Billing"],
+  ] as const) {
+    if (pathname.startsWith(prefix)) return [{ label }];
+  }
+  const campaign = pathname.match(/^\/campaigns\/([^/]+)(?:\/([a-z]+))?/);
   if (campaign) {
     const brief = `/campaigns/${campaign[1]}`;
-    return campaign[2]
-      ? [{ label: "Campaigns", href: "/desk" }, { label: "Brief", href: brief }, { label: "Plan" }]
+    const sub = campaign[2] ? subPages[campaign[2]] : undefined;
+    return sub
+      ? [{ label: "Campaigns", href: "/desk" }, { label: "Brief", href: brief }, { label: sub }]
       : [{ label: "Campaigns", href: "/desk" }, { label: "Brief" }];
   }
   return [{ label: "Campaign desk" }];

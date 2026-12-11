@@ -24,8 +24,23 @@ await page.evaluate((o) => window.Clerk.setActive({ organization: o }), fx.busin
 // Campaign screens are added when the stub API is running; against a real API, pass them as extra paths.
 const campaigns = await fetch("http://127.0.0.1:8109/__stub/campaigns").then((r) => r.json()).catch(() => null);
 const first = campaigns?.campaigns?.[0]?.id ?? campaigns?.[0]?.id;
-const routes = [["desk", "/desk"], ["occasions", "/occasions"], ["brand", "/brand"], ["new", "/campaigns/new"]];
-if (first) routes.push(["campaign", `/campaigns/${first}`], ["plan", `/campaigns/${first}/plan`]);
+const routes = [
+  ["desk", "/desk"],
+  ["occasions", "/occasions"],
+  ["brand", "/brand"],
+  ["new", "/campaigns/new"],
+  // Preview screens (sample data until their API is wired).
+  ["performance", "/performance"],
+  ["accounts", "/accounts"],
+  ["billing", "/billing"],
+  ["billing-readonly", "/billing?state=readonly"],
+  ["notifications", "/notifications"],
+];
+if (first) {
+  routes.push(["campaign", `/campaigns/${first}`], ["plan", `/campaigns/${first}/plan`]);
+  for (const step of ["products", "model", "fitting", "studio", "review", "publish"]) routes.push([step, `/campaigns/${first}/${step}`]);
+  routes.push(["studio-empty", `/campaigns/${first}/studio?state=empty`], ["publish-partial", `/campaigns/${first}/publish?state=partial`]);
+}
 for (const extra of process.argv.slice(4)) routes.push([extra.replace(/\W+/g, "_"), extra]);
 for (const [name, path] of routes) {
   await page.goto(`${base}${path}`);

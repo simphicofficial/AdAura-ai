@@ -4,8 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { Badge } from "@/components/ui/badge";
-import { BudgetIcon, ChartIcon, HangerIcon, OccasionIcon, PublishIcon, SwatchIcon, VisualsIcon, type AppIcon } from "@/components/icons";
+import { ArrowIcon, BellIcon, BudgetIcon, ChartIcon, ConnectionIcon, HangerIcon, OccasionIcon, PublishIcon, SwatchIcon, type AppIcon } from "@/components/icons";
 import {
   Sidebar,
   SidebarContent,
@@ -29,10 +28,14 @@ const workspace: Item[] = [
   { href: "/brand", label: "Brand profile", icon: SwatchIcon },
 ];
 
-const upcoming: { label: string; icon: AppIcon }[] = [
-  { label: "Creative Studio", icon: VisualsIcon },
-  { label: "Performance", icon: ChartIcon },
-  { label: "Billing", icon: BudgetIcon },
+const results: Item[] = [
+  { href: "/performance", label: "Performance", icon: ChartIcon },
+  { href: "/notifications", label: "Notifications", icon: BellIcon },
+];
+
+const settings: Item[] = [
+  { href: "/accounts", label: "Accounts & team", icon: ConnectionIcon },
+  { href: "/billing", label: "Billing", icon: BudgetIcon },
 ];
 
 /** The workspace navigation: a charcoal rail (Sunny studio) that collapses to icons and opens as a sheet on phones. */
@@ -52,66 +55,60 @@ export function AppSidebar() {
         </Link>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel className="text-[0.6875rem] font-bold tracking-[0.08em] text-sidebar-foreground/60 uppercase">Workspace</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <nav aria-label="Workspace">
-              <SidebarMenu>
-                {workspace.map((item) => {
-                  const active = item.matches ? item.matches(pathname) : pathname === item.href || pathname.startsWith(`${item.href}/`);
-                  return (
-                    <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={active}
-                        tooltip={item.label}
-                        className="h-11 rounded-xl px-3 font-semibold hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-white data-[active=true]:font-bold data-[active=true]:text-foreground [&>svg]:size-5"
-                      >
-                        <Link href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
-                          <item.icon />
-                          <span>{item.label}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
-              </SidebarMenu>
-            </nav>
-          </SidebarGroupContent>
-        </SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupLabel className="text-[0.6875rem] font-bold tracking-[0.08em] text-sidebar-foreground/60 uppercase">Coming next</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {upcoming.map((item) => (
-                <SidebarMenuItem key={item.label}>
-                  <SidebarMenuButton aria-disabled="true" tooltip={`${item.label} (soon)`} className="h-10 cursor-default rounded-xl px-3 text-sidebar-foreground/55 hover:bg-transparent hover:text-sidebar-foreground/55 [&>svg]:size-5">
-                    <item.icon />
-                    <span>{item.label}</span>
-                    <Badge variant="outline" className="ml-auto h-5 border-sidebar-border px-2 text-[0.625rem] tracking-wide text-sidebar-foreground/70 uppercase">
-                      Soon
-                    </Badge>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        <NavGroup label="Workspace" items={workspace} pathname={pathname} />
+        <NavGroup label="Results" items={results} pathname={pathname} />
+        <NavGroup label="Settings" items={settings} pathname={pathname} />
       </SidebarContent>
       <SidebarFooter className="p-3 group-data-[collapsible=icon]:p-2">
-        <section aria-labelledby="accounts-title" className="flex items-start gap-3 rounded-2xl bg-sun p-3.5 text-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-1.5">
+        <Link
+          href="/accounts"
+          className="flex items-start gap-3 rounded-2xl bg-sun p-3.5 text-foreground hover:bg-sun/90 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-1.5"
+        >
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-foreground group-data-[collapsible=icon]:bg-sun" aria-hidden="true">
             <PublishIcon className="size-[1.1rem]" />
           </span>
-          <div className="min-w-0 group-data-[collapsible=icon]:sr-only">
-            <h2 id="accounts-title" className="font-sans text-sm font-bold text-foreground">
-              Facebook Page
-            </h2>
-            <p className="mt-0.5 text-xs leading-snug text-foreground/75">Not connected yet. Needed only to publish.</p>
-          </div>
-        </section>
+          <span className="min-w-0 group-data-[collapsible=icon]:sr-only">
+            <span className="block text-sm font-bold">Facebook publishing</span>
+            <span className="mt-0.5 flex items-center gap-1 text-xs leading-snug text-foreground/75">
+              Manage ad accounts
+              <ArrowIcon className="size-3" />
+            </span>
+          </span>
+        </Link>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
+  );
+}
+
+function NavGroup({ label, items, pathname }: { label: string; items: Item[]; pathname: string }) {
+  return (
+    <SidebarGroup>
+      <SidebarGroupLabel className="text-[0.6875rem] font-bold tracking-[0.08em] text-sidebar-foreground/60 uppercase">{label}</SidebarGroupLabel>
+      <SidebarGroupContent>
+        <nav aria-label={label}>
+          <SidebarMenu>
+            {items.map((item) => {
+              const active = item.matches ? item.matches(pathname) : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <SidebarMenuItem key={item.href}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={active}
+                    tooltip={item.label}
+                    className="h-11 rounded-xl px-3 font-semibold hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-white data-[active=true]:font-bold data-[active=true]:text-foreground [&>svg]:size-5"
+                  >
+                    <Link href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
+                      <item.icon />
+                      <span>{item.label}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              );
+            })}
+          </SidebarMenu>
+        </nav>
+      </SidebarGroupContent>
+    </SidebarGroup>
   );
 }

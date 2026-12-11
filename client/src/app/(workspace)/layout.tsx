@@ -7,6 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { clerkConfigured } from "@/features/identity/clerk-config";
 import { AppSidebar } from "@/features/shell/app-sidebar";
+import { NotificationBell } from "@/features/shell/notification-bell";
 import { TopBreadcrumb } from "@/features/shell/top-breadcrumb";
 
 const switcherAppearance = {
@@ -34,11 +35,15 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center gap-3 bg-background/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/75 md:px-8">
           <SidebarTrigger className="-ml-1.5 size-10 rounded-xl bg-card" aria-label="Toggle navigation" />
-          <Separator orientation="vertical" className="data-[orientation=vertical]:h-5" />
-          <TopBreadcrumb />
-          <div className="ml-auto flex items-center gap-2">
+          <Separator orientation="vertical" className="hidden data-[orientation=vertical]:h-5 sm:block" />
+          {/* Below 640 px the page title says where you are, so the bar keeps room for the bell and switcher. */}
+          <div className="hidden min-w-0 flex-1 sm:block">
+            <TopBreadcrumb />
+          </div>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <NotificationBell />
             <OrganizationSwitcher hidePersonal afterSelectOrganizationUrl="/desk" appearance={switcherAppearance} />
-            <Separator orientation="vertical" className="data-[orientation=vertical]:h-5" />
+            <Separator orientation="vertical" className="hidden data-[orientation=vertical]:h-5 sm:block" />
             <UserButton />
           </div>
         </header>

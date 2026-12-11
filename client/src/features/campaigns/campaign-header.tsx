@@ -1,14 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { StageChip, StepThread, stageFamily, stageStyle } from "@/components/app/sunny";
-import { BriefIcon, CameraIcon, PlanIcon, SparkleIcon } from "@/components/icons";
+import { ApproveIcon, BriefIcon, CameraIcon, PlanIcon, PublishIcon, SparkleIcon } from "@/components/icons";
 import type { CampaignDetail } from "@/features/shared/api-types";
 import { objectiveLabels } from "@/features/shared/format";
 import { cn } from "@/lib/utils";
 
 /**
  * The top of every campaign screen (Sunny studio): a stage-coloured tile, the title, the stage chip,
- * the stitched step thread with the next action, and tabs for Brief, Plan and the coming Photos & ads.
+ * the stitched step thread with the next action, and tabs for Brief, Plan, Photos & ads, Review and Publish.
  */
 export function CampaignHeader({
   campaign,
@@ -18,7 +18,7 @@ export function CampaignHeader({
   actions,
 }: {
   campaign: CampaignDetail;
-  active: "brief" | "plan";
+  active: "brief" | "plan" | "creative" | "review" | "publish";
   title: ReactNode;
   eyebrow?: ReactNode;
   actions?: ReactNode;
@@ -28,6 +28,9 @@ export function CampaignHeader({
   const tabs = [
     { id: "brief", label: "Brief", icon: BriefIcon, href: `/campaigns/${campaign.id}` },
     { id: "plan", label: "Plan", icon: PlanIcon, href: `/campaigns/${campaign.id}/plan` },
+    { id: "creative", label: "Photos & ads", icon: CameraIcon, href: `/campaigns/${campaign.id}/products` },
+    { id: "review", label: "Review", icon: ApproveIcon, href: `/campaigns/${campaign.id}/review` },
+    { id: "publish", label: "Publish", icon: PublishIcon, href: `/campaigns/${campaign.id}/publish` },
   ] as const;
   return (
     <section aria-label="Campaign" className="mb-6 overflow-hidden rounded-[1.75rem] bg-card">
@@ -78,11 +81,6 @@ export function CampaignHeader({
             </Link>
           );
         })}
-        <span className="flex items-center gap-2 py-3.5 text-[0.95rem] font-bold whitespace-nowrap text-muted-foreground/70">
-          <CameraIcon className="size-[1.1rem]" />
-          Photos &amp; ads
-          <span className="rounded-full bg-stage-creative px-2 py-0.5 text-[0.6875rem] text-stage-creative-ink">Soon</span>
-        </span>
       </nav>
     </section>
   );
