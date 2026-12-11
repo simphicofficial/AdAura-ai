@@ -49,7 +49,7 @@ The base radius is 1 rem. Cards are `rounded-2xl` with no border or shadow; feat
 
 ## Components and interactions
 
-- **Navigation.** The shadcn `Sidebar` with `collapsible="icon"`, in charcoal, with uppercase group labels and 44 px items. The active item is a white pill. Planned sections are under "Coming next", disabled, with a "Soon" badge. A sun-yellow card in the footer says whether a Facebook Page is connected. Below 768 px the sidebar opens as a sheet.
+- **Navigation.** The shadcn `Sidebar` with `collapsible="icon"`, in charcoal, with uppercase group labels and 44 px items. The active item is a white pill. Three groups: Workspace (desk, occasions, brand), Results (Performance, Notifications) and Settings (Accounts & team, Billing). A sun-yellow card in the footer links to the ad accounts. The top bar has a bell with the unread count; below 640 px it drops the breadcrumb so the bell and business switcher fit. Below 768 px the sidebar opens as a sheet.
 - **Campaign desk.** In order:
   - a **next step** card: a stage-colored mood tile, a sun tile and the brand's accent color, with one large action;
   - four pastel **figure tiles**;
@@ -57,8 +57,12 @@ The base radius is 1 rem. Cards are `rounded-2xl` with no border or shadow; feat
   - setup, the campaign table and its charcoal inspector;
   - the upcoming occasion with a **date tile**;
   - roles and the team.
-- **Campaign screens.** Each one opens with `CampaignHeader`: a stage-colored initial tile, the title and stage chip, the **step thread** and the next action in a sun-soft row. Tabs follow for Brief, Plan and the coming Photos & ads. In the step thread, done beads are charcoal with a tick, the current bead is sun with a halo, and upcoming beads are dashed. Each bead has screen-reader text for its state.
+- **Campaign screens.** Each one opens with `CampaignHeader`: a stage-colored initial tile, the title and stage chip, the **step thread** and the next action in a sun-soft row. Tabs follow for Brief, Plan, Photos & ads, Review and Publish. The Photos & ads screens add a pill bar of sub-steps (product images, model, fitting, studio); done steps carry a tick and the current one is charcoal. In the step thread, done beads are charcoal with a tick, the current bead is sun with a halo, and upcoming beads are dashed. Each bead has screen-reader text for its state.
 - **Plan.** The idea is a charcoal card with a sun chip. Below it are audience, timing and budget. Timing phases are pastel blocks. Budget bars are sun yellow. The approve and ask-for-changes controls sit on a sticky charcoal decision bar.
+- **Approval bars.** Every approval (G1 plan, G2 content, G3 publishing) ends on a charcoal bar: a sun icon tile, the title in panel ink, a checkbox for what the member confirms, and the `inverse` button. Large pictures and the text editor sit in charcoal `DecisionPanel`s beside white cards.
+- **Prices and scores.** A billable button has a sun-soft `CostTag` beside it ("4 credits", "Free"). Review scores use `ScoreChip` ("8 / 10"): mint from 8, butter from 6, blush below; the number is always printed.
+- **Charts.** Two series use the validated categorical slots blue `#257de0` and orange `#f47230` (the previous period dashed), with a legend, end labels, a crosshair tooltip and a table view. Status colours are not reused for series.
+- **Preview screens.** A screen not yet connected to its API opens with a dashed **Preview** strip saying the data is sample data, with links to its designed states (`?state=`). Remove the strip when the screen is wired.
 - **Actions.** Each area has one filled charcoal button with a specific label ("Approve plan", "Open the plan"). Secondary actions use outline buttons, and tertiary actions use secondary or ghost. On charcoal panels, use the `inverse` (sun) variant.
 - **Icons.** Section headers use `IconTile`: a 36 px rounded square tinted with a stage pastel and holding an AdAura icon. Icons are decorative (`aria-hidden`) and always sit beside a word.
 - **Forms.** Use native `<input>`, `<select>` (`NativeSelect`) and radio controls, so server-action forms work without JavaScript and `getByLabel` finds every field. Errors sit under the field with `aria-describedby`. Form-level messages use `FormMessage`.
