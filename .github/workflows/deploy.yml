@@ -19,7 +19,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Before anyone is asked to approve: the commit must also have passed Security and CodeQL.
+  # Before anyone is asked to approve: the commit must change something deployable and must
+  # also have passed Security and CodeQL.
   checks:
     if: >-
       vars.AZURE_DEPLOY_ENABLED == 'true' &&
@@ -28,10 +29,40 @@ jobs:
     timeout-minutes: 25
     permissions:
       actions: read
+      contents: read
+    outputs:
+      deploy: ${{ steps.changes.outputs.deploy }}
     env:
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+      # Only the backend (api/, which holds the image and the migrations) and this workflow
+      # change what a release runs. Commits that touch neither, such as documentation or the
+      # client (Vercel deploys it), end here without asking for approval. A manual run always
+      # deploys. The baseline is the last successful run of this workflow.
+      - name: Decide whether this commit changes what runs
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          base=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --status success --limit 1 \
+            --json headSha --jq '.[0].headSha // empty')
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed=$(git diff --name-only "$base" "$SHA" -- api .github/workflows/deploy.yml)
+          if [ -n "$changed" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing deployable changed since ${base::7}: no release." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Require Security and CodeQL to have passed for this commit
+        if: steps.changes.outputs.deploy == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -49,6 +80,7 @@ jobs:
 
   deploy:
     needs: checks
+    if: needs.checks.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # The approval gate: the `mvp` environment requires the owner's review before this job
@@ -66,7 +98,7 @@ jobs:
       MEDIA_VM: ${{ vars.AZURE_MEDIA_VM }}
       MIGRATION_URL_SET: ${{ secrets.SUPABASE_MIGRATION_DB_URL != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.SHA }}
 

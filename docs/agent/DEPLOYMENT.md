@@ -201,7 +201,7 @@ Create a free external monitor, for example UptimeRobot, on `https://<api>/healt
 
 ## Releasing
 
-Every push to `main` whose **Foundation** run succeeds starts the Deploy workflow. It waits for **Security** and **CodeQL** on the same commit, then for the owner's approval in the `mvp` environment. Then it:
+Every push to `main` whose **Foundation** run succeeds starts the Deploy workflow. It first compares the commit with the last successful release: if nothing under `api/` or `.github/workflows/deploy.yml` changed (documentation or client-only commits; Vercel deploys the client), the run ends there without asking for approval. A manual run (`workflow_dispatch`) always deploys. Otherwise it waits for **Security** and **CodeQL** on the same commit, then for the owner's approval in the `mvp` environment. Then it:
 
 1. Builds `api/Dockerfile` once and pushes it to the registry by digest.
 2. Applies migrations, if `SUPABASE_MIGRATION_DB_URL` is set. Migrations are additive only (TECHNICAL-PLAN), so the running revision keeps working.
