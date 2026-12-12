@@ -25,13 +25,12 @@ type Props = {
 };
 
 /** Campaigns at a glance (FR-092): tabs, search and one row per campaign with its next step. */
-export function CampaignTable({ campaigns, noneYet, tab, query, selected, canCreate, nextCursor }: Props) {
+export function CampaignTable({ campaigns, noneYet, tab, query, selected, canCreate, nextCursor, className }: Props & { className?: string }) {
   return (
-    <Card role="region" aria-labelledby="register-title" className="@container/table min-w-0 gap-0 pb-0">
+    <Card role="region" aria-labelledby="register-title" className={cn("@container/table min-w-0 gap-0 pb-0", className)}>
       <CardHeader className="flex flex-wrap items-center justify-between gap-3 pb-4">
         <div>
           <SectionTitle id="register-title">Campaigns at a glance</SectionTitle>
-          <p className="mt-0.5 text-sm text-muted-foreground">Select a campaign to see its details.</p>
         </div>
         <form method="get" action="/desk" role="search" className="relative w-full sm:w-64">
           {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
@@ -62,7 +61,7 @@ export function CampaignTable({ campaigns, noneYet, tab, query, selected, canCre
       </nav>
 
       {noneYet ? (
-        <Empty className="py-12">
+        <Empty className="flex-1 py-12">
           <EmptyHeader>
             <EmptyMedia>
               <HangerIllustration className="size-16" />

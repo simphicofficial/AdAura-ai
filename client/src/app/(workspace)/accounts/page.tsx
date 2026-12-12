@@ -19,11 +19,9 @@ export default async function AccountsPage({ searchParams }: { searchParams: Sea
   return (
     <>
       <PageHeader
-        eyebrow="Settings"
         title="Accounts & team"
-        description="The Meta ad accounts this business publishes to, and what each role can do."
+        actions={<PreviewNotice className="mb-0" current={current} states={states.map((s) => ({ ...s, href: s.id === "owner" ? "/accounts" : `/accounts?state=${s.id}` }))} />}
       />
-      <PreviewNotice current={current} states={states.map((s) => ({ ...s, href: s.id === "owner" ? "/accounts" : `/accounts?state=${s.id}` }))} />
       <AccountsScreen key={current} canManage={current !== "viewer"} limitReached={current === "limit"} />
     </>
   );

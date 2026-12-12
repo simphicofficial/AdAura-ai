@@ -129,7 +129,6 @@ export function AccountsScreen({ canManage, limitReached }: { canManage: boolean
           tone="brief"
           title="Meta ad accounts"
           titleId="accounts-title"
-          description={`${connected} of ${limit} connected on your ${billing.plan.name} plan. Each account publishes to one Facebook Page, Feed only.`}
           flush
           action={
             canManage &&
@@ -273,7 +272,6 @@ function Permissions({ canManage }: { canManage: boolean }) {
         tone="approval"
         title="What each role can do"
         titleId="roles-title"
-        description="Tick a box to give that role the permission. Approvals are always recorded with the member's name and role."
         flush
         action={
           <Button asChild variant="outline" size="sm">

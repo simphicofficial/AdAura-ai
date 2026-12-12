@@ -237,6 +237,7 @@ The approved plan, with a reason for every practice, is [AZURE-STUDENT-PLAN.md](
 - **Preview assumption: per-role permissions.** Accounts & team shows a permission grid where an Owner ticks what Editors and Viewers may do; Owners always have everything. It is sample state only. The API still enforces the fixed Owner, Editor and Viewer capabilities; configurable permissions need a backend decision and API work before the grid can be saved.
 - **Preview assumption: a third plan.** Billing shows Starter and Growth from the D23 sandbox catalog and a third plan, **Scale**, marked "Preview" and "not yet in the catalog", with no price ("Custom", "Talk to us"). Catalog plans show "Test price" because the catalog has no prices yet. Adding Scale needs a catalog and entitlement decision.
 - **Preview assumption: email preferences** on Notifications are sample state only.
+- **Less text, a fuller desk (owner request, 12 December 2026).** The owner asked that screens speak for themselves. Page headers drop their eyebrow and description. The Preview strip became a small pill with a menu of designed states. Performance goes from the title straight to its filters and charts. Card subtitles that only explained the content were removed. On the desk, the large brand setup strip appears only while the profile is incomplete; once complete it is a small brand chip in the header. The desk is a main column and a side rail that fill the width at every size.
 
 Test: `client/tests/e2e/` with `tests/e2e/support/select.ts`; screenshots with `client/tests/visual/capture.mjs`.
 

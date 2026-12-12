@@ -20,8 +20,10 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
   const current = states.find((s) => s.id === state)?.id ?? "active";
   return (
     <>
-      <PageHeader eyebrow="Settings" title="Billing" description="Your plan, this month's credits and what each action costs." />
-      <PreviewNotice current={current} states={states.map((s) => ({ ...s, href: s.id === "active" ? "/billing" : `/billing?state=${s.id}` }))} />
+      <PageHeader
+        title="Billing"
+        actions={<PreviewNotice className="mb-0" current={current} states={states.map((s) => ({ ...s, href: s.id === "active" ? "/billing" : `/billing?state=${s.id}` }))} />}
+      />
       <BillingScreen key={current} initial={current === "viewer" ? "active" : current} canManage={current !== "viewer"} />
     </>
   );

@@ -61,9 +61,7 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader
-        eyebrow="Campaign desk"
         title="Create a campaign"
-        description="Start with the essentials. AdAura fills in the rest using your brand and earlier campaigns."
       />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Card role="region" aria-labelledby="details-title" className="min-w-0">

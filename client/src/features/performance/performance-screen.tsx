@@ -587,7 +587,6 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
           tone="creative"
           title="Ads compared"
           titleId="ads-compare-title"
-          description="Which image is doing the work"
           action={
             <ToggleGroup
               type="single"
@@ -609,7 +608,7 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
             items={view.perAd.map(({ ad, totals }) => ({ name: ad.name, value: adMeasure === "ctr" ? rateOf(totals).ctr : totals[adMeasure] }))}
           />
         </SectionCard>
-        <SectionCard icon={TimingIcon} tone="brief" title="Best days to advertise" titleId="weekday-title" description="Average CTR by weekday, last 8 weeks">
+        <SectionCard icon={TimingIcon} tone="brief" title="Best days to advertise" titleId="weekday-title">
           <WeekdayChart items={view.weekdays} />
           <p className="mt-2 text-xs text-muted-foreground">{view.weekdays.find((w) => w.best)?.day} gets the most clicks per view (solid bar).</p>
         </SectionCard>
@@ -713,11 +712,11 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
           tone="sun"
           title="What did it earn? A scenario estimate"
           titleId="estimate-title"
-          description="AdAura doesn’t see your sales. Enter your own numbers to compare with actual spend."
+          description="Your own sales numbers against actual spend."
         >
           <Estimator actualSpend={view.totals.spend} />
         </SectionCard>
-        <SectionCard icon={SparkleIcon} variant="panel" title="Weekly digest · 4–10 Dec" titleId="digest-title" description="What changed, in plain words">
+        <SectionCard icon={SparkleIcon} variant="panel" title="Weekly digest · 4–10 Dec" titleId="digest-title">
           <ul className="grid gap-2.5 text-sm">
             {[
               "Reach grew while spend stayed on plan.",
