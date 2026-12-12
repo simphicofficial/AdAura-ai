@@ -1,6 +1,10 @@
 name: Foundation
 
-on: [push, pull_request]
+# Pull requests run it for their branch; pushes only for main, so a PR branch is not built twice.
+on:
+  pull_request:
+  push:
+    branches: [main]
 
 # Least privilege: the jobs only read the repository.
 permissions:

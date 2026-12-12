@@ -13,7 +13,8 @@ permissions:
   contents: read
 
 jobs:
-  dependencies:
+  # Python and Node audits are separate jobs, so a finding in one never hides the other.
+  python-dependencies:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -26,7 +27,20 @@ jobs:
         working-directory: api
         run: |
           uv export --frozen --all-groups --no-emit-project --format requirements-txt > "$RUNNER_TEMP/requirements.txt"
-          uvx pip-audit==2.9.0 --strict --disable-pip --requirement "$RUNNER_TEMP/requirements.txt"
+          # Accepted advisories, each with its reason in docs/agent/THREAT-MODEL.md
+          # ("Accepted dependency advisories"). When a fixed release exists, Dependabot's weekly
+          # uv update proposes it: take it and remove the IDs in the same change.
+          # orjson 3.13.0 (latest, no fix): reached only through LangGraph's store and SDK and
+          # LangSmith tracing, none of which AdAura uses (reviewed 13 December 2026).
+          uvx pip-audit==2.9.0 --strict --disable-pip --requirement "$RUNNER_TEMP/requirements.txt" \
+            --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
+
+  node-dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: client/.node-version
@@ -90,10 +104,14 @@ jobs:
           echo $! > "$RUNNER_TEMP/api.pid"
           curl --fail --silent --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
       - name: OWASP ZAP API scan
+        env:
+          # Pinned by digest (the "stable" build of 13 December 2026) so the scan only changes
+          # with a commit. To update: read the digest of ghcr.io/zaproxy/zaproxy:stable.
+          ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
         run: |
           mkdir -p zap && chmod 777 zap
           cp .zap/rules.tsv zap/
-          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" "$ZAP_IMAGE" \
             zap-api-scan.py -t http://127.0.0.1:8000/openapi.json -f openapi \
               -c rules.tsv -r zap-report.html -J zap-report.json
       - name: Fail on unexpected server errors

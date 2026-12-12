@@ -158,6 +158,7 @@ Controls are written in `infra/azure/` and `.github/workflows/deploy.yml`. **Non
 
 ## Accepted risks
 
+- **Accepted dependency advisories (13 December 2026).** The Security workflow's `pip-audit` ignores PYSEC-2026-4403, -4404, -4405 and -4406, four memory-safety and key-substitution flaws in orjson 3.13.0, the newest release, with no fixed version. AdAura never imports orjson. It arrives through `langgraph-checkpoint-postgres`, `langgraph-sdk` and `langsmith`, and only LangGraph's Postgres store, its SDK client and LangSmith tracing import it; AdAura uses none of them (tracing is off), and the checkpointer and graph code we run do not. So no request or job passes data through orjson. **Remove the IDs** in `.github/workflows/security.yml` when Dependabot proposes a fixed orjson, in the same change; also re-check if AdAura starts using the LangGraph store, the SDK or LangSmith.
 - **Redis traffic inside the VNet is not encrypted** in the Azure MVP. It stays on the private network, and the password and the NSG are the controls. Managed Redis with TLS is a paid-launch item.
 - **Migrations and backups use the `postgres` URL** until a migration role and a read-only backup role exist (open follow-up in PROGRESS).
 - **Rate-limit fail-open.** A Redis outage removes throttling until it recovers. Availability is preferred, and the outage is logged.
