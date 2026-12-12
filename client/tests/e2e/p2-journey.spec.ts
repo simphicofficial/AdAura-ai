@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
+import { choose } from "./support/select";
 
 // The technical plan's P2 acceptance: new and returning members reach G1 through distinct
 // journeys (FR-031 guided, FR-032 fast launch), and the screens work from the keyboard.
@@ -34,15 +35,15 @@ test("a first-time member reaches G1 through the guided journey", async ({ page,
   await expect(page.getByText("No campaigns yet.")).toBeVisible();
   await page.getByRole("link", { name: "Start brand setup" }).click();
   await page.getByLabel("Brand name").fill("Noor Threads");
-  await page.getByLabel("Fashion category").selectOption("Ready-to-wear");
+  await choose(page.getByLabel("Fashion category"), "Ready-to-wear");
   await page.getByLabel("Product description").fill("Lawn suits");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Target audience").fill("Women 22-45");
   await page.getByLabel("Primary market").fill("Lahore");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Copy language").selectOption("english");
-  await page.getByLabel("Brand voice").selectOption("Elegant & warm");
-  await page.getByLabel("Visual treatment").selectOption("studio");
+  await choose(page.getByLabel("Copy language"), "English");
+  await choose(page.getByLabel("Brand voice"), "Elegant & warm");
+  await choose(page.getByLabel("Visual treatment"), "Studio");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Approximate monthly advertising budget").fill("150000");
   await page.getByRole("button", { name: "Finish setup" }).click();
@@ -51,7 +52,7 @@ test("a first-time member reaches G1 through the guided journey", async ({ page,
   await page.getByRole("link", { name: "Create campaign" }).first().click();
   await expect(page.getByText("From your last campaign")).toHaveCount(0);
   await page.getByLabel("Campaign name").fill("Lawn launch");
-  await page.getByLabel("Campaign objective").selectOption("traffic");
+  await choose(page.getByLabel("Campaign objective"), "Traffic");
   await page.getByLabel("Product or collection").fill("Printed lawn");
   await page.getByRole("button", { name: "Create draft" }).click();
   await expect(page.getByRole("list", { name: "Campaign steps" })).toBeVisible();
@@ -68,18 +69,27 @@ test("a returning member reaches G1 through fast launch from the calendar", asyn
   await page.getByRole("button", { name: "Create draft" }).click();
   // The occasion chosen on the calendar is preselected for the planner.
   const occasion = page.getByRole("region", { name: "Your proposed campaign" }).getByLabel("Occasion");
-  await expect(occasion.locator("option:checked")).toHaveText("Autumn edit launch · 30 Oct 2026");
+  await expect(occasion).toContainText("Autumn edit launch · 30 Oct 2026");
   await draftAndApprove(page);
 });
 
 test("keyboard only: create a campaign and approve its plan", async ({ page, request }) => {
   await request.post(`${stubApi}/__stub/p2-reset`, { data: { campaigns: 0, brandComplete: true } });
   await page.goto(`${origin}/campaigns/new`);
+  // Wait for the page to hydrate, so the dropdown's keyboard handling is attached.
+  await page.waitForLoadState("networkidle");
   await page.getByLabel("Campaign name").focus();
   await page.keyboard.type("Keyboard edit");
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Campaign objective")).toBeFocused();
+  // The themed dropdown: arrow opens it, arrow moves past the placeholder, Enter picks and closes.
   await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("option", { name: "Select…" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("option", { name: "Awareness" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Campaign objective")).toBeFocused();
+  await expect(page.getByLabel("Campaign objective")).toHaveText("Awareness");
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Product or collection")).toBeFocused();
   await page.keyboard.type("Chiffon dupattas");

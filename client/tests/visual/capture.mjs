@@ -35,6 +35,7 @@ const routes = [
   ["billing", "/billing"],
   ["billing-readonly", "/billing?state=readonly"],
   ["notifications", "/notifications"],
+  ["organization", "/organization"],
 ];
 if (first) {
   routes.push(["campaign", `/campaigns/${first}`], ["plan", `/campaigns/${first}/plan`]);

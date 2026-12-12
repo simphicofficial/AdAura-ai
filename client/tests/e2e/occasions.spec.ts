@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
+import { choose } from "./support/select";
 
 // FR-033 to FR-038 on the occasion calendar, against the stub API (business date 20 Oct 2026, Pakistan).
 test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
@@ -64,7 +65,7 @@ test("the region filter changes the list", async ({ page }) => {
   await page.goto(`${origin}/occasions`);
   const ahead = page.getByRole("region", { name: "Looking ahead" });
   await expect(ahead.getByText("Pakistan Day")).toBeVisible();
-  await page.getByLabel("Show occasions for").selectOption({ label: "India" });
+  await choose(page.getByLabel("Show occasions for"), "India");
   await page.getByRole("button", { name: "Show" }).click();
   await expect(ahead.getByText("Winter wedding season")).toBeVisible();
   await expect(ahead.getByText("Pakistan Day")).toHaveCount(0);

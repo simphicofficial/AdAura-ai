@@ -1,5 +1,6 @@
 "use client";
 
+import { CalendarCheck, RotateCcw, Save, Trash2 } from "lucide-react";
 import { useActionState } from "react";
 import { FormMessage, SectionTitle } from "@/components/app/page";
 import { FieldRow, FormField } from "@/components/app/form";
@@ -59,6 +60,7 @@ export function OverrideForm({ occasion }: { occasion: OccurrenceOut }) {
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" name="intent" value="set" variant="inverse" size="sm" disabled={pending}>
+          <CalendarCheck />
           Save date
         </Button>
         {occasion.source === "override" && (
@@ -72,6 +74,7 @@ export function OverrideForm({ occasion }: { occasion: OccurrenceOut }) {
             disabled={pending}
             formNoValidate
           >
+            <RotateCcw />
             Use the estimate
           </Button>
         )}
@@ -91,8 +94,10 @@ export function RemoveOccasionForm({ occasionId }: { occasionId: string }) {
         variant="ghost"
         size="sm"
         className="justify-self-start text-panel-muted hover:bg-white/10 hover:text-panel-foreground"
-        disabled={pending}
+        loading={pending}
+        loadingText="Removing…"
       >
+        <Trash2 />
         Remove occasion
       </Button>
     </form>
@@ -147,8 +152,9 @@ export function AddOccasionForm({ idempotencyKey }: { idempotencyKey: string }) 
           </FormField>
         </FieldRow>
         <div className="flex justify-end border-t pt-4">
-          <Button type="submit" disabled={pending}>
-            {pending ? "Saving…" : "Save occasion"}
+          <Button type="submit" loading={pending} loadingText="Saving…">
+            <Save />
+            Save occasion
           </Button>
         </div>
       </form>
@@ -182,7 +188,8 @@ export function SettingsForm({ settings }: { settings: BusinessSettingsOut }) {
             <Input id="settings-timezone" name="timezone" type="text" defaultValue={state.values?.timezone ?? settings.timezone} />
           </FormField>
           <div>
-            <Button type="submit" variant="outline" size="sm" disabled={pending}>
+            <Button type="submit" variant="outline" size="sm" loading={pending} loadingText="Saving…">
+              <Save />
               Save settings
             </Button>
           </div>

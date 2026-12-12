@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
+import { choose } from "./support/select";
 
 // The screens built ahead of their API (P3 creative, publishing, performance, accounts, billing,
 // notifications). They show sample data; this checks each renders, says so, and keeps its key states.
@@ -48,10 +49,10 @@ test("content approval needs the review checkbox", async ({ page }) => {
 test("publishing is blocked for an expired account and allowed after approval", async ({ page }) => {
   await page.goto(`${origin}/campaigns/${id}/publish`);
   const submit = page.getByRole("button", { name: "Submit approved campaign" });
-  await page.getByLabel("Ad account").selectOption({ label: "Zariya Bridal (reconnect needed)" });
+  await choose(page.getByLabel("Ad account"), "Zariya Bridal (reconnect needed)");
   await expect(page.getByText("This account can't publish until it is reconnected.")).toBeVisible();
   await expect(submit).toBeDisabled();
-  await page.getByLabel("Ad account").selectOption({ label: "Zariya Fashion · Main (connected)" });
+  await choose(page.getByLabel("Ad account"), "Zariya Fashion · Main (connected)");
   await page.getByLabel(/I approve this campaign for submission to Meta/).check();
   await expect(submit).toBeEnabled();
 });

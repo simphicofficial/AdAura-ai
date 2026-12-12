@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
+import { choose } from "./support/select";
 
 // FR-016 to FR-019 screens against the stub API on port 3109, which keeps one brand profile in
 // memory and applies the API's save rules. The real API rules are covered by the API tests.
@@ -23,7 +24,7 @@ test("skip saves the draft and the desk offers Resume at the recorded step", asy
   await expect(page.getByRole("heading", { level: 2, name: "Brand essentials" })).toBeVisible();
 
   await page.getByLabel("Brand name").fill("Noor Threads");
-  await page.getByLabel("Fashion category").selectOption("Ready-to-wear");
+  await choose(page.getByLabel("Fashion category"), "Ready-to-wear");
   await page.getByLabel("Product description").fill("Lawn suits");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Audience" })).toBeVisible();
@@ -54,15 +55,15 @@ test("required fields block Continue and finishing with gaps returns to the firs
 test("a completed profile is edited on Brand profile and saves with confirmation", async ({ page }) => {
   await page.goto(`${origin}/onboarding?step=1`);
   await page.getByLabel("Brand name").fill("Noor Threads");
-  await page.getByLabel("Fashion category").selectOption("Ready-to-wear");
+  await choose(page.getByLabel("Fashion category"), "Ready-to-wear");
   await page.getByLabel("Product description").fill("Lawn suits");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Target audience").fill("Women 22-45");
   await page.getByLabel("Primary market").fill("Lahore");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Copy language").selectOption("english");
-  await page.getByLabel("Brand voice").selectOption("Elegant & warm");
-  await page.getByLabel("Visual treatment").selectOption("studio");
+  await choose(page.getByLabel("Copy language"), "English");
+  await choose(page.getByLabel("Brand voice"), "Elegant & warm");
+  await choose(page.getByLabel("Visual treatment"), "Studio");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Approximate monthly advertising budget").fill("150000");
   await page.getByRole("button", { name: "Finish setup" }).click();
@@ -70,12 +71,12 @@ test("a completed profile is edited on Brand profile and saves with confirmation
 
   await page.getByRole("link", { name: "Brand profile" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Noor Threads" })).toBeVisible();
-  await page.getByLabel("Brand voice").selectOption("Minimal & understated");
+  await choose(page.getByLabel("Brand voice"), "Minimal & understated");
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Brand profile saved" })).toBeVisible();
 
   // A second save must not be reported as stale: the page took the new revision.
-  await page.getByLabel("Brand voice").selectOption("Elegant & warm");
+  await choose(page.getByLabel("Brand voice"), "Elegant & warm");
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Brand profile saved" })).toBeVisible();
 });

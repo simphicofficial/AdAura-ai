@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { ArrowIcon, BellIcon, BudgetIcon, ChartIcon, ConnectionIcon, HangerIcon, OccasionIcon, PublishIcon, SwatchIcon, type AppIcon } from "@/components/icons";
+import { ArrowIcon, BellIcon, BudgetIcon, ChartIcon, BusinessIcon, ConnectionIcon, HangerIcon, OccasionIcon, PublishIcon, SwatchIcon, type AppIcon } from "@/components/icons";
 import {
   Sidebar,
   SidebarContent,
@@ -34,6 +34,7 @@ const results: Item[] = [
 ];
 
 const settings: Item[] = [
+  { href: "/organization", label: "Business settings", icon: BusinessIcon },
   { href: "/accounts", label: "Accounts & team", icon: ConnectionIcon },
   { href: "/billing", label: "Billing", icon: BudgetIcon },
 ];

@@ -26,11 +26,13 @@ The tokens are CSS variables. Tailwind exposes them as `bg-<name>`, `text-<name>
 
 | Role | Token | Value | Where to use it |
 | --- | --- | --- | --- |
-| Page | `--background` | `#F4F1EC` linen | Page background |
+| Page | `--background` | `#F1EDE6` linen | Page background |
 | Surface | `--card` | white | Cards, inputs, tables, popovers |
-| Text | `--foreground` / `--muted-foreground` | `#1D1B1F` charcoal / `#5C5862` slate | Headings and values / labels and helper text |
+| Text | `--foreground` / `--muted-foreground` | `#1D1B1F` charcoal / `#4B4751` slate | Headings and values / labels and helper text |
+| Lines | `--border` / `--input` | `#E2D9CC` / `#CBC1B2` | Card and table borders / control borders. Every card has a visible border. |
+| Elevation | `--shadow-card` / `--shadow-pop` | two soft charcoal shadows | Cards (`shadow-card`) / menus, dialogs, the featured plan (`shadow-pop`) |
 | Primary | `--primary` | charcoal | The one filled action per area, done step beads, the selected row's leading edge |
-| Sun | `--sun` / `--sun-soft` | `#FFE7A3` / `#FFF6DA` | The current step, the next-action row, the focus halo, the button on dark panels (`inverse` or `sun` variants) |
+| Sun | `--sun` / `--sun-soft` / `--sun-deep` | `#FFE7A3` / `#FFF6DA` / `#C99A1E` | The current step, the next-action row, the focus halo, the button on dark panels (`inverse` or `sun` variants) |
 | Stage: brief and plan | `--stage-brief` / `-ink` | `#EEE7FB` / `#4E3C86` lilac | Campaigns being briefed or planned; also the info tone |
 | Stage: approval | `--stage-approval` / `-ink` | `#FBE1E4` / `#7A3E48` blush | Waiting for an Owner or Editor to approve |
 | Stage: photos and ads | `--stage-creative` / `-ink` | `#FFF1C7` / `#6B4E0A` butter | Creative inputs and content; also the warning tone |
@@ -38,6 +40,7 @@ The tokens are CSS variables. Tailwind exposes them as `bg-<name>`, `text-<name>
 | Destructive | `--destructive` | `#B4232F` brick | Delete and remove actions |
 | Decision panel | `--panel*` | charcoal | Campaign inspector, the plan idea, budget, timing plan, the plan decision bar |
 | Sidebar | `--sidebar*` | charcoal | Navigation; the active item is a white pill |
+| Charts | `--chart-1` … `--chart-5` | `#257DE0` blue, `#F47230` orange, `#1F9E89` teal, `#8B5CF6` violet, `#1D1B1F` | Series in fixed order (validated for colour-blind separation; orange is below text contrast, so series always have a legend or labels) |
 
 `stageFamily(stage)` in `sunny.tsx` maps every campaign stage to one of the four families. Always pair a stage color with its label (`StageChip`). Color never carries meaning by itself. There is no dark mode yet.
 
@@ -45,11 +48,14 @@ The tokens are CSS variables. Tailwind exposes them as `bg-<name>`, `text-<name>
 
 **Plus Jakarta Sans** (loaded with `next/font`) is the only font. Page titles are 28–32 px extrabold with −0.015 em tracking. Card titles are 17–19 px extrabold. Labels and body text are 14–15 px, supporting text 12–13 px. Eyebrows are 14 px semibold in sentence case. Use `tabular-nums` for amounts and counts.
 
-The base radius is 1 rem. Cards are `rounded-2xl` with no border or shadow; feature cards (next step, campaign header, plan idea) are 1.75 rem. Controls are `rounded-xl` and 44 px high, with a 1.5 px border. The workspace header is 72 px and the sidebar 16 rem. Main content has 32 px side padding on desktop and 16 px on mobile.
+The base radius is 1 rem. Cards are `rounded-2xl` with a 1 px `--border` and `shadow-card` (`Card variant`: `default`, `muted`, `panel` for charcoal, `dashed` for empty states); feature cards (next step, campaign header, plan idea) are 1.75 rem. Controls are `rounded-xl` and 44 px high, with a 1.5 px border. The workspace header is 72 px and the sidebar 16 rem. Main content has 32 px side padding on desktop and 16 px on mobile.
 
 ## Components and interactions
 
 - **Navigation.** The shadcn `Sidebar` with `collapsible="icon"`, in charcoal, with uppercase group labels and 44 px items. The active item is a white pill. Three groups: Workspace (desk, occasions, brand), Results (Performance, Notifications) and Settings (Accounts & team, Billing). A sun-yellow card in the footer links to the ad accounts. The top bar has a bell with the unread count; below 640 px it drops the breadcrumb so the bell and business switcher fit. Below 768 px the sidebar opens as a sheet.
+- **Layout.** Page sections use `AutoGrid` (`components/app/surface.tsx`): `repeat(auto-fill | auto-fit, minmax(min(100%, X), 1fr))`, so columns and rows follow the screen width. Wide two-part areas (the desk table and its rail, performance charts) use container queries (`@container`, `@5xl:`) instead of viewport breakpoints.
+- **Cards.** `SectionCard` is the one section frame: an `IconTile`, title, description, an optional action on the right, the body, and an optional muted footer for actions. `StatCard` is a figure with a label, an optional `DeltaPill` (green up, red down, with an arrow and the sign printed) and a hint. `MiniStat` is a small inline figure.
+- **Tables.** The shadcn `Table` restyled: a muted header row with 11 px uppercase bold labels, 14 px cells with 20 px outer padding, a sun-soft hover and a sun-soft selected row with a 3 px charcoal leading edge. Tables scroll sideways inside their card below their minimum width.
 - **Campaign desk.** In order:
   - a **next step** card: a stage-colored mood tile, a sun tile and the brand's accent color, with one large action;
   - four pastel **figure tiles**;
@@ -61,11 +67,13 @@ The base radius is 1 rem. Cards are `rounded-2xl` with no border or shadow; feat
 - **Plan.** The idea is a charcoal card with a sun chip. Below it are audience, timing and budget. Timing phases are pastel blocks. Budget bars are sun yellow. The approve and ask-for-changes controls sit on a sticky charcoal decision bar.
 - **Approval bars.** Every approval (G1 plan, G2 content, G3 publishing) ends on a charcoal bar: a sun icon tile, the title in panel ink, a checkbox for what the member confirms, and the `inverse` button. Large pictures and the text editor sit in charcoal `DecisionPanel`s beside white cards.
 - **Prices and scores.** A billable button has a sun-soft `CostTag` beside it ("4 credits", "Free"). Review scores use `ScoreChip` ("8 / 10"): mint from 8, butter from 6, blush below; the number is always printed.
-- **Charts.** Two series use the validated categorical slots blue `#257de0` and orange `#f47230` (the previous period dashed), with a legend, end labels, a crosshair tooltip and a table view. Status colours are not reused for series.
+- **Charts.** shadcn `chart` (Recharts 3). One global filter bar (date presets, a calendar range, compare-with-previous, campaign) drives every chart on the screen. The current period is a blue area, the previous period an orange dashed line, with a legend, a crosshair tooltip, a table view and a CSV download. Sparklines sit in KPI cards and table rows. Status colours are not reused for series.
 - **Preview screens.** A screen not yet connected to its API opens with a dashed **Preview** strip saying the data is sample data, with links to its designed states (`?state=`). Remove the strip when the screen is wired.
-- **Actions.** Each area has one filled charcoal button with a specific label ("Approve plan", "Open the plan"). Secondary actions use outline buttons, and tertiary actions use secondary or ghost. On charcoal panels, use the `inverse` (sun) variant.
+- **Actions.** Each area has one filled charcoal button with a specific label ("Approve plan", "Open the plan"). Secondary actions use outline buttons, and tertiary actions use secondary or ghost. On charcoal panels, use the `inverse` (sun) or `panel-outline` variant. Buttons lead with a Lucide or AdAura icon. `Button loading` (or `loadingText`) swaps the icon for a spinner, disables the button and sets `aria-busy`; in server-action forms `SubmitButton` does this from `useFormStatus`, spinning only the button that was pressed.
+- **Loading.** Every route has a `loading.tsx` with `PageSkeleton` (`components/app/skeletons.tsx`: header, stat, card, table and chart skeletons with a shimmer). Data that loads separately inside a page (desk overview, inspector and team; brand references) sits in its own `<Suspense>` boundary with a matching skeleton, so the rest of the page is usable first. Shimmer stops under reduced motion.
+- **Business switcher and settings.** AdAura draws its own switcher menu and Business settings page (`features/organization/`) over Clerk's organization hooks (`useOrganization`, `useOrganizationList`, `setActive`); Clerk's prebuilt organization widgets are not used in the workspace.
 - **Icons.** Section headers use `IconTile`: a 36 px rounded square tinted with a stage pastel and holding an AdAura icon. Icons are decorative (`aria-hidden`) and always sit beside a word.
-- **Forms.** Use native `<input>`, `<select>` (`NativeSelect`) and radio controls, so server-action forms work without JavaScript and `getByLabel` finds every field. Errors sit under the field with `aria-describedby`. Form-level messages use `FormMessage`.
+- **Forms.** Dropdowns are the themed Radix `Select`: `NativeSelect` keeps the `<select>`-style API and posts through a hidden native select, and `SelectField` adds option descriptions and an "Other" choice that reveals a text input (used where the API stores free text: fashion category, brand voice). Inputs use the right type (`email`, `number`, `url`). The brand budget is a stepped slider with a typed amount and presets; the primary market is a combobox over a bundled list of places (no external service); the accent colour has a picker, a fashion palette and colours read from a logo in the browser. In tests use `choose()` from `tests/e2e/support/select.ts`, not `selectOption`. Errors sit under the field with `aria-describedby`. Form-level messages use `FormMessage`.
 - **Focus and motion.** Every interactive element gets a 2 px charcoal outline plus a 6 px sun halo. Inputs show a charcoal border and a 4 px sun ring. Animations are off under `prefers-reduced-motion`.
 
 ## Authentication and setup

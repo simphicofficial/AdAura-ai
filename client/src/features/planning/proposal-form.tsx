@@ -1,5 +1,6 @@
 "use client";
 
+import { Save } from "lucide-react";
 import Link from "next/link";
 import { useActionState } from "react";
 import { FormMessage } from "@/components/app/page";
@@ -117,8 +118,9 @@ export function ProposalForm({ campaignId, plan }: { campaignId: string; plan: P
         <Button asChild variant="outline">
           <Link href={`/campaigns/${campaignId}/plan`}>Review full plan</Link>
         </Button>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save and review plan"}
+        <Button type="submit" loading={pending} loadingText="Saving…">
+          <Save />
+          Save and review plan
         </Button>
       </div>
     </form>

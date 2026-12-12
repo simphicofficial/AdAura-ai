@@ -1,5 +1,6 @@
 "use client";
 
+import { FilePlus2 } from "lucide-react";
 import { useActionState } from "react";
 import { FormMessage } from "@/components/app/page";
 import { ChoiceGroup, FormField } from "@/components/app/form";
@@ -87,8 +88,9 @@ export function CreateCampaignForm({ prefill, idempotencyKey, occasion, occasion
           <span className="text-xs font-medium tracking-wide uppercase">Placement</span>
           <Badge variant="outline">{PLACEMENT}</Badge>
         </p>
-        <Button type="submit" size="lg" disabled={pending}>
-          {pending ? "Creating…" : "Create draft"}
+        <Button type="submit" size="lg" loading={pending} loadingText="Creating…">
+          <FilePlus2 />
+          Create draft
         </Button>
       </div>
     </form>

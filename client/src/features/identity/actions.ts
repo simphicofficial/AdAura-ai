@@ -18,11 +18,13 @@ export async function changeMemberRole(form: FormData) {
     redirect("/sign-in");
   }
 
+  // Only known pages may be returned to: never an address taken from the form as-is.
+  const back = String(form.get("return_to") ?? "") === "/organization" ? "/organization?tab=members&" : "/desk?";
   const membershipId = String(form.get("membership_id") ?? "");
   const role = String(form.get("role") ?? "");
   const expectedRevision = Number(form.get("expected_revision"));
   if (!membershipId || !roles.has(role) || !Number.isInteger(expectedRevision)) {
-    redirect("/desk?team_error=invalid_request");
+    redirect(`${back}team_error=invalid_request`);
   }
 
   let outcome = "team_saved=1";
@@ -38,5 +40,5 @@ export async function changeMemberRole(form: FormData) {
   } catch {
     outcome = "team_error=api_unavailable";
   }
-  redirect(`/desk?${outcome}`);
+  redirect(`${back}${outcome}`);
 }
