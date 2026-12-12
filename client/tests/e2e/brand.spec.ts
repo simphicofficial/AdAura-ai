@@ -71,6 +71,8 @@ test("a completed profile is edited on Brand profile and saves with confirmation
 
   await page.getByRole("link", { name: "Brand profile" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Noor Threads" })).toBeVisible();
+  await page.getByRole("tab", { name: "Creative" }).click();
+  await expect(page.getByRole("tab", { name: "Creative" })).toHaveAttribute("aria-selected", "true");
   await choose(page.getByLabel("Brand voice"), "Minimal & understated");
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Brand profile saved" })).toBeVisible();

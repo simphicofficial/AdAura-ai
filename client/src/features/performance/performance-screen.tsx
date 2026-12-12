@@ -1,13 +1,13 @@
 "use client";
 
 import { format as formatDate } from "date-fns";
-import { CalendarRange, Download, RefreshCw, Table2, X } from "lucide-react";
+import { CalendarRange, Download, Table2, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { DateRange } from "react-day-picker";
 import { FormMessage } from "@/components/app/page";
-import { AutoGrid, DeltaPill, SectionCard, StatCard, type Delta } from "@/components/app/surface";
+import { DeltaPill, SectionCard, StatCard, type Delta } from "@/components/app/surface";
 import { IconTile } from "@/components/app/sunny";
 import { BudgetIcon, ChartIcon, CheckIcon, ObjectiveIcon, SparkleIcon, TimingIcon, VisualsIcon, WarningIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
@@ -57,7 +57,6 @@ function Filters({
   onRange,
   onCompare,
   onCampaign,
-  stale,
 }: {
   preset: string;
   range: { from: string; to: string };
@@ -67,7 +66,6 @@ function Filters({
   onRange: (r: { from: string; to: string }) => void;
   onCompare: (on: boolean) => void;
   onCampaign: (id: string) => void;
-  stale: boolean;
 }) {
   const [draft, setDraft] = useState<DateRange | undefined>();
   const [open, setOpen] = useState(false);
@@ -75,7 +73,7 @@ function Filters({
   return (
     <section
       aria-label="Filters"
-      className="sticky top-[calc(var(--header-height)+0.25rem)] z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card/95 p-3 shadow-card backdrop-blur"
+      className="sticky top-[calc(var(--header-height)+0.25rem)] z-10 flex flex-wrap items-center gap-2.5 rounded-2xl border border-border bg-card/95 p-3 shadow-card backdrop-blur"
     >
       <ToggleGroup
         type="single"
@@ -132,24 +130,20 @@ function Filters({
       <div className="flex items-center gap-2.5 rounded-xl border border-border px-3 py-2">
         <Switch id="compare" checked={compare} onCheckedChange={onCompare} />
         <Label htmlFor="compare" className="text-sm font-bold">
-          Compare with previous period
+          Compare to previous
         </Label>
       </div>
-      <div className="ml-auto flex flex-wrap items-center gap-3">
+      <div className="ml-auto">
         <label htmlFor="campaign-filter" className="sr-only">
           Campaign
         </label>
-        <NativeSelect id="campaign-filter" value={campaign} onChange={(e) => onCampaign(e.target.value)} className="w-56">
+        <NativeSelect id="campaign-filter" value={campaign} onChange={(e) => onCampaign(e.target.value)} className="w-52">
           {campaigns.map((c) => (
             <NativeSelectOption key={c.id} value={c.id}>
               {c.label}
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold", stale ? "text-danger" : "text-muted-foreground")}>
-          <RefreshCw className="size-3.5" aria-hidden="true" />
-          {stale ? "Last retrieved 9 Dec, 22:10" : "Updated today, 13:45"}
-        </span>
       </div>
     </section>
   );
@@ -180,9 +174,9 @@ function Derived({ totals }: { totals: Totals }) {
     { label: "Frequency", value: `${r.frequency.toFixed(2)}×`, formula: "impressions ÷ reach (daily reach summed)" },
   ];
   return (
-    <ul className="grid gap-2.5">
+    <ul className="grid h-full auto-rows-fr gap-2.5">
       {rows.map((row) => (
-        <li key={row.label} className="grid gap-0.5 rounded-xl border border-border bg-muted/70 p-3.5">
+        <li key={row.label} className="grid content-center gap-0.5 rounded-xl border border-border bg-muted/70 p-3.5">
           <span className="flex items-baseline justify-between gap-2">
             <span className="text-sm font-bold">{row.label}</span>
             <span className="text-lg font-extrabold tabular-nums">{row.value}</span>
@@ -248,7 +242,7 @@ function Refresh({ canEdit }: { canEdit: boolean }) {
       description="Studio front · Autumn edit · Emerald"
       action={<Badge variant="warning">CTR −40.9%</Badge>}
       className="ring-2 ring-stage-approval"
-      contentClassName="grid gap-4"
+      contentClassName="flex flex-col gap-4"
     >
         <dl className="grid gap-3 text-sm [grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))]">
           {[
@@ -284,7 +278,7 @@ function Refresh({ canEdit }: { canEdit: boolean }) {
           </div>
         )}
         {canEdit && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="mt-auto flex flex-wrap items-center gap-2">
             {stage === "evidence" && (
               <>
                 <Button
@@ -339,7 +333,7 @@ function BudgetProposal({ canEdit }: { canEdit: boolean }) {
       titleId="budget-title"
       description={`Zariya Fashion · Main. Total daily budget stays ${pkr(before)}. Expires 13 Dec 2026.`}
       action={<Badge variant="info">Needs approval</Badge>}
-      contentClassName="grid gap-4"
+      contentClassName="flex flex-col gap-4"
     >
         <div className="overflow-hidden rounded-2xl border border-border">
           <Table>
@@ -382,7 +376,7 @@ function BudgetProposal({ canEdit }: { canEdit: boolean }) {
           {decision === "rejected" && <FormMessage tone="info">Rejected. Budgets stay as they are.</FormMessage>}
         </div>
         {canEdit && decision === "open" && (
-          <div className="flex flex-wrap gap-2">
+          <div className="mt-auto flex flex-wrap gap-2">
             <Button onClick={() => setDecision("approved")}>
               <CheckIcon strokeWidth={2.4} />
               Approve budgets
@@ -479,7 +473,6 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
         range={range}
         compare={compare}
         campaign={campaign}
-        stale={state === "stale"}
         onPreset={(id) => {
           const days = presets.find((p) => p.id === id)?.days ?? 7;
           setPreset(id);
@@ -519,7 +512,7 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
         })}
       </ul>
 
-      <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
         <SectionCard
           icon={ChartIcon}
           tone="brief"
@@ -581,12 +574,13 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
         </SectionCard>
       </div>
 
-      <AutoGrid min="20rem" className="items-start gap-6">
+      <div className="grid gap-6 @3xl:grid-cols-2 @6xl:grid-cols-3">
         <SectionCard
           icon={VisualsIcon}
           tone="creative"
           title="Ads compared"
           titleId="ads-compare-title"
+          contentClassName="flex flex-col justify-center"
           action={
             <ToggleGroup
               type="single"
@@ -608,11 +602,19 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
             items={view.perAd.map(({ ad, totals }) => ({ name: ad.name, value: adMeasure === "ctr" ? rateOf(totals).ctr : totals[adMeasure] }))}
           />
         </SectionCard>
-        <SectionCard icon={TimingIcon} tone="brief" title="Best days to advertise" titleId="weekday-title">
+        <SectionCard icon={TimingIcon} tone="brief" title="Best days to advertise" titleId="weekday-title" contentClassName="flex flex-col justify-center">
           <WeekdayChart items={view.weekdays} />
           <p className="mt-2 text-xs text-muted-foreground">{view.weekdays.find((w) => w.best)?.day} gets the most clicks per view (solid bar).</p>
         </SectionCard>
-        <SectionCard icon={ObjectiveIcon} tone="live" title="From view to click" titleId="funnel-title" description={periodLabel}>
+        <SectionCard
+          icon={ObjectiveIcon}
+          tone="live"
+          title="From view to click"
+          titleId="funnel-title"
+          description={periodLabel}
+          className="@3xl:@max-6xl:col-span-2"
+          contentClassName="flex flex-col justify-between gap-4"
+        >
           <ol className="grid gap-2.5">
             {funnel.map((step, i) => (
               <li key={step.label} className="grid gap-1.5">
@@ -633,7 +635,7 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
               </li>
             ))}
           </ol>
-          <div className="mt-4 grid gap-2 rounded-2xl border border-border bg-muted/70 p-3.5">
+          <div className="grid gap-2 rounded-2xl border border-border bg-muted/70 p-3.5">
             <div className="flex items-baseline justify-between text-sm">
               <span className="font-bold">Spend pacing</span>
               <span className="font-extrabold tabular-nums">{Math.round(spendPace * 100)}% of plan</span>
@@ -646,7 +648,7 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
             </span>
           </div>
         </SectionCard>
-      </AutoGrid>
+      </div>
 
       <SectionCard icon={VisualsIcon} title="Ads" titleId="creatives-title" description={`Results by ad, ${periodLabel}`} flush>
         <Table className="min-w-[44rem]">
@@ -701,12 +703,9 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
         </Table>
       </SectionCard>
 
-      <AutoGrid min="24rem" fit className="items-start gap-6">
-        <Refresh canEdit={canEdit} />
+      <div className="grid gap-6 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <BudgetProposal canEdit={canEdit} />
-      </AutoGrid>
-
-      <AutoGrid min="24rem" fit className="items-start gap-6">
+        <Refresh canEdit={canEdit} />
         <SectionCard
           icon={BudgetIcon}
           tone="sun"
@@ -717,21 +716,21 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
           <Estimator actualSpend={view.totals.spend} />
         </SectionCard>
         <SectionCard icon={SparkleIcon} variant="panel" title="Weekly digest · 4–10 Dec" titleId="digest-title">
-          <ul className="grid gap-2.5 text-sm">
+          <ul className="grid h-full auto-rows-fr gap-2.5 text-sm">
             {[
               "Reach grew while spend stayed on plan.",
               "Lifestyle courtyard is your strongest ad by click-through rate.",
               "Studio front lost about 40% of its CTR. A refresh is suggested above.",
               "One budget proposal is waiting for approval.",
             ].map((line) => (
-              <li key={line} className="flex gap-2.5 rounded-xl bg-white/[0.06] px-3.5 py-2.5">
-                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-sun" aria-hidden="true" />
+              <li key={line} className="flex items-center gap-2.5 rounded-xl bg-white/[0.06] px-3.5 py-2.5">
+                <span className="size-1.5 shrink-0 rounded-full bg-sun" aria-hidden="true" />
                 {line}
               </li>
             ))}
           </ul>
         </SectionCard>
-      </AutoGrid>
+      </div>
     </div>
   );
 }

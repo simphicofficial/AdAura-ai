@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { LinkPending } from "@/components/app/link-pending";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { ArrowIcon, BellIcon, BudgetIcon, ChartIcon, BusinessIcon, ConnectionIcon, HangerIcon, OccasionIcon, PublishIcon, SwatchIcon, type AppIcon } from "@/components/icons";
@@ -102,6 +103,7 @@ function NavGroup({ label, items, pathname }: { label: string; items: Item[]; pa
                     <Link href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
                       <item.icon />
                       <span>{item.label}</span>
+                      <LinkPending className="ml-auto group-data-[collapsible=icon]:hidden" />
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>

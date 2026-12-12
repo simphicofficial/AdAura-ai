@@ -18,7 +18,7 @@ test.beforeEach(async ({ page, request }) => {
 });
 
 test("saves zero and three references and shows each status", async ({ page }) => {
-  await page.goto(`${origin}/brand`);
+  await page.goto(`${origin}/brand?tab=competitors`);
   const panel = page.getByRole("region", { name: "Competitor references" });
   await expect(panel.getByText("No competitor references yet.")).toBeVisible();
   for (const [i, url] of ["https://a.example", "https://b.example", "https://c.example"].entries())
@@ -31,7 +31,7 @@ test("saves zero and three references and shows each status", async ({ page }) =
 });
 
 test("a failed reference shows its reason, offers retry and does not block planning", async ({ page }) => {
-  await page.goto(`${origin}/brand`);
+  await page.goto(`${origin}/brand?tab=competitors`);
   const panel = page.getByRole("region", { name: "Competitor references" });
   await panel.getByLabel("Competitor website 1").fill("https://unreachable.example");
   await panel.getByRole("button", { name: "Save references" }).click();
@@ -43,7 +43,7 @@ test("a failed reference shows its reason, offers retry and does not block plann
 });
 
 test("an invalid address shows the field error under that input", async ({ page }) => {
-  await page.goto(`${origin}/brand`);
+  await page.goto(`${origin}/brand?tab=competitors`);
   const panel = page.getByRole("region", { name: "Competitor references" });
   await panel.getByLabel("Competitor website 2").fill("http://localhost");
   await panel.getByRole("button", { name: "Save references" }).click();
@@ -59,7 +59,7 @@ test("onboarding's budget step offers the same references", async ({ page, reque
 
 test("a Viewer sees the references without inputs", async ({ page, request }) => {
   await request.post(`${stubApi}/__stub/p2-reset`, { data: { role: "viewer" } });
-  await page.goto(`${origin}/brand`);
+  await page.goto(`${origin}/brand?tab=competitors`);
   const panel = page.getByRole("region", { name: "Competitor references" });
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("button", { name: "Save references" })).toHaveCount(0);

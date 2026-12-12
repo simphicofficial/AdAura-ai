@@ -19,7 +19,7 @@ import { defaultAccent, labelOf, type BrandField, type BrandStep } from "./field
 
 export type BrandValues = Partial<Record<BrandField["name"], string | null>>;
 
-const requiredFields = new Set<string>([
+export const requiredFields = new Set<string>([
   "brand_name",
   "fashion_category",
   "product_description",
@@ -163,7 +163,7 @@ export function BrandForm({ mode, steps, values, revision, canEdit, highlightMis
   );
 }
 
-function Field({
+export function Field({
   field,
   value,
   error,
