@@ -19,16 +19,23 @@ export function LoadingRegion({ label, className, children }: { label: string; c
 export function HeaderSkeleton({ actions = 1 }: { actions?: number }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="grid gap-2.5">
-        <Skeleton className="h-3.5 w-32" />
-        <Skeleton className="h-9 w-72 max-w-full" />
-        <Skeleton className="h-3.5 w-96 max-w-full" />
-      </div>
+      <Skeleton className="h-9 w-72 max-w-full" />
       <div className="flex gap-2">
         {Array.from({ length: actions }, (_, i) => (
           <Skeleton key={i} className="h-11 w-36 rounded-xl" />
         ))}
       </div>
+    </div>
+  );
+}
+
+/** A horizontal tab bar while its panels load. */
+export function TabsSkeleton({ count = 4, className }: { count?: number; className?: string }) {
+  return (
+    <div className={cn("flex h-12 w-fit max-w-full gap-1 overflow-hidden rounded-xl border border-border bg-muted p-1", className)}>
+      {Array.from({ length: count }, (_, i) => (
+        <Skeleton key={i} className={cn("h-full w-28 rounded-lg", i === 0 ? "bg-card" : "bg-foreground/5")} />
+      ))}
     </div>
   );
 }
@@ -141,11 +148,11 @@ export function PageSkeleton({
         </div>
       )}
       {layout === "form" && (
-        <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <div className="grid gap-6 xl:grid-cols-[21rem_minmax(0,1fr)]">
           <CardSkeleton lines={6} media />
-          <div className="grid gap-6">
+          <div className="grid content-start gap-5">
+            <TabsSkeleton count={5} />
             <CardSkeleton lines={8} />
-            <CardSkeleton lines={4} />
           </div>
         </div>
       )}

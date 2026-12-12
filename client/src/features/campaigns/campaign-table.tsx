@@ -8,6 +8,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia } from "
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { LinkPending } from "@/components/app/link-pending";
 import type { components } from "@/server/api-schema";
 import { deskHref, deskTabs, nextStep, statusLabel, type DeskTab } from "./stages";
 
@@ -50,11 +51,12 @@ export function CampaignTable({ campaigns, noneYet, tab, query, selected, canCre
               href={deskHref({ tab: item.id, q: query })}
               aria-current={current ? "page" : undefined}
               className={cn(
-                "rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors",
+                "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors",
                 current ? "bg-card text-foreground shadow-[0_1px_3px_rgb(29_27_31/0.1)]" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {item.label}
+              <LinkPending />
             </Link>
           );
         })}
@@ -125,11 +127,12 @@ export function CampaignTable({ campaigns, noneYet, tab, query, selected, canCre
                         </span>
                         <div className="min-w-0">
                           <Link
-                            className="block font-bold text-foreground hover:underline"
+                            className="flex items-center gap-1.5 font-bold text-foreground hover:underline"
                             href={deskHref({ tab, q: query, campaign: campaign.id })}
                             scroll={false}
                           >
                             {campaign.name}
+                            <LinkPending />
                           </Link>
                           <span className="text-xs text-muted-foreground">{campaign.product_name}</span>
                         </div>

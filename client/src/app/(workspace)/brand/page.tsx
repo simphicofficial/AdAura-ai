@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageHeader, PageTitle, StatusBadge } from "@/components/app/page";
 import { CardSkeleton } from "@/components/app/skeletons";
-import { BrandForm } from "@/features/brand/brand-form";
+import { BrandEditor } from "@/features/brand/brand-editor";
 import { BrandSnapshot } from "@/features/brand/brand-snapshot";
 import { ReferencesPanel } from "@/features/brand/references-panel";
 import { brandSteps } from "@/features/brand/fields";
@@ -15,7 +15,8 @@ export const metadata: Metadata = { title: "Brand profile" };
 
 const stateLabel = { not_started: "Not started", deferred: "In progress", complete: "Complete" } as const;
 
-export default async function BrandPage() {
+export default async function BrandPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await searchParams;
   let brand;
   try {
     const client = await getAuthorizedApiClient();
@@ -48,20 +49,20 @@ export default async function BrandPage() {
       />
       <div className="grid items-start gap-6 xl:grid-cols-[21rem_minmax(0,1fr)]">
         <BrandSnapshot profile={profile} steps={brandSteps} />
-        <div className="grid min-w-0 gap-6">
-          <BrandForm
-            mode="editor"
-            steps={brandSteps}
-            values={profile.fields}
-            revision={profile.revision}
-            canEdit={profile.can_edit}
-            highlightMissing={[]}
-          />
-          {/* References are optional context: they load on their own and never hold up the profile. */}
-          <Suspense fallback={<CardSkeleton lines={5} />}>
-            <References />
-          </Suspense>
-        </div>
+        <BrandEditor
+          steps={brandSteps}
+          values={profile.fields}
+          revision={profile.revision}
+          canEdit={profile.can_edit}
+          missing={profile.missing_fields}
+          initialTab={tab}
+          references={
+            /* References are optional context: they load on their own and never hold up the profile. */
+            <Suspense fallback={<CardSkeleton lines={5} />}>
+              <References />
+            </Suspense>
+          }
+        />
       </div>
     </>
   );

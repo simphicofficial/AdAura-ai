@@ -35,26 +35,10 @@ export function ReferencesPanel({ data }: { data: References }) {
       tone="brief"
       title="Competitor references"
       titleId="references-title"
-      description="Optional. Show AdAura who you compete with, so plans match your market."
+      description="Optional · up to three public sites"
       action={<span className="rounded-full bg-muted px-3 py-1 text-xs font-bold text-muted-foreground">{saved.length} of {data.max_references}</span>}
       contentClassName="grid gap-5"
     >
-      <ol className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]" aria-label="How references are used">
-        {[
-          ["Add websites", "Up to three public shop or brand pages you see as competition."],
-          ["AdAura reads them", "In the background: prices, offers, tone and how products are shown."],
-          ["Plans get context", "Budgets and messages are pitched against your market. Nothing is copied."],
-        ].map(([title, body], i) => (
-          <li key={title} className="flex gap-3 rounded-2xl border border-border bg-muted/60 p-3.5">
-            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-stage-brief text-xs font-extrabold text-stage-brief-ink">{i + 1}</span>
-            <span className="grid gap-0.5 text-sm">
-              <span className="font-bold">{title}</span>
-              <span className="text-xs leading-relaxed text-muted-foreground">{body}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-
       {saved.length === 0 ? (
         <p className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-input px-4 py-3.5 text-sm text-muted-foreground">
           <Globe className="size-4 shrink-0" aria-hidden="true" />

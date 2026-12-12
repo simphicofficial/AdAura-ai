@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { WarningIcon } from "@/components/icons";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
@@ -97,21 +96,6 @@ export function BrandSnapshot({ profile, steps }: { profile: Brand; steps: Brand
         </div>
       </section>
 
-      <nav aria-label="Brand profile sections" className="hidden rounded-2xl border border-border bg-card p-2 shadow-card xl:block">
-        {steps.map((step) => (
-          <Link
-            key={step.id}
-            href={`#section-${step.id}`}
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-sun-soft hover:text-foreground"
-          >
-            <span className="grid size-6 place-items-center rounded-full bg-muted text-xs font-extrabold text-foreground">{step.id}</span>
-            {step.title}
-          </Link>
-        ))}
-      </nav>
-      <p className="px-1 text-xs text-muted-foreground">
-        Changes apply to campaigns created afterwards. Earlier campaigns keep the brand details they started with.
-      </p>
     </aside>
   );
 }

@@ -86,7 +86,7 @@ export function SectionCard({
         </div>
         {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
       </CardHeader>
-      {children !== undefined && <CardContent className={cn(flush && "px-0", contentClassName)}>{children}</CardContent>}
+      {children !== undefined && <CardContent className={cn("flex-1", flush && "px-0", contentClassName)}>{children}</CardContent>}
       {footer && <CardFooter className="flex-wrap gap-2">{footer}</CardFooter>}
     </Card>
   );
