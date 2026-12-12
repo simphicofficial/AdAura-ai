@@ -85,7 +85,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: S
                     className={cn(
                       "grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ring-1",
                       state === "done" && "bg-violet text-white ring-violet-2",
-                      state === "current" && "bg-sun text-foreground ring-sun",
+                      state === "current" && "bg-sun text-foreground ring-violet/20",
                       state === "next" && "ring-panel-border",
                     )}
                   >

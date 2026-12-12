@@ -48,10 +48,11 @@ export const deskTabs: { id: DeskTab; label: string }[] = [
   { id: "draft", label: "Drafts" },
 ];
 
-export function deskHref(params: { tab?: string; q?: string; campaign?: string }): string {
+export function deskHref(params: { tab?: string; q?: string; stage?: string; campaign?: string }): string {
   const search = new URLSearchParams();
   if (params.tab && params.tab !== "all") search.set("tab", params.tab);
   if (params.q) search.set("q", params.q);
+  if (params.stage) search.set("stage", params.stage);
   if (params.campaign) search.set("campaign", params.campaign);
   const query = search.toString();
   return query ? `/desk?${query}` : "/desk";

@@ -126,7 +126,7 @@ export function BillingScreen({ initial, canManage }: { initial: BillingState; c
 
   return (
     <div className="grid gap-6 [&>*]:min-w-0">
-      <p className="flex flex-wrap items-center gap-3 rounded-2xl border border-sun-deep/30 bg-sun-soft px-5 py-3 text-sm">
+      <p className="flex flex-wrap items-center gap-3 rounded-2xl bg-sun-soft px-5 py-3 text-sm">
         <span className="rounded-full bg-foreground px-2.5 py-0.5 text-[0.6875rem] font-bold tracking-wide text-background">SANDBOX TEST</span>
         Payments use Paddle&apos;s test mode. No real money is charged.
       </p>

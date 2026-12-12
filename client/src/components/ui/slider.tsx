@@ -48,7 +48,7 @@ function Slider({
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
           key={index}
-          className="relative block size-6 shrink-0 cursor-grab rounded-full border-[3px] border-foreground bg-sun shadow-card ring-sun-soft transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-6 focus-visible:ring-6 focus-visible:outline-hidden active:cursor-grabbing active:ring-6 disabled:pointer-events-none disabled:opacity-50"
+          className="relative block size-6 shrink-0 cursor-grab rounded-full border-[3px] border-foreground bg-sun shadow-card ring-violet/15 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-6 focus-visible:ring-6 focus-visible:outline-hidden active:cursor-grabbing active:ring-6 disabled:pointer-events-none disabled:opacity-50"
         />
       ))}
     </SliderPrimitive.Root>

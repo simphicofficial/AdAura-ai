@@ -248,6 +248,16 @@ Test: `client/tests/e2e/` with `tests/e2e/support/select.ts`; screenshots with `
 
 Test: `client/tests/e2e/`; theme tokens in `client/src/app/globals.css`; see [design.md](../../design.md).
 
+**D51 · Design-system kit, first on the Campaign desk · Owner decision, 13 December 2026 · FR-001–039 (visual only, no behaviour change) · amends D50.** The owner reviewed the "AdAura Agent OS" design system (components, tables, cards and charts in the Agent OS theme) and asked: "implement the new design using the design system that we created … for the campaign desk screen". Decisions taken with it:
+
+- **Yellow is a flat fill only.** Sun yellow never appears as a glow, halo, shadow, ring or border (owner feedback on the design system). Focus is a 2 px violet outline; inputs show a violet border and a soft violet ring. This replaces D50's "sun focus halo".
+- **Cards never wrap unexpectedly.** Card heads, list rows, stat tiles and table cells keep one line and end in an ellipsis, with the full text in a `title`. Card padding is fixed (24 px sides, 20 px top).
+- **Tables follow one kit:** a title bar with a count and saved-view tabs, one toolbar row (search, a stage filter as a dashed "+ Stage" menu or an active chip with ×, "Clear all"), a sunken header band, 60 px rows, quiet violet row actions and a "More" menu per row. Columns that do not fit the table's width are hidden (Objective, Updated, then Status) instead of squeezing names.
+- **The desk layout changed** from a main column with a rail to: figure tiles; the next-step hero beside the upcoming occasion; the campaign table across the full width; then Campaigns by step (four cards) beside the rail (inspector, team, access). The table gains a stage filter (`?stage=brief|approval|creative|live`) and the Objective and Updated columns from the existing list response; no API change.
+- **Every component follows the design system, not only its colours** (owner follow-up the same day: "take all those component designs … the border radius and the sidebar designs"). The radius scale, control heights, type scale, shadows, buttons, inputs, selects, badges, menus, cards, the sidebar, the top bar, the business switcher and the bell are the design system's values. Shared components (`components/ui/`) changed, so every screen gets the new radii and controls; screens built from the old `SectionCard`, `StatCard` and shadcn `Table` keep those layouts until they are moved to the kit (Open follow-ups).
+
+Test: `client/tests/e2e/desk.spec.ts`; kit in `client/src/components/ds/`; see [design.md](../../design.md).
+
 **D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
 
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.
