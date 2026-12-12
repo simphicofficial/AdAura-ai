@@ -5,6 +5,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+    --color-violet: var(--violet);
+    --color-violet-soft: var(--violet-soft);
+    --color-violet-2: var(--violet-2);
     --font-heading: var(--font-sans);
     --shadow-card: var(--shadow-card);
     --shadow-pop: var(--shadow-pop);
@@ -74,78 +77,86 @@
 }
 
 :root {
-    /* AdAura "Sunny studio" theme (design.md, D48). Linen and charcoal for the work,
-       one pastel per campaign stage, sun yellow for "you are here". */
+    /* AdAura "Agent OS" theme (design.md, D50). Lilac page with violet and sun glows, ink text,
+       violet for actions, one pastel per campaign stage, sun yellow for "you are here". */
     --radius: 1rem;
-    --background: #f1ede6;
-    --foreground: #1d1b1f;
+    --background: #f7f6fb;
+    --foreground: #1b1830;
     --card: #ffffff;
-    --card-foreground: #1d1b1f;
+    --card-foreground: #1b1830;
     --popover: #ffffff;
-    --popover-foreground: #1d1b1f;
-    --primary: #1d1b1f;
+    --popover-foreground: #1b1830;
+    --primary: #6d4aff;
     --primary-foreground: #ffffff;
-    --secondary: #efe9df;
-    --secondary-foreground: #1d1b1f;
-    --muted: #f3efe8;
-    --muted-foreground: #4b4751;
-    --accent: #fff1c7;
-    --accent-foreground: #1d1b1f;
-    --destructive: #b4232f;
-    --border: #e2d9cc;
-    --input: #cbc1b2;
-    --ring: #1d1b1f;
-    --chart-1: #257de0;
-    --chart-2: #f47230;
-    --chart-3: #1f9e89;
-    --chart-4: #8b5cf6;
-    --chart-5: #1d1b1f;
+    --secondary: #f1eef9;
+    --secondary-foreground: #1b1830;
+    --muted: #f4f2fa;
+    --muted-foreground: #5f5a75;
+    --accent: #f1edff;
+    --accent-foreground: #4b2fd1;
+    --destructive: #b4233f;
+    --border: #e6e3f0;
+    --input: #d3cee4;
+    --ring: #6d4aff;
+    --chart-1: #6d4aff;
+    --chart-2: #e0a800;
+    --chart-3: #0e8fbf;
+    --chart-4: #d04a68;
+    --chart-5: #1b1830;
 
     /* Sun: the current step, highlights and the focus halo. */
-    --sun: #ffe7a3;
+    --sun: #ffd76a;
     --sun-soft: #fff6da;
-    --sun-deep: #c99a1e;
+    --sun-deep: #b07d00;
+
+    /* Violet: actions, selection and the glow behind the hero cards. */
+    --violet: #6d4aff;
+    --violet-soft: #f1edff;
+    --violet-2: #9b7bff;
 
     /* One pastel per campaign stage, each with a strong ink that passes AA on it. */
-    --stage-brief: #eee7fb;
-    --stage-brief-ink: #4e3c86;
-    --stage-approval: #fbe1e4;
-    --stage-approval-ink: #7a3e48;
-    --stage-creative: #fff1c7;
-    --stage-creative-ink: #6b4e0a;
-    --stage-live: #dff2ea;
-    --stage-live-ink: #17594f;
+    --stage-brief: #efeaff;
+    --stage-brief-ink: #4b2fd1;
+    --stage-approval: #fff3cc;
+    --stage-approval-ink: #6e4c00;
+    --stage-creative: #ffe9f0;
+    --stage-creative-ink: #9c2b4d;
+    --stage-live: #e2f5ee;
+    --stage-live-ink: #14664f;
 
     /* Status colours, always paired with a text label. */
-    --success: #17594f;
-    --success-soft: #dff2ea;
-    --warning: #6b4e0a;
-    --warning-soft: #fff1c7;
-    --danger: #8a1c26;
-    --danger-soft: #fbe1e4;
-    --info: #4e3c86;
-    --info-soft: #eee7fb;
+    --success: #14664f;
+    --success-soft: #e2f5ee;
+    --warning: #6e4c00;
+    --warning-soft: #fff3cc;
+    --danger: #9c1f3a;
+    --danger-soft: #ffe9f0;
+    --info: #4b2fd1;
+    --info-soft: #efeaff;
 
-    /* Charcoal "decision" panels: the thing being decided. */
-    --panel: #1d1b1f;
+    /* Deep violet "decision" panels: the thing being decided. .bg-panel adds the glow below. */
+    --panel: #1f1745;
     --panel-foreground: #ffffff;
-    --panel-muted: #cfcad3;
-    --panel-border: rgb(255 255 255 / 12%);
-    --panel-accent: #ffe7a3;
+    --panel-muted: #d2cdea;
+    --panel-border: rgb(255 255 255 / 14%);
+    --panel-accent: #ffd76a;
+    --panel-gradient: radial-gradient(130% 120% at 100% 0%, #3a2a8a 0%, #22184f 45%, #1b1830 100%);
+    /* The bright violet hero: the next step, the plan and the Meta connection. */
+    --aura-gradient: radial-gradient(120% 140% at 0% 0%, #8a6bff 0%, #5a35f0 38%, #2a1b6e 75%, #1b1830 100%);
 
-    /* Navigation: charcoal sidebar; the current page is a white pill. */
-    --sidebar: #1d1b1f;
-    --sidebar-foreground: #cfcad3;
-    --sidebar-primary: #ffe7a3;
-    --sidebar-primary-foreground: #1d1b1f;
-    --sidebar-accent: #2c2a30;
-    --sidebar-accent-foreground: #ffffff;
-    --sidebar-border: rgb(255 255 255 / 8%);
-    --sidebar-ring: #ffe7a3;
+    /* Navigation: a frosted white sidebar; the current page is a violet-tinted pill. */
+    --sidebar: rgb(255 255 255 / 72%);
+    --sidebar-foreground: #4a4660;
+    --sidebar-primary: #6d4aff;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #f4f2fa;
+    --sidebar-accent-foreground: #1b1830;
+    --sidebar-border: #e6e3f0;
+    --sidebar-ring: #6d4aff;
 
-    /* Elevation: cards sit on linen with a hairline and a soft lift. */
-    --shadow-card: 0 1px 2px rgb(29 27 31 / 0.05), 0 10px 28px -14px rgb(29 27 31 / 0.18);
-    --shadow-pop: 0 2px 6px rgb(29 27 31 / 0.08), 0 24px 48px -16px rgb(29 27 31 / 0.28);
+    /* Elevation: cards sit on lilac with a hairline border and a soft ink-tinted lift. */
+    --shadow-card: 0 1px 2px rgb(27 24 48 / 0.04), 0 10px 30px -20px rgb(27 24 48 / 0.35);
+    --shadow-pop: 0 2px 6px rgb(27 24 48 / 0.08), 0 24px 48px -18px rgb(27 24 48 / 0.35);
 }
 
 @layer base {
@@ -154,6 +165,8 @@
     }
   body {
     @apply bg-background text-foreground;
+    background-image: radial-gradient(70% 50% at 75% 0%, #ece6ff, transparent 70%), radial-gradient(50% 40% at 100% 35%, #fff3d1, transparent 70%);
+    background-attachment: fixed;
     }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;
@@ -168,7 +181,7 @@
     letter-spacing: -0.015em;
     text-wrap: balance;
   }
-  /* Charcoal outline with a sun halo: visible on linen, white and the pastels. */
+  /* Violet outline with a sun halo: visible on lilac, white, the pastels and the violet panels. */
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;
     box-shadow: 0 0 0 6px var(--sun);
@@ -225,4 +238,18 @@
 /* Skeleton shimmer: a light band sweeps across the placeholder. */
 @keyframes shimmer {
   100% { transform: translateX(100%); }
+}
+
+/* Agent OS panels: deep violet with a glow. Every dark decision panel uses bg-panel. */
+@layer utilities {
+  .bg-panel { background-image: var(--panel-gradient); }
+  .bg-aura { background-color: #5a35f0; background-image: var(--aura-gradient); color: #fff; }
+  /* A soft sun glow in the corner of an aura or panel card (decorative). */
+  .aura-glow { position: relative; isolation: isolate; overflow: hidden; }
+  .aura-glow::before {
+    content: ""; position: absolute; z-index: -1; right: -60px; top: -90px; width: 300px; height: 300px;
+    border-radius: 9999px; background: radial-gradient(closest-side, rgb(255 215 106 / 0.4), transparent);
+    pointer-events: none;
+  }
+  .bg-violet-gradient { background-image: linear-gradient(135deg, #6d4aff, #9b6bff); }
 }

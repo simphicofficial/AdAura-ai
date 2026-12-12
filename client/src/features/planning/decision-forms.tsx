@@ -18,7 +18,7 @@ type Props = {
   rejectKey: string;
 };
 
-/** G1: approve or ask for changes to the exact version and fingerprint on screen. Sits on the charcoal decision bar. */
+/** G1: approve or ask for changes to the exact version and fingerprint on screen. Sits on the violet decision bar. */
 export function DecisionForms({ campaignId, version, fingerprint, approveKey, rejectKey }: Props) {
   const [approveState, approveAction, approving] = useActionState(decidePlan, { status: "idle" });
   const [rejectState, rejectAction, rejecting] = useActionState(decidePlan, { status: "idle" });

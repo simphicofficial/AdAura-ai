@@ -33,12 +33,12 @@ export function AuthShell({ eyebrow, title, lead, aside, step, visual = "campaig
     <div className="grid min-h-svh bg-background lg:grid-cols-2">
       <section
         aria-label="About AdAura"
-        className="relative hidden h-svh flex-col justify-between overflow-hidden bg-sidebar p-10 text-white lg:sticky lg:top-0 lg:flex xl:p-14"
+        className="relative hidden h-svh flex-col justify-between overflow-hidden bg-panel p-10 text-white lg:sticky lg:top-0 lg:flex xl:p-14"
       >
         <Image src="/brand/auth-editorial.png" alt="" fill priority sizes="(max-width: 1024px) 0px, 50vw" className="object-cover object-[center_18%]" />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(180deg,rgb(29_27_31/0.6)_0%,transparent_25%),linear-gradient(180deg,transparent_35%,rgb(29_27_31/0.9)_75%,rgb(29_27_31)_100%)]"
+          className="absolute inset-0 bg-[linear-gradient(180deg,rgb(27_24_48/0.6)_0%,transparent_25%),linear-gradient(180deg,transparent_35%,rgb(34_24_79/0.88)_72%,rgb(27_24_48)_100%)]"
         />
         <Image src="/brand/adaura.svg" alt="AdAura" width={124} height={38} className="relative z-10" />
         <div className="relative z-10 max-w-md">{visual === "business" ? <BusinessStory /> : <CampaignStory />}</div>
@@ -96,7 +96,7 @@ function OnboardingProgress({ current }: { current: OnboardingStep }) {
                 aria-hidden="true"
                 className={cn(
                   "grid size-6 place-items-center rounded-full text-xs font-semibold",
-                  state === "done" && "bg-foreground text-background",
+                  state === "done" && "bg-violet text-white",
                   state === "current" && "bg-sun text-foreground ring-4 ring-sun-soft",
                   state === "next" && "bg-card text-muted-foreground ring-1 ring-border",
                 )}

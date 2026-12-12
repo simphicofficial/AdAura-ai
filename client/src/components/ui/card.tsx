@@ -2,11 +2,11 @@ import * as React from "react"
 import { cn } from "cn"
 
 const cardVariants = {
-  /** White card with a hairline and a soft lift: the default surface on linen. */
+  /** White card with a hairline and a soft lift: the default surface on the lilac page. */
   default: "border border-border bg-card text-card-foreground shadow-card",
-  /** A recessed linen well for secondary content inside or beside cards. */
+  /** A recessed lilac well for secondary content inside or beside cards. */
   muted: "border border-border/70 bg-muted text-foreground",
-  /** Charcoal: the thing being decided. */
+  /** Deep violet with a glow: the thing being decided. */
   panel: "border border-panel-border bg-panel text-panel-foreground [&_h2]:text-panel-foreground [&_h3]:text-panel-foreground",
   /** Dashed outline for empty slots and "add" targets. */
   dashed: "border-2 border-dashed border-input bg-transparent text-foreground",

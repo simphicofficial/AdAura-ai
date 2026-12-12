@@ -30,8 +30,8 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
     <SidebarProvider defaultOpen={defaultOpen} style={{ "--header-height": "4.5rem", "--sidebar-width": "16rem" } as CSSProperties}>
       <AppSidebar />
       <SidebarInset className="min-w-0">
-        <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center gap-3 bg-background/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/75 md:px-8">
-          <SidebarTrigger className="-ml-1.5 size-10 rounded-xl bg-card" aria-label="Toggle navigation" />
+        <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center gap-3 border-b border-border bg-white/70 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-white/55 md:px-8">
+          <SidebarTrigger className="-ml-1.5 size-10 rounded-xl bg-card shadow-card" aria-label="Toggle navigation" />
           <Separator orientation="vertical" className="hidden data-[orientation=vertical]:h-5 sm:block" />
           {/* Below 640 px the page title says where you are, so the bar keeps room for the bell and switcher. */}
           <div className="hidden min-w-0 flex-1 sm:block">

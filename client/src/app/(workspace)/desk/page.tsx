@@ -4,7 +4,7 @@ import { cache, Suspense, type ComponentProps, type ReactNode } from "react";
 import { DecisionPanel, PageTitle } from "@/components/app/page";
 import { CardSkeleton, StatSkeletons, TableSkeleton } from "@/components/app/skeletons";
 import { SectionCard, StatCard } from "@/components/app/surface";
-import { DateTile, StageChip, stageFamily, stageStyle, type StageFamily } from "@/components/app/sunny";
+import { DateTile, stageFamily, stageStyle, type StageFamily } from "@/components/app/sunny";
 import { ApproveIcon, ArrowIcon, BriefIcon, CheckIcon, HangerIcon, OccasionIcon, PlusIcon, ShieldIcon, SparkleIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -354,29 +354,32 @@ function NextStepCard({ campaign, accent }: { campaign: Summary; accent: string 
   const Icon = style.icon;
   const href = nextStep(campaign).href ?? `/campaigns/${campaign.id}`;
   return (
-    <section aria-labelledby="next-step-title" className="flex flex-wrap overflow-hidden rounded-[1.75rem] border border-border bg-card shadow-card">
+    <section aria-labelledby="next-step-title" className="aura-glow bg-aura flex flex-wrap rounded-[1.75rem] shadow-[0_24px_48px_-28px_rgb(90_53_240/0.7)]">
       <div className="grid min-h-44 flex-[1_1_16rem] grid-cols-[2fr_1fr] grid-rows-2 gap-1.5 p-2.5" aria-hidden="true">
         <div className={`row-span-2 grid place-items-center rounded-[1.25rem] ${style.tint} ${style.ink}`}>
           <Icon className="size-16" strokeWidth={1.4} />
         </div>
-        <div className="grid place-items-center rounded-[1.25rem] bg-sun">
+        <div className="grid place-items-center rounded-[1.25rem] bg-sun text-foreground">
           <SparkleIcon className="size-7" />
         </div>
-        <div className="flex items-end rounded-[1.25rem] p-3 text-xs font-bold text-white" style={{ background: accent ?? "var(--foreground)" }}>
+        <div className="flex items-end rounded-[1.25rem] p-3 text-xs font-bold text-white ring-1 ring-white/20" style={{ background: accent ?? "var(--foreground)" }}>
           {accent ? accent.toUpperCase() : "Your brand"}
         </div>
       </div>
       <div className="flex flex-[999_1_22rem] flex-col justify-center gap-3 p-6 md:px-8">
         <div className="flex flex-wrap gap-2">
-          <StageChip family={family}>Your next step</StageChip>
-          <span className="inline-flex h-7 items-center rounded-full bg-muted px-3 text-xs font-bold">{campaign.product_name}</span>
+          <span className="inline-flex h-7 items-center gap-2 rounded-full bg-white/15 px-3 text-xs font-extrabold text-white">
+            <span className="size-2 rounded-full bg-sun shadow-[0_0_0_4px_rgb(255_215_106/0.3)]" aria-hidden="true" />
+            Your next step
+          </span>
+          <span className="inline-flex h-7 items-center rounded-full bg-white/10 px-3 text-xs font-bold text-white/85">{campaign.product_name}</span>
         </div>
-        <h2 id="next-step-title" className="text-2xl leading-tight font-extrabold md:text-[1.75rem]">
+        <h2 id="next-step-title" className="text-2xl leading-tight font-extrabold text-white md:text-[1.75rem]">
           {copy.title(campaign.name)}
         </h2>
-        <p className="max-w-xl text-[0.95rem] leading-relaxed text-muted-foreground">{copy.body}</p>
+        <p className="max-w-xl text-[0.95rem] leading-relaxed text-white/80">{copy.body}</p>
         <div>
-          <Button asChild size="lg">
+          <Button asChild size="lg" variant="inverse">
             <Link href={href}>
               {copy.action}
               <ArrowIcon className="size-[1.1rem]" />

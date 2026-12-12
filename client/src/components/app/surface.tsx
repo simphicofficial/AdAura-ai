@@ -6,7 +6,7 @@ import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { cn } from "@/lib/utils";
 
 /**
- * Sunny studio surfaces (design.md): the reusable card shapes every screen builds from.
+ * AdAura surfaces (Agent OS theme, design.md): the reusable card shapes every screen builds from.
  * AutoGrid fits as many columns as the available width allows, so layouts never break.
  */
 

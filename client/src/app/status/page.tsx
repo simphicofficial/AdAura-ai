@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Workspace status" };
 export default function StatusPage() {
   return (
     <>
-      <header className="bg-sidebar py-4">
+      <header className="bg-panel py-4">
         <div className="mx-auto w-[min(100%-2.5rem,64rem)]">
           <Image src="/brand/adaura.svg" alt="AdAura" width={104} height={32} />
         </div>

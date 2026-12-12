@@ -12,7 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * Sunny studio's custom elements (D48, design.md): stage colours, the stitched step thread,
+ * AdAura's custom elements (Agent OS theme, D50, design.md): stage colours, the stitched step thread,
  * icon tiles, date tiles and the empty-hanger illustration.
  */
 
@@ -78,7 +78,7 @@ export function IconTile({
 const threadIcons: AppIcon[] = [BriefIcon, PlanIcon, CameraIcon, VisualsIcon, ApproveIcon, PublishIcon];
 
 /**
- * The step thread: beads joined by stitching. Done beads are charcoal with a tick,
+ * The step thread: beads joined by stitching. Done beads are violet with a tick,
  * the current bead is sun yellow with a halo, upcoming beads are outlined and the stitching dashed.
  * Each step's state is also given as text for screen readers.
  */
@@ -108,7 +108,7 @@ export function StepThread({
                 aria-hidden="true"
                 className={cn(
                   "absolute top-[17px] right-1/2 w-full border-t-2",
-                  done || current ? "border-solid border-foreground" : "border-dashed border-input",
+                  done || current ? "border-solid border-violet" : "border-dashed border-input",
                 )}
               />
             )}
@@ -116,8 +116,8 @@ export function StepThread({
               aria-hidden="true"
               className={cn(
                 "relative z-[1] grid size-9 place-items-center rounded-full",
-                done && "bg-foreground text-background",
-                current && "bg-sun text-foreground shadow-[0_0_0_5px_var(--sun-soft),inset_0_0_0_2px_var(--foreground)]",
+                done && "bg-violet text-white",
+                current && "bg-sun text-foreground shadow-[0_0_0_5px_rgb(255_215_106/0.35)]",
                 !done && !current && "bg-card text-muted-foreground shadow-[inset_0_0_0_2px_var(--input)]",
               )}
             >
