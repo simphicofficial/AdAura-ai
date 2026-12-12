@@ -2,12 +2,12 @@ import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { clerkConfigured } from "@/features/identity/clerk-config";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Manrope } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans" });
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
   title: { default: "AdAura", template: "%s · AdAura" },
@@ -35,7 +35,7 @@ const appearance = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" className={cn("font-sans", jakarta.variable)}>
+    <html lang="en" className={cn("font-sans", manrope.variable)}>
       <body>
         {clerkConfigured() ? (
           <ClerkProvider

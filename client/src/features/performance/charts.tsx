@@ -5,7 +5,7 @@ import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartToo
 
 /**
  * Performance charts on Recharts through shadcn's ChartContainer. Colours are the validated
- * categorical slots (--chart-1 blue for "this period", --chart-2 orange dashed for "previous").
+ * categorical slots (--chart-1 violet for "this period", --chart-2 amber dashed for "previous").
  * One y-axis per chart; every chart has a table view or labels so colour is never the only cue.
  */
 

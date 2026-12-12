@@ -62,11 +62,11 @@ export default async function OnboardingPage({ searchParams }: { searchParams: S
   }
   return (
     <div className="grid min-h-svh lg:grid-cols-[18rem_minmax(0,1fr)]">
-      <aside className="flex flex-col gap-8 bg-sidebar p-5 text-sidebar-foreground lg:sticky lg:top-0 lg:h-svh lg:p-7" aria-label="Brand setup steps">
+      <aside className="flex flex-col gap-8 bg-panel p-5 text-panel-muted lg:sticky lg:top-0 lg:h-svh lg:p-7" aria-label="Brand setup steps">
         <Image src="/brand/adaura.svg" alt="AdAura" width={104} height={32} />
         <div className="hidden space-y-1 lg:block">
           <p className="text-base font-extrabold text-white">Set up your brand</p>
-          <p className="text-xs text-sidebar-foreground/70">A few details so every campaign sounds and looks like you.</p>
+          <p className="text-xs text-panel-muted">A few details so every campaign sounds and looks like you.</p>
         </div>
         <ol className="flex gap-1 overflow-x-auto lg:grid lg:gap-1">
           {brandSteps.map((item) => {
@@ -84,9 +84,9 @@ export default async function OnboardingPage({ searchParams }: { searchParams: S
                     aria-hidden="true"
                     className={cn(
                       "grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ring-1",
-                      state === "done" && "bg-sidebar-primary text-sidebar-primary-foreground ring-sidebar-primary",
+                      state === "done" && "bg-violet text-white ring-violet-2",
                       state === "current" && "bg-sun text-foreground ring-sun",
-                      state === "next" && "ring-sidebar-border",
+                      state === "next" && "ring-panel-border",
                     )}
                   >
                     {state === "done" ? <CheckIcon className="size-3.5" /> : item.id}

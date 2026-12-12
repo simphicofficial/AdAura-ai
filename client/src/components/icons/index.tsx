@@ -1,7 +1,7 @@
 import type { JSX, SVGProps } from "react";
 
 /**
- * AdAura's own line icons (D48, Sunny studio): 24 px grid, 1.75 stroke, round ends.
+ * AdAura's own line icons (D48; kept in the Agent OS theme, D50): 24 px grid, 1.75 stroke, round ends.
  * They take the same props as Lucide icons, so either can be used in a component slot.
  * Decorative by default; pass `aria-label` and `aria-hidden={false}` when an icon stands alone.
  */

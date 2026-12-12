@@ -9,9 +9,9 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-[0_1px_0_rgb(255_255_255/0.12)_inset,0_6px_16px_-8px_rgb(29_27_31/0.6)] hover:bg-primary/88",
+        default: "bg-primary bg-violet-gradient text-primary-foreground shadow-[0_1px_0_rgb(255_255_255/0.16)_inset,0_10px_22px_-12px_var(--violet)] hover:brightness-105",
         outline:
-          "border-[1.5px] border-input bg-card shadow-xs hover:border-foreground/40 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+          "border-[1.5px] border-border bg-card shadow-xs hover:border-violet/40 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_srgb,var(--secondary),var(--foreground)_6%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:
@@ -20,9 +20,9 @@ const buttonVariants = cva(
           "bg-destructive text-white hover:bg-destructive/90 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
         /** The primary action on a dark decision panel. */
-        inverse: "bg-sun text-panel shadow-[0_6px_18px_-8px_rgb(255_231_163/0.7)] hover:bg-sun/90",
+        inverse: "bg-sun text-foreground font-extrabold shadow-[0_6px_18px_-8px_rgb(255_215_106/0.7)] hover:bg-sun/90",
         /** A soft sun-yellow highlight action. */
-        sun: "bg-sun text-foreground shadow-[inset_0_0_0_1.5px_rgb(29_27_31/0.12)] hover:bg-sun/85",
+        sun: "bg-sun text-foreground shadow-[inset_0_0_0_1.5px_rgb(27_24_48/0.12)] hover:bg-sun/85",
         /** Quiet action on a dark panel. */
         "panel-outline": "border-[1.5px] border-panel-border bg-white/[0.06] text-panel-foreground hover:bg-white/[0.12]",
       },

@@ -4,8 +4,8 @@ import * as React from "react"
 import { cn } from "cn"
 
 /**
- * Sunny studio table: a linen header band with small caps labels, roomy rows,
- * a sun-tinted hover and a charcoal edge on the selected row.
+ * AdAura table (Agent OS theme, D50): a lilac header band with small caps labels, roomy rows,
+ * a violet-tinted hover and a violet edge on the selected row.
  */
 function Table({ className, containerClassName, ...props }: React.ComponentProps<"table"> & { containerClassName?: string }) {
   return (
@@ -60,7 +60,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-border/80 transition-colors hover:bg-sun-soft/60 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-sun-soft data-[state=selected]:shadow-[inset_3px_0_0_var(--foreground)]",
+        "border-b border-border/80 transition-colors hover:bg-violet-soft/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-violet-soft data-[state=selected]:shadow-[inset_3px_0_0_var(--violet)]",
         className
       )}
       {...props}

@@ -7,7 +7,7 @@ import { objectiveLabels } from "@/features/shared/format";
 import { cn } from "@/lib/utils";
 
 /**
- * The top of every campaign screen (Sunny studio): a stage-coloured tile, the title, the stage chip,
+ * The top of every campaign screen (Agent OS theme): a stage-coloured tile, the title, the stage chip,
  * the stitched step thread with the next action, and tabs for Brief, Plan, Photos & ads, Review and Publish.
  */
 export function CampaignHeader({
