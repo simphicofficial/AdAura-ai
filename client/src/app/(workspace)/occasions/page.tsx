@@ -10,7 +10,7 @@ import { AddOccasionForm, SettingsForm } from "@/features/occasions/forms";
 import { monthBounds, regionNames, shiftMonth } from "@/features/occasions/month";
 import { TimingPanel } from "@/features/occasions/timing-panel";
 import { newIdempotencyKey } from "@/server/actions";
-import { getAuthorizedApiClient, toFailure } from "@/server/api";
+import { getAuthorizedApiClient, getMe, toFailure } from "@/server/api";
 import { BellIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -27,14 +27,21 @@ export default async function OccasionsPage({ searchParams }: { searchParams: Se
   let loaded;
   try {
     const client = await getAuthorizedApiClient();
-    const [me, settings, ahead] = await Promise.all([
-      client.GET("/v1/me"),
+    const monthOf = (m: string) => {
+      const bounds = monthBounds(m);
+      return client.GET("/v1/occasions", { params: { query: { region, from: bounds.from, to: bounds.to } } });
+    };
+    // The month shown defaults to the business's "today", which the API returns. Fetch the most
+    // likely month alongside everything else; only a month boundary in another time zone refetches.
+    const guess = askedMonth ?? new Date().toISOString().slice(0, 7);
+    const [me, settings, ahead, guessed] = await Promise.all([
+      getMe(),
       client.GET("/v1/business"),
       client.GET("/v1/occasions", { params: { query: { region } } }),
+      monthOf(guess),
     ]);
-    const month = askedMonth ?? ahead.data?.today.slice(0, 7) ?? new Date().toISOString().slice(0, 7);
-    const bounds = monthBounds(month);
-    const inMonth = await client.GET("/v1/occasions", { params: { query: { region, from: bounds.from, to: bounds.to } } });
+    const month = askedMonth ?? ahead.data?.today.slice(0, 7) ?? guess;
+    const inMonth = month === guess ? guessed : await monthOf(month);
     loaded = { me, settings, ahead, inMonth, month };
   } catch {
     return (

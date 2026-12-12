@@ -17,7 +17,7 @@ import { RoleBadge, capabilityLabels } from "@/features/identity/role-badge";
 import { routeFailure } from "@/features/identity/route-failure";
 import { TeamPanel } from "@/features/identity/team-panel";
 import { daysLabel, formatDay } from "@/features/shared/format";
-import { getAuthorizedApiClient, toFailure } from "@/server/api";
+import { getAuthorizedApiClient, getMe, toFailure } from "@/server/api";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Campaign desk" };
@@ -44,10 +44,14 @@ export default async function DeskPage({ searchParams }: { searchParams: SearchP
   const query = (params.q ?? "").trim().slice(0, 120);
   const selectedId = params.campaign && /^[0-9a-f-]{36}$/i.test(params.campaign) ? params.campaign : undefined;
 
+  // Start every read the desk needs now, so the overview does not wait behind /v1/me.
+  void getBrand().catch(() => null);
+  void getCampaigns(tab, params.cursor).catch(() => null);
+  void getOccasions().catch(() => null);
+
   let me;
   try {
-    const client = await getAuthorizedApiClient();
-    me = await client.GET("/v1/me");
+    me = await getMe();
   } catch {
     return (
       <>
@@ -127,8 +131,12 @@ export default async function DeskPage({ searchParams }: { searchParams: SearchP
   );
 }
 
-/** One brand read per request, shared by the header chip and the overview. */
+/** One read of each per request, shared by the header chip and the overview, started early by the page. */
 const getBrand = cache(async () => (await getAuthorizedApiClient()).GET("/v1/brand"));
+const getCampaigns = cache(async (tab: DeskTab, cursor?: string) =>
+  (await getAuthorizedApiClient()).GET("/v1/campaigns", { params: { query: { status: tab === "draft" ? "draft" : undefined, cursor, limit: 50 } } }),
+);
+const getOccasions = cache(async () => (await getAuthorizedApiClient()).GET("/v1/occasions"));
 
 async function BrandStatus() {
   let brand;
@@ -176,12 +184,7 @@ async function Overview({
 }) {
   let loaded;
   try {
-    const client = await getAuthorizedApiClient();
-    const [brand, campaigns, occasions] = await Promise.all([
-      getBrand(),
-      client.GET("/v1/campaigns", { params: { query: { status: tab === "draft" ? "draft" : undefined, cursor, limit: 50 } } }),
-      client.GET("/v1/occasions"),
-    ]);
+    const [brand, campaigns, occasions] = await Promise.all([getBrand(), getCampaigns(tab, cursor), getOccasions()]);
     loaded = { brand, campaigns, occasions };
   } catch {
     return <WorkspaceProblem code="api_unavailable" />;

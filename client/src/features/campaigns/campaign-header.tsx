@@ -5,7 +5,6 @@ import { ApproveIcon, BriefIcon, CameraIcon, PlanIcon, PublishIcon, SparkleIcon 
 import type { CampaignDetail } from "@/features/shared/api-types";
 import { objectiveLabels } from "@/features/shared/format";
 import { cn } from "@/lib/utils";
-import { LinkPending } from "@/components/app/link-pending";
 
 /**
  * The top of every campaign screen (Sunny studio): a stage-coloured tile, the title, the stage chip,
@@ -79,7 +78,6 @@ export function CampaignHeader({
             >
               <Icon className="size-[1.1rem]" />
               {tab.label}
-              <LinkPending />
             </Link>
           );
         })}
