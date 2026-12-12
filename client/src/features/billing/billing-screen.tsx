@@ -275,7 +275,6 @@ export function BillingScreen({ initial, canManage }: { initial: BillingState; c
               tone="neutral"
               title="What costs credits"
               titleId="rates-title"
-              description="Credits are held when a job starts and charged only when it succeeds."
               flush
               footer={
                 <p className="flex items-start gap-2 text-xs text-muted-foreground">
@@ -317,7 +316,7 @@ export function BillingScreen({ initial, canManage }: { initial: BillingState; c
               </Table>
             </SectionCard>
 
-            <SectionCard icon={BudgetIcon} tone="neutral" title="Payment history" titleId="history-title" description="Receipts are issued by Paddle." flush>
+            <SectionCard icon={BudgetIcon} tone="neutral" title="Payment history" titleId="history-title" flush>
               <Table>
                 <caption className="sr-only">Payment history</caption>
                 <TableHeader>
@@ -359,9 +358,6 @@ export function BillingScreen({ initial, canManage }: { initial: BillingState; c
         <TabsContent value="plans" className="grid gap-8 [&>*]:min-w-0">
           <div className="grid justify-items-center gap-2 pt-2 text-center">
             <h2 className="text-3xl font-extrabold tracking-tight">Plans that grow with your label</h2>
-            <p className="max-w-xl text-sm text-muted-foreground">
-              Every plan publishes to Facebook Feed with a human approval at each step. A change takes effect after Paddle confirms; your credits so far are kept.
-            </p>
           </div>
 
           <ul className="grid items-stretch gap-5 pt-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]" aria-label="Plans">
@@ -454,7 +450,6 @@ export function BillingScreen({ initial, canManage }: { initial: BillingState; c
             tone="neutral"
             title="Compare plans"
             titleId="compare-title"
-            description="What changes between plans. Scale is a preview and not yet in the billing catalog."
             flush
           >
             <Table className="min-w-[40rem]">

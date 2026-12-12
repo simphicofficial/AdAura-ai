@@ -1,9 +1,9 @@
-import Link from "next/link";
+import { PreviewMenu } from "./preview-menu";
 import { cn } from "@/lib/utils";
 
 /**
- * Says plainly that a screen shows sample data because its API is not connected yet.
- * `states` lets a reviewer open the screen's other designed states (empty, failed, read-only…).
+ * A small marker that a screen shows sample data because its API is not connected yet.
+ * `states` opens the screen's other designed states (empty, failed, read-only…) from a menu.
  */
 export function PreviewNotice({
   states,
@@ -15,33 +15,8 @@ export function PreviewNotice({
   className?: string;
 }) {
   return (
-    <aside
-      aria-label="Design preview"
-      className={cn("mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border-2 border-dashed border-foreground/15 px-4 py-2.5 text-sm", className)}
-    >
-      <span className="inline-flex h-6 items-center rounded-full bg-foreground px-2.5 text-[0.6875rem] font-bold tracking-wide text-background uppercase">
-        Preview
-      </span>
-      <p className="min-w-0 flex-1 text-muted-foreground">
-        Sample data. This screen is not connected to AdAura&apos;s backend yet, so nothing here is saved or charged.
-      </p>
-      {states && states.length > 0 && (
-        <nav aria-label="Preview states" className="flex flex-wrap gap-1">
-          {states.map((state) => (
-            <Link
-              key={state.id}
-              href={state.href}
-              aria-current={state.id === current ? "page" : undefined}
-              className={cn(
-                "rounded-full px-3 py-1 text-xs font-bold",
-                state.id === current ? "bg-sun text-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {state.label}
-            </Link>
-          ))}
-        </nav>
-      )}
+    <aside aria-label="Design preview" className={cn("mb-5 flex justify-end", className)}>
+      <PreviewMenu states={states} current={current} />
     </aside>
   );
 }

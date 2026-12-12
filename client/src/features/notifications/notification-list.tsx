@@ -194,7 +194,7 @@ export function NotificationList({ initial }: { initial: Notice[] }) {
         </section>
 
         <aside className="grid gap-4 xl:sticky xl:top-24">
-          <SectionCard icon={BellIcon} tone="sun" title="Email me about" titleId="email-prefs-title" description="In-app notifications always appear here.">
+          <SectionCard icon={BellIcon} tone="sun" title="Email me about" titleId="email-prefs-title">
             <div className="grid gap-3">
               {(
                 [

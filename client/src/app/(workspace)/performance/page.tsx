@@ -20,11 +20,9 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader
-        eyebrow="Results · Facebook Feed · PKR"
         title="Performance"
-        description="What your live ads did, with the formulas behind every rate, and the changes AdAura suggests for you to approve."
+        actions={<PreviewNotice className="mb-0" current={current} states={states.map((s) => ({ ...s, href: s.id === "data" ? "/performance" : `/performance?state=${s.id}` }))} />}
       />
-      <PreviewNotice current={current} states={states.map((s) => ({ ...s, href: s.id === "data" ? "/performance" : `/performance?state=${s.id}` }))} />
       <PerformanceScreen key={current} state={current === "viewer" ? "data" : current} canEdit={current !== "viewer"} />
     </>
   );

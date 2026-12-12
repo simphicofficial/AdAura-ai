@@ -37,9 +37,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
   return (
     <>
       <PageHeader
-        eyebrow="Settings"
         title="Business settings"
-        description={`Name, logo and members of ${me.data.business.name}. Ad accounts and role permissions are in Accounts & team.`}
       />
       <Suspense fallback={<CardSkeleton lines={6} />}>
         <OrganizationSettings

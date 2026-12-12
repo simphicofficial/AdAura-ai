@@ -1,75 +1,90 @@
 import Link from "next/link";
-import { Eyebrow, FormMessage, SectionTitle } from "@/components/app/page";
+import { FormMessage } from "@/components/app/page";
+import { ArrowIcon, CheckIcon, SparkleIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import type { components } from "@/server/api-schema";
 import { brandSteps, labelOf } from "./fields";
-import { SparkleIcon } from "@/components/icons";
 
 type Brand = components["schemas"]["BrandResponse"];
 
-/** The desk's setup tracker for the brand profile: start, resume or review (FR-016). */
-export function SetupCard({ brand, outcome }: { brand: Brand; outcome?: string }) {
+const requiredCount = brandSteps.flatMap((step) => step.fields).filter((field) => field.name !== "accent_color").length;
+
+/** A small header chip once the brand profile is complete: the accent swatch, a tick and a link to it. */
+export function BrandChip({ brand }: { brand: Brand }) {
+  const accent = brand.fields.accent_color;
+  return (
+    <Link
+      href="/brand"
+      aria-label="Brand profile complete. Review it"
+      className="inline-flex h-12 items-center gap-2.5 rounded-xl border border-border bg-card pr-3.5 pl-2 text-sm font-bold shadow-card transition-colors hover:bg-sun-soft focus-visible:ring-3 focus-visible:ring-sun/60 focus-visible:outline-none"
+    >
+      <span className="size-8 rounded-lg border border-border" style={{ background: accent ?? "var(--sun)" }} aria-hidden="true" />
+      <span className="max-w-40 truncate">{brand.fields.brand_name ?? "Brand profile"}</span>
+      <span className="grid size-5 place-items-center rounded-full bg-success-soft text-success" aria-hidden="true">
+        <CheckIcon className="size-3.5" strokeWidth={2.6} />
+      </span>
+    </Link>
+  );
+}
+
+/** The desk's brand setup strip, shown only while the profile is incomplete (FR-016). */
+export function SetupCard({ brand }: { brand: Brand }) {
   const resumeStep = brand.return_step ?? 1;
-  const total = brandSteps.flatMap((step) => step.fields).filter((field) => field.name !== "accent_color").length;
-  const done = total - brand.missing_fields.length;
+  const done = requiredCount - brand.missing_fields.length;
+  const started = brand.setup_state !== "not_started";
 
   return (
-    <Card role="region" aria-labelledby="setup-title" className="mb-6 overflow-hidden">
-      <CardContent className="flex flex-col gap-5 md:flex-row md:items-center">
-        <span className="hidden size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground md:grid" aria-hidden="true">
-          <SparkleIcon className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1 space-y-2">
-          <Eyebrow>Setup</Eyebrow>
-          <SectionTitle id="setup-title">Brand profile</SectionTitle>
-          {outcome === "deferred" && (
-            <FormMessage tone="success" role="status">
-              Progress saved. You can pick up where you left off.
-            </FormMessage>
-          )}
-          {outcome === "complete" && (
-            <FormMessage tone="success" role="status">
-              Brand profile complete. New campaigns will use it.
-            </FormMessage>
-          )}
-          {brand.is_complete ? (
-            <p className="text-sm text-muted-foreground">
-              Complete. Campaigns you create from now on start from this profile; earlier campaigns keep the brand details
-              they were created with.
-            </p>
-          ) : (
-            <>
-              <p className="text-sm text-muted-foreground">
-                {brand.setup_state === "not_started"
-                  ? "Tell us about your brand so campaigns sound and look like it."
-                  : `${done} of ${total} required details saved.`}{" "}
-                {brand.missing_fields.length > 0 && brand.setup_state !== "not_started" && (
-                  <span className="font-medium text-foreground">Still needed: {brand.missing_fields.map(labelOf).join(", ")}.</span>
-                )}
-              </p>
-              <Progress value={(done / total) * 100} className="h-1.5 max-w-md" aria-label="Brand setup progress" />
-              {!brand.can_edit && <p className="text-sm text-muted-foreground">An Owner or Editor needs to finish the brand setup.</p>}
-            </>
-          )}
+    <section
+      role="region"
+      aria-labelledby="setup-title"
+      className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-sun-deep/30 bg-sun-soft px-5 py-4 shadow-card"
+    >
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-sun" aria-hidden="true">
+        <SparkleIcon className="size-5" />
+      </span>
+      <div className="grid min-w-[14rem] flex-1 gap-1.5">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 id="setup-title" className="text-base font-extrabold">
+            {started ? "Finish your brand profile" : "Set up your brand profile"}
+          </h2>
+          <span className="text-sm font-bold tabular-nums text-muted-foreground">
+            {done} of {requiredCount}
+          </span>
         </div>
-        <div className="shrink-0">
-          {brand.is_complete ? (
-            <Button asChild variant="outline">
-              <Link href="/brand">Review brand profile</Link>
-            </Button>
-          ) : (
-            brand.can_edit && (
-              <Button asChild>
-                <Link href={`/onboarding?step=${resumeStep}`}>
-                  {brand.setup_state === "not_started" ? "Start brand setup" : "Resume brand setup"}
-                </Link>
-              </Button>
-            )
-          )}
-        </div>
-      </CardContent>
-    </Card>
+        <Progress value={(done / requiredCount) * 100} className="h-1.5 max-w-md bg-card" aria-label="Brand setup progress" />
+        {started && brand.missing_fields.length > 0 && (
+          <p className="text-xs text-muted-foreground">Still needed: {brand.missing_fields.map(labelOf).join(", ")}.</p>
+        )}
+        {!brand.can_edit && <p className="text-xs text-muted-foreground">An Owner or Editor needs to finish it.</p>}
+      </div>
+      {brand.can_edit && (
+        <Button asChild>
+          <Link href={`/onboarding?step=${resumeStep}`}>
+            {started ? "Resume brand setup" : "Start brand setup"}
+            <ArrowIcon />
+          </Link>
+        </Button>
+      )}
+    </section>
   );
+}
+
+/** The one-line result after leaving brand setup. */
+export function SetupOutcome({ outcome }: { outcome?: string }) {
+  if (outcome === "deferred") {
+    return (
+      <FormMessage tone="success" role="status">
+        Progress saved. You can pick up where you left off.
+      </FormMessage>
+    );
+  }
+  if (outcome === "complete") {
+    return (
+      <FormMessage tone="success" role="status">
+        Brand profile complete. New campaigns will use it.
+      </FormMessage>
+    );
+  }
+  return null;
 }

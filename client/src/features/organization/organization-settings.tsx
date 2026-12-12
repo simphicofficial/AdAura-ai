@@ -124,7 +124,7 @@ function General({ canManage, memberCount }: { canManage: boolean; memberCount: 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="grid gap-6">
-        <SectionCard icon={BusinessIcon} tone="brief" title="Business profile" titleId="org-profile-title" description="How this business appears to your team and in the switcher.">
+        <SectionCard icon={BusinessIcon} tone="brief" title="Business profile" titleId="org-profile-title">
           <div className="grid gap-6">
             <div aria-live="polite" className="empty:hidden">
               {message && (
@@ -193,7 +193,7 @@ function General({ canManage, memberCount }: { canManage: boolean; memberCount: 
           </div>
         </SectionCard>
 
-        <SectionCard icon={SignOutIcon} tone="approval" title="Leave this business" titleId="org-leave-title" description="You lose access to its campaigns, results and settings.">
+        <SectionCard icon={SignOutIcon} tone="approval" title="Leave this business" titleId="org-leave-title">
           {isOwner ? (
             <FormMessage tone="info" role="note">
               Owners can’t leave while they are an Owner. Make another member Owner in Members, then change your own role.
@@ -376,7 +376,7 @@ function Invitations({ canManage }: { canManage: boolean }) {
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
-      <SectionCard icon={FeedbackIcon} tone="sun" title="Invite a member" titleId="invite-title" description="They get an email with a link to join this business.">
+      <SectionCard icon={FeedbackIcon} tone="sun" title="Invite a member" titleId="invite-title">
         {canManage ? (
           <form
             className="grid gap-4"
@@ -426,7 +426,7 @@ function Invitations({ canManage }: { canManage: boolean }) {
         )}
       </SectionCard>
 
-      <SectionCard icon={TeamIcon} title="Pending invitations" titleId="pending-title" description="Invitations expire if they are not accepted." flush>
+      <SectionCard icon={TeamIcon} title="Pending invitations" titleId="pending-title" flush>
         {!invitations || invitations.isLoading ? (
           <div role="status" className="grid gap-3 px-(--card-spacing) pb-2">
             <span className="sr-only">Loading invitations…</span>

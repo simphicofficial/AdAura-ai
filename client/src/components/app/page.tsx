@@ -20,7 +20,7 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className={cn("mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4", className)}>
+    <header className={cn("mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4", className)}>
       <div className="min-w-0 space-y-1.5">
         {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
         <PageTitle>{title}</PageTitle>

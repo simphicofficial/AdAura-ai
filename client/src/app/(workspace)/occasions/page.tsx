@@ -79,7 +79,6 @@ export default async function OccasionsPage({ searchParams }: { searchParams: Se
     <>
       <PageHeader
         title="Occasion calendar"
-        description="Plan campaigns around collections, launches and regional occasions."
         actions={canEdit && <AddOccasionForm idempotencyKey={newIdempotencyKey()} />}
       />
 

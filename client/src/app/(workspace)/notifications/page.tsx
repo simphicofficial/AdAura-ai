@@ -9,8 +9,7 @@ export const metadata: Metadata = { title: "Notifications" };
 export default function NotificationsPage() {
   return (
     <>
-      <PageHeader title="Notifications" description="Approvals waiting for you, finished work, and changes in results, accounts and billing." />
-      <PreviewNotice />
+      <PageHeader title="Notifications" actions={<PreviewNotice className="mb-0" />} />
       <NotificationList initial={notices} />
     </>
   );

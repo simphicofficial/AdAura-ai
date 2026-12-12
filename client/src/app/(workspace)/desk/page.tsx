@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense, type ComponentProps } from "react";
-import { DecisionPanel, Eyebrow, PageTitle } from "@/components/app/page";
+import { cache, Suspense, type ComponentProps, type ReactNode } from "react";
+import { DecisionPanel, PageTitle } from "@/components/app/page";
 import { CardSkeleton, StatSkeletons, TableSkeleton } from "@/components/app/skeletons";
-import { AutoGrid, SectionCard, StatCard } from "@/components/app/surface";
+import { SectionCard, StatCard } from "@/components/app/surface";
 import { DateTile, StageChip, stageFamily, stageStyle, type StageFamily } from "@/components/app/sunny";
 import { ApproveIcon, ArrowIcon, BriefIcon, CheckIcon, HangerIcon, OccasionIcon, PlusIcon, ShieldIcon, SparkleIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SetupCard } from "@/features/brand/setup-card";
+import { BrandChip, SetupCard, SetupOutcome } from "@/features/brand/setup-card";
 import { CampaignInspector } from "@/features/campaigns/campaign-inspector";
 import { CampaignTable } from "@/features/campaigns/campaign-table";
 import { nextStep, type DeskTab } from "@/features/campaigns/stages";
@@ -65,27 +65,44 @@ export default async function DeskPage({ searchParams }: { searchParams: SearchP
     );
   }
 
-  const { business, user, role, capabilities } = me.data;
+  const { business, role, capabilities } = me.data;
   const canCreate = capabilities.includes("edit_brand_and_drafts");
+
+  const access = (
+    <SectionCard icon={ShieldIcon} tone="sun" title="Your access" titleId="access-title" action={<RoleBadge role={role} />}>
+      <ul className="grid gap-1.5 text-sm">
+        {capabilities.map((capability) => (
+          <li key={capability} className="flex items-start gap-2.5 py-0.5 font-medium">
+            <span className="mt-px grid size-[1.125rem] shrink-0 place-items-center rounded-full bg-success-soft text-success" aria-hidden="true">
+              <CheckIcon className="size-3" strokeWidth={2.6} />
+            </span>
+            {capabilityLabels[capability] ?? capability}
+          </li>
+        ))}
+      </ul>
+    </SectionCard>
+  );
 
   return (
     <div className="@container grid gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 space-y-1.5">
-          <Eyebrow>Signed in as {user.display_name ?? user.email ?? "team member"}</Eyebrow>
-          <div className="desk-heading flex flex-wrap items-center gap-3">
-            <PageTitle>{business.name}</PageTitle>
-            <RoleBadge role={role} />
-          </div>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="desk-heading flex min-w-0 flex-wrap items-center gap-3">
+          <PageTitle>{business.name}</PageTitle>
+          <RoleBadge role={role} />
         </div>
-        {canCreate && (
-          <Button asChild size="lg">
-            <Link href="/campaigns/new">
-              <PlusIcon className="size-5" />
-              Create campaign
-            </Link>
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <Suspense fallback={null}>
+            <BrandStatus />
+          </Suspense>
+          {canCreate && (
+            <Button asChild size="lg">
+              <Link href="/campaigns/new">
+                <PlusIcon className="size-5" />
+                Create campaign
+              </Link>
+            </Button>
+          )}
+        </div>
       </header>
 
       <Suspense fallback={<OverviewSkeleton />}>
@@ -96,28 +113,31 @@ export default async function DeskPage({ searchParams }: { searchParams: SearchP
           selectedId={selectedId}
           canCreate={canCreate}
           brandOutcome={params.brand}
+          rail={
+            <>
+              <Suspense fallback={<CardSkeleton lines={4} />}>
+                <Team canManage={capabilities.includes("manage_team_accounts_billing")} error={params.team_error} saved={params.team_saved === "1"} />
+              </Suspense>
+              {access}
+            </>
+          }
         />
       </Suspense>
-
-      <AutoGrid min="22rem" fit className="items-start gap-6">
-        <SectionCard icon={ShieldIcon} tone="sun" title="What you can do here" titleId="access-title" description={`Your ${role} access in ${business.name}`}>
-          <ul className="grid gap-2 text-sm [grid-template-columns:repeat(auto-fill,minmax(min(100%,14rem),1fr))]">
-            {capabilities.map((capability) => (
-              <li key={capability} className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/60 px-3 py-2.5 font-medium">
-                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-success-soft text-success">
-                  <CheckIcon className="size-3.5" strokeWidth={2.4} />
-                </span>
-                {capabilityLabels[capability] ?? capability}
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-        <Suspense fallback={<CardSkeleton lines={5} />}>
-          <Team canManage={capabilities.includes("manage_team_accounts_billing")} error={params.team_error} saved={params.team_saved === "1"} />
-        </Suspense>
-      </AutoGrid>
     </div>
   );
+}
+
+/** One brand read per request, shared by the header chip and the overview. */
+const getBrand = cache(async () => (await getAuthorizedApiClient()).GET("/v1/brand"));
+
+async function BrandStatus() {
+  let brand;
+  try {
+    brand = (await getBrand()).data;
+  } catch {
+    return null;
+  }
+  return brand?.is_complete ? <BrandChip brand={brand} /> : null;
 }
 
 function OverviewSkeleton() {
@@ -126,9 +146,12 @@ function OverviewSkeleton() {
       <span className="sr-only">Loading your campaigns…</span>
       <Skeleton className="h-48 rounded-[1.75rem]" />
       <StatSkeletons count={4} />
-      <div className="grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_23rem]">
         <TableSkeleton rows={5} />
-        <CardSkeleton lines={6} />
+        <div className="grid content-start gap-6">
+          <CardSkeleton lines={4} />
+          <CardSkeleton lines={4} />
+        </div>
       </div>
     </div>
   );
@@ -141,7 +164,9 @@ async function Overview({
   selectedId,
   canCreate,
   brandOutcome,
+  rail,
 }: {
+  rail: ReactNode;
   tab: DeskTab;
   query: string;
   cursor?: string;
@@ -153,7 +178,7 @@ async function Overview({
   try {
     const client = await getAuthorizedApiClient();
     const [brand, campaigns, occasions] = await Promise.all([
-      client.GET("/v1/brand"),
+      getBrand(),
       client.GET("/v1/campaigns", { params: { query: { status: tab === "draft" ? "draft" : undefined, cursor, limit: 50 } } }),
       client.GET("/v1/occasions"),
     ]);
@@ -180,41 +205,45 @@ async function Overview({
 
   return (
     <>
-      {focus && <NextStepCard campaign={focus} accent={brand.data?.fields.accent_color ?? null} />}
+      <SetupOutcome outcome={brandOutcome} />
+      {/* A brand profile that cannot be read is left out: it must not block the rest of the desk. */}
+      {brand.data && !brand.data.is_complete && <SetupCard brand={brand.data} />}
 
       {all.length > 0 && (
-        <AutoGrid as="section" min="14rem" aria-label="Overview">
-          <StatCard icon={HangerIcon} label="Campaigns" value={all.length} hint="In this business" />
-          <StatCard icon={ApproveIcon} tone="approval" label="Awaiting your review" value={reviewCount} hint="Plans ready to approve" />
-          <StatCard icon={BriefIcon} tone="brief" label="In draft" value={draftCount} hint="Not yet published" />
+        <section aria-label="Overview" className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @3xl:grid-cols-4">
+          <StatCard icon={HangerIcon} label="Campaigns" value={all.length} />
+          <StatCard icon={ApproveIcon} tone="approval" label="Awaiting review" value={reviewCount} />
+          <StatCard icon={BriefIcon} tone="brief" label="In draft" value={draftCount} />
           <StatCard
             icon={OccasionIcon}
             tone="creative"
             label="Next occasion"
             value={upcoming ? daysLabel(upcoming.days_remaining) : "None soon"}
-            hint={upcoming ? upcoming.name : `Within ${REMINDER_DAYS} days`}
+            hint={upcoming?.name}
           />
-        </AutoGrid>
+        </section>
       )}
 
-      {/* A brand profile that cannot be read is left out: it must not block the rest of the desk. */}
-      {brand.data && <SetupCard brand={brand.data} outcome={brandOutcome} />}
-
-      <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
-        {campaigns.data ? (
-          <CampaignTable
-            campaigns={shown}
-            noneYet={noneYet}
-            tab={tab}
-            query={query}
-            selected={selectedId}
-            canCreate={canCreate}
-            nextCursor={campaigns.data.next_cursor}
-          />
-        ) : (
-          <WorkspaceProblem code={toFailure(campaigns.response.status, campaigns.error).code} />
-        )}
-        <div className="grid min-w-0 gap-6 @3xl:max-@5xl:grid-cols-2">
+      <div className="grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_23rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          {focus && <NextStepCard campaign={focus} accent={brand.data?.fields.accent_color ?? null} />}
+          {campaigns.data ? (
+            <CampaignTable
+              campaigns={shown}
+              noneYet={noneYet}
+              tab={tab}
+              query={query}
+              selected={selectedId}
+              canCreate={canCreate}
+              nextCursor={campaigns.data.next_cursor}
+              className={all.length === 0 ? "flex-1" : undefined}
+            />
+          ) : (
+            <WorkspaceProblem code={toFailure(campaigns.response.status, campaigns.error).code} />
+          )}
+          {all.length > 0 && <StageBoard campaigns={all} />}
+        </div>
+        <aside aria-label="Details" className="grid min-w-0 content-start items-start gap-6 @2xl:@max-5xl:grid-cols-2">
           {selectedId ? (
             <Suspense key={selectedId} fallback={<CardSkeleton lines={7} className="bg-panel" />}>
               <Inspector id={selectedId} />
@@ -228,7 +257,7 @@ async function Overview({
                 <h2 id="inspector-empty" className="text-lg font-extrabold">
                   Campaign details
                 </h2>
-                <p className="text-sm text-panel-muted">Select a campaign to see its configuration, plan budget and history.</p>
+                <p className="text-sm text-panel-muted">Select a campaign.</p>
               </DecisionPanel>
             )
           )}
@@ -253,10 +282,9 @@ async function Overview({
               </div>
             </SectionCard>
           )}
-        </div>
+          {rail}
+        </aside>
       </div>
-
-      {all.length > 0 && <StageBoard campaigns={all} />}
     </>
   );
 }
@@ -305,12 +333,12 @@ type Summary = { id: string; name: string; product_name: string; stage: string; 
 const focusCopy: Record<string, { title: (name: string) => string; body: string; action: string }> = {
   plan_review: {
     title: (name) => `Approve the plan for ${name}`,
-    body: "AdAura has drafted a plan. Read it, change what you like, and approve it. Approving spends nothing.",
+    body: "Approving spends nothing.",
     action: "Open the plan",
   },
   brief: {
     title: (name) => `Ask AdAura to plan ${name}`,
-    body: "The brief is ready. Add a budget and a start date and AdAura drafts the audience, timing and budget split.",
+    body: "Add a budget and start date to get a plan.",
     action: "Open the brief",
   },
 };
@@ -357,12 +385,7 @@ function NextStepCard({ campaign, accent }: { campaign: Summary; accent: string 
   );
 }
 
-const lanes: { family: StageFamily; hint: string }[] = [
-  { family: "brief", hint: "AdAura drafts, you approve" },
-  { family: "approval", hint: "Waiting on an Owner or Editor" },
-  { family: "creative", hint: "Photos and ads come next" },
-  { family: "live", hint: "Running ads appear here" },
-];
+const lanes: { family: StageFamily }[] = [{ family: "brief" }, { family: "approval" }, { family: "creative" }, { family: "live" }];
 
 /** Campaigns by step: one pastel column per stage family. Cards move right as campaigns advance. */
 function StageBoard({ campaigns }: { campaigns: Summary[] }) {
@@ -372,10 +395,9 @@ function StageBoard({ campaigns }: { campaigns: Summary[] }) {
         <h2 id="board-title" className="text-[1.1875rem] font-extrabold">
           Campaigns by step
         </h2>
-        <p className="text-sm text-muted-foreground">Cards move right as you approve.</p>
       </div>
-      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))]">
-        {lanes.map(({ family, hint }) => {
+      <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @7xl:grid-cols-4">
+        {lanes.map(({ family }) => {
           const style = stageStyle(family);
           const Icon = style.icon;
           const items = campaigns.filter((c) => stageFamily(c.stage) === family);
@@ -386,7 +408,6 @@ function StageBoard({ campaigns }: { campaigns: Summary[] }) {
                 <h3 className="flex-1 text-[0.95rem] font-extrabold">{style.label}</h3>
                 <span className="grid h-6 min-w-6 place-items-center rounded-full bg-card px-1.5 text-xs font-bold">{items.length}</span>
               </div>
-              <p className="px-1.5 text-xs text-foreground/70">{hint}</p>
               {items.length === 0 ? (
                 <p className="mt-1 grid flex-1 place-items-center rounded-2xl border-2 border-dashed border-foreground/15 p-4 text-center text-xs font-medium text-foreground/60">
                   Nothing here yet

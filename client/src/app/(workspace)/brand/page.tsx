@@ -43,9 +43,7 @@ export default async function BrandPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Brand profile"
         title={name}
-        description="The details every campaign starts from: what you sell, who you sell to and how you sound."
         actions={<StatusBadge status={stateStatus}>{stateLabel[profile.setup_state]}</StatusBadge>}
       />
       <div className="grid items-start gap-6 xl:grid-cols-[21rem_minmax(0,1fr)]">
