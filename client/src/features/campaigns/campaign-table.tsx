@@ -1,5 +1,5 @@
-import { HangerIllustration, StageChip, stageFamily } from "@/components/app/sunny";
-import { ArrowIcon, SearchIcon } from "@/components/icons";
+import { HangerIllustration, StageChip, stageFamily, stageStyle } from "@/components/app/sunny";
+import { ArrowIcon, PlusIcon, SearchIcon } from "@/components/icons";
 import Link from "next/link";
 import { SectionTitle } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ type Props = {
 /** Campaigns at a glance (FR-092): tabs, search and one row per campaign with its next step. */
 export function CampaignTable({ campaigns, noneYet, tab, query, selected, canCreate, nextCursor }: Props) {
   return (
-    <Card role="region" aria-labelledby="register-title" className="min-w-0 gap-0 pb-0">
+    <Card role="region" aria-labelledby="register-title" className="@container/table min-w-0 gap-0 pb-0">
       <CardHeader className="flex flex-wrap items-center justify-between gap-3 pb-4">
         <div>
           <SectionTitle id="register-title">Campaigns at a glance</SectionTitle>
@@ -39,10 +39,10 @@ export function CampaignTable({ campaigns, noneYet, tab, query, selected, canCre
             Search campaigns
           </label>
           <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input id="campaign-search" type="search" name="q" defaultValue={query} placeholder="Search campaigns…" className="h-10 bg-muted pl-10" />
+          <Input id="campaign-search" type="search" name="q" defaultValue={query} placeholder="Search campaigns…" className="h-10 pl-10" />
         </form>
       </CardHeader>
-      <nav aria-label="Campaign filters" className="mx-(--card-spacing) mb-4 flex w-fit flex-wrap gap-1 rounded-xl bg-muted p-1">
+      <nav aria-label="Campaign filters" className="mx-(--card-spacing) mb-4 flex w-fit max-w-[calc(100%-2*var(--card-spacing))] flex-wrap gap-1 rounded-xl border border-border bg-muted p-1">
         {deskTabs.map((item) => {
           const current = item.id === tab;
           return (
@@ -73,7 +73,10 @@ export function CampaignTable({ campaigns, noneYet, tab, query, selected, canCre
           {canCreate && (
             <EmptyContent>
               <Button asChild>
-                <Link href="/campaigns/new">Create campaign</Link>
+                <Link href="/campaigns/new">
+                  <PlusIcon />
+                  Create campaign
+                </Link>
               </Button>
             </EmptyContent>
           )}
@@ -95,12 +98,12 @@ export function CampaignTable({ campaigns, noneYet, tab, query, selected, canCre
       ) : (
         <>
           <Table aria-label="Campaigns">
-            <TableHeader className="bg-muted/60">
+            <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="pl-(--card-spacing)">Campaign</TableHead>
+                <TableHead>Campaign</TableHead>
                 <TableHead>Stage</TableHead>
-                <TableHead>Placement</TableHead>
-                <TableHead className="pr-(--card-spacing) text-right">Next step</TableHead>
+                <TableHead className="hidden @3xl/table:table-cell">Placement</TableHead>
+                <TableHead className="text-right">Next step</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -112,17 +115,26 @@ export function CampaignTable({ campaigns, noneYet, tab, query, selected, canCre
                     key={campaign.id}
                     aria-current={current ? "true" : undefined}
                     data-state={current ? "selected" : undefined}
-                    className="data-[state=selected]:bg-sun-soft data-[state=selected]:shadow-[inset_4px_0_0_var(--foreground)]"
                   >
-                    <TableCell className="py-3 pl-(--card-spacing)">
-                      <Link
-                        className="block font-bold text-foreground hover:underline"
-                        href={deskHref({ tab, q: query, campaign: campaign.id })}
-                        scroll={false}
-                      >
-                        {campaign.name}
-                      </Link>
-                      <span className="text-xs text-muted-foreground">{campaign.product_name}</span>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={cn("grid size-10 shrink-0 place-items-center rounded-xl text-sm font-extrabold", stageStyle(stageFamily(campaign.stage)).tint, stageStyle(stageFamily(campaign.stage)).ink)}
+                          aria-hidden="true"
+                        >
+                          {campaign.product_name.slice(0, 1).toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <Link
+                            className="block font-bold text-foreground hover:underline"
+                            href={deskHref({ tab, q: query, campaign: campaign.id })}
+                            scroll={false}
+                          >
+                            {campaign.name}
+                          </Link>
+                          <span className="text-xs text-muted-foreground">{campaign.product_name}</span>
+                        </div>
+                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1">
@@ -130,8 +142,13 @@ export function CampaignTable({ campaigns, noneYet, tab, query, selected, canCre
                         <span className="text-xs text-muted-foreground">{statusLabel(campaign.status)}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">Facebook Feed</TableCell>
-                    <TableCell className="pr-(--card-spacing) text-right">
+                    <TableCell className="hidden @3xl/table:table-cell">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-bold text-muted-foreground">
+                        <span className="size-1.5 rounded-full bg-chart-1" aria-hidden="true" />
+                        Facebook Feed
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-right">
                       {next.href ? (
                         <Link className="inline-flex items-center gap-1 font-bold text-foreground hover:underline" href={next.href}>
                           {next.label}

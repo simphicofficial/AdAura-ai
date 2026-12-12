@@ -1,4 +1,4 @@
-import { OrganizationSwitcher, UserButton } from "@clerk/nextjs";
+import { UserButton } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -7,12 +7,9 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { clerkConfigured } from "@/features/identity/clerk-config";
 import { AppSidebar } from "@/features/shell/app-sidebar";
+import { BusinessSwitcher } from "@/features/organization/business-switcher";
 import { NotificationBell } from "@/features/shell/notification-bell";
 import { TopBreadcrumb } from "@/features/shell/top-breadcrumb";
-
-const switcherAppearance = {
-  elements: { organizationSwitcherTrigger: "org-switcher-trigger" },
-};
 
 export default async function WorkspaceLayout({ children }: Readonly<{ children: ReactNode }>) {
   if (!clerkConfigured()) {
@@ -42,7 +39,7 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <NotificationBell />
-            <OrganizationSwitcher hidePersonal afterSelectOrganizationUrl="/desk" appearance={switcherAppearance} />
+            <BusinessSwitcher />
             <Separator orientation="vertical" className="hidden data-[orientation=vertical]:h-5 sm:block" />
             <UserButton />
           </div>

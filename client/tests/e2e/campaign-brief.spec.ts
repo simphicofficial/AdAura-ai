@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
+import { choose } from "./support/select";
 
 // FR-025 to FR-032 and FR-095 on the campaign brief, against the stub API.
 test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
@@ -43,7 +44,7 @@ test("the guide shows each stage, what it needs and the next action", async ({ p
 test("drafting a plan shows progress and then the editable proposal", async ({ page, request }) => {
   await page.goto(`${origin}/campaigns/${await campaignId(request, "Everyday elegance")}`);
   const panel = page.getByRole("region", { name: "Your proposed campaign" });
-  await panel.getByLabel("Occasion").selectOption({ label: "Autumn edit launch · 30 Oct 2026" });
+  await choose(panel.getByLabel("Occasion"), "Autumn edit launch · 30 Oct 2026");
   await panel.getByLabel("Start date").fill("2026-10-23");
   await panel.getByLabel("Budget", { exact: true }).fill("60000");
   await panel.getByLabel("Lifetime budget").check();

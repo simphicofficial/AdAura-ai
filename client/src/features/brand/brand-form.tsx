@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
-import { FormMessage, SectionTitle } from "@/components/app/page";
+import { useActionState } from "react";
+import { Save } from "lucide-react";
+import { FormMessage } from "@/components/app/page";
+import { SelectField } from "@/components/app/select-field";
+import { SubmitButton } from "@/components/app/submit-button";
 import { IconTile } from "@/components/app/sunny";
-import { BudgetIcon, BusinessIcon, SwatchIcon, TeamIcon } from "@/components/icons";
+import { ArrowIcon, BackIcon, BudgetIcon, BusinessIcon, SwatchIcon, TeamIcon } from "@/components/icons";
 import { FormField } from "@/components/app/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { AccentField, BudgetField, MarketField } from "./brand-inputs";
 import { saveBrand, type BrandActionState } from "./actions";
 import { defaultAccent, labelOf, type BrandField, type BrandStep } from "./fields";
 
@@ -78,22 +81,10 @@ export function BrandForm({ mode, steps, values, revision, canEdit, highlightMis
         </FormMessage>
       )}
 
-      <fieldset className="grid min-w-0 gap-8 disabled:opacity-70" disabled={!canEdit || pending}>
-        {steps.map((section, index) => (
-          <section key={section.id} className="grid gap-5" id={`section-${section.id}`} aria-labelledby={`section-title-${section.id}`}>
-            {!wizard && (
-              <>
-                {index > 0 && <Separator />}
-                <div className="flex items-start gap-3">
-                  <IconTile icon={sectionIcons[section.id].icon} tone={sectionIcons[section.id].tone} />
-                  <div className="space-y-1">
-                    <SectionTitle id={`section-title-${section.id}`}>{section.title}</SectionTitle>
-                    <p className="text-sm text-muted-foreground">{section.description}</p>
-                  </div>
-                </div>
-              </>
-            )}
-            <div className="grid gap-5 md:grid-cols-2">
+      <fieldset className={cn("grid min-w-0 disabled:opacity-70", wizard ? "gap-8" : "gap-6")} disabled={!canEdit || pending}>
+        {steps.map((section) => {
+          const fields = (
+            <div className="grid gap-x-5 gap-y-6 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
               {section.fields.map((field) => {
                 const message =
                   state.fieldErrors?.[field.name] ??
@@ -110,22 +101,45 @@ export function BrandForm({ mode, steps, values, revision, canEdit, highlightMis
                 );
               })}
             </div>
-          </section>
-        ))}
+          );
+          if (wizard) return <section key={section.id} aria-label={section.title}>{fields}</section>;
+          return (
+            <section
+              key={section.id}
+              id={`section-${section.id}`}
+              aria-labelledby={`section-title-${section.id}`}
+              className="grid scroll-mt-24 gap-5 rounded-2xl border border-border bg-card p-5 shadow-card md:p-6"
+            >
+              <div className="flex items-start gap-3 border-b border-border pb-4">
+                <IconTile icon={sectionIcons[section.id].icon} tone={sectionIcons[section.id].tone} />
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">Step {section.id} of {steps.length}</p>
+                  <h2 id={`section-title-${section.id}`} className="text-[1.0625rem] font-extrabold tracking-tight">
+                    {section.title}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">{section.description}</p>
+                </div>
+              </div>
+              {fields}
+            </section>
+          );
+        })}
       </fieldset>
 
       {canEdit && wizard && (
         <div className="flex items-center justify-between gap-3 border-t pt-5">
           {step && step > 1 ? (
-            <Button type="submit" name="intent" value="back" variant="outline" formNoValidate>
+            <SubmitButton name="intent" value="back" variant="outline" formNoValidate>
+              <BackIcon />
               Back
-            </Button>
+            </SubmitButton>
           ) : (
             <span />
           )}
-          <Button type="submit" name="intent" value={lastStep ? "finish" : "continue"} size="lg" disabled={pending}>
+          <SubmitButton name="intent" value={lastStep ? "finish" : "continue"} size="lg" pendingText={lastStep ? "Finishing…" : "Saving…"}>
             {lastStep ? "Finish setup" : "Continue"}
-          </Button>
+            <ArrowIcon />
+          </SubmitButton>
         </div>
       )}
       {canEdit && wizard && (
@@ -137,10 +151,12 @@ export function BrandForm({ mode, steps, values, revision, canEdit, highlightMis
         </p>
       )}
       {canEdit && !wizard && (
-        <div className="flex justify-end border-t pt-5">
-          <Button type="submit" name="intent" value="save" disabled={pending}>
-            {pending ? "Saving…" : "Save profile"}
-          </Button>
+        <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-panel px-5 py-3.5 text-panel-foreground shadow-pop">
+          <p className="text-sm text-panel-muted">Changes apply to campaigns you create after saving.</p>
+          <SubmitButton name="intent" value="save" variant="inverse" pendingText="Saving…">
+            <Save />
+            Save profile
+          </SubmitButton>
         </div>
       )}
     </form>
@@ -172,29 +188,29 @@ function Field({
 
   let control;
   if (field.kind === "textarea") {
-    control = <Textarea {...common} rows={4} maxLength={2000} placeholder={field.placeholder} defaultValue={value} />;
+    control = <Textarea {...common} rows={4} maxLength={2000} placeholder={field.placeholder} defaultValue={value} className="min-h-28" />;
   } else if (field.kind === "select") {
-    // A stored value outside the offered list stays selectable, so an edit never drops it silently.
-    const known = field.options?.some((option) => option.value === value);
     control = (
-      <NativeSelect {...common} defaultValue={value}>
-        <NativeSelectOption value="">Select…</NativeSelectOption>
-        {!known && value && <NativeSelectOption value={value}>{value}</NativeSelectOption>}
-        {field.options?.map((option) => (
-          <NativeSelectOption key={option.value} value={option.value}>
-            {option.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      <SelectField
+        id={id}
+        name={field.name}
+        options={field.options ?? []}
+        defaultValue={value}
+        required={requireInBrowser}
+        otherLabel={field.otherLabel}
+        otherPlaceholder={field.otherPlaceholder}
+        aria-describedby={describedBy}
+        aria-invalid={error ? true : undefined}
+      />
     );
   } else if (field.kind === "color") {
-    control = <ColorControl {...common} initial={/^#[0-9a-f]{6}$/i.test(value) ? value : defaultAccent} />;
-  } else if (field.kind === "number") {
-    control = (
-      <Input {...common} type="number" inputMode="decimal" min={0} step="0.01" placeholder={field.placeholder} defaultValue={value} />
-    );
+    control = <AccentField {...common} initial={/^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : defaultAccent} />;
+  } else if (field.kind === "budget") {
+    control = <BudgetField {...common} initial={value} />;
+  } else if (field.kind === "market") {
+    control = <MarketField {...common} initial={value} placeholder={field.placeholder} />;
   } else {
-    control = <Input {...common} type="text" maxLength={200} placeholder={field.placeholder} defaultValue={value} />;
+    control = <Input {...common} type="text" maxLength={200} placeholder={field.placeholder} defaultValue={value} autoComplete="organization" />;
   }
 
   return (
@@ -206,27 +222,9 @@ function Field({
       hintId={`${id}-hint`}
       error={error ? `${labelOf(field.name)}: ${error}` : undefined}
       errorId={`${id}-error`}
-      className={field.kind === "textarea" ? "md:col-span-2" : undefined}
+      className={["textarea", "color", "budget"].includes(field.kind) ? "col-span-full" : undefined}
     >
       {control}
     </FormField>
-  );
-}
-
-function ColorControl({ initial, ...props }: { initial: string; id: string; name: string } & Record<string, unknown>) {
-  const [color, setColor] = useState(initial);
-  return (
-    <div className="flex items-center gap-3">
-      <input
-        {...props}
-        type="color"
-        value={color}
-        onChange={(event) => setColor(event.target.value)}
-        className="h-10 w-14 cursor-pointer rounded-lg border border-input bg-card p-1 shadow-xs"
-      />
-      <output htmlFor={props.id} className="font-mono text-sm text-muted-foreground tabular-nums">
-        {color}
-      </output>
-    </div>
   );
 }

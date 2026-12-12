@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
+import { choose, postedValue } from "./support/select";
 
 // FR-024 and FR-032 (fast launch) with the FR-017 gate, against the stub API.
 test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
@@ -24,7 +25,7 @@ test.beforeEach(async ({ page, request }) => {
 test("fast launch prefills from the last campaign and says where each value came from", async ({ page }) => {
   await page.goto(`${origin}/campaigns/new`);
   await expect(page.getByLabel("Product or collection")).toHaveValue("Embroidered chiffon · Emerald");
-  await expect(page.getByLabel("Campaign objective")).toHaveValue("traffic");
+  await expect(postedValue(page.getByLabel("Campaign objective"))).toHaveValue("traffic");
   await expect(page.getByText("From your last campaign").first()).toBeVisible();
   await expect(page.getByText("Facebook Feed · single image")).toBeVisible();
 });
@@ -32,7 +33,7 @@ test("fast launch prefills from the last campaign and says where each value came
 test("with no history the form still opens with brand values", async ({ page, request }) => {
   await reset(request, { campaigns: 0 });
   await page.goto(`${origin}/campaigns/new`);
-  await expect(page.getByLabel("Campaign objective")).toHaveValue("");
+  await expect(postedValue(page.getByLabel("Campaign objective"))).toHaveValue("");
   await expect(page.getByLabel("On a model")).toBeChecked();
   await expect(page.getByText("From your brand profile")).toBeVisible();
   await expect(page.getByText("From your last campaign")).toHaveCount(0);
@@ -50,7 +51,7 @@ test("a double submit creates one campaign", async ({ page, request }) => {
   await reset(request, { campaigns: 0 });
   await page.goto(`${origin}/campaigns/new`);
   await page.getByLabel("Campaign name").fill("Festive edit");
-  await page.getByLabel("Campaign objective").selectOption("sales");
+  await choose(page.getByLabel("Campaign objective"), "Sales");
   await page.getByLabel("Product or collection").fill("Velvet shawls");
   await page.getByRole("button", { name: "Create draft" }).dblclick();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
@@ -62,7 +63,7 @@ test("a missing required field is reported under the field", async ({ page, requ
   await reset(request, { campaigns: 0 });
   await page.goto(`${origin}/campaigns/new`);
   await page.getByLabel("Campaign name").fill("Festive edit");
-  await page.getByLabel("Campaign objective").selectOption("sales");
+  await choose(page.getByLabel("Campaign objective"), "Sales");
   // Bypass the browser's own check to prove the API's answer is shown.
   await page.getByRole("button", { name: "Create draft" }).evaluate((button) => button.closest("form")!.setAttribute("novalidate", ""));
   await page.getByRole("button", { name: "Create draft" }).click();

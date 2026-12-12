@@ -1,6 +1,6 @@
 /** Field definitions shared by the onboarding steps and the Brand profile editor (FR-016–018). */
 
-export type FieldKind = "text" | "textarea" | "select" | "color" | "number";
+export type FieldKind = "text" | "textarea" | "select" | "color" | "budget" | "market";
 
 export type BrandField = {
   name: BrandFieldName;
@@ -8,7 +8,10 @@ export type BrandField = {
   kind: FieldKind;
   placeholder?: string;
   hint?: string;
-  options?: { value: string; label: string }[];
+  options?: { value: string; label: string; description?: string }[];
+  /** Offer "Other" with a free-text box. Only for fields the API stores as free text. */
+  otherLabel?: string;
+  otherPlaceholder?: string;
 };
 
 export const brandFieldNames = [
@@ -25,8 +28,12 @@ export const brandFieldNames = [
 ] as const;
 export type BrandFieldName = (typeof brandFieldNames)[number];
 
-const categories = ["Luxury prêt & unstitched", "Ready-to-wear", "Accessories", "Footwear", "Other"];
-const voices = ["Elegant & warm", "Confident & expressive", "Minimal & understated"];
+const categories = ["Luxury prêt & unstitched", "Ready-to-wear", "Bridal & formal", "Modest wear", "Menswear", "Kidswear", "Accessories", "Footwear"];
+const voices = [
+  { value: "Elegant & warm", label: "Elegant & warm", description: "Graceful, inviting, a little poetic" },
+  { value: "Confident & expressive", label: "Confident & expressive", description: "Bold claims, energetic calls to action" },
+  { value: "Minimal & understated", label: "Minimal & understated", description: "Few words, quiet luxury" },
+];
 
 const plain = (values: string[]) => values.map((value) => ({ value, label: value }));
 
@@ -44,7 +51,14 @@ export const brandSteps: BrandStep[] = [
     description: "Introduce the brand and the products you advertise.",
     fields: [
       { name: "brand_name", label: "Brand name", kind: "text", placeholder: "e.g. Zariya Official" },
-      { name: "fashion_category", label: "Fashion category", kind: "select", options: plain(categories) },
+      {
+        name: "fashion_category",
+        label: "Fashion category",
+        kind: "select",
+        options: plain(categories),
+        otherLabel: "Other category",
+        otherPlaceholder: "e.g. Handloom shawls",
+      },
       {
         name: "product_description",
         label: "Product description",
@@ -64,7 +78,13 @@ export const brandSteps: BrandStep[] = [
         kind: "textarea",
         placeholder: "e.g. Women aged 22–45 shopping for occasion wear",
       },
-      { name: "primary_market", label: "Primary market", kind: "text", placeholder: "e.g. Lahore and Karachi" },
+      {
+        name: "primary_market",
+        label: "Primary market",
+        kind: "market",
+        placeholder: "Search a city, region or country",
+        hint: "Add one or more places. Suggestions come from a built-in list; you can also type your own.",
+      },
     ],
   },
   {
@@ -77,20 +97,27 @@ export const brandSteps: BrandStep[] = [
         label: "Copy language",
         kind: "select",
         options: [
-          { value: "roman_urdu", label: "Roman Urdu" },
-          { value: "english", label: "English" },
-          { value: "urdu", label: "Urdu" },
+          { value: "roman_urdu", label: "Roman Urdu", description: "Urdu in Latin letters: “Naya collection aa gaya”" },
+          { value: "english", label: "English", description: "Clear English copy" },
+          { value: "urdu", label: "Urdu", description: "Urdu script, written right to left" },
         ],
       },
-      { name: "brand_voice", label: "Brand voice", kind: "select", options: plain(voices) },
+      {
+        name: "brand_voice",
+        label: "Brand voice",
+        kind: "select",
+        options: voices,
+        otherLabel: "Other voice",
+        otherPlaceholder: "e.g. Playful & witty",
+      },
       {
         name: "visual_treatment",
         label: "Visual treatment",
         kind: "select",
         options: [
-          { value: "lifestyle", label: "Lifestyle" },
-          { value: "studio", label: "Studio" },
-          { value: "promotional", label: "Promotional" },
+          { value: "lifestyle", label: "Lifestyle", description: "Outfits in real settings" },
+          { value: "studio", label: "Studio", description: "Clean backdrop, product first" },
+          { value: "promotional", label: "Promotional", description: "Offers, prices and bold text" },
         ],
       },
       { name: "accent_color", label: "Accent color (optional)", kind: "color" },
@@ -104,9 +131,9 @@ export const brandSteps: BrandStep[] = [
       {
         name: "monthly_budget",
         label: "Approximate monthly advertising budget",
-        kind: "number",
+        kind: "budget",
         placeholder: "e.g. 150000",
-        hint: "The currency comes from your ad account when you launch a campaign.",
+        hint: "Drag to a common amount or type an exact one. The currency comes from your ad account when you launch a campaign.",
       },
     ],
   },

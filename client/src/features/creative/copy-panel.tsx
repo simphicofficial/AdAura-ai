@@ -119,7 +119,7 @@ export function CopyPanel({
           </label>
           <label className="grid gap-1.5 text-sm font-bold">
             Call to action
-            <NativeSelect value={item.cta} onChange={(e) => update({ cta: e.target.value })} disabled={!canEdit} className="[&_select]:border-white/15 [&_select]:bg-white/[0.06] [&_select]:text-white [&_svg]:text-white/60">
+            <NativeSelect value={item.cta} onChange={(e) => update({ cta: e.target.value })} disabled={!canEdit} className="[&_[data-slot=native-select]]:border-white/15 [&_[data-slot=native-select]]:bg-white/[0.06] [&_[data-slot=native-select]]:text-white [&_svg]:text-white/60">
               {ctas.map((cta) => (
                 <NativeSelectOption key={cta} value={cta} className="text-foreground">
                   {cta}
@@ -169,7 +169,7 @@ export function CopyPanel({
             <label className="sr-only" htmlFor="rewrite-tone">
               Rewrite tone
             </label>
-            <NativeSelect id="rewrite-tone" size="sm" defaultValue={item.tone} className="w-auto [&_select]:h-9 [&_select]:border-white/15 [&_select]:bg-white/[0.06] [&_select]:text-white [&_svg]:text-white/60">
+            <NativeSelect id="rewrite-tone" size="sm" defaultValue={item.tone} className="w-auto [&_[data-slot=native-select]]:h-9 [&_[data-slot=native-select]]:border-white/15 [&_[data-slot=native-select]]:bg-white/[0.06] [&_[data-slot=native-select]]:text-white [&_svg]:text-white/60">
               {["Elegant & warm", "Confident & expressive", "Minimal & understated"].map((tone) => (
                 <NativeSelectOption key={tone} value={tone} className="text-foreground">
                   {tone}

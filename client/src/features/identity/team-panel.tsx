@@ -1,6 +1,7 @@
 import { FormMessage, SectionTitle } from "@/components/app/page";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Save } from "lucide-react";
+import { SubmitButton } from "@/components/app/submit-button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { changeMemberRole } from "./actions";
@@ -46,7 +47,7 @@ export function TeamPanel({
 }) {
   const active = members.filter((member) => member.state === "active");
   return (
-    <Card role="region" aria-labelledby="team-title">
+    <Card role="region" aria-labelledby="team-title" className="min-w-0">
       <CardHeader>
         <SectionTitle id="team-title">Team</SectionTitle>
         <p className="text-sm text-muted-foreground">
@@ -64,15 +65,15 @@ export function TeamPanel({
             Role updated.
           </FormMessage>
         )}
-        <ul className="divide-y">
+        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
           {active.map((member) => {
             const name = member.display_name ?? member.email ?? "Team member";
             const fieldId = `role-${member.membership_id}`;
             return (
-              <li key={member.membership_id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+              <li key={member.membership_id} className="flex flex-wrap items-center justify-between gap-3 bg-card px-4 py-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar className="size-9">
-                    <AvatarFallback className="bg-accent text-xs font-semibold text-accent-foreground">{initials(name)}</AvatarFallback>
+                    <AvatarFallback className="bg-sun text-xs font-extrabold text-foreground">{initials(name)}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{name}</p>
@@ -86,14 +87,15 @@ export function TeamPanel({
                     <label htmlFor={fieldId} className="sr-only">
                       Role for {name}
                     </label>
-                    <NativeSelect id={fieldId} name="role" defaultValue={member.role} size="sm" className="w-28">
+                    <NativeSelect id={fieldId} name="role" defaultValue={member.role} size="sm" className="w-32">
                       <NativeSelectOption value="owner">Owner</NativeSelectOption>
                       <NativeSelectOption value="editor">Editor</NativeSelectOption>
                       <NativeSelectOption value="viewer">Viewer</NativeSelectOption>
                     </NativeSelect>
-                    <Button type="submit" variant="outline" size="sm">
+                    <SubmitButton variant="outline" size="sm" pendingText="Saving…">
+                      <Save />
                       Save role
-                    </Button>
+                    </SubmitButton>
                   </form>
                 ) : (
                   <RoleBadge role={member.role} />

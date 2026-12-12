@@ -1,5 +1,6 @@
 "use client";
 
+import { Save } from "lucide-react";
 import Link from "next/link";
 import { useActionState } from "react";
 import { Facts, FormMessage } from "@/components/app/page";
@@ -83,8 +84,9 @@ export function DetailsForm({ campaign }: { campaign: CampaignDetail }) {
         <p className="max-w-md text-xs text-muted-foreground">
           Changing the objective, product or presentation after a plan exists asks for a new plan.
         </p>
-        <Button type="submit" variant="outline" disabled={pending}>
-          {pending ? "Saving…" : "Save details"}
+        <Button type="submit" variant="outline" loading={pending} loadingText="Saving…">
+          <Save />
+          Save details
         </Button>
       </div>
     </form>

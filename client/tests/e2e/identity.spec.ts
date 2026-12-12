@@ -88,7 +88,7 @@ test("FR-004 org switch shows the other business and its role", async ({ page })
   await expect(page.locator(".desk-heading .role-badge")).toHaveText("Owner");
 
   await page.getByRole("button", { name: "Open organization switcher" }).click();
-  await page.locator(".cl-organizationSwitcherPopoverCard").getByText(businessB.name).click();
+  await page.getByRole("menuitem", { name: new RegExp(businessB.name) }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: businessB.name })).toBeVisible();
   await expect(page.locator(".desk-heading .role-badge")).toHaveText("Viewer");
@@ -124,7 +124,7 @@ test("keyboard reaches the sign-in form and opens the business switcher", async 
   await switcher.focus();
   await expect(switcher).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByText(businessB.name)).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: new RegExp(businessB.name) })).toBeVisible();
 });
 
 test("membership pending shows retry and recovers", async ({ page, request }) => {

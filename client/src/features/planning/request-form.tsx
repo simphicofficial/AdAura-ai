@@ -75,9 +75,9 @@ export function RequestPlanForm({ campaignId, occasions, occasion, idempotencyKe
       <FormField label="Notes for the planner" htmlFor="notes">
         <Textarea id="notes" name="notes" rows={2} maxLength={1000} defaultValue={value("notes")} />
       </FormField>
-      <Button type="submit" size="lg" disabled={pending}>
+      <Button type="submit" size="lg" loading={pending} loadingText="Requesting…">
         <SparkleIcon aria-hidden="true" />
-        {pending ? "Requesting…" : retry ? "Draft the plan again" : "Draft the plan"}
+        {retry ? "Draft the plan again" : "Draft the plan"}
       </Button>
     </form>
   );

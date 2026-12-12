@@ -6,8 +6,11 @@
 
 @theme inline {
     --font-heading: var(--font-sans);
+    --shadow-card: var(--shadow-card);
+    --shadow-pop: var(--shadow-pop);
     --color-sun: var(--sun);
     --color-sun-soft: var(--sun-soft);
+    --color-sun-deep: var(--sun-deep);
     --color-stage-brief: var(--stage-brief);
     --color-stage-brief-ink: var(--stage-brief-ink);
     --color-stage-approval: var(--stage-approval);
@@ -74,7 +77,7 @@
     /* AdAura "Sunny studio" theme (design.md, D48). Linen and charcoal for the work,
        one pastel per campaign stage, sun yellow for "you are here". */
     --radius: 1rem;
-    --background: #f4f1ec;
+    --background: #f1ede6;
     --foreground: #1d1b1f;
     --card: #ffffff;
     --card-foreground: #1d1b1f;
@@ -82,25 +85,26 @@
     --popover-foreground: #1d1b1f;
     --primary: #1d1b1f;
     --primary-foreground: #ffffff;
-    --secondary: #f4f1ec;
+    --secondary: #efe9df;
     --secondary-foreground: #1d1b1f;
-    --muted: #f4f1ec;
-    --muted-foreground: #5c5862;
+    --muted: #f3efe8;
+    --muted-foreground: #4b4751;
     --accent: #fff1c7;
     --accent-foreground: #1d1b1f;
     --destructive: #b4232f;
-    --border: #ebe5dc;
-    --input: #ddd6cb;
+    --border: #e2d9cc;
+    --input: #cbc1b2;
     --ring: #1d1b1f;
-    --chart-1: #1d1b1f;
-    --chart-2: #9fd8c0;
-    --chart-3: #f5d77a;
-    --chart-4: #f2a9b3;
-    --chart-5: #c9b8f0;
+    --chart-1: #257de0;
+    --chart-2: #f47230;
+    --chart-3: #1f9e89;
+    --chart-4: #8b5cf6;
+    --chart-5: #1d1b1f;
 
     /* Sun: the current step, highlights and the focus halo. */
     --sun: #ffe7a3;
     --sun-soft: #fff6da;
+    --sun-deep: #c99a1e;
 
     /* One pastel per campaign stage, each with a strong ink that passes AA on it. */
     --stage-brief: #eee7fb;
@@ -138,6 +142,10 @@
     --sidebar-accent-foreground: #ffffff;
     --sidebar-border: rgb(255 255 255 / 8%);
     --sidebar-ring: #ffe7a3;
+
+    /* Elevation: cards sit on linen with a hairline and a soft lift. */
+    --shadow-card: 0 1px 2px rgb(29 27 31 / 0.05), 0 10px 28px -14px rgb(29 27 31 / 0.18);
+    --shadow-pop: 0 2px 6px rgb(29 27 31 / 0.08), 0 24px 48px -16px rgb(29 27 31 / 0.28);
 }
 
 @layer base {
@@ -212,4 +220,9 @@
 @keyframes progress-slide {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
+}
+
+/* Skeleton shimmer: a light band sweeps across the placeholder. */
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
 }

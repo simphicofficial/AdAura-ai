@@ -1,5 +1,6 @@
 "use client";
 
+import { Send } from "lucide-react";
 import { CheckIcon, FeedbackIcon } from "@/components/icons";
 import Link from "next/link";
 import { useActionState } from "react";
@@ -50,9 +51,9 @@ export function DecisionForms({ campaignId, version, fingerprint, approveKey, re
           {hidden}
           <input type="hidden" name="idempotency_key" value={approveState.nextKey ?? approveKey} />
           <input type="hidden" name="decision" value="approved" />
-          <Button type="submit" variant="inverse" disabled={approving || rejecting}>
+          <Button type="submit" variant="inverse" disabled={rejecting} loading={approving} loadingText="Approving…">
             <CheckIcon strokeWidth={2.2} />
-            {approving ? "Approving…" : "Approve plan"}
+            Approve plan
           </Button>
         </form>
       </div>
@@ -73,8 +74,9 @@ export function DecisionForms({ campaignId, version, fingerprint, approveKey, re
             <Textarea id="feedback" name="feedback" rows={3} maxLength={1000} defaultValue={rejectState.values?.feedback ?? ""} />
           </FormField>
           <div>
-            <Button type="submit" variant="outline" disabled={approving || rejecting}>
-              {rejecting ? "Sending…" : "Ask for a new draft"}
+            <Button type="submit" variant="outline" disabled={approving} loading={rejecting} loadingText="Sending…">
+              <Send />
+              Ask for a new draft
             </Button>
           </div>
         </form>

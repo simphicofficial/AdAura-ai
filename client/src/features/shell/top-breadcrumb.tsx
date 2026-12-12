@@ -32,6 +32,7 @@ function crumbsFor(pathname: string): Crumb[] {
     ["/performance", "Performance"],
     ["/notifications", "Notifications"],
     ["/accounts", "Accounts & team"],
+    ["/organization", "Business settings"],
     ["/billing", "Billing"],
   ] as const) {
     if (pathname.startsWith(prefix)) return [{ label }];
