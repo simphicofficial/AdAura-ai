@@ -5,7 +5,7 @@ import { CardSkeleton } from "@/components/app/skeletons";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { OrganizationSettings } from "@/features/organization/organization-settings";
-import { getAuthorizedApiClient, toFailure } from "@/server/api";
+import { getAuthorizedApiClient, getMe, toFailure } from "@/server/api";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Business settings" };
@@ -17,7 +17,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
   let me, team;
   try {
     const client = await getAuthorizedApiClient();
-    [me, team] = await Promise.all([client.GET("/v1/me"), client.GET("/v1/members")]);
+    [me, team] = await Promise.all([getMe(), client.GET("/v1/members")]);
   } catch {
     return (
       <>

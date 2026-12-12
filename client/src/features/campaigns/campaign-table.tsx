@@ -8,7 +8,6 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia } from "
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { LinkPending } from "@/components/app/link-pending";
 import type { components } from "@/server/api-schema";
 import { deskHref, deskTabs, nextStep, statusLabel, type DeskTab } from "./stages";
 
@@ -56,7 +55,6 @@ export function CampaignTable({ campaigns, noneYet, tab, query, selected, canCre
               )}
             >
               {item.label}
-              <LinkPending />
             </Link>
           );
         })}
@@ -132,7 +130,6 @@ export function CampaignTable({ campaigns, noneYet, tab, query, selected, canCre
                             scroll={false}
                           >
                             {campaign.name}
-                            <LinkPending />
                           </Link>
                           <span className="text-xs text-muted-foreground">{campaign.product_name}</span>
                         </div>

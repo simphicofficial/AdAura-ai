@@ -1,6 +1,7 @@
 import "server-only";
 
 import { auth } from "@clerk/nextjs/server";
+import { cache } from "react";
 import createClient from "openapi-fetch";
 import type { paths } from "./api-schema";
 
@@ -14,8 +15,9 @@ export function getApiClient() {
 /**
  * Client that forwards the signed-in member's Clerk session token. The API resolves the
  * business and role from that token on every request, so the active organization always wins.
+ * One client per server request: every component and loader in that render shares it.
  */
-export async function getAuthorizedApiClient() {
+export const getAuthorizedApiClient = cache(async () => {
   const { getToken } = await auth();
   const token = await getToken();
   return createClient<paths>({
@@ -23,7 +25,10 @@ export async function getAuthorizedApiClient() {
     cache: "no-store",
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
-}
+});
+
+/** The member, role and business for this request, read once however many components ask. */
+export const getMe = cache(async () => (await getAuthorizedApiClient()).GET("/v1/me"));
 
 export type ApiFailure = { status: number; code: string; message: string };
 

@@ -8,7 +8,7 @@ import { CreateCampaignForm } from "@/features/campaigns/create-form";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { newIdempotencyKey } from "@/server/actions";
-import { getAuthorizedApiClient, toFailure } from "@/server/api";
+import { getAuthorizedApiClient, getMe, toFailure } from "@/server/api";
 import { SparkleIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
   try {
     const client = await getAuthorizedApiClient();
     const [me, prefill, occasions] = await Promise.all([
-      client.GET("/v1/me"),
+      getMe(),
       client.GET("/v1/campaigns/prefill"),
       occasionRef ? client.GET("/v1/occasions") : null,
     ]);
