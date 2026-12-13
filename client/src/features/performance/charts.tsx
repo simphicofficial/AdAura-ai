@@ -1,12 +1,14 @@
 "use client";
 
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Line, ComposedChart, XAxis, YAxis } from "recharts";
-import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Line, Tooltip, XAxis, YAxis } from "recharts";
+import { ChartTip } from "@/components/ds/chart";
+import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 
 /**
- * Performance charts on Recharts through shadcn's ChartContainer. Colours are the validated
- * categorical slots (--chart-1 violet for "this period", --chart-2 amber dashed for "previous").
- * One y-axis per chart; every chart has a table view or labels so colour is never the only cue.
+ * Performance charts on Recharts, drawn to the design system's chart specs: this period in --chart-1
+ * (2 px with a faint area), the previous period in --chart-2 (2 px dashed, no area), solid --chart-grid
+ * lines with no vertical gridlines, 11 px muted axis labels, and the ao-ctip tooltip. One y-axis per chart;
+ * the trend card has a table view, so no value depends on seeing the line.
  */
 
 export type MetricKey = "clicks" | "impressions" | "spend" | "ctr";
@@ -18,123 +20,144 @@ export const metricMeta: Record<MetricKey, { label: string; format: (n: number) 
   ctr: { label: "CTR", format: (n) => `${n.toFixed(2)}%`, short: (n) => `${n.toFixed(1)}%` },
 };
 
-function compact(n: number) {
+export function compact(n: number) {
   return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 }
 
 const dayLabel = (iso: string) => new Intl.DateTimeFormat("en", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+const longDay = (iso: string) => new Intl.DateTimeFormat("en", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+
+const axis = { fontSize: 11, fontWeight: 600, fill: "var(--muted-foreground)", fontVariantNumeric: "tabular-nums" } as const;
 
 export type TrendPoint = { date: string; current: number; previous?: number; previousDate?: string };
 
-export function TrendChart({ points, metric, compare }: { points: TrendPoint[]; metric: MetricKey; compare: boolean }) {
+export function TrendChart({ points, metric, compare, label }: { points: TrendPoint[]; metric: MetricKey; compare: boolean; label: string }) {
   const meta = metricMeta[metric];
   const config = {
     current: { label: "This period", color: "var(--chart-1)" },
     previous: { label: "Previous period", color: "var(--chart-2)" },
   } satisfies ChartConfig;
-  const dense = points.length > 31;
+  const last = points.length - 1;
 
   return (
-    <ChartContainer config={config} className="aspect-auto h-72 w-full">
-      <ComposedChart data={points} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+    <ChartContainer config={config} className="aspect-auto h-[250px] w-full" role="img" aria-label={label}>
+      <ComposedChart data={points} margin={{ top: 22, right: 14, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="fill-current" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--color-current)" stopOpacity={0.28} />
-            <stop offset="100%" stopColor="var(--color-current)" stopOpacity={0.02} />
+            <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.16} />
+            <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid vertical={false} strokeDasharray="3 4" />
-        <XAxis
-          dataKey="date"
-          tickLine={false}
-          axisLine={false}
-          tickMargin={10}
-          minTickGap={dense ? 28 : 12}
-          tickFormatter={dayLabel}
+        <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="0" />
+        <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={10} minTickGap={24} tick={axis} tickFormatter={dayLabel} />
+        <YAxis tickLine={false} axisLine={false} width={44} tickMargin={8} tick={axis} tickCount={5} tickFormatter={meta.short} />
+        <Tooltip
+          cursor={{ stroke: "var(--foreground)", strokeOpacity: 0.28, strokeWidth: 1 }}
+          content={({ active, payload }) => {
+            const p = payload?.[0]?.payload as TrendPoint | undefined;
+            if (!active || !p) return null;
+            const showPrev = compare && p.previous !== undefined;
+            const pct = showPrev && p.previous ? ((p.current - p.previous) / p.previous) * 100 : undefined;
+            return (
+              <ChartTip
+                title={longDay(p.date)}
+                rows={[
+                  { key: "var(--chart-1)", label: "This period", value: meta.format(p.current) },
+                  ...(showPrev ? [{ key: "var(--chart-2)", label: p.previousDate ? `Previous · ${dayLabel(p.previousDate)}` : "Previous period", value: meta.format(p.previous ?? 0) }] : []),
+                  ...(pct !== undefined
+                    ? [{ label: "Change", value: `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`, divider: true, tone: (metric === "spend" ? undefined : pct >= 0 ? "good" : "bad") as "good" | "bad" | undefined }]
+                    : []),
+                ]}
+              />
+            );
+          }}
         />
-        <YAxis tickLine={false} axisLine={false} width={48} tickMargin={6} tickFormatter={meta.short} />
-        <ChartTooltip
-          cursor={{ strokeDasharray: "4 4" }}
-          content={
-            <ChartTooltipContent
-              indicator="line"
-              labelFormatter={(_, payload) => {
-                const p = payload?.[0]?.payload as TrendPoint | undefined;
-                return p ? (p.previousDate && compare ? `${dayLabel(p.date)} vs ${dayLabel(p.previousDate)}` : dayLabel(p.date)) : "";
-              }}
-              formatter={(value, name) => (
-                <span className="flex w-full items-center justify-between gap-4">
-                  <span className="text-muted-foreground">{config[name as keyof typeof config]?.label}</span>
-                  <span className="font-mono font-bold text-foreground tabular-nums">{meta.format(Number(value))}</span>
-                </span>
-              )}
-            />
+        <Area
+          dataKey="current"
+          type="monotone"
+          stroke="var(--chart-1)"
+          strokeWidth={2}
+          fill="url(#fill-current)"
+          activeDot={{ r: 4.5, strokeWidth: 2, stroke: "#fff", fill: "var(--chart-1)" }}
+          dot={(props: { cx?: number; cy?: number; index?: number }) =>
+            props.index === last ? (
+              <circle key="last" cx={props.cx} cy={props.cy} r={4} fill="var(--chart-1)" stroke="#fff" strokeWidth={2} />
+            ) : (
+              <g key={props.index} />
+            )
           }
-        />
-        <ChartLegend content={<ChartLegendContent />} verticalAlign="top" height={32} />
-        <Area dataKey="current" type="monotone" stroke="var(--color-current)" strokeWidth={2.25} fill="url(#fill-current)" activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--card)" }} />
+          isAnimationActive={false}
+        >
+          <LabelList
+            dataKey="current"
+            content={(props) => {
+              const { x, y, index, value } = props as { x?: number; y?: number; index?: number; value?: number };
+              if (index !== last || x === undefined || y === undefined) return null;
+              return (
+                <text x={Number(x) - 8} y={Number(y) - 10} textAnchor="end" style={{ ...axis, fill: "var(--foreground)", fontWeight: 800 }}>
+                  {meta.short(Number(value))}
+                </text>
+              );
+            }}
+          />
+        </Area>
         {compare && (
-          <Line dataKey="previous" type="monotone" stroke="var(--color-previous)" strokeWidth={2} strokeDasharray="6 5" dot={false} activeDot={{ r: 4 }} />
+          <Line
+            dataKey="previous"
+            type="monotone"
+            stroke="var(--chart-2)"
+            strokeWidth={2}
+            strokeDasharray="5 5"
+            strokeLinecap="round"
+            dot={false}
+            activeDot={{ r: 4.5, strokeWidth: 2, stroke: "#fff", fill: "var(--chart-2)" }}
+            isAnimationActive={false}
+          />
         )}
       </ComposedChart>
     </ChartContainer>
   );
 }
 
-export function Sparkline({ values, color = "var(--chart-1)", id }: { values: number[]; color?: string; id: string }) {
-  const data = values.map((v, i) => ({ i, v }));
-  return (
-    <ChartContainer config={{ v: { label: "Value", color } }} className="aspect-auto h-10 w-full" aria-hidden="true">
-      <AreaChart data={data} margin={{ top: 2, right: 0, left: 0, bottom: 2 }}>
-        <defs>
-          <linearGradient id={`spark-${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity={0.25} />
-            <stop offset="100%" stopColor={color} stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <Area dataKey="v" type="monotone" stroke={color} strokeWidth={1.75} fill={`url(#spark-${id})`} isAnimationActive={false} dot={false} />
-      </AreaChart>
-    </ChartContainer>
-  );
-}
-
-const adColors = ["var(--chart-1)", "var(--chart-3)", "var(--chart-4)"];
-
-/** One horizontal bar per ad for the chosen measure, each bar labelled with its value. */
-export function AdBars({ items, format }: { items: { name: string; value: number }[]; format: (n: number) => string }) {
-  const config = { value: { label: "Value", color: "var(--chart-1)" } } satisfies ChartConfig;
-  return (
-    <ChartContainer config={config} className="aspect-auto w-full" style={{ height: `${Math.max(3, items.length) * 52 + 16}px` }}>
-      <BarChart data={items} layout="vertical" margin={{ top: 0, right: 72, left: 0, bottom: 0 }} barCategoryGap={10}>
-        <XAxis type="number" hide />
-        <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={128} tick={{ fill: "var(--foreground)", fontWeight: 700 }} />
-        <ChartTooltip cursor={false} content={<ChartTooltipContent hideIndicator formatter={(v) => <span className="font-mono font-bold">{format(Number(v))}</span>} />} />
-        <Bar dataKey="value" radius={[0, 8, 8, 0]}>
-          {items.map((_, i) => (
-            <Cell key={i} fill={adColors[i % adColors.length]} />
-          ))}
-          <LabelList dataKey="value" position="right" offset={8} className="fill-foreground font-bold" formatter={(v: unknown) => format(Number(v))} />
-        </Bar>
-      </BarChart>
-    </ChartContainer>
-  );
-}
-
-/** Average CTR by weekday: when people click most. */
+/** Average CTR by weekday: bars at 82% strength, the best day full strength and labelled. */
 export function WeekdayChart({ items }: { items: { day: string; ctr: number; best: boolean }[] }) {
   const config = { ctr: { label: "Average CTR", color: "var(--chart-1)" } } satisfies ChartConfig;
+  const best = items.find((i) => i.best);
   return (
-    <ChartContainer config={config} className="aspect-auto h-56 w-full">
-      <BarChart data={items} margin={{ top: 22, right: 4, left: 4, bottom: 0 }}>
-        <CartesianGrid vertical={false} strokeDasharray="3 4" />
-        <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={8} />
-        <YAxis hide domain={[0, "dataMax + 0.4"]} />
-        <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent formatter={(v) => <span className="font-mono font-bold">{Number(v).toFixed(2)}% CTR</span>} />} />
-        <Bar dataKey="ctr" radius={[8, 8, 0, 0]}>
+    <ChartContainer
+      config={config}
+      className="aspect-auto h-[210px] w-full"
+      role="img"
+      aria-label={`Average click-through rate by weekday${best ? `; highest on ${best.day}, ${best.ctr.toFixed(2)}%` : ""}`}
+    >
+      <BarChart data={items} margin={{ top: 20, right: 4, left: 0, bottom: 0 }} barCategoryGap="38%">
+        <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="0" />
+        <XAxis dataKey="day" tickLine={false} axisLine={{ stroke: "var(--border)" }} tickMargin={8} tick={axis} />
+        <YAxis tickLine={false} axisLine={false} width={40} tickMargin={8} tick={axis} tickCount={4} tickFormatter={(v: number) => `${v.toFixed(1)}%`} />
+        <Tooltip
+          cursor={{ fill: "var(--surface-hover)" }}
+          content={({ active, payload }) => {
+            const p = payload?.[0]?.payload as (typeof items)[number] | undefined;
+            if (!active || !p) return null;
+            return <ChartTip className="min-w-[140px]" title={p.day} rows={[{ key: "var(--chart-1)", label: "Average CTR", value: `${p.ctr.toFixed(2)}%` }]} />;
+          }}
+        />
+        <Bar dataKey="ctr" radius={[4, 4, 0, 0]} isAnimationActive={false}>
           {items.map((item) => (
-            <Cell key={item.day} fill={item.best ? "var(--chart-1)" : "color-mix(in srgb, var(--chart-1) 35%, var(--card))"} />
+            <Cell key={item.day} fill="var(--chart-1)" fillOpacity={item.best ? 1 : 0.42} />
           ))}
-          <LabelList dataKey="ctr" position="top" className="fill-foreground text-[0.7rem] font-bold" formatter={(v: unknown) => `${Number(v).toFixed(1)}%`} />
+          <LabelList
+            dataKey="ctr"
+            content={(props) => {
+              const { x, y, width, index, value } = props as { x?: number; y?: number; width?: number; index?: number; value?: number };
+              if (index === undefined || !items[index]?.best) return null;
+              return (
+                <text x={Number(x) + Number(width) / 2} y={Number(y) - 8} textAnchor="middle" style={{ ...axis, fill: "var(--foreground)", fontWeight: 800 }}>
+                  {Number(value).toFixed(2)}%
+                </text>
+              );
+            }}
+          />
         </Bar>
       </BarChart>
     </ChartContainer>

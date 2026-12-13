@@ -150,10 +150,10 @@ export function StatCard({
 
 export function DeltaPill({ delta, className }: { delta: Delta; className?: string }) {
   const Icon = delta.direction === "up" ? ArrowUpRight : delta.direction === "down" ? ArrowDownRight : Minus;
-  const tone = delta.direction === "flat" || delta.good === undefined ? "bg-muted text-muted-foreground" : delta.good ? "bg-success-soft text-success" : "bg-danger-soft text-danger";
+  const tone = delta.direction === "flat" || delta.good === undefined ? "bg-surface-muted text-ink-2" : delta.good ? "bg-mint-soft text-mint-ink" : "bg-rose-soft text-rose-ink";
   return (
-    <span className={cn("inline-flex h-6 items-center gap-0.5 rounded-full px-2 text-xs font-bold tabular-nums", tone, className)}>
-      <Icon className="size-3.5" aria-hidden="true" />
+    <span className={cn("inline-flex h-[22px] shrink-0 items-center gap-[3px] rounded-full px-[7px] text-[11.5px] font-extrabold whitespace-nowrap tabular-nums", tone, className)}>
+      <Icon className="size-3" strokeWidth={2.4} aria-hidden="true" />
       {delta.label}
     </span>
   );

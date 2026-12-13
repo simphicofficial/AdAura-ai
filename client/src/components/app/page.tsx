@@ -47,9 +47,9 @@ export function SectionTitle({ className, ...props }: ComponentProps<"h2">) {
 
 type Tone = "error" | "success" | "info";
 const toneStyles: Record<Tone, string> = {
-  error: "bg-danger-soft text-danger",
-  success: "bg-success-soft text-success",
-  info: "bg-muted text-muted-foreground",
+  error: "bg-danger-soft text-rose-ink",
+  success: "bg-mint-soft text-mint-ink",
+  info: "bg-stage-brief text-stage-brief-ink",
 };
 const toneIcons = { error: AlertCircle, success: CheckCircle2, info: Info };
 
@@ -63,7 +63,7 @@ export function FormMessage({
   const Icon = toneIcons[tone];
   return (
     <div
-      className={cn("flex items-start gap-3 rounded-2xl px-4 py-3 text-sm [&_a]:font-medium [&_a]:underline [&_a]:underline-offset-2", toneStyles[tone], className)}
+      className={cn("flex items-start gap-3 rounded-xl px-4 py-3.5 text-[13.5px] [&_a]:font-medium [&_a]:underline [&_a]:underline-offset-2", toneStyles[tone], className)}
       {...props}
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
