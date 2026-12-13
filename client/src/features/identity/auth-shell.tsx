@@ -88,7 +88,7 @@ function OnboardingProgress({ current }: { current: OnboardingStep }) {
               className={cn(
                 "flex flex-col gap-2 border-t-[3px] pt-3",
                 state === "done" && "border-foreground",
-                state === "current" && "border-sun",
+                state === "current" && "border-violet",
                 state === "next" && "border-border",
               )}
             >
@@ -97,7 +97,7 @@ function OnboardingProgress({ current }: { current: OnboardingStep }) {
                 className={cn(
                   "grid size-6 place-items-center rounded-full text-xs font-semibold",
                   state === "done" && "bg-violet text-white",
-                  state === "current" && "bg-sun text-foreground ring-4 ring-sun-soft",
+                  state === "current" && "bg-sun text-foreground ring-4 ring-violet/15",
                   state === "next" && "bg-card text-muted-foreground ring-1 ring-border",
                 )}
               >

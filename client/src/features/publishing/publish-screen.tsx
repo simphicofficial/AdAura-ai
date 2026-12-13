@@ -267,7 +267,7 @@ export function PublishScreen({ campaignId, canPublish, initial }: { campaignId:
               { id: "scheduled", title: "Schedule a start", text: "Choose the start and end." },
             ] as const
           ).map((o) => (
-            <label key={o.id} className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border-[1.5px] p-4", timing === o.id ? "border-sun bg-white/[0.06]" : "border-white/15")}>
+            <label key={o.id} className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border-[1.5px] p-4", timing === o.id ? "border-white/70 bg-white/[0.06]" : "border-white/15")}>
               <input type="radio" name="timing" checked={timing === o.id} onChange={() => setTiming(o.id)} className="mt-1 size-4 accent-[var(--color-sun)]" />
               <span>
                 <span className="block font-bold">{o.title}</span>

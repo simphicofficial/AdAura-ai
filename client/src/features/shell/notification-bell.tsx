@@ -9,14 +9,11 @@ export function NotificationBell() {
     <Link
       href="/notifications"
       aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
-      className="relative grid size-10 place-items-center rounded-xl bg-card hover:bg-white"
+      className="relative grid size-[38px] shrink-0 place-items-center rounded-lg bg-card text-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-surface-sunken"
     >
-      <BellIcon className="size-5" />
-      {unread > 0 && (
-        <span aria-hidden="true" className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-sun px-1 text-[0.6875rem] font-bold ring-2 ring-background">
-          {unread}
-        </span>
-      )}
+      <BellIcon className="size-[18px]" />
+      {/* Design system icon button: a small rose dot marks unread; the count is in the label and the sidebar. */}
+      {unread > 0 && <span aria-hidden="true" className="absolute top-[7px] right-2 size-2 rounded-full bg-rose shadow-[0_0_0_2px_var(--card)]" />}
     </Link>
   );
 }

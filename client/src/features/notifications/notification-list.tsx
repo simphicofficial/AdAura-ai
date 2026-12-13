@@ -106,7 +106,7 @@ export function NotificationList({ initial }: { initial: Notice[] }) {
                   aria-pressed={filter === f.id}
                   onClick={() => setFilter(f.id)}
                   className={cn(
-                    "inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-bold transition-colors focus-visible:ring-3 focus-visible:ring-sun/60 focus-visible:outline-none",
+                    "inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-bold transition-colors focus-visible:ring-3 focus-visible:ring-violet/30 focus-visible:outline-none",
                     filter === f.id ? "bg-card text-foreground shadow-card" : "text-muted-foreground hover:text-foreground",
                   )}
                 >

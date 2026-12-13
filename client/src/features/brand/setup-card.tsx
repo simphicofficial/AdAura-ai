@@ -17,7 +17,7 @@ export function BrandChip({ brand }: { brand: Brand }) {
     <Link
       href="/brand"
       aria-label="Brand profile complete. Review it"
-      className="inline-flex h-12 items-center gap-2.5 rounded-xl border border-border bg-card pr-3.5 pl-2 text-sm font-bold shadow-card transition-colors hover:bg-sun-soft focus-visible:ring-3 focus-visible:ring-sun/60 focus-visible:outline-none"
+      className="inline-flex h-12 items-center gap-2.5 rounded-xl border border-border bg-card pr-3.5 pl-2 text-sm font-bold shadow-card transition-colors hover:bg-sun-soft focus-visible:ring-3 focus-visible:ring-violet/30 focus-visible:outline-none"
     >
       <span className="size-8 rounded-lg border border-border" style={{ background: accent ?? "var(--sun)" }} aria-hidden="true" />
       <span className="max-w-40 truncate">{brand.fields.brand_name ?? "Brand profile"}</span>
@@ -38,7 +38,7 @@ export function SetupCard({ brand }: { brand: Brand }) {
     <section
       role="region"
       aria-labelledby="setup-title"
-      className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-sun-deep/30 bg-sun-soft px-5 py-4 shadow-card"
+      className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl bg-sun-soft px-5 py-4 shadow-card"
     >
       <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-sun" aria-hidden="true">
         <SparkleIcon className="size-5" />

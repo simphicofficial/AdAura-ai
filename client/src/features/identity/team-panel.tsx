@@ -1,8 +1,8 @@
-import { FormMessage, SectionTitle } from "@/components/app/page";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { FormMessage } from "@/components/app/page";
+import { DsCard, DsCardBody, DsCardHead } from "@/components/ds/card";
+import { TeamIcon } from "@/components/icons";
 import { Save } from "lucide-react";
 import { SubmitButton } from "@/components/app/submit-button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { changeMemberRole } from "./actions";
 import { RoleBadge, type RoleName } from "./role-badge";
@@ -47,14 +47,15 @@ export function TeamPanel({
 }) {
   const active = members.filter((member) => member.state === "active");
   return (
-    <Card role="region" aria-labelledby="team-title" className="min-w-0">
-      <CardHeader>
-        <SectionTitle id="team-title">Team</SectionTitle>
-        <p className="text-sm text-muted-foreground">
-          {active.length} {active.length === 1 ? "member" : "members"} in this business
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <DsCard role="region" aria-labelledby="team-title">
+      <DsCardHead
+        icon={TeamIcon}
+        tone="brief"
+        title="Team"
+        titleId="team-title"
+        sub={`${active.length} ${active.length === 1 ? "member" : "members"} in this business`}
+      />
+      <DsCardBody className="grid gap-3 pt-3 pb-5">
         {error && (
           <FormMessage tone="error" role="alert">
             {teamErrors[error] ?? "The role could not be changed."}
@@ -65,29 +66,37 @@ export function TeamPanel({
             Role updated.
           </FormMessage>
         )}
-        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
+        <ul>
           {active.map((member) => {
             const name = member.display_name ?? member.email ?? "Team member";
             const fieldId = `role-${member.membership_id}`;
             return (
-              <li key={member.membership_id} className="flex flex-wrap items-center justify-between gap-3 bg-card px-4 py-3">
+              <li key={member.membership_id} className="grid gap-2.5 border-t border-line-soft py-3 first:border-t-0 first:pt-1">
+                {/* Design system list item: round avatar, two truncating lines, the role on the right. */}
                 <div className="flex min-w-0 items-center gap-3">
-                  <Avatar className="size-9">
-                    <AvatarFallback className="bg-sun text-xs font-extrabold text-foreground">{initials(name)}</AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{name}</p>
-                    {member.email && member.display_name && <p className="truncate text-xs text-muted-foreground">{member.email}</p>}
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-sun text-xs font-extrabold text-foreground" aria-hidden="true">
+                    {initials(name)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13.5px] font-extrabold" title={name}>
+                      {name}
+                    </p>
+                    {member.email && member.display_name && (
+                      <p className="truncate text-xs text-muted-foreground" title={member.email}>
+                        {member.email}
+                      </p>
+                    )}
                   </div>
+                  {!canManage && <RoleBadge role={member.role} />}
                 </div>
-                {canManage ? (
-                  <form action={changeMemberRole} className="flex items-center gap-2">
+                {canManage && (
+                  <form action={changeMemberRole} className="flex min-w-0 items-center gap-2">
                     <input type="hidden" name="membership_id" value={member.membership_id} />
                     <input type="hidden" name="expected_revision" value={member.revision} />
                     <label htmlFor={fieldId} className="sr-only">
                       Role for {name}
                     </label>
-                    <NativeSelect id={fieldId} name="role" defaultValue={member.role} size="sm" className="w-32">
+                    <NativeSelect id={fieldId} name="role" defaultValue={member.role} size="sm" className="min-w-0 flex-1">
                       <NativeSelectOption value="owner">Owner</NativeSelectOption>
                       <NativeSelectOption value="editor">Editor</NativeSelectOption>
                       <NativeSelectOption value="viewer">Viewer</NativeSelectOption>
@@ -97,14 +106,12 @@ export function TeamPanel({
                       Save role
                     </SubmitButton>
                   </form>
-                ) : (
-                  <RoleBadge role={member.role} />
                 )}
               </li>
             );
           })}
         </ul>
-      </CardContent>
-    </Card>
+      </DsCardBody>
+    </DsCard>
   );
 }
