@@ -258,6 +258,16 @@ Test: `client/tests/e2e/`; theme tokens in `client/src/app/globals.css`; see [de
 
 Test: `client/tests/e2e/desk.spec.ts`; kit in `client/src/components/ds/`; see [design.md](../../design.md).
 
+**D52 · Performance on the design-system kit · Owner decision, 13 December 2026 · FR-101–120 (visual only, no behaviour change) · extends D51.** The owner asked: "now update the performance screen according to the design system". Decisions taken with it:
+
+- **Charts follow the design system's chart specs.** This period is `--chart-1` at 2 px with a faint area; the previous period is `--chart-2` at 2 px dashed with no area; gridlines are solid `--chart-grid` with no vertical lines; axis labels are 11 px muted; the last point carries its value; the tooltip is the `ao-ctip` card (date, each series, the change). The legend sits above the plot with each series' total and the change chip. The Chart/Table switch replaces the plot with the table rather than adding it below.
+- **Ads are compared with ranked bars** (one colour, largest first, value right-aligned) instead of a coloured bar chart. **Best days** keeps bars, with the best day at full strength and the only one labelled. The funnel and spend pacing use the 8 px meter.
+- **KPI tiles are `StatTile`s** in three columns, with a 30 px sparkline that is mint when the change is good news, rose when it is bad and violet when it is neither (spend). Costs say "lower is better".
+- **Shared pieces moved to the kit app-wide:** the delta chip (mint or rose), the switch (38 × 22 px), the popover (16 px radius, pop shadow) and inline messages (the `ao-callout` colours). Card heads now move their actions under the title when the card is narrow instead of squeezing the title.
+- **The refresh card loses its yellow ring** (D51: yellow is a flat fill only).
+
+Test: `client/tests/e2e/preview-screens.spec.ts` (the screen renders and is reachable); chart kit in `client/src/components/ds/chart.tsx`.
+
 **D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
 
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.

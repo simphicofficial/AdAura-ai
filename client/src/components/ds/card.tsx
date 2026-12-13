@@ -32,9 +32,9 @@ export function DsCardHead({
   className?: string;
 }) {
   return (
-    <div className={cn("flex min-w-0 items-center gap-3 px-6 pt-5", className)}>
+    <div className={cn("flex min-w-0 flex-wrap items-center gap-3 px-6 pt-5", className)}>
       {icon && <IconTile icon={icon} tone={tone} />}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[9rem] flex-1 basis-0">
         <h2 id={titleId} className="truncate text-base leading-[22px] font-extrabold">
           {title}
         </h2>

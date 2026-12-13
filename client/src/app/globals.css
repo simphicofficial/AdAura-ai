@@ -19,6 +19,12 @@
     --color-ink-2: var(--ink-2);
     --color-mint: var(--mint);
     --color-rose: var(--rose);
+    --color-mint-ink: var(--mint-ink);
+    --color-mint-soft: var(--mint-soft);
+    --color-rose-ink: var(--rose-ink);
+    --color-rose-soft: var(--rose-soft);
+    --color-sun-ink: var(--sun-ink);
+    --color-chart-grid: var(--chart-grid);
     --font-heading: var(--font-sans);
     --shadow-card: var(--shadow-card);
     --shadow-pop: var(--shadow-pop);
@@ -118,6 +124,13 @@
     --chart-3: #0e8fbf;
     --chart-4: #d04a68;
     --chart-5: #7a5c00;
+    /* Chart gridlines and the sequential violet ramp (lowest to highest). */
+    --chart-grid: #efedf5;
+    --chart-seq-1: #f1edff;
+    --chart-seq-2: #d6caff;
+    --chart-seq-3: #b09bff;
+    --chart-seq-4: #8a6bff;
+    --chart-seq-5: #5a35f0;
 
     /* Sun: the current step, highlights and the focus halo. */
     --sun: #ffd76a;
@@ -137,7 +150,12 @@
     --control-border: #8a85a0;
     --ink-2: #4a4660;
     --mint: #1f9d7a;
+    --mint-ink: #14664f;
+    --mint-soft: #e2f5ee;
     --rose: #d04a68;
+    --rose-ink: #9c2b4d;
+    --rose-soft: #ffe9f0;
+    --sun-ink: #8a6200;
 
     /* One pastel per campaign stage, each with a strong ink that passes AA on it. */
     --stage-brief: #efeaff;
