@@ -23,6 +23,7 @@ from adaura.adapters.ai_usage import PostgresUsageMeter
 from adaura.adapters.checkpointer import checkpoint_pool
 from adaura.adapters.events import Wakeups
 from adaura.adapters.image_processing import ImageChecker
+from adaura.adapters.paddle import PaddleHttp
 from adaura.adapters.postgres import database_pool
 from adaura.adapters.storage import ObjectStore, UnavailableStorage, make_storage
 from adaura.workers import process
@@ -61,6 +62,10 @@ calls = (
     Calls(pool, storage, image_checker, settings.ai_caps, PostgresUsageMeter(pool))
     if pool is not None else None
 )
+# Paddle sandbox readback for billing events (D52). Without a key, billing events wait in the
+# inbox and the sweep keeps them until a key is configured.
+_paddle_key = settings.paddle_api_key
+paddle = PaddleHttp(_paddle_key.get_secret_value()) if _paddle_key else None
 _redis: Redis = Redis.from_url(
     settings.redis_url.get_secret_value(), socket_connect_timeout=5, socket_timeout=5
 )

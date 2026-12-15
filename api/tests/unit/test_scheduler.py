@@ -42,7 +42,10 @@ async def test_a_failing_tick_does_not_stop_the_others() -> None:
 def test_default_ticks_cover_reconcile_purge_and_occasion_alerts() -> None:
     assert {t.name for t in default_ticks()} == {"reconcile_jobs", "reconcile_reviews",
                                                  "purge_keys", "occasion_alerts",
-                                                 "reconcile_holds", "purge_history"}
+                                                 "reconcile_holds", "purge_history",
+                                                 "paddle_inbox_sweep"}
+    # The daily Paddle readback needs a Paddle client (D52).
+    assert "reconcile_subscriptions" in {t.name for t in default_ticks(paddle=object())}  # type: ignore[arg-type]
     # A failed review waits for its own retry time, so the pass that looks for it is frequent.
     reviews = next(t for t in default_ticks() if t.name == "reconcile_reviews")
     assert reviews.every == 60.0

@@ -47,6 +47,7 @@ ENDPOINT_POLICY: dict[str, Policy] = {
     "health": Policy("public"),
     "readiness": Policy("public"),
     "receive_clerk_webhook": Policy("signature"),
+    "receive_paddle_webhook": Policy("signature"),
     "get_me": Policy("member", bucket=READ),
     "list_members": Policy("member", bucket=READ),
     "change_member_role": Policy("member", TEAM, bucket=WRITE, tenant_ids=("membership_id",)),
@@ -133,6 +134,11 @@ ENDPOINT_POLICY: dict[str, Policy] = {
     "get_job": Policy("member", bucket=READ, tenant_ids=("job_id",)),
     "get_workspace": Policy("member", bucket=READ),
     "get_billing_usage": Policy("member", bucket=READ),
+    "list_billing_plans": Policy("member", bucket=READ),
+    # Billing recovery (D24, D52): open to the Owner while the business is read-only.
+    "start_billing_checkout": Policy("member", TEAM, bucket=WRITE),
+    "start_billing_top_up": Policy("member", TEAM, bucket=WRITE),
+    "open_billing_portal": Policy("member", TEAM, bucket=WRITE),
     "list_notifications": Policy("member", bucket=READ),
     "mark_notification_read": Policy("member", bucket=WRITE, tenant_ids=("notification_id",)),
     "get_events": Policy("member", bucket=Bucket.EVENTS),
@@ -193,7 +199,8 @@ class ReadOnly:
 STORES = ("members", "team", "brand", "campaigns", "occasions", "plans", "references", "assets",
           "jobs", "models", "fittings", "quotes", "generations", "studio", "reviews",
           "selections",
-          "invitations", "notifications", "events", "idempotency", "clerk_directory", "clerk_inbox")
+          "invitations", "notifications", "events", "idempotency", "clerk_directory", "clerk_inbox",
+          "billing", "paddle", "paddle_inbox")
 
 
 def client_for(role: MemberRole | None, read_only: bool = False) -> TestClient:
@@ -257,4 +264,11 @@ def test_signed_webhooks_refuse_unsigned_bodies() -> None:
     client = client_for(None)
     client.app.state.clerk_webhook_secret = "whsec_dGVzdHNlY3JldHRlc3RzZWNyZXQ="  # type: ignore[attr-defined]
     response = client.post("/v1/webhooks/clerk", content=b"{}")
+    assert response.status_code == 400 and response.json()["code"] == "signature_invalid"
+
+
+def test_signed_paddle_webhooks_refuse_unsigned_bodies() -> None:
+    client = client_for(None)
+    client.app.state.paddle_webhook_secret = "pdl_ntfset_matrix"  # type: ignore[attr-defined]
+    response = client.post("/v1/webhooks/paddle", content=b"{}")
     assert response.status_code == 400 and response.json()["code"] == "signature_invalid"

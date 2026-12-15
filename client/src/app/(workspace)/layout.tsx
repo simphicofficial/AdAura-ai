@@ -2,8 +2,9 @@ import { UserButton } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, Suspense } from "react";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { ReadOnlyBanner } from "@/features/billing/read-only-banner";
 import { clerkConfigured } from "@/features/identity/clerk-config";
 import { AppSidebar } from "@/features/shell/app-sidebar";
 import { BusinessSwitcher } from "@/features/organization/business-switcher";
@@ -41,7 +42,12 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
             <UserButton />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[90rem] flex-1 px-4 pt-6 pb-10 md:px-7">{children}</main>
+        <main className="mx-auto w-full max-w-[90rem] flex-1 px-4 pt-6 pb-10 md:px-7">
+          <Suspense fallback={null}>
+            <ReadOnlyBanner />
+          </Suspense>
+          {children}
+        </main>
       </SidebarInset>
     </SidebarProvider>
   );

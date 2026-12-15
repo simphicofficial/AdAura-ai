@@ -147,10 +147,16 @@ Three scripts set every secret without anyone seeing a value. Each value reaches
    npx -y supabase@latest logout --yes
    ```
 
-3. **Clerk secret key and webhook secret**, which only the owner can copy from the Clerk dashboard: hidden prompts, Enter to skip.
+3. **Clerk and Paddle secrets**, which only the owner can copy from a dashboard: hidden prompts, Enter to skip. They are the Clerk secret key and webhook secret, the Paddle **sandbox** API key (`pdl_sdbx_apikey_…`; the script and the settings refuse any other key) and the Paddle notification destination's secret key (D52). `-LocalEnv` also writes the Paddle key to `api/.env` for local tests. Never paste these into a chat or a ticket.
 
    ```powershell
-   .\infra\azure\scripts\set-app-secrets.ps1 -VaultName <key_vault_name>
+   .\infra\azure\scripts\set-app-secrets.ps1 -VaultName <key_vault_name> -LocalEnv
+   ```
+
+4. **Paddle on a queue VM built before D52.** A VM keeps the secret list it was built with, so VM-A must be told once to read `paddle-api-key`. Run after `terraform apply` has created the secret and its read access; the next deploy then passes the key to the batch worker and the scheduler:
+
+   ```powershell
+   az vm run-command invoke -g <resource_group> -n <queue_vm> --command-id RunShellScript --scripts "grep -q paddle-api-key /etc/adaura/site.env || sed -i 's/^SECRETS=\"\(.*\)\"$/SECRETS=\"\1 paddle-api-key\"/' /etc/adaura/site.env; grep -c paddle-api-key /etc/adaura/site.env"
    ```
 
 Any other secret can be set from a file, which keeps it out of the shell history:
@@ -172,6 +178,8 @@ The pooler host for `adaura-mvp` is `aws-0-ap-southeast-1.pooler.supabase.com`. 
 | `redis-password`, `redis-url` | VM-A (password); API and both VMs (URL) | Set by the script |
 | `supabase-secret-key` | API and both VMs | Set by `set-supabase-secrets.ps1` (a secret API key) |
 | `clerk-jwt-key`, `clerk-secret-key`, `clerk-webhook-secret` | API | The Clerk development instance |
+| `paddle-api-key` | API and VM-A | The Paddle **sandbox** API key (D52); without it billing answers 503 and Paddle events wait in the inbox |
+| `paddle-webhook-secret` | API | The Paddle notification destination's secret key; without it `/v1/webhooks/paddle` answers 503 |
 | `gemini-api-key` | Both VMs | Only if `ai_provider` or `text_provider` is `gemini`; otherwise leave it `unset` |
 | `backup-database-url` | VM-A | For now, the `postgres` session-pooler URL, because no read-only backup role exists yet (Open follow-ups) |
 

@@ -52,7 +52,9 @@ The method is STRIDE for each trust boundary. Each row names the threat, the con
 | --- | --- | --- |
 | **S** Forged Clerk webhook | Svix HMAC over the ID, timestamp and raw body, with timestamp tolerance (`adapters/webhook_signatures.py`) | `test_clerk_webhook.py`, matrix `test_signed_webhooks_refuse_unsigned_bodies` |
 | **T** Replayed or out-of-order event | Inbox is unique on the provider event ID; projections apply only newer `provider_updated_at` | `test_clerk_events.py`, cloud identity tests |
-| **S** Forged Paddle webhook or a browser "success" return | **open**: P6 adds a raw-body `Paddle-Signature` verifier; a checkout return grants nothing | P6 |
+| **S** Forged Paddle webhook or a browser "success" return | `verify_paddle`: HMAC-SHA256 of `ts:raw_body`, constant-time compare, several `h1` for rotation, 300 s tolerance, checked before the body is parsed; replay blocked by the inbox's unique event ID. A checkout return grants nothing; only the worker grants, keyed on Paddle IDs (D52) | `test_paddle_signature.py`, `test_billing_routes.py`, matrix `test_signed_paddle_webhooks_refuse_unsigned_bodies` |
+| **T/E** A signed event naming another business, or a dashboard-made transaction | The business comes from a `checkout_sessions` row that the API created for that business (and price); otherwise `unmatched`, no grant. Prices come from the catalog on the server, never from the browser | `test_billing_worker.py`, `test_billing_cloud.py` (forged checkout ID) |
+| **E** A live Paddle key configured by mistake | Settings and the secret script refuse keys without `pdl_sdbx_apikey_`; the adapter's base URL is the sandbox | `test_deploy_settings.py::test_only_a_paddle_sandbox_key_is_accepted` |
 | **S** OAuth state replay or callback for another user | **open**: P4 adds a hashed one-time state bound to the user, business, redirect and operation | P4 |
 
 ### 3. API → Postgres

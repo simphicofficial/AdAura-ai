@@ -35,6 +35,8 @@ APPLIED_CLOUD_VERSIONS = [
     "20261208114417",
     # P3.4 reviews, selection and G2 (content_review), applied 2026-12-08 (UTC).
     "20261208181619",
+    # P6 Paddle sandbox billing (D52), applied 2026-12-15 (UTC).
+    "20261215190553",
 ]
 
 

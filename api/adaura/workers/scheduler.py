@@ -35,11 +35,14 @@ from uuid import UUID, uuid4
 from psycopg_pool import AsyncConnectionPool
 from redis.asyncio import Redis
 
+from adaura.adapters.billing_events import PostgresBillingEvents
 from adaura.adapters.generations import purge_history
 from adaura.adapters.jobs import requeue_stalled
+from adaura.adapters.paddle import PaddleBilling, PaddleHttp
 from adaura.adapters.postgres import database_pool
 from adaura.adapters.storage import ObjectStore, make_storage
 from adaura.adapters.tenancy import business_transaction
+from adaura.workers import billing
 from adaura.workers.assets import sweep_uploads
 from adaura.workers.creative import purge_archived_models, reconcile_reservations
 from adaura.workers.health import heartbeat
@@ -108,9 +111,10 @@ class Periodic:
     due: float = field(default=0.0)
 
 
-def default_ticks(storage: ObjectStore | None = None) -> list[Periodic]:
+def default_ticks(storage: ObjectStore | None = None,
+                  paddle: PaddleBilling | None = None) -> list[Periodic]:
     """``storage`` adds the upload sweep and the model purge; without it there is nothing
-    they could delete."""
+    they could delete. ``paddle`` adds the daily subscription readback (D52)."""
     ticks = [
         Periodic("reconcile_jobs", 60.0, reconcile_jobs),
         Periodic("reconcile_reviews", 60.0, reconcile_reviews),
@@ -119,6 +123,15 @@ def default_ticks(storage: ObjectStore | None = None) -> list[Periodic]:
         Periodic("occasion_alerts", 3600.0, scan_occasion_alerts),
         Periodic("purge_history", 86_400.0, purge_history),
     ]
+    async def paddle_sweep(pool: AsyncConnectionPool) -> object:
+        return await billing.sweep(PostgresBillingEvents(pool))
+
+    ticks.append(Periodic("paddle_inbox_sweep", 300.0, paddle_sweep))
+    if paddle is not None:
+        async def paddle_reconcile(pool: AsyncConnectionPool) -> object:
+            return await billing.reconcile(PostgresBillingEvents(pool), paddle)
+
+        ticks.append(Periodic("reconcile_subscriptions", 86_400.0, paddle_reconcile))
     if storage is not None:
         async def sweep(pool: AsyncConnectionPool) -> object:
             return await sweep_uploads(pool, storage)
@@ -155,7 +168,9 @@ async def serve(stopped: asyncio.Event) -> None:
     key = settings.supabase_secret_key
     storage = make_storage(settings.supabase_url, key.get_secret_value() if key else None,
                            settings.storage_bucket)
-    ticks = default_ticks(storage)
+    paddle_key = settings.paddle_api_key
+    paddle = PaddleHttp(paddle_key.get_secret_value()) if paddle_key else None
+    ticks = default_ticks(storage, paddle)
     async with database_pool(settings.worker_database_url.get_secret_value(),
                              settings.scheduler_pool_size) as pool:
         await start_brokers(brokers.values())

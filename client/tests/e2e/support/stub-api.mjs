@@ -78,6 +78,30 @@ function saveBrand(request, response) {
   });
 }
 
+// Billing (D52): a Starter subscription, switched to read-only by POST /__stub/billing.
+const billingPlans = {
+  plans: [
+    { code: "sandbox_starter", name: "Starter", kind: "subscription", price_minor: 1900, currency: "USD", monthly_credits: 100, top_up_credits: 0, campaign_slots: 3, connected_accounts: 1, tier_rank: 1 },
+    { code: "sandbox_growth", name: "Growth", kind: "subscription", price_minor: 4900, currency: "USD", monthly_credits: 400, top_up_credits: 0, campaign_slots: 10, connected_accounts: 3, tier_rank: 2 },
+    { code: "sandbox_top_up_50", name: "50 credits", kind: "top_up", price_minor: 1000, currency: "USD", monthly_credits: 0, top_up_credits: 50, campaign_slots: null, connected_accounts: null, tier_rank: null },
+  ],
+};
+let billingState = "active";
+
+function billingUsage() {
+  const readOnly = billingState === "readonly";
+  return {
+    plan: { code: "sandbox_starter", name: "Starter", source: "subscription", write_mode: readOnly ? "read_only" : "full" },
+    campaign_slots: 3, campaign_slots_used: 1, connected_accounts: 1, connected_accounts_used: 1,
+    monthly_credits: 62, top_up_credits: 50,
+    subscription: {
+      status: readOnly ? "past_due" : "active", current_period_end: "2027-01-15T10:00:00Z", next_billed_at: readOnly ? null : "2027-01-15T10:00:00Z",
+      scheduled_change: null, scheduled_change_at: null, renewal_failed_at: readOnly ? "2026-12-14T10:00:00Z" : null,
+    },
+    upgrade: { kind: "none", plan_code: null, reached: [] },
+  };
+}
+
 function send(response, status, body) {
   response.writeHead(status, { "Content-Type": "application/json" });
   response.end(JSON.stringify(body));
@@ -142,6 +166,21 @@ createServer((request, response) => {
   if (request.method === "POST" && path === "/__stub/ready") {
     pending = false;
     return send(response, 200, { pending });
+  }
+  if (request.method === "POST" && path === "/__stub/billing") {
+    billingState = url.searchParams.get("state") ?? "active";
+    return send(response, 200, { billingState });
+  }
+  if (path === "/v1/billing/plans") return send(response, 200, billingPlans);
+  if (path === "/v1/billing/usage") return send(response, 200, billingUsage());
+  if (path === "/v1/workspace") {
+    return send(response, 200, { business_id: me.business_id, business_name: "Noor Threads", user_id: me.user_id, role: me.role,
+      capabilities: me.capabilities, usage: billingUsage(), unread_notifications: 0, last_event_id: 0 });
+  }
+  if (path === "/v1/billing/portal" && request.method === "POST") {
+    return me.role === "owner"
+      ? send(response, 200, { url: "https://sandbox-customer-portal.paddle.com/stub" })
+      : send(response, 403, { code: "forbidden", message: "Only the Owner can do this.", request_id: "stub" });
   }
   if (path === "/v1/me") {
     return pending

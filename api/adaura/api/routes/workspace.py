@@ -77,7 +77,7 @@ class NotificationChange(BaseModel):
     read: Literal[True]
 
 
-def _usage_out(usage: Usage) -> UsageOut:
+def usage_out(usage: Usage) -> UsageOut:
     e = usage.entitlement
     return UsageOut(
         plan=PlanOut(code=e.plan_code, name=e.plan_name, source=e.source.value,
@@ -109,16 +109,10 @@ async def get_workspace(request: Request, member: CurrentMember) -> WorkspaceRes
         user_id=member.user_id,
         role=member.role.value,
         capabilities=sorted(c.value for c in capabilities(member.role)),
-        usage=_usage_out(await entitlements.usage(member)),
+        usage=usage_out(await entitlements.usage(member)),
         unread_notifications=await notifications.unread_count(member),
         last_event_id=await events.last_sequence(member),
     )
-
-
-@router.get("/billing/usage", response_model=UsageOut, dependencies=READS)
-async def get_billing_usage(request: Request, member: CurrentMember) -> UsageOut:
-    entitlements: EntitlementStore = _state(request, "entitlements")
-    return _usage_out(await entitlements.usage(member))
 
 
 @router.get("/notifications", response_model=NotificationsResponse, dependencies=READS)

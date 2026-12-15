@@ -9,6 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
 from adaura.adapters.assets import PostgresAssetStore
+from adaura.adapters.billing_accounts import PostgresBillingStore
+from adaura.adapters.billing_events import PostgresPaddleInbox
 from adaura.adapters.brand import PostgresBrandStore
 from adaura.adapters.campaigns import PostgresCampaignStore
 from adaura.adapters.clerk_directory import ClerkBackendDirectory
@@ -24,6 +26,7 @@ from adaura.adapters.logging import configure_logging
 from adaura.adapters.models import PostgresModelStore
 from adaura.adapters.notifications import PostgresNotificationStore
 from adaura.adapters.occasions import PostgresOccasionStore
+from adaura.adapters.paddle import PaddleHttp
 from adaura.adapters.planning import PostgresPlanStore
 from adaura.adapters.postgres import database_pool
 from adaura.adapters.quotes import QuoteStore
@@ -87,6 +90,9 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
         app.state.reviews = None
         app.state.selections = None
         app.state.quotes = None
+        app.state.billing = None
+        app.state.paddle_inbox = None
+        app.state.paddle = None
         # A paid generation is refused before any credit is held when the daily caps are
         # reached or the image provider is off. Both come from settings, never the request.
         app.state.ai_caps = settings.ai_caps
@@ -117,6 +123,8 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
             app.state.reviews = PostgresReviewStore(app.state.postgres)
             app.state.selections = PostgresSelectionStore(app.state.postgres)
             app.state.quotes = QuoteStore(app.state.postgres)
+            app.state.billing = PostgresBillingStore(app.state.postgres)
+            app.state.paddle_inbox = PostgresPaddleInbox(app.state.postgres)
             key = settings.supabase_secret_key
             storage = make_storage(settings.supabase_url,
                                    key.get_secret_value() if key else None,
@@ -138,6 +146,15 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
             if settings.clerk_webhook_secret
             else None
         )
+        app.state.paddle_webhook_secret = (
+            settings.paddle_webhook_secret.get_secret_value()
+            if settings.paddle_webhook_secret
+            else None
+        )
+        if settings.paddle_api_key:
+            paddle = PaddleHttp(settings.paddle_api_key.get_secret_value())
+            resources.push_async_callback(paddle.aclose)
+            app.state.paddle = paddle
         redis = Redis.from_url(
             settings.redis_url.get_secret_value(), socket_connect_timeout=2, socket_timeout=2
         )
