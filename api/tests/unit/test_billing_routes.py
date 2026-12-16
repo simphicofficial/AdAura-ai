@@ -232,8 +232,18 @@ def test_unsigned_or_altered_paddle_events_are_refused_before_saving() -> None:
     bad_id = p.body(p.event("transaction.completed", p.transaction(), event_id="nope"))
     answer = client.post("/v1/webhooks/paddle", content=bad_id,
                          headers={"Paddle-Signature": signature(bad_id)})
-    assert answer.status_code == 400
+    assert answer.status_code == 400 and answer.json()["code"] == "event_invalid"
     assert state.paddle_inbox.seen == {}
+
+
+def test_the_paddle_webhook_accepts_sandbox_simulation_events() -> None:
+    # Paddle's simulations send ntfsimevt_ IDs; they are how the sandbox checks are run.
+    client, state = build()
+    body = p.body(p.event("transaction.completed", p.transaction(), event_id="ntfsimevt_01m9zx"))
+    answer = client.post("/v1/webhooks/paddle", content=body,
+                         headers={"Paddle-Signature": signature(body)})
+    assert answer.status_code == 200
+    assert "ntfsimevt_01m9zx" in state.paddle_inbox.seen
 
 
 def test_the_paddle_webhook_is_unavailable_until_configured() -> None:
