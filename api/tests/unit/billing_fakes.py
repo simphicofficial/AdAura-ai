@@ -9,7 +9,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from adaura.adapters.billing_events import InboxRow, UnknownPrice
-from adaura.adapters.paddle import PaddleUnavailable
+from adaura.adapters.paddle import PaddleRejected, PaddleUnavailable
 from adaura.domain.billing.paddle_events import PaidPeriod, SubscriptionSnapshot
 from tests.fixtures import paddle_payloads as p
 
@@ -157,6 +157,8 @@ class FakePaddle:
 
     async def get_subscription(self, subscription_id: str) -> dict[str, Any]:
         self._check()
+        if subscription_id not in self.subscriptions:
+            raise PaddleRejected("entity_not_found", 404)
         return self.subscriptions[subscription_id]
 
     async def portal_url(self, customer_id: str, subscription_ids: list[str]) -> str:

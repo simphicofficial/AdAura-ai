@@ -17,7 +17,7 @@ from uuid import UUID
 from psycopg import OperationalError
 
 from adaura.adapters.billing_events import BillingEvents, UnknownPrice
-from adaura.adapters.paddle import PaddleBilling, PaddleError
+from adaura.adapters.paddle import PaddleBilling, PaddleError, PaddleRejected
 from adaura.domain.billing.paddle_events import (
     CustomData,
     Ignore,
@@ -84,6 +84,12 @@ async def refresh(events: BillingEvents, paddle: PaddleBilling, subscription_id:
         snap = parse_subscription(await paddle.get_subscription(subscription_id))
     except MalformedEntity as error:
         return "ignored", None, str(error)
+    except PaddleRejected as error:
+        if error.status != 404:
+            raise  # a refused key or request: kept for retry while an operator fixes it
+        # Paddle has no such subscription (a sandbox simulation's sample ID, for example):
+        # retrying cannot change that, so it is not AdAura's to apply.
+        return "unmatched", None, f"subscription {subscription_id} not found at Paddle"
     business = await events.business_for_subscription(subscription_id)
     if business is None:
         if not await _matches(events, snap.hint, "subscription", None):

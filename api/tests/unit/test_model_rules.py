@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from adaura.domain.creative.assets import AssetKind, AssetStatus
@@ -103,6 +103,7 @@ def test_instruction_like_text_is_kept_as_plain_data() -> None:
 
 
 @given(st.text(max_size=MAX_DIRECTION + 50))
+@example("://")  # found by Hypothesis on 16 December 2026: a bare scheme separator
 def test_an_accepted_direction_is_always_clean(text: str) -> None:
     try:
         described = describe(None, "standing_front", text)

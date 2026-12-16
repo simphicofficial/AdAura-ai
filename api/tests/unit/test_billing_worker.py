@@ -78,6 +78,18 @@ async def test_events_without_our_checkout_grant_nothing() -> None:
     assert events.subs == {} and events.ledger == {}
 
 
+async def test_a_subscription_paddle_does_not_know_is_unmatched_not_retried() -> None:
+    # Paddle's simulations send sample IDs that do not exist; a 404 never improves on retry.
+    events, paddle = FakeEvents(), FakePaddle()
+    for payload in (p.event("subscription.created", p.subscription(sub_id="sub_01sim")),
+                    p.event("transaction.completed",
+                            p.transaction(sub_id="sub_01sim", custom_data=None))):
+        inbox = events.add_event(payload)
+        assert await process_event(events, paddle, inbox) == "unmatched"
+        assert events.inbox[inbox]["outcome"] == "unmatched"
+    assert events.subs == {} and events.ledger == {}
+
+
 async def test_a_second_open_subscription_is_a_conflict_not_a_grant() -> None:
     events, paddle = FakeEvents(), FakePaddle()
     subscribed(events, paddle)
