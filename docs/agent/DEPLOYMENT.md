@@ -159,6 +159,10 @@ Three scripts set every secret without anyone seeing a value. Each value reaches
    az vm run-command invoke -g <resource_group> -n <queue_vm> --command-id RunShellScript --scripts "grep -q paddle-api-key /etc/adaura/site.env || sed -i 's/^SECRETS=\"\(.*\)\"$/SECRETS=\"\1 paddle-api-key\"/' /etc/adaura/site.env; grep -c paddle-api-key /etc/adaura/site.env"
    ```
 
+5. **New API settings reach users only through a release.** The API runs in Multiple revision mode, so a `terraform apply` that adds settings creates a new revision with **no traffic**, and restarting a revision does not add settings it was created without. Approve a Deploy run after such an apply; it builds a revision from the current template, smoke-tests it and moves traffic (16 December 2026: the Paddle settings went live this way).
+
+**If `az login` on a laptop fails with AADSTS530035** ("Access has been blocked by security defaults"; seen 16 December 2026 on an unregistered device on a new network), run the same steps in **Azure Cloud Shell** from the portal: Bash, "No storage account required", the subscription, and *untick* "Use an existing private virtual network". Upload `terraform.tfvars` and `backend.hcl`, clone the repository, and run `terraform init -backend-config=backend.hcl` and `terraform plan` there. Enter secrets with `read -rsp` into a `umask 077` temporary file passed to `az keyvault secret set --file`, then delete it. Do not turn off security defaults.
+
 Any other secret can be set from a file, which keeps it out of the shell history:
 
 ```powershell

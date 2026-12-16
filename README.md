@@ -194,7 +194,7 @@ Billing runs in **Paddle's sandbox only**. No real money is charged, and AdAura 
 4. The screen shows "Confirming payment…" until Paddle's confirmation reaches AdAura, usually within seconds. The plan, slots and monthly credits then appear.
 5. **Buy 50 credits** adds a top-up that never expires. **Open billing portal** changes the payment method, shows invoices, and changes or cancels the plan.
 
-Before this works the owner must, once: reconnect the Paddle connector to the sandbox account; create the sandbox API key and enter it with `set-app-secrets.ps1` (never in a chat); let the products, prices, client token, default payment link and notification destination be created in the sandbox; and enter the destination's secret the same way. [Progress](docs/agent/PROGRESS.md#open-follow-ups) tracks these steps.
+The deployed API already holds the Paddle sandbox API key and the notification destination's secret (16 December 2026), and its webhook route verifies signatures. Before testers can pay, the owner must still: reconnect the Paddle connector to the sandbox account; let the products, prices and default payment link be created in the sandbox; and ship catalog version 2 with those price IDs. [Progress](docs/agent/PROGRESS.md#open-follow-ups) tracks these steps.
 
 ## Product capabilities
 
