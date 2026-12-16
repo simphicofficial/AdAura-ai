@@ -37,6 +37,8 @@ APPLIED_CLOUD_VERSIONS = [
     "20261208181619",
     # P6 Paddle sandbox billing (D52), applied 2026-12-15 (UTC).
     "20261215190553",
+    # Sandbox catalog version 2 with real Paddle price IDs (D52), applied 2026-12-16 (UTC).
+    "20261216122821",
 ]
 
 

@@ -104,7 +104,7 @@ Plans and top-up:
 | `sandbox_growth` | 400 | 10 | 3 |
 | `sandbox_top_up_50` | 50 | – | – |
 
-All are labeled `SANDBOX TEST` with `pri_sandbox_*` placeholder price IDs.
+All are labeled `SANDBOX TEST`. Version 1 used `pri_sandbox_*` placeholder price IDs. Version 2 (migration `20261216122821`, 16 December 2026) keeps the same codes and limits and uses real Paddle sandbox prices: Starter USD 19 a month, Growth USD 49 a month, 50 credits USD 10 one-off, all still placeholders. Version 1 is inactive but kept for history.
 
 Operation rates v1:
 
@@ -268,7 +268,7 @@ Test: `client/tests/e2e/desk.spec.ts`; kit in `client/src/components/ds/`; see [
 - **One open subscription per business.** A new plan goes through checkout only when the business has none (`409 subscription_exists` otherwise); plan changes, payment method, invoices and cancellation go through the subscription-scoped Paddle portal. A second subscription arriving from elsewhere is recorded as `conflict` for an operator and never cancelled automatically.
 - **Read-only (extends D24):** `past_due` and `paused` make the business read-only; `active` ends it. Checkout, top-up and portal stay open to the Owner while read-only, because they are billing recovery. A test override (D5) still wins over a subscription until it ends.
 - **Refunds** take back top-up credits only, never below zero; the shortfall is logged. Refunds of subscription payments change nothing in AdAura beyond what the subscription readback shows.
-- **Prices are placeholders.** The catalog gains `price_minor` and `currency`; a real sandbox catalog (version 2, with the Paddle price IDs created in the sandbox account) is a new migration, never an edit. Until it exists the screen shows "Test price".
+- **Prices are placeholders.** The catalog gains `price_minor` and `currency`; a real sandbox catalog (version 2, with the Paddle price IDs created in the sandbox account) is a new migration, never an edit. Version 2 exists since 16 December 2026 (migration `20261216122821`); a row without a price still shows "Test price".
 - **Webhook timestamp tolerance is 300 s**, not Paddle's SDK default of 5 s, because the API scales to zero and needs 10–20 s to start; replay is blocked by the inbox's unique event ID.
 
 Tests: `api/tests/unit/test_paddle_*.py`, `test_billing_worker.py`, `test_billing_routes.py`, `api/tests/integration/test_billing_cloud.py` (runtime roles on the cloud test project) and `client/tests/e2e/preview-screens.spec.ts` (billing).

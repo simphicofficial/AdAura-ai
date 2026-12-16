@@ -29,8 +29,6 @@ from tests.unit.billing_fakes import FakePaddle
 
 pytestmark = pytest.mark.integration
 
-STARTER, TOP_UP = "pri_sandbox_starter_v1", "pri_sandbox_top_up_50_v1"
-
 
 @pytest.fixture
 def urls() -> tuple[str, str]:
@@ -81,6 +79,9 @@ def test_a_paid_checkout_grants_once_goes_read_only_and_recovers(
             store, inbox = PostgresBillingStore(api), PostgresPaddleInbox(api)
             events, paddle = PostgresBillingEvents(worker), FakePaddle()
             catalog = {item.code: item for item in await store.catalog()}
+            # Prices come from the active catalog: a checkout only matches its own price.
+            STARTER = catalog["sandbox_starter"].paddle_price_id  # noqa: N806
+            TOP_UP = catalog["sandbox_top_up_50"].paddle_price_id  # noqa: N806
 
             async def deliver(event_id: str, kind: str, data: dict[str, Any]) -> str:
                 payload = p.event(kind, data, event_id=f"evt_{s}{event_id}")
