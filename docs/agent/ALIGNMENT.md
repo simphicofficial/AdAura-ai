@@ -270,6 +270,7 @@ Test: `client/tests/e2e/desk.spec.ts`; kit in `client/src/components/ds/`; see [
 - **Refunds** take back top-up credits only, never below zero; the shortfall is logged. Refunds of subscription payments change nothing in AdAura beyond what the subscription readback shows.
 - **Prices are placeholders.** The catalog gains `price_minor` and `currency`; a real sandbox catalog (version 2, with the Paddle price IDs created in the sandbox account) is a new migration, never an edit. Version 2 exists since 16 December 2026 (migration `20261216122821`); a row without a price still shows "Test price".
 - **Webhook timestamp tolerance is 300 s**, not Paddle's SDK default of 5 s, because the API scales to zero and needs 10–20 s to start; replay is blocked by the inbox's unique event ID.
+- **Deliveries to a sleeping API arrive late (owner decision, 20 December 2026).** Waking from zero takes 40 to 60 s in practice, so Paddle's first attempt can fail with Azure's empty 503 and only its retry, about a minute later, lands. The owner chose to keep scale-to-zero and the current readiness probe ("don't need to shorten the start-up"). Nothing is lost; plans and credits appear late by Paddle's retry delay. A notification resent from the dashboard is never retried, so wake the API (`/health`) before resending one.
 
 Tests: `api/tests/unit/test_paddle_*.py`, `test_billing_worker.py`, `test_billing_routes.py`, `api/tests/integration/test_billing_cloud.py` (runtime roles on the cloud test project) and `client/tests/e2e/preview-screens.spec.ts` (billing).
 
