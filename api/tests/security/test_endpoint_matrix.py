@@ -135,6 +135,7 @@ ENDPOINT_POLICY: dict[str, Policy] = {
     "get_workspace": Policy("member", bucket=READ),
     "get_billing_usage": Policy("member", bucket=READ),
     "list_billing_plans": Policy("member", bucket=READ),
+    "list_billing_rates": Policy("member", bucket=READ),
     # Billing recovery (D24, D52): open to the Owner while the business is read-only.
     "start_billing_checkout": Policy("member", TEAM, bucket=WRITE),
     "start_billing_top_up": Policy("member", TEAM, bucket=WRITE),

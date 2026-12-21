@@ -45,6 +45,18 @@ PaidRefusal = Literal[
 ]
 
 
+# Which version of an operation's rate is in force: the same rule as ``reserve_credits``, so
+# a price shown to a member is the price a hold takes.
+_IN_FORCE = "effective_from <= now() and (retired_at is null or retired_at > now())"
+
+
+@dataclass(frozen=True)
+class Rate:
+    operation: str
+    credits: int
+    rate_version: int
+
+
 @dataclass(frozen=True)
 class Quote:
     operation: str
@@ -129,10 +141,8 @@ class PaidRefused(Exception):
 async def read_quote(conn: AsyncConnection, business_id: UUID, operation: str) -> Quote:
     """The active rate, chosen exactly as ``reserve_credits`` chooses it, and the balance."""
     cursor = await conn.execute(
-        "select version, credits from adaura.operation_rates"
-        " where operation = %s and effective_from <= now()"
-        " and (retired_at is null or retired_at > now())"
-        " order by version desc limit 1",
+        "select version, credits from adaura.operation_rates"  # noqa: S608 -- constant rule
+        f" where operation = %s and {_IN_FORCE} order by version desc limit 1",
         (operation,),
     )
     rate = await cursor.fetchone()
@@ -145,6 +155,16 @@ async def read_quote(conn: AsyncConnection, business_id: UUID, operation: str) -
     )
     balance = await cursor.fetchone()
     return Quote(operation, int(rate[1]), int(rate[0]), max(int(balance[0]), 0) if balance else 0)
+
+
+async def read_rates(conn: AsyncConnection) -> list[Rate]:
+    """Every operation's rate in force, in operation order."""
+    cursor = await conn.execute(
+        "select distinct on (operation) operation, credits, version"  # noqa: S608 -- constant
+        f" from adaura.operation_rates where {_IN_FORCE} order by operation, version desc"
+    )
+    return [Rate(str(op), int(credits), int(version))
+            for op, credits, version in await cursor.fetchall()]
 
 
 async def _check_caps(conn: AsyncConnection, business_id: UUID, operation: str, caps: Caps,
@@ -241,3 +261,7 @@ class QuoteStore:
     async def quote(self, member: Member, operation: str) -> Quote:
         async with tenant_transaction(self._pool, member) as conn:
             return await read_quote(conn, member.business_id, operation)
+
+    async def rates(self, member: Member) -> list[Rate]:
+        async with tenant_transaction(self._pool, member) as conn:
+            return await read_rates(conn)

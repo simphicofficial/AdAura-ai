@@ -13,12 +13,24 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { openPortal, startCheckout } from "@/features/billing/actions";
 import { checkoutConfigured, openCheckout } from "@/features/billing/paddle";
 import { type CatalogPlan, PlanCards, price } from "@/features/billing/plan-cards";
-import { rates } from "@/features/preview/sample";
 import { formatDay } from "@/features/shared/format";
 import { cn } from "@/lib/utils";
 import type { components } from "@/server/api-schema";
 
 export type BillingUsage = components["schemas"]["BillingUsageOut"];
+export type CreditRate = components["schemas"]["RateOut"];
+
+/** The paid actions a member sees priced, in this order. Prices come from the API's rates. */
+const PRICED_ACTIONS: readonly (readonly [operation: string, label: string])[] = [
+  ["plan.generate", "Campaign plan"],
+  ["model.generate", "Fashion model"],
+  ["fitting.generate", "Product fitting"],
+  ["creative.visual", "Each visual in a set"],
+  ["creative.item_regenerate", "Regenerate a visual"],
+  ["creative.item_edit", "Change a visual with an instruction"],
+  ["creative.copy_regenerate", "Rewrite a text"],
+  ["replacement.generate", "Replacement for a declining ad"],
+];
 
 /** How long the screen waits for Paddle's webhook before saying so (D52). */
 const CONFIRM_MS = 60_000;
@@ -56,14 +68,14 @@ function fingerprint(usage: BillingUsage): string {
   return [usage.plan.code, usage.monthly_credits + usage.top_up_credits, usage.subscription?.status ?? "none"].join("|");
 }
 
-type Props = { plans: CatalogPlan[]; usage: BillingUsage; canManage: boolean };
+type Props = { plans: CatalogPlan[]; usage: BillingUsage; rates: CreditRate[]; canManage: boolean };
 
 /**
  * Plan, allowance and Paddle sandbox checkout (UI contract 13, 15; FR-128 to FR-140, D52). A
  * finished checkout grants nothing by itself: the screen waits until the API shows the change
  * that only a verified webhook can make.
  */
-export function BillingScreen({ plans, usage, canManage }: Props) {
+export function BillingScreen({ plans, usage, rates, canManage }: Props) {
   const router = useRouter();
   const [tab, setTab] = useState(usage.plan.code ? "manage" : "plans");
   const [busy, setBusy] = useState<string | null>(null);
@@ -334,17 +346,10 @@ export function BillingScreen({ plans, usage, canManage }: Props) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(
-                  [
-                    ["Campaign plan", rates.plan],
-                    ["Fashion model", rates.model],
-                    ["Product fitting", rates.fitting],
-                    ["Each visual in a set", rates.visual],
-                    ["Change a visual with an instruction", rates.instruction],
-                    ["Rewrite a text", rates.rewrite],
-                    ["Replacement for a declining ad", rates.replacement],
-                  ] as const
-                ).map(([label, n]) => (
+                {PRICED_ACTIONS.flatMap(([operation, label]) => {
+                  const rate = rates.find((r) => r.operation === operation);
+                  return rate ? [[label, rate.credits] as const] : [];
+                }).map(([label, n]) => (
                   <TableRow key={label}>
                     <TableCell className="font-semibold">{label}</TableCell>
                     <TableCell className="text-right">

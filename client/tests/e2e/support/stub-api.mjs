@@ -87,6 +87,14 @@ const billingPlans = {
   ],
 };
 let billingState = "active";
+// The rates a hold takes (operation_rates in force); the screen prices actions from these.
+const billingRates = {
+  rates: [
+    ["creative.copy_regenerate", 1], ["creative.item_edit", 2], ["creative.item_regenerate", 2],
+    ["creative.visual", 2], ["fitting.generate", 4], ["model.generate", 4], ["plan.generate", 1],
+    ["replacement.generate", 3],
+  ].map(([operation, credits]) => ({ operation, credits, rate_version: 1 })),
+};
 
 function billingUsage() {
   const readOnly = billingState === "readonly";
@@ -173,6 +181,7 @@ createServer((request, response) => {
   }
   if (path === "/v1/billing/plans") return send(response, 200, billingPlans);
   if (path === "/v1/billing/usage") return send(response, 200, billingUsage());
+  if (path === "/v1/billing/rates") return send(response, 200, billingRates);
   if (path === "/v1/workspace") {
     return send(response, 200, { business_id: me.business_id, business_name: "Noor Threads", user_id: me.user_id, role: me.role,
       capabilities: me.capabilities, usage: billingUsage(), unread_notifications: 0, last_event_id: 0 });

@@ -21,6 +21,7 @@ from adaura.domain.identity.members import Profile
 from adaura.domain.identity.roles import MemberRole
 from tests.fixtures import paddle_payloads as p
 from tests.unit.billing_fakes import FakeBillingStore, FakePaddle
+from tests.unit.creative_fakes import FakeLedger, FakeQuotes
 
 STARTER = CatalogItem(uuid4(), "sandbox_starter", "Starter", "subscription", p.PRICE_STARTER,
                       1900, "USD", 100, 0, 3, 1, 1)
@@ -198,6 +199,18 @@ def test_usage_shows_the_subscription_and_the_next_tier_when_full() -> None:
     assert body["subscription"]["status"] == "active"
     assert body["upgrade"] == {"kind": "next", "plan_code": "sandbox_growth",
                                "reached": ["campaign_slots", "credits"]}
+
+
+def test_every_member_sees_the_credit_rates_in_force() -> None:
+    client, _ = build(MemberRole.VIEWER, quotes=FakeQuotes(FakeLedger()))
+    response = client.get("/v1/billing/rates")
+    assert response.status_code == 200
+    assert response.json() == {"rates": [
+        {"operation": "fitting.generate", "credits": 4, "rate_version": 1},
+        {"operation": "model.generate", "credits": 4, "rate_version": 1},
+    ]}
+    client, _ = build(quotes=None)
+    assert client.get("/v1/billing/rates").json()["code"] == "billing_unavailable"
 
 
 def test_billing_without_paddle_answers_unavailable() -> None:

@@ -4489,6 +4489,45 @@
         "title": "QuoteOut",
         "type": "object"
       },
+      "RateOut": {
+        "properties": {
+          "credits": {
+            "title": "Credits",
+            "type": "integer"
+          },
+          "operation": {
+            "title": "Operation",
+            "type": "string"
+          },
+          "rate_version": {
+            "title": "Rate Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "operation",
+          "credits",
+          "rate_version"
+        ],
+        "title": "RateOut",
+        "type": "object"
+      },
+      "RatesOut": {
+        "properties": {
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/RateOut"
+            },
+            "title": "Rates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rates"
+        ],
+        "title": "RatesOut",
+        "type": "object"
+      },
       "Readiness": {
         "properties": {
           "postgres": {
@@ -7367,6 +7406,28 @@
           }
         },
         "summary": "Get Quote",
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/v1/billing/rates": {
+      "get": {
+        "description": "What each paid action costs now, from the same rates a hold uses. A rate of 0 is free.",
+        "operationId": "list_billing_rates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Billing Rates",
         "tags": [
           "billing"
         ]

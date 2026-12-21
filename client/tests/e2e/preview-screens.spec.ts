@@ -77,6 +77,10 @@ test("billing shows the real plan and turns read-only after a failed renewal", a
   await page.goto(`${origin}/billing`);
   await expect(page.getByRole("list", { name: "Billing summary" })).toContainText("Starter");
   await expect(page.getByRole("list", { name: "Billing summary" })).toContainText("112");
+  // Prices come from GET /v1/billing/rates, not from sample data.
+  const prices = page.getByRole("table", { name: "Credit cost of each action" });
+  await expect(prices.getByRole("row", { name: /Regenerate a visual/ })).toContainText("2");
+  await expect(prices.getByRole("row", { name: /Replacement for a declining ad/ })).toContainText("3");
   await page.getByRole("tab", { name: "Explore plans" }).click();
   await expect(page.getByRole("listitem", { name: "Growth plan" })).toContainText("$49.00");
   await request.post(`${stubApi}/__stub/billing?state=readonly`);

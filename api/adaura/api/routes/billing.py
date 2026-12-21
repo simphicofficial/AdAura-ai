@@ -98,6 +98,16 @@ class PortalOut(BaseModel):
     url: str
 
 
+class RateOut(BaseModel):
+    operation: str
+    credits: int
+    rate_version: int
+
+
+class RatesOut(BaseModel):
+    rates: list[RateOut]
+
+
 def _plan_out(item: CatalogItem) -> CatalogPlanOut:
     return CatalogPlanOut(**{name: getattr(item, name) for name in CatalogPlanOut.model_fields})
 
@@ -169,6 +179,15 @@ async def open_billing_portal(request: Request, member: CurrentMember) -> Portal
     """A short-lived Paddle portal link for this business's subscription (FR-139)."""
     paddle: PaddleBilling = _need(request, "paddle")
     return PortalOut(url=await portal_url(_need(request, "billing"), paddle, member))
+
+
+@router.get("/billing/rates", response_model=RatesOut, dependencies=READS)
+async def list_billing_rates(request: Request, member: CurrentMember) -> RatesOut:
+    """What each paid action costs now, from the same rates a hold uses. A rate of 0 is free."""
+    store: QuoteStore = _need(request, "quotes")
+    return RatesOut(rates=[RateOut(operation=r.operation, credits=r.credits,
+                                   rate_version=r.rate_version)
+                           for r in await store.rates(member)])
 
 
 @router.get("/billing/quote", response_model=QuoteOut, dependencies=READS)

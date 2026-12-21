@@ -13,8 +13,13 @@ export default async function BillingPage() {
   let loaded;
   try {
     const client = await getAuthorizedApiClient();
-    const [me, plans, usage] = await Promise.all([getMe(), client.GET("/v1/billing/plans"), client.GET("/v1/billing/usage")]);
-    loaded = { me, plans, usage };
+    const [me, plans, usage, rates] = await Promise.all([
+      getMe(),
+      client.GET("/v1/billing/plans"),
+      client.GET("/v1/billing/usage"),
+      client.GET("/v1/billing/rates"),
+    ]);
+    loaded = { me, plans, usage, rates };
   } catch {
     return (
       <>
@@ -24,9 +29,9 @@ export default async function BillingPage() {
     );
   }
 
-  const { me, plans, usage } = loaded;
-  if (!me.data || !plans.data || !usage.data) {
-    const failed = !me.data ? me : !plans.data ? plans : usage;
+  const { me, plans, usage, rates } = loaded;
+  if (!me.data || !plans.data || !usage.data || !rates.data) {
+    const failed = !me.data ? me : !plans.data ? plans : !usage.data ? usage : rates;
     return (
       <>
         <PageTitle className="mb-6">Billing</PageTitle>
@@ -38,7 +43,7 @@ export default async function BillingPage() {
   return (
     <>
       <PageHeader title="Billing" />
-      <BillingScreen plans={plans.data.plans} usage={usage.data} canManage={me.data.role === "owner"} />
+      <BillingScreen plans={plans.data.plans} usage={usage.data} rates={rates.data.rates} canManage={me.data.role === "owner"} />
     </>
   );
 }

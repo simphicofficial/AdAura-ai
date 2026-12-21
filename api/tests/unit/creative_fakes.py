@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from adaura.adapters.fittings import FittingInputs, Overview
-from adaura.adapters.quotes import PaidGate, PaidRefused, Quote
+from adaura.adapters.quotes import PaidGate, PaidRefused, Quote, Rate
 from adaura.adapters.tenancy import Member
 from adaura.domain.billing.spend_guard import Caps, Spend, check
 from adaura.domain.creative.assets import AssetKind, AssetStatus
@@ -77,6 +77,10 @@ class FakeQuotes:
 
     async def quote(self, member: Member, operation: str) -> Quote:
         return self.ledger.quote(operation)
+
+    async def rates(self, member: Member) -> list[Rate]:
+        return [Rate(op, credits, version)
+                for op, (version, credits) in sorted(self.ledger.rates.items())]
 
 
 class FakeModels:
