@@ -1,4 +1,7 @@
 name: Deploy (Azure MVP)
+# The commit being released. The checks job reads it back to find the last release: a
+# workflow_run's own head SHA is whatever main pointed to when it started, not this commit.
+run-name: Deploy ${{ github.event.workflow_run.head_sha || github.sha }}
 
 # D45: release one image to the Azure for Students MVP. See docs/agent/DEPLOYMENT.md.
 # Runs after Foundation succeeds on main (and checks that Security and CodeQL passed for the
@@ -42,19 +45,26 @@ jobs:
       # Only the backend (api/, which holds the image and the migrations) and this workflow
       # change what a release runs. Commits that touch neither, such as documentation or the
       # client (Vercel deploys it), end here without asking for approval. A manual run always
-      # deploys. The baseline is the last successful run of this workflow.
+      # deploys. The baseline is the newest commit among the recent successful runs, taken from
+      # their titles (run-name above). A commit the baseline already contains is not released
+      # again, so a slow Foundation run cannot put an older version back.
       - name: Decide whether this commit changes what runs
         id: changes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          base=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --status success --limit 1 \
-            --json headSha --jq '.[0].headSha // empty')
-          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0
+          released=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --status success --limit 20 \
+            --json displayTitle --jq '.[].displayTitle | capture("(?<sha>[0-9a-f]{40})").sha')
+          base=""
+          if [ -n "$released" ]; then
+            base=$(git rev-list --max-count=1 --topo-order --ignore-missing $released)
           fi
-          changed=$(git diff --name-only "$base" "$SHA" -- api .github/workflows/deploy.yml)
+          if [ -z "$base" ]; then echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          changed=""
+          if ! git merge-base --is-ancestor "$SHA" "$base"; then
+            changed=$(git diff --name-only "$base" "$SHA" -- api .github/workflows/deploy.yml)
+          fi
           if [ -n "$changed" ]; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           else

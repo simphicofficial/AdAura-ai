@@ -30,11 +30,15 @@ jobs:
           # Accepted advisories, each with its reason in docs/agent/THREAT-MODEL.md
           # ("Accepted dependency advisories"). When a fixed release exists, Dependabot's weekly
           # uv update proposes it: take it and remove the IDs in the same change.
+          # Ruff's banned-api list (api/pyproject.toml) keeps the affected modules unused.
           # orjson 3.13.0 (latest, no fix): reached only through LangGraph's store and SDK and
           # LangSmith tracing, none of which AdAura uses (reviewed 13 December 2026).
+          # Pillow 13.0.0 (latest, no fix): a crash in ImageMath integer division, which AdAura
+          # does not use (GHSA-rr9w-vmjp-9cg9, reviewed 22 December 2026).
           uvx pip-audit==2.9.0 --strict --disable-pip --requirement "$RUNNER_TEMP/requirements.txt" \
             --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 \
-            --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
+            --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   node-dependencies:
     runs-on: ubuntu-latest

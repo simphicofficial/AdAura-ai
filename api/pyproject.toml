@@ -52,10 +52,20 @@ line-length = 100
 src = ["."]
 
 [tool.ruff.lint]
-# S = flake8-bandit security rules (D18), BLE = no silent blanket excepts.
-select = ["E", "F", "I", "UP", "B", "ASYNC", "S", "BLE"]
+# S = flake8-bandit security rules (D18), BLE = no silent blanket excepts, TID251 = banned-api.
+select = ["E", "F", "I", "UP", "B", "ASYNC", "S", "BLE", "TID251"]
 # Asserts only narrow types for internal invariants; authorization never relies on them.
 ignore = ["S101"]
+
+# Modules with a known flaw and no fixed release. The Security workflow accepts those advisories
+# only because nothing here uses these modules (THREAT-MODEL, "Accepted dependency advisories").
+# Remove an entry together with its --ignore-vuln ID once a fixed release is installed.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"PIL.ImageMath".msg = "GHSA-rr9w-vmjp-9cg9: integer division can crash the process"
+"orjson".msg = "PYSEC-2026-4403 to -4406: memory-safety flaws, no fixed release"
+"langgraph.store".msg = "Uses orjson (PYSEC-2026-4403 to -4406)"
+"langgraph_sdk".msg = "Uses orjson (PYSEC-2026-4403 to -4406)"
+"langsmith".msg = "Uses orjson (PYSEC-2026-4403 to -4406)"
 
 [tool.ruff.lint.per-file-ignores]
 # Tests assert, use fixed fake secrets and loopback binds by design.

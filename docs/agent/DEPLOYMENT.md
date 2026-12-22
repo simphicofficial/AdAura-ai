@@ -206,7 +206,7 @@ The Container Apps app is created only once an image exists.
 
 1. Run **Deploy (Azure MVP)** by hand (workflow_dispatch) and approve it. It builds and pushes the image and deploys both VMs. It skips the API steps and prints the image digest in the run summary.
 2. Set `api_image = "<that digest>"` in `terraform.tfvars`, then `terraform plan -out tfplan` and `terraform apply tfplan`. This creates the API app, gives the deployer `Contributor` on it and turns the log alerts on. They stay off until then, because there is no heartbeat before the first release.
-3. Add `AZURE_API_APP` from `terraform output github_variables` to the `mvp` environment, then run the workflow again. From now on every green push to `main` asks for approval and releases.
+3. Add `AZURE_API_APP` from `terraform output github_variables` to the `mvp` environment, then run the workflow again. From now on every green push to `main` that changes the backend asks for approval and releases.
 
 ### 7. Owner only: uptime monitor
 
@@ -214,7 +214,7 @@ Create a free external monitor, for example UptimeRobot, on `https://<api>/healt
 
 ## Releasing
 
-Every push to `main` whose **Foundation** run succeeds starts the Deploy workflow. It first compares the commit with the last successful release: if nothing under `api/` or `.github/workflows/deploy.yml` changed (documentation or client-only commits; Vercel deploys the client), the run ends there without asking for approval. A manual run (`workflow_dispatch`) always deploys. Otherwise it waits for **Security** and **CodeQL** on the same commit, then for the owner's approval in the `mvp` environment. Then it:
+Every push to `main` whose **Foundation** run succeeds starts the Deploy workflow. It first compares the commit with the last successful release: if nothing under `api/` or `.github/workflows/deploy.yml` changed (documentation or client-only commits; Vercel deploys the client), the run ends there without asking for approval. The last release is the newest commit named in the titles of the recent successful runs (`Deploy <commit>`), because GitHub records a different commit for a run that another workflow started: whatever `main` pointed to at that moment. A commit that the last release already contains is not released again. A manual run (`workflow_dispatch`) always deploys. Otherwise it waits for **Security** and **CodeQL** on the same commit, then for the owner's approval in the `mvp` environment. Then it:
 
 1. Builds `api/Dockerfile` once and pushes it to the registry by digest.
 2. Applies migrations, if `SUPABASE_MIGRATION_DB_URL` is set. Migrations are additive only (TECHNICAL-PLAN), so the running revision keeps working.
