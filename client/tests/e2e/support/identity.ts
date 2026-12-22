@@ -27,8 +27,17 @@ export async function signInTo(page: Page, email: string, organizationId: string
   await page.goto(`${baseURL ?? ""}/desk`);
 }
 
-/** Types Clerk's one-time code into its segmented input. */
-export async function enterCode(page: Page) {
+/**
+ * Submits Clerk's sign-in or sign-up form and types the one-time code. The code field appears
+ * before Clerk has finished sending the code, and a code typed in that gap is refused with "You
+ * need to send a verification code before attempting to verify", so this waits for the send.
+ */
+export async function continueWithCode(page: Page) {
+  const codeSent = page.waitForResponse(
+    (response) => /\/prepare_(first_factor|verification)\b/.test(response.url()) && response.ok(),
+  );
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await codeSent;
   const first = page.getByRole("textbox").first();
   await expect(first).toBeVisible();
   await first.click();
