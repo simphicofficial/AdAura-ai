@@ -75,7 +75,7 @@ For the MVP the backend runs on Azure for Students (D45, which replaced Google C
 | `api/` | Run `docker build -t adaura-api .` and `docker run --rm -p 8080:8080 adaura-api`, then request `http://localhost:8080/health`. |
 | `api/` | Run `uv run --frozen pytest -m integration` against the development Redis endpoint. For cloud checks, also configure both test-project database URLs and set `ADAURA_RUN_CLOUD_TESTS=1`; `ADAURA_RUN_SLOW_CLOUD_TESTS=1` also waits out the real five-minute job lease and hold grace period. Tests marked `live` call a real AI provider and are skipped unless `ADAURA_RUN_LIVE_TESTS=1` and the provider key are set: `uv run --frozen pytest -m live tests/integration/test_gemini_copy_live.py`. |
 
-After changing an API route, run `uv run --frozen python -m adaura.api.export_openapi ../client/openapi.json` from `api/`, then `pnpm api:generate` from `client/`. The [CI workflow](.github/workflows/foundation.yml) checks the exported schema and generated types along with the app builds and tests.
+After changing an API route, run `uv run --frozen python -m adaura.api.export_openapi ../client/openapi.json` from `api/`, then `pnpm api:generate` from `client/`. The [CI workflow](.github/workflows/foundation.yml) checks the exported schema and generated types along with the app builds and tests. Its browser tests sign in for real through the Clerk development instance and write to the Supabase **test** project, using the repository secrets `E2E_CLERK_PUBLISHABLE_KEY`, `E2E_CLERK_SECRET_KEY`, `E2E_CLERK_JWT_KEY`, `E2E_CLERK_ISSUER`, `E2E_DATABASE_URL` and `E2E_REDIS_URL` (repository secrets, not the `mvp` environment, which only the release reads). Without them those tests skip.
 
 ## Explore the prototype
 

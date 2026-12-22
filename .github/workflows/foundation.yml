@@ -59,6 +59,9 @@ jobs:
         env:
           # Empty when the repository has no Clerk secrets: the app then builds without Clerk.
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.E2E_CLERK_PUBLISHABLE_KEY }}
+          # Built into the app: without them a signed-out visitor goes to Clerk's hosted page, not /sign-in.
+          NEXT_PUBLIC_CLERK_SIGN_IN_URL: /sign-in
+          NEXT_PUBLIC_CLERK_SIGN_UP_URL: /sign-up
         run: |
           pnpm api:check
           pnpm lint
