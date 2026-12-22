@@ -1,30 +1,49 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/app/page";
-import { BillingScreen, type BillingState } from "@/features/billing/billing-screen";
-import { PreviewNotice } from "@/features/preview/preview-notice";
+import { PageHeader, PageTitle } from "@/components/app/page";
+import { BillingScreen } from "@/features/billing/billing-screen";
+import { WorkspaceProblem } from "@/features/identity/membership-pending";
+import { routeFailure } from "@/features/identity/route-failure";
+import { getAuthorizedApiClient, getMe, toFailure } from "@/server/api";
 
+export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Billing" };
 
-type SearchParams = Promise<{ state?: string }>;
+/** Plan, allowance and Paddle sandbox checkout for the active business (FR-128 to FR-140, D52). */
+export default async function BillingPage() {
+  let loaded;
+  try {
+    const client = await getAuthorizedApiClient();
+    const [me, plans, usage, rates] = await Promise.all([
+      getMe(),
+      client.GET("/v1/billing/plans"),
+      client.GET("/v1/billing/usage"),
+      client.GET("/v1/billing/rates"),
+    ]);
+    loaded = { me, plans, usage, rates };
+  } catch {
+    return (
+      <>
+        <PageTitle className="mb-6">Billing</PageTitle>
+        <WorkspaceProblem code="api_unavailable" />
+      </>
+    );
+  }
 
-const states: { id: BillingState | "viewer"; label: string }[] = [
-  { id: "active", label: "Active" },
-  { id: "pending", label: "Waiting for Paddle" },
-  { id: "empty", label: "Out of credits" },
-  { id: "readonly", label: "Renewal failed" },
-  { id: "viewer", label: "As an Editor" },
-];
+  const { me, plans, usage, rates } = loaded;
+  if (!me.data || !plans.data || !usage.data || !rates.data) {
+    const failed = !me.data ? me : !plans.data ? plans : !usage.data ? usage : rates;
+    return (
+      <>
+        <PageTitle className="mb-6">Billing</PageTitle>
+        {routeFailure(toFailure(failed.response.status, failed.error))}
+      </>
+    );
+  }
 
-export default async function BillingPage({ searchParams }: { searchParams: SearchParams }) {
-  const { state } = await searchParams;
-  const current = states.find((s) => s.id === state)?.id ?? "active";
   return (
     <>
-      <PageHeader
-        title="Billing"
-        actions={<PreviewNotice className="mb-0" current={current} states={states.map((s) => ({ ...s, href: s.id === "active" ? "/billing" : `/billing?state=${s.id}` }))} />}
-      />
-      <BillingScreen key={current} initial={current === "viewer" ? "active" : current} canManage={current !== "viewer"} />
+      <PageHeader title="Billing" />
+      <BillingScreen plans={plans.data.plans} usage={usage.data} rates={rates.data.rates} canManage={me.data.role === "owner"} />
     </>
   );
 }

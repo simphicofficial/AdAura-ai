@@ -34,6 +34,10 @@ locals {
     "supabase-secret-key"  = ["api", "queue", "media"]
     "redis-password"       = ["queue"]
     "backup-database-url"  = ["queue"]
+    # Paddle sandbox (D52): the API creates checkouts and portal links; the queue VM's batch
+    # worker and scheduler read subscriptions back. The webhook secret is the API's only.
+    "paddle-api-key"        = ["api", "queue"]
+    "paddle-webhook-secret" = ["api"]
   }
   secret_grants = merge([
     for secret, readers in local.secret_readers : {

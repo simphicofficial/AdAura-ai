@@ -52,7 +52,7 @@ export function CopyPanel({
     setNote(null);
   }
 
-  const field = "w-full rounded-xl border-[1.5px] border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-sm text-white placeholder:text-white/40 focus-visible:border-sun focus-visible:ring-4 focus-visible:ring-sun/30 focus-visible:outline-none";
+  const field = "w-full rounded-xl border-[1.5px] border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-sm text-white placeholder:text-white/40 focus-visible:border-white/60 focus-visible:ring-4 focus-visible:ring-white/15 focus-visible:outline-none";
 
   return (
     <DecisionPanel aria-labelledby="copy-title" className="gap-4">

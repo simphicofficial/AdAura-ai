@@ -151,7 +151,7 @@ export function MarketField({ initial, placeholder, ...field }: FieldProps & { i
       <input type="hidden" name={field.name} value={value} />
       <div
         className={cn(
-          "flex min-h-11 flex-wrap items-center gap-1.5 rounded-xl border-[1.5px] border-input bg-card px-2.5 py-1.5 shadow-xs transition-colors focus-within:border-ring focus-within:ring-4 focus-within:ring-sun",
+          "flex min-h-11 flex-wrap items-center gap-1.5 rounded-xl border-[1.5px] border-input bg-card px-2.5 py-1.5 shadow-xs transition-colors focus-within:border-ring focus-within:ring-4 focus-within:ring-violet/15",
           field["aria-invalid"] && "border-destructive",
         )}
       >

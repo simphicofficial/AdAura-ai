@@ -29,6 +29,9 @@ export default defineConfig({
   use: {
     baseURL: `http://${host}:3107`,
     channel: process.env.PLAYWRIGHT_CHANNEL,
+    // Kept only for failed tests (in test-results/); CI uploads them as an artifact.
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
   },
   projects: [
     { name: "setup", testMatch: /global\.setup\.ts/ },

@@ -2,12 +2,13 @@
 
 from uuid import UUID
 
+from adaura.adapters.billing_events import PROCESS_TASK, PostgresBillingEvents
 from adaura.adapters.public_web import PublicWebFetcher
 from adaura.adapters.references import RETRIEVE_TASK
 from adaura.adapters.reviews import REVIEW_TASK
-from adaura.workers import retrieval
+from adaura.workers import billing, retrieval
 from adaura.workers.brokers import batch
-from adaura.workers.resources import calls, require_pool, reviewer, wakeups
+from adaura.workers.resources import calls, paddle, require_pool, reviewer, wakeups
 from adaura.workers.review import ReviewRuntime
 
 fetcher = PublicWebFetcher()
@@ -33,3 +34,13 @@ async def review_content(business_id: str, job_id: str, review_id: str | None = 
     if reviews is None:
         raise RuntimeError("Review workers need ADAURA_WORKER_DATABASE_URL.")
     return await reviews.run(UUID(business_id), UUID(job_id), wakeups)
+
+
+@batch.task(task_name=PROCESS_TASK)
+async def process_paddle_event(inbox_id: str) -> str:
+    """Apply one verified Paddle event (D52). Without a Paddle key the row stays unprocessed
+    and the scheduler's sweep offers it again later."""
+    if paddle is None:
+        return "no_paddle_key"
+    return await billing.process_event(PostgresBillingEvents(require_pool()), paddle,
+                                       UUID(inbox_id))

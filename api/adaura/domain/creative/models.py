@@ -30,7 +30,7 @@ MAX_DIRECTION = 500
 # An archived model's files are deleted after this many days. Fittings made with it stay.
 PURGE_AFTER_DAYS = 30
 
-_LINK = re.compile(r"(?i)(?:[a-z][a-z0-9+.\-]*://|www\.|\b[a-z0-9\-]+\.(?:com|net|org|io|ai|co|pk)\b)")
+_LINK = re.compile(r"(?i)(?:(?:[a-z][a-z0-9+.\-]*)?://|www\.|\b[a-z0-9\-]+\.(?:com|net|org|io|ai|co|pk)\b)")
 
 
 class ModelSource(StrEnum):

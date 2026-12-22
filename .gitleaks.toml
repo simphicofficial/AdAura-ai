@@ -14,4 +14,6 @@ regexes = [
   '''sk_test_abcdefghijklmnop''',
   # Dummy Supabase-shaped key in the storage adapter test (api/tests/unit/test_storage.py).
   '''sb_secret_unit_test_value''',
+  # Made-up Paddle keys in the sandbox-only key tests (test_paddle_adapter.py, test_deploy_settings.py).
+  '''pdl_(sdbx|live)_apikey_01(x|abc|test)\b''',
 ]

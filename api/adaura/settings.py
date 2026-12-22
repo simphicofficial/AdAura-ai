@@ -86,9 +86,20 @@ class Settings(BaseSettings):
     ai_daily_calls_per_business: int = Field(default=200, ge=0, le=1_000_000)
     ai_daily_usd_per_business: UsdPerDay = Decimal("5.00")
     ai_daily_usd_global: UsdPerDay = Decimal("50.00")
+    # Paddle Billing sandbox (D52). The API creates checkouts and portal links with it; the
+    # batch worker and the scheduler read subscriptions back. Only a sandbox key is accepted,
+    # so no setting can make AdAura charge real money. Without it billing answers 503.
+    paddle_api_key: SecretStr | None = None
 
     def required_when_deployed(self) -> list[str]:
         return list(self.REQUIRED_WHEN_DEPLOYED)
+
+    @model_validator(mode="after")
+    def check_paddle_sandbox(self) -> Self:
+        key = self.paddle_api_key
+        if key is not None and not key.get_secret_value().startswith("pdl_sdbx_apikey_"):
+            raise ValueError("ADAURA_PADDLE_API_KEY must be a Paddle sandbox key.")
+        return self
 
     @model_validator(mode="before")
     @classmethod
@@ -139,6 +150,8 @@ class ApiSettings(Settings):
     clerk_authorized_parties: list[str] = ["http://127.0.0.1:3000", "http://localhost:3000"]
     clerk_secret_key: SecretStr | None = None
     clerk_webhook_secret: SecretStr | None = None
+    # The Paddle notification destination's secret key. Without it the webhook answers 503.
+    paddle_webhook_secret: SecretStr | None = None
     # Optional cache Redis for rate limits (may evict). Falls back to ADAURA_REDIS_URL.
     cache_redis_url: SecretStr | None = None
     database_pool_size: int = Field(default=3, ge=1, le=10)

@@ -70,6 +70,32 @@ test("the sidebar reaches performance, accounts, billing and notifications", asy
   }
   await page.getByRole("link", { name: /Notifications, \d+ unread/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
-  await page.goto(`${origin}/billing?state=readonly`);
-  await expect(page.getByText(/Your renewal payment failed/)).toBeVisible();
+});
+
+test("billing shows the real plan and turns read-only after a failed renewal", async ({ page, request }) => {
+  await request.post(`${stubApi}/__stub/billing?state=active`);
+  await page.goto(`${origin}/billing`);
+  await expect(page.getByRole("list", { name: "Billing summary" })).toContainText("Starter");
+  await expect(page.getByRole("list", { name: "Billing summary" })).toContainText("112");
+  // Prices come from GET /v1/billing/rates, not from sample data.
+  const prices = page.getByRole("table", { name: "Credit cost of each action" });
+  await expect(prices.getByRole("row", { name: /Regenerate a visual/ })).toContainText("2");
+  await expect(prices.getByRole("row", { name: /Replacement for a declining ad/ })).toContainText("3");
+  await page.getByRole("tab", { name: "Explore plans" }).click();
+  await expect(page.getByRole("listitem", { name: "Growth plan" })).toContainText("$49.00");
+  // A cancel scheduled in the Paddle portal: the plan ends, it does not renew.
+  await request.post(`${stubApi}/__stub/billing?state=canceling`);
+  await page.goto(`${origin}/billing`);
+  const summary = page.getByRole("list", { name: "Billing summary" });
+  await expect(summary).toContainText("Ends 15 Jan 2027");
+  await expect(summary).not.toContainText("Renews");
+  await expect(page.getByText("Unused credits expire 15 Jan 2027")).toBeVisible();
+  await request.post(`${stubApi}/__stub/billing?state=readonly`);
+  await page.goto(`${origin}/billing`);
+  await expect(page.getByRole("alert").filter({ hasText: "Your renewal payment failed on" })).toBeVisible();
+  await page.goto(`${origin}/desk`);
+  await expect(page.getByRole("alert").filter({ hasText: "This workspace is read-only." })).toBeVisible();
+  await page.goto(`${origin}/billing`);
+  await expect(page.getByRole("button", { name: "Update payment method" })).toBeVisible();
+  await request.post(`${stubApi}/__stub/billing?state=active`);
 });

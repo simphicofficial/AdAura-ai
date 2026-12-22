@@ -82,3 +82,11 @@ def test_the_key_vault_placeholder_counts_as_not_set(monkeypatch: pytest.MonkeyP
         api()
     monkeypatch.setenv("ADAURA_SUPABASE_SECRET_KEY", "sb_secret_x")
     assert api().clerk_secret_key is None
+
+
+def test_only_a_paddle_sandbox_key_is_accepted() -> None:
+    assert api(paddle_api_key="pdl_sdbx_apikey_01x").paddle_api_key is not None
+    assert worker(paddle_api_key="unset").paddle_api_key is None  # the Key Vault placeholder
+    for live in ("pdl_live_apikey_01x", "0123456789abcdef"):
+        with pytest.raises(ValidationError, match="sandbox"):
+            worker(paddle_api_key=live)

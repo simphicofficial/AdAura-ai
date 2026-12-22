@@ -33,7 +33,7 @@ export function PageHeader({
 }
 
 export function PageTitle({ className, ...props }: ComponentProps<"h1">) {
-  return <h1 className={cn("text-[1.75rem] font-extrabold tracking-tight md:text-[2rem]", className)} {...props} />;
+  return <h1 className={cn("text-[26px] leading-8 font-extrabold tracking-[-0.03em] md:text-[30px] md:leading-9", className)} {...props} />;
 }
 
 export function Eyebrow({ className, ...props }: ComponentProps<"p">) {
@@ -102,7 +102,7 @@ export function DecisionPanel({ className, ...props }: ComponentProps<"section">
   return (
     <section
       className={cn(
-        "relative grid content-start gap-4 overflow-hidden rounded-2xl bg-panel p-5 text-panel-foreground md:p-6",
+        "relative grid content-start gap-4 overflow-hidden rounded-2xl bg-panel p-6 text-panel-foreground",
         "[&_h2]:text-panel-foreground [&_h3]:text-panel-foreground",
         className,
       )}

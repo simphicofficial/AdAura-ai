@@ -125,6 +125,14 @@ locals {
         | where high >= 3
       KQL
     }
+    "billing-inbox" = {
+      description = "A Paddle event ended failed, unmatched or conflict: a payment may not have reached its business. Run api/scripts/billing_health.sql."
+      query       = <<-KQL
+        AdauraVm_CL
+        | where TimeGenerated > ago(15m) and Service in ("batch", "scheduler")
+        | where RawData has_any ("paddle_event_failed", "paddle_event_unmatched", "paddle_event_conflict")
+      KQL
+    }
     "supabase-storage" = {
       description = "Supabase file storage is above 70% of the free 1 GB."
       query       = <<-KQL

@@ -15,7 +15,9 @@ locals {
       size     = var.queue_vm_size
       ip       = local.queue_ip
       services = ["scheduler", "batch"]
-      secrets  = ["worker-database-url", "redis-url", "supabase-secret-key", "gemini-api-key", "redis-password", "backup-database-url"]
+      # A running VM keeps the list it was built with (custom_data is ignored after creation);
+      # DEPLOYMENT.md says how to add a secret to it.
+      secrets = ["worker-database-url", "redis-url", "supabase-secret-key", "gemini-api-key", "redis-password", "backup-database-url", "paddle-api-key"]
     }
     media = {
       size     = var.media_vm_size

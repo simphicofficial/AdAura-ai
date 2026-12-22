@@ -45,6 +45,7 @@ Expected use of the credit is $1–4 a month, about $8 at worst if the disks are
 - **Month 12.** The free VMs and registry end after 12 months. Before then, renew the student offer if still eligible, or move to Pay-As-You-Go. A paid setup would run the workers on Container Apps with KEDA scaling.
 - **Supabase Free.** It has 500 MB of database, **1 GB of files** and **no backups**, and it pauses after 7 idle days. The scheduler's queries keep it active; this is unverified until a quiet week passes. An alert fires at 70% of file storage.
 - **Gemini.** The free tier has no image quota, so keep `ai_provider = "fixture"` for images. Use real text only with test data: Google may use free-tier prompts.
+- **Azure AI (Foundry) on the student subscription, checked 22 December 2026; nothing deployed.** Microsoft's [quota page](https://learn.microsoft.com/en-us/azure/foundry/openai/quotas-limits) fixes student subscriptions at Tier 0, with no increases: `gpt-4.1-mini` 200 requests and 200,000 tokens a minute, `text-embedding-3-small`, `o4-mini` (already past its retirement date) and `gpt-5-mini` at 0. No image model is in that table; student quota for FLUX and MAI-Image is unknown. Claude and other Marketplace models are excluded. The subscription's region policy allows Korea Central, UAE North, Malaysia West, Austria East and East Asia; `gpt-4.1-mini` GlobalStandard is listed in Korea Central and UAE North ($0.40 in, $1.60 out per 1M tokens; "Legacy", retires 14 April 2027). `Microsoft.CognitiveServices` is not registered, so real quota is unproven. Using it also needs a new AI adapter, because the app supports only Gemini. The credit terms say "most Azure products" and do not name Azure OpenAI.
 
 ## First setup
 
@@ -147,11 +148,21 @@ Three scripts set every secret without anyone seeing a value. Each value reaches
    npx -y supabase@latest logout --yes
    ```
 
-3. **Clerk secret key and webhook secret**, which only the owner can copy from the Clerk dashboard: hidden prompts, Enter to skip.
+3. **Clerk and Paddle secrets**, which only the owner can copy from a dashboard: hidden prompts, Enter to skip. They are the Clerk secret key and webhook secret, the Paddle **sandbox** API key (`pdl_sdbx_apikey_…`; the script and the settings refuse any other key) and the Paddle notification destination's secret key (D52). `-LocalEnv` also writes the Paddle key to `api/.env` for local tests. Never paste these into a chat or a ticket.
 
    ```powershell
-   .\infra\azure\scripts\set-app-secrets.ps1 -VaultName <key_vault_name>
+   .\infra\azure\scripts\set-app-secrets.ps1 -VaultName <key_vault_name> -LocalEnv
    ```
+
+4. **Paddle on a queue VM built before D52.** A VM keeps the secret list it was built with, so VM-A must be told once to read `paddle-api-key`. Run after `terraform apply` has created the secret and its read access; the next deploy then passes the key to the batch worker and the scheduler:
+
+   ```powershell
+   az vm run-command invoke -g <resource_group> -n <queue_vm> --command-id RunShellScript --scripts "grep -q paddle-api-key /etc/adaura/site.env || sed -i 's/^SECRETS=\"\(.*\)\"$/SECRETS=\"\1 paddle-api-key\"/' /etc/adaura/site.env; grep -c paddle-api-key /etc/adaura/site.env"
+   ```
+
+5. **New API settings reach users only through a release.** The API runs in Multiple revision mode, so a `terraform apply` that adds settings creates a new revision with **no traffic**, and restarting a revision does not add settings it was created without. Approve a Deploy run after such an apply; it builds a revision from the current template, smoke-tests it and moves traffic (16 December 2026: the Paddle settings went live this way).
+
+**If `az login` on a laptop fails with AADSTS530035** ("Access has been blocked by security defaults"; seen 16 December 2026 on an unregistered device on a new network), run the same steps in **Azure Cloud Shell** from the portal: Bash, "No storage account required", the subscription, and *untick* "Use an existing private virtual network". Upload `terraform.tfvars` and `backend.hcl`, clone the repository, and run `terraform init -backend-config=backend.hcl` and `terraform plan` there. Enter secrets with `read -rsp` into a `umask 077` temporary file passed to `az keyvault secret set --file`, then delete it. Do not turn off security defaults.
 
 Any other secret can be set from a file, which keeps it out of the shell history:
 
@@ -172,6 +183,8 @@ The pooler host for `adaura-mvp` is `aws-0-ap-southeast-1.pooler.supabase.com`. 
 | `redis-password`, `redis-url` | VM-A (password); API and both VMs (URL) | Set by the script |
 | `supabase-secret-key` | API and both VMs | Set by `set-supabase-secrets.ps1` (a secret API key) |
 | `clerk-jwt-key`, `clerk-secret-key`, `clerk-webhook-secret` | API | The Clerk development instance |
+| `paddle-api-key` | API and VM-A | The Paddle **sandbox** API key (D52); without it billing answers 503 and Paddle events wait in the inbox |
+| `paddle-webhook-secret` | API | The Paddle notification destination's secret key; without it `/v1/webhooks/paddle` answers 503 |
 | `gemini-api-key` | Both VMs | Only if `ai_provider` or `text_provider` is `gemini`; otherwise leave it `unset` |
 | `backup-database-url` | VM-A | For now, the `postgres` session-pooler URL, because no read-only backup role exists yet (Open follow-ups) |
 
@@ -193,7 +206,7 @@ The Container Apps app is created only once an image exists.
 
 1. Run **Deploy (Azure MVP)** by hand (workflow_dispatch) and approve it. It builds and pushes the image and deploys both VMs. It skips the API steps and prints the image digest in the run summary.
 2. Set `api_image = "<that digest>"` in `terraform.tfvars`, then `terraform plan -out tfplan` and `terraform apply tfplan`. This creates the API app, gives the deployer `Contributor` on it and turns the log alerts on. They stay off until then, because there is no heartbeat before the first release.
-3. Add `AZURE_API_APP` from `terraform output github_variables` to the `mvp` environment, then run the workflow again. From now on every green push to `main` asks for approval and releases.
+3. Add `AZURE_API_APP` from `terraform output github_variables` to the `mvp` environment, then run the workflow again. From now on every green push to `main` that changes the backend asks for approval and releases.
 
 ### 7. Owner only: uptime monitor
 
@@ -201,7 +214,7 @@ Create a free external monitor, for example UptimeRobot, on `https://<api>/healt
 
 ## Releasing
 
-Every push to `main` whose **Foundation** run succeeds starts the Deploy workflow. It first compares the commit with the last successful release: if nothing under `api/` or `.github/workflows/deploy.yml` changed (documentation or client-only commits; Vercel deploys the client), the run ends there without asking for approval. A manual run (`workflow_dispatch`) always deploys. Otherwise it waits for **Security** and **CodeQL** on the same commit, then for the owner's approval in the `mvp` environment. Then it:
+Every push to `main` whose **Foundation** run succeeds starts the Deploy workflow. It first compares the commit with the last successful release: if nothing under `api/` or `.github/workflows/deploy.yml` changed (documentation or client-only commits; Vercel deploys the client), the run ends there without asking for approval. The last release is the newest commit named in the titles of the recent successful runs (`Deploy <commit>`), because GitHub records a different commit for a run that another workflow started: whatever `main` pointed to at that moment. A commit that the last release already contains is not released again. A manual run (`workflow_dispatch`) always deploys. Otherwise it waits for **Security** and **CodeQL** on the same commit, then for the owner's approval in the `mvp` environment. Then it:
 
 1. Builds `api/Dockerfile` once and pushes it to the registry by digest.
 2. Applies migrations, if `SUPABASE_MIGRATION_DB_URL` is set. Migrations are additive only (TECHNICAL-PLAN), so the running revision keeps working.
@@ -279,6 +292,7 @@ Alerts email the owner once when they fire and once when they resolve. They are 
 | `queue-not-draining` | A pool had messages waiting on 3 or more heartbeats in a row |
 | `vm-memory` | A VM used more than 85% of its memory on 3 or more minutes |
 | `supabase-storage` | Supabase files above 700 MB, 70% of the free 1 GB (checked hourly over a day) |
+| `billing-inbox` | The batch worker or scheduler logged `paddle_event_failed`, `paddle_event_unmatched` or `paddle_event_conflict` in the last 15 minutes: a Paddle event did not reach a business. Run the billing health check. A sandbox simulation (`ntfsimevt_` IDs) has no AdAura checkout and also ends `unmatched` |
 | Budget | 50% and 100% of $6 a month |
 | Uptime monitor (external) | `/health` or `/ready` fails |
 
@@ -291,6 +305,22 @@ AdauraVm_CL | where Service == "interactive" | order by TimeGenerated desc | tak
 ```kusto
 AdauraVm_CL | where RawData has "scheduler heartbeat" | project TimeGenerated, RawData | take 20
 ```
+
+### Billing health check
+
+[`api/scripts/billing_health.sql`](../../api/scripts/billing_health.sql) only reads. Each row it returns is a problem; no rows means billing is consistent. It checks for a bucket below zero, a hold older than an hour, two open subscriptions for one business, a paid period without exactly one base grant, a period granted more than the largest plan, monthly credits left after the plan ended, a Paddle event unprocessed after 10 minutes, and `failed`, `unmatched` or `conflict` events in the last 30 days. It reads across businesses, so run it as an operator (Supabase connector `execute_sql`, or `psql` as `postgres`), never as `adaura_api` or `adaura_worker`.
+
+Run it after every release that touches billing, before and after a sandbox acceptance check, and when `billing-inbox` fires. On 22 December 2026 it returned one row on `adaura-mvp`: the Paddle dashboard simulation of 20 December (`ntfsimevt_01maabx07z5wypy1x03b8dz2wh`, `unmatched`, expected). The new alert needs one `terraform plan` and `apply` by the owner in Cloud Shell, as for the other alerts.
+
+## Going live with Paddle (not done)
+
+AdAura is sandbox-only by decision (D52; owner, 22 December 2026). Taking real money is a separate owner decision and needs, in order:
+
+1. An approved Paddle **live** account: business verification and an approved website domain (Paddle checks the domain, its pricing page, terms, privacy and refund policy).
+2. Final prices from the owner's cost calculation, created as live products and prices with `custom_data {adaura_code, catalog_version}`, and a **new catalog version** migration that carries the live price IDs (never an edit of version 2).
+3. Live secrets in Key Vault: a live API key (`pdl_live_apikey_…`), the live notification destination's secret (destination URL `https://<api>/v1/webhooks/paddle`, the same events as the sandbox one), and a live client-side token (`live_…`) in Vercel.
+4. Code changes, reviewed and released like any other: the key prefix check in `api/adaura/settings.py` and `SANDBOX_API`/`SANDBOX_KEY_PREFIX` in `api/adaura/adapters/paddle.py` become environment-driven; `client/src/features/billing/paddle.ts` sets the environment from configuration instead of `"sandbox"` and accepts a `live_` token; the webhook route stops accepting `ntfsimevt_` simulations in live mode; the screens drop the "SANDBOX TEST" wording.
+5. Before switching: run the billing health check, the cloud billing tests and one live purchase with a real card and a refund, then record the evidence.
 
 ## Decisions made while building (10 December 2026)
 

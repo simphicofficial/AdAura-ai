@@ -35,6 +35,13 @@ APPLIED_CLOUD_VERSIONS = [
     "20261208114417",
     # P3.4 reviews, selection and G2 (content_review), applied 2026-12-08 (UTC).
     "20261208181619",
+    # P6 Paddle sandbox billing (D52), applied 2026-12-15 (UTC).
+    "20261215190553",
+    # Sandbox catalog version 2 with real Paddle price IDs (D52), applied 2026-12-16 (UTC).
+    "20261216122821",
+    # Upgrade grants once per period and monthly credits ending with the plan (D52), applied
+    # 2026-12-21 (UTC).
+    "20261221202558",
 ]
 
 

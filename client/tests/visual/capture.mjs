@@ -33,7 +33,7 @@ const routes = [
   ["performance", "/performance"],
   ["accounts", "/accounts"],
   ["billing", "/billing"],
-  ["billing-readonly", "/billing?state=readonly"],
+  // billing-readonly: set with POST /__stub/billing?state=readonly before capturing.
   ["notifications", "/notifications"],
   ["organization", "/organization"],
 ];

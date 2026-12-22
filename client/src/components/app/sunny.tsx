@@ -42,8 +42,8 @@ export function StageChip({ family, children, className }: { family: StageFamily
   const f = families[family];
   const Icon = f.icon;
   return (
-    <span className={cn("inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-bold whitespace-nowrap", f.tint, f.ink, className)}>
-      <Icon className="size-3.5" strokeWidth={2} />
+    <span className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-[9px] text-[11.5px] leading-none font-bold whitespace-nowrap", f.tint, f.ink, className)}>
+      <Icon className="size-3" strokeWidth={2.2} />
       {children ?? f.label}
     </span>
   );
@@ -60,7 +60,7 @@ export function IconTile({
   className?: string;
 }) {
   const tones: Record<string, string> = {
-    neutral: "bg-muted text-foreground",
+    neutral: "bg-surface-muted text-ink-2",
     sun: "bg-sun text-foreground",
     dark: "bg-foreground text-background",
     brief: "bg-stage-brief text-stage-brief-ink",
@@ -69,8 +69,8 @@ export function IconTile({
     live: "bg-stage-live text-stage-live-ink",
   };
   return (
-    <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", tones[tone], className)} aria-hidden="true">
-      <Icon className="size-[1.15rem]" />
+    <span className={cn("grid size-9 shrink-0 place-items-center rounded-[11px]", tones[tone], className)} aria-hidden="true">
+      <Icon className="size-[18px]" />
     </span>
   );
 }
@@ -117,7 +117,7 @@ export function StepThread({
               className={cn(
                 "relative z-[1] grid size-9 place-items-center rounded-full",
                 done && "bg-violet text-white",
-                current && "bg-sun text-foreground shadow-[0_0_0_5px_rgb(255_215_106/0.35)]",
+                current && "bg-sun text-foreground shadow-[0_0_0_4px_rgb(109_74_255/0.16)]",
                 !done && !current && "bg-card text-muted-foreground shadow-[inset_0_0_0_2px_var(--input)]",
               )}
             >

@@ -1,22 +1,43 @@
 "use client";
 
-import { ArrowUpRight, CreditCard, Download, Mail, Plus, RefreshCw, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { ArrowUpRight, CreditCard, Plus, Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { FormMessage } from "@/components/app/page";
 import { AutoGrid, SectionCard, StatCard } from "@/components/app/surface";
-import { BudgetIcon, CheckIcon, ConnectionIcon, HangerIcon, LockIcon, SparkleIcon, WarningIcon } from "@/components/icons";
+import { BudgetIcon, ConnectionIcon, HangerIcon, LockIcon, SparkleIcon, WarningIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { billing, rates } from "@/features/preview/sample";
+import { openPortal, startCheckout } from "@/features/billing/actions";
+import { checkoutConfigured, openCheckout } from "@/features/billing/paddle";
+import { type CatalogPlan, PlanCards, price } from "@/features/billing/plan-cards";
 import { formatDay } from "@/features/shared/format";
 import { cn } from "@/lib/utils";
+import type { components } from "@/server/api-schema";
 
-export type BillingState = "active" | "pending" | "empty" | "readonly";
+export type BillingUsage = components["schemas"]["BillingUsageOut"];
+export type CreditRate = components["schemas"]["RateOut"];
+
+/** The paid actions a member sees priced, in this order. Prices come from the API's rates. */
+const PRICED_ACTIONS: readonly (readonly [operation: string, label: string])[] = [
+  ["plan.generate", "Campaign plan"],
+  ["model.generate", "Fashion model"],
+  ["fitting.generate", "Product fitting"],
+  ["creative.visual", "Each visual in a set"],
+  ["creative.item_regenerate", "Regenerate a visual"],
+  ["creative.item_edit", "Change a visual with an instruction"],
+  ["creative.copy_regenerate", "Rewrite a text"],
+  ["replacement.generate", "Replacement for a declining ad"],
+];
+
+/** How long the screen waits for Paddle's webhook before saying so (D52). */
+const CONFIRM_MS = 60_000;
+const POLL_MS = 3_000;
 
 function Meter({ label, used, total, hint, icon: Icon }: { label: string; used: number; total: number; hint?: string; icon: typeof BudgetIcon }) {
-  const pct = Math.min(100, Math.round((used / total) * 100));
+  const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
   const tone = pct >= 90 ? "bg-danger" : "bg-foreground";
   return (
     <div className="grid gap-2.5 rounded-2xl border border-border bg-muted/50 p-4">
@@ -40,123 +61,147 @@ function Meter({ label, used, total, hint, icon: Icon }: { label: string; used: 
   );
 }
 
-type Plan = {
-  id: string;
-  name: string;
-  blurb: string;
-  price: string;
-  priceNote: string;
-  credits: string;
-  slots: string;
-  accounts: string;
-  featured?: boolean;
-  custom?: boolean;
-  features: string[];
-};
+const reachedWords = { campaign_slots: "every campaign slot", connected_accounts: "every ad account", credits: "all your credits" } as const;
 
-const [starter, growth] = billing.plans;
-const plans: Plan[] = [
-  {
-    id: starter.id,
-    name: starter.name,
-    blurb: "A focused start for one brand testing paid Facebook ads.",
-    price: "Test price",
-    priceNote: "monthly · Paddle sandbox",
-    credits: `${starter.credits}`,
-    slots: `${starter.slots}`,
-    accounts: `${starter.accounts}`,
-    features: ["Campaign plans with approvals", "Fashion models, fittings and visuals", "Facebook Feed publishing", "Results, replacements and budget proposals"],
-  },
-  {
-    id: growth.id,
-    name: growth.name,
-    blurb: "Room for a steady calendar of campaigns across several Pages.",
-    price: "Test price",
-    priceNote: "monthly · Paddle sandbox",
-    credits: `${growth.credits}`,
-    slots: `${growth.slots}`,
-    accounts: `${growth.accounts}`,
-    featured: true,
-    features: ["Everything in Starter", `${growth.credits / starter.credits}× the monthly credits`, `${growth.slots} campaigns running at once`, `Up to ${growth.accounts} Meta ad accounts`],
-  },
-  {
-    id: "scale",
-    name: "Scale",
-    blurb: "For fashion groups running many labels and ad accounts.",
-    price: "Custom",
-    priceNote: "agreed with you · not yet in the catalog",
-    credits: "Custom",
-    slots: "Custom",
-    accounts: "Custom",
-    custom: true,
-    features: ["Everything in Growth", "Limits set for your group", "Help setting up each label", "A direct contact for support"],
-  },
-];
+/** What changes when Paddle's webhook has been applied: the plan, the credits or the status. */
+function fingerprint(usage: BillingUsage): string {
+  return [usage.plan.code, usage.monthly_credits + usage.top_up_credits, usage.subscription?.status ?? "none"].join("|");
+}
 
-const compare: { label: string; values: (string | boolean)[] }[] = [
-  { label: "Credits each month", values: [plans[0].credits, plans[1].credits, "Custom"] },
-  { label: "Campaign slots", values: [plans[0].slots, plans[1].slots, "Custom"] },
-  { label: "Meta ad accounts", values: [plans[0].accounts, plans[1].accounts, "Custom"] },
-  { label: "Credit top-ups that never expire", values: [true, true, true] },
-  { label: "Approvals for plan, content, publishing and changes", values: [true, true, true] },
-  { label: "Replacement ads and budget proposals", values: [true, true, true] },
-  { label: "Team roles", values: [true, true, true] },
-  { label: "Setup help for each label", values: [false, false, true] },
-];
+type Props = { plans: CatalogPlan[]; usage: BillingUsage; rates: CreditRate[]; canManage: boolean };
 
-/** Plan, allowance and Paddle sandbox checkout (UI contract 13, 15; FR-128–138, D23). Preview only. */
-export function BillingScreen({ initial, canManage }: { initial: BillingState; canManage: boolean }) {
-  const [state, setState] = useState<BillingState>(initial);
-  const [tab, setTab] = useState("manage");
+/**
+ * Plan, allowance and Paddle sandbox checkout (UI contract 13, 15; FR-128 to FR-140, D52). A
+ * finished checkout grants nothing by itself: the screen waits until the API shows the change
+ * that only a verified webhook can make.
+ */
+export function BillingScreen({ plans, usage, rates, canManage }: Props) {
+  const router = useRouter();
+  const [tab, setTab] = useState(usage.plan.code ? "manage" : "plans");
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const used = state === "empty" ? billing.credits.monthly : billing.credits.used;
-  const topUps = state === "empty" ? 0 : billing.credits.topUps;
-  const left = billing.credits.monthly - used + topUps;
+  const [problem, setProblem] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState<{ baseline: string; started: number } | null>(null);
+  const [now, setNow] = useState(0);
 
-  function checkout(what: string) {
-    setBusy(what);
-    window.setTimeout(() => {
+  const current = plans.find((p) => p.code === usage.plan.code);
+  const subscription = usage.subscription;
+  const subscribed = Boolean(subscription && subscription.status !== "canceled");
+  const readOnly = usage.plan.write_mode === "read_only";
+  const allowance = current?.monthly_credits ?? 0;
+  const used = Math.max(0, allowance - usage.monthly_credits);
+  const left = usage.monthly_credits + usage.top_up_credits;
+  const topUps = plans.filter((p) => p.kind === "top_up");
+  const confirmed = waiting !== null && fingerprint(usage) !== waiting.baseline;
+  const expired = waiting !== null && !confirmed && now - waiting.started > CONFIRM_MS;
+  const renews = subscription?.next_billed_at ?? subscription?.current_period_end ?? null;
+  // A scheduled cancel means no renewal: the plan, and its unused monthly credits, end on that date.
+  const ends = subscription?.scheduled_change === "cancel" ? subscription.scheduled_change_at : null;
+  const nextDate = ends ?? renews;
+
+  useEffect(() => {
+    if (!waiting || confirmed || expired) return;
+    const id = window.setInterval(() => {
+      setNow(Date.now());
+      router.refresh();
+    }, POLL_MS);
+    return () => window.clearInterval(id);
+  }, [waiting, confirmed, expired, router]);
+
+  async function buy(kind: "subscription" | "top_up", code: string) {
+    setBusy(code);
+    setProblem(null);
+    setNote(null);
+    const baseline = fingerprint(usage);
+    const handoff = await startCheckout(kind, code, crypto.randomUUID());
+    if (handoff.status !== "checkout") {
       setBusy(null);
-      setState("pending");
-      setTab("manage");
-      window.setTimeout(() => setState("active"), 3000);
-    }, 700);
+      setProblem(handoff.status === "error" ? handoff.message : "Checkout could not be opened.");
+      return;
+    }
+    try {
+      await openCheckout(handoff.transactionId, (completed) => {
+        if (!completed) return;
+        const started = Date.now();
+        setNow(started);
+        setWaiting({ baseline, started });
+        setTab("manage");
+      });
+    } catch {
+      setProblem("Paddle's checkout could not load. Check your connection and try again.");
+    } finally {
+      setBusy(null);
+    }
   }
+
+  async function portal() {
+    setBusy("portal");
+    setProblem(null);
+    const handoff = await openPortal();
+    if (handoff.status === "portal") {
+      window.location.assign(handoff.url);
+      return;
+    }
+    setBusy(null);
+    setProblem(handoff.status === "error" ? handoff.message : "The billing portal could not be opened.");
+  }
+
+  const canBuy = canManage && checkoutConfigured;
 
   return (
     <div className="grid gap-6 [&>*]:min-w-0">
-      <p className="flex flex-wrap items-center gap-3 rounded-2xl border border-sun-deep/30 bg-sun-soft px-5 py-3 text-sm">
+      <p className="flex flex-wrap items-center gap-3 rounded-2xl bg-sun-soft px-5 py-3 text-sm">
         <span className="rounded-full bg-foreground px-2.5 py-0.5 text-[0.6875rem] font-bold tracking-wide text-background">SANDBOX TEST</span>
-        Payments use Paddle&apos;s test mode. No real money is charged.
+        Payments use Paddle&apos;s test mode with test cards. No real money is charged.
       </p>
 
-      <div aria-live="polite" className="empty:hidden">
-        {state === "pending" && (
+      <div aria-live="polite" className="grid gap-3 empty:hidden">
+        {waiting && !confirmed && !expired && (
+          <FormMessage tone="info">Payment received by Paddle. Waiting for its confirmation to reach AdAura; this usually takes a few seconds.</FormMessage>
+        )}
+        {waiting && confirmed && <FormMessage tone="success">Payment confirmed. Your plan and credits are up to date.</FormMessage>}
+        {expired && (
           <FormMessage tone="info">
-            Payment received by Paddle. Waiting for its confirmation to reach AdAura. This usually takes a few seconds; your allowance updates by itself.
+            Paddle has not confirmed the payment yet. Nothing is lost: AdAura applies it as soon as the confirmation arrives, at the latest within a day. Reload this page later.
           </FormMessage>
         )}
-        {state === "readonly" && (
+        {readOnly && (
           <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-danger/25 bg-danger-soft px-5 py-4 text-sm text-danger">
             <WarningIcon className="size-5 shrink-0" />
             <p className="min-w-[14rem] flex-1">
-              <strong className="font-bold">Your renewal payment failed on 24 Nov.</strong> The workspace is read-only: you can view everything and pause
-              live ads, but not generate, approve or publish.
+              <strong className="font-bold">
+                {subscription?.status === "paused" ? "Your plan is paused." : "Your renewal payment failed"}
+                {subscription?.renewal_failed_at ? ` on ${formatDay(subscription.renewal_failed_at)}.` : subscription?.status === "paused" ? "" : "."}
+              </strong>{" "}
+              The workspace is read-only: you can view everything and pause live ads, but not generate, approve or publish.
             </p>
             {canManage && (
-              <Button size="sm" onClick={() => setState("active")}>
+              <Button size="sm" onClick={portal} loading={busy === "portal"} loadingText="Opening portal…">
                 <CreditCard />
                 Update payment method
               </Button>
             )}
           </div>
         )}
-        {state === "empty" && (
+        {current && left <= 0 && !readOnly && (
           <FormMessage tone="error">
-            No credits left this month. Generating is paused until {formatDay(billing.plan.renews)} or a top-up. Approving and publishing still work.
+            No credits left. Generating is paused until {ends ? "you buy a top-up" : `${renews ? formatDay(renews) : "your plan renews"} or a top-up`}. Approving and publishing still work.
           </FormMessage>
         )}
+        {usage.upgrade.kind !== "none" && usage.upgrade.reached.length > 0 && (
+          <FormMessage tone="info">
+            You have used {usage.upgrade.reached.map((r) => reachedWords[r]).join(" and ")}.{" "}
+            {usage.upgrade.kind === "next"
+              ? `${plans.find((p) => p.code === usage.upgrade.plan_code)?.name ?? "A larger plan"} gives you more room.`
+              : "You are on the largest plan; a top-up adds credits, and Scale is agreed with us directly."}
+          </FormMessage>
+        )}
+        {!usage.plan.code && <FormMessage tone="info">This business has no plan yet. Choose one to start creating campaigns.</FormMessage>}
+        {usage.plan.source === "test_override" && (
+          <FormMessage tone="info">This business has a test plan set by AdAura. It stays in place until it ends, even if you subscribe.</FormMessage>
+        )}
+        {canManage && !checkoutConfigured && <FormMessage tone="info">Paddle checkout is not configured for this site yet.</FormMessage>}
+        {problem && <FormMessage tone="error">{problem}</FormMessage>}
         {note && <FormMessage tone="info">{note}</FormMessage>}
       </div>
 
@@ -177,18 +222,18 @@ export function BillingScreen({ initial, canManage }: { initial: BillingState; c
                 icon={BudgetIcon}
                 tone="sun"
                 label="Current plan"
-                value={billing.plan.name}
-                hint={state === "readonly" ? "Payment failed" : `Renews ${formatDay(billing.plan.renews)}`}
+                value={usage.plan.name ?? "No plan"}
+                hint={readOnly ? "Read-only" : ends ? `Ends ${formatDay(ends)}` : renews ? `Renews ${formatDay(renews)}` : usage.plan.source === "test_override" ? "Test plan" : "Choose a plan"}
               />
             </li>
             <li>
-              <StatCard icon={SparkleIcon} tone="creative" label="Credits left" value={left} hint={`${topUps} from top-ups`} />
+              <StatCard icon={SparkleIcon} tone="creative" label="Credits left" value={left} hint={`${usage.top_up_credits} from top-ups`} />
             </li>
             <li>
-              <StatCard icon={HangerIcon} tone="brief" label="Campaign slots free" value={billing.slots.total - billing.slots.used} hint={`of ${billing.slots.total}`} />
+              <StatCard icon={HangerIcon} tone="brief" label="Campaign slots free" value={Math.max(0, usage.campaign_slots - usage.campaign_slots_used)} hint={`of ${usage.campaign_slots}`} />
             </li>
             <li>
-              <StatCard icon={ConnectionIcon} tone="live" label="Ad accounts free" value={billing.accounts.total - billing.accounts.used} hint={`of ${billing.accounts.total}`} />
+              <StatCard icon={ConnectionIcon} tone="live" label="Ad accounts free" value={Math.max(0, usage.connected_accounts - usage.connected_accounts_used)} hint={`of ${usage.connected_accounts}`} />
             </li>
           </AutoGrid>
 
@@ -200,24 +245,24 @@ export function BillingScreen({ initial, canManage }: { initial: BillingState; c
               titleId="allowance-title"
               description={`${left} credits left. Monthly credits are spent first, then top-ups, which never expire.`}
               footer={
-                canManage && state !== "readonly" ? (
+                canBuy && subscribed && topUps.length > 0 ? (
                   <>
-                    <span className="text-xs text-muted-foreground">{billing.topUp.id} · opens Paddle checkout</span>
-                    <Button className="ml-auto" onClick={() => checkout("topup")} loading={busy === "topup"} loadingText="Opening checkout…" disabled={state === "pending"}>
+                    <span className="text-xs text-muted-foreground">{price(topUps[0])} · opens Paddle checkout</span>
+                    <Button className="ml-auto" onClick={() => buy("top_up", topUps[0].code)} loading={busy === topUps[0].code} loadingText="Opening checkout…" disabled={busy !== null}>
                       <Plus />
-                      Buy {billing.topUp.credits} credits
+                      Buy {topUps[0].top_up_credits} credits
                     </Button>
                   </>
                 ) : undefined
               }
             >
               <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
-                <Meter icon={SparkleIcon} label="Monthly credits used" used={used} total={billing.credits.monthly} hint={`Resets ${formatDay(billing.plan.renews)}`} />
-                <Meter icon={HangerIcon} label="Campaign slots" used={billing.slots.used} total={billing.slots.total} hint="Active, from brief to live" />
-                <Meter icon={ConnectionIcon} label="Ad accounts" used={billing.accounts.used} total={billing.accounts.total} hint="Connected to Meta" />
+                <Meter icon={SparkleIcon} label="Monthly credits used" used={used} total={allowance} hint={ends ? `Unused credits expire ${formatDay(ends)}` : renews ? `Resets ${formatDay(renews)}` : "Resets each billing month"} />
+                <Meter icon={HangerIcon} label="Campaign slots" used={usage.campaign_slots_used} total={usage.campaign_slots} hint="Active, from brief to live" />
+                <Meter icon={ConnectionIcon} label="Ad accounts" used={usage.connected_accounts_used} total={usage.connected_accounts} hint="Connected to Meta" />
                 <div className="grid content-between gap-2 rounded-2xl border border-border bg-muted/50 p-4">
                   <span className="text-sm font-bold">Top-up credits</span>
-                  <span className="text-3xl font-extrabold tabular-nums">{topUps}</span>
+                  <span className="text-3xl font-extrabold tabular-nums">{usage.top_up_credits}</span>
                   <span className="text-xs text-muted-foreground">Never expire · used after monthly credits</span>
                 </div>
               </div>
@@ -228,18 +273,24 @@ export function BillingScreen({ initial, canManage }: { initial: BillingState; c
               tone="sun"
               title="Your plan"
               titleId="plan-title"
-              action={<Badge variant={state === "readonly" ? "danger" : "success"}>{state === "readonly" ? "Payment failed" : "Active"}</Badge>}
+              action={
+                <Badge variant={readOnly ? "danger" : usage.plan.code ? "success" : "muted"}>
+                  {readOnly ? "Read-only" : usage.plan.code ? (subscription?.status === "trialing" ? "Trial" : "Active") : "None"}
+                </Badge>
+              }
               variant="panel"
             >
               <div className="grid gap-4">
                 <div>
-                  <p className="text-4xl font-extrabold tracking-tight">{billing.plan.name}</p>
-                  <p className="font-mono text-xs text-panel-muted">{billing.plan.id}</p>
+                  <p className="text-4xl font-extrabold tracking-tight">{usage.plan.name ?? "No plan"}</p>
+                  {usage.plan.code && <p className="font-mono text-xs text-panel-muted">{usage.plan.code}</p>}
                 </div>
                 <dl className="grid grid-cols-2 gap-2.5 text-sm">
                   <div className="rounded-xl bg-white/8 px-3.5 py-3">
-                    <dt className="text-xs font-semibold text-panel-muted">{state === "readonly" ? "Was due" : "Renews"}</dt>
-                    <dd className="font-bold">{state === "readonly" ? "24 Nov 2026" : formatDay(billing.plan.renews)}</dd>
+                    <dt className="text-xs font-semibold text-panel-muted">{ends ? "Ends" : "Renews"}</dt>
+                    <dd className="font-bold">
+                      {nextDate ? formatDay(nextDate) : "—"}
+                    </dd>
                   </div>
                   <div className="rounded-xl bg-white/8 px-3.5 py-3">
                     <dt className="text-xs font-semibold text-panel-muted">Payments by</dt>
@@ -248,246 +299,85 @@ export function BillingScreen({ initial, canManage }: { initial: BillingState; c
                   <div className="col-span-2 flex items-center gap-3 rounded-xl bg-white/8 px-3.5 py-3">
                     <CreditCard className="size-5 shrink-0" aria-hidden="true" />
                     <div className="grid">
-                      <dt className="text-xs font-semibold text-panel-muted">Payment method</dt>
-                      <dd className="font-bold">Managed in the Paddle portal</dd>
+                      <dt className="text-xs font-semibold text-panel-muted">Payment method, invoices and cancellation</dt>
+                      <dd className="font-bold">In the Paddle billing portal</dd>
                     </div>
                   </div>
                 </dl>
-                {canManage && (
+                {canManage ? (
                   <div className="flex flex-wrap gap-2">
                     <Button variant="inverse" onClick={() => setTab("plans")}>
                       <Sparkles />
-                      Change plan
+                      {subscribed ? "Compare plans" : "Choose a plan"}
                     </Button>
-                    <Button variant="panel-outline" onClick={() => setNote("This opens Paddle's billing portal for invoices and the payment method. Not connected in this preview.")}>
-                      <ArrowUpRight />
-                      Open billing portal
-                    </Button>
+                    {subscribed && (
+                      <Button variant="panel-outline" onClick={portal} loading={busy === "portal"} loadingText="Opening portal…">
+                        <ArrowUpRight />
+                        Open billing portal
+                      </Button>
+                    )}
                   </div>
+                ) : (
+                  <p className="flex items-center gap-2 text-xs text-panel-muted">
+                    <LockIcon className="size-4" />
+                    Only the Owner can change the plan or payment details.
+                  </p>
                 )}
               </div>
             </SectionCard>
           </div>
 
-          <div className="grid items-start gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr))]">
-            <SectionCard
-              icon={SparkleIcon}
-              tone="neutral"
-              title="What costs credits"
-              titleId="rates-title"
-              flush
-              footer={
-                <p className="flex items-start gap-2 text-xs text-muted-foreground">
-                  <LockIcon className="size-4 shrink-0" />
-                  Approving, editing by hand, publishing and reading results are free. Failed generations are never charged.
-                </p>
-              }
-            >
-              <Table>
-                <caption className="sr-only">Credit cost of each action</caption>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead>Action</TableHead>
-                    <TableHead className="text-right">Credits</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(
-                    [
-                      ["Campaign plan", rates.plan],
-                      ["Fashion model", rates.model],
-                      ["Product fitting", rates.fitting],
-                      ["Each visual in a set", rates.visual],
-                      ["Change a visual with an instruction", rates.instruction],
-                      ["Rewrite a text", rates.rewrite],
-                      ["Replacement for a declining ad", rates.replacement],
-                    ] as const
-                  ).map(([label, n]) => (
-                    <TableRow key={label}>
-                      <TableCell className="font-semibold">{label}</TableCell>
-                      <TableCell className="text-right">
-                        <span className="inline-flex min-w-9 justify-center rounded-full bg-stage-creative px-2.5 py-0.5 text-xs font-extrabold text-stage-creative-ink tabular-nums">
-                          {n}
-                        </span>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </SectionCard>
-
-            <SectionCard icon={BudgetIcon} tone="neutral" title="Payment history" titleId="history-title" flush>
-              <Table>
-                <caption className="sr-only">Payment history</caption>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead>Date</TableHead>
-                    <TableHead>Item</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">
-                      <span className="sr-only">Receipt</span>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {billing.invoices.map((i) => (
-                    <TableRow key={i.date + i.what}>
-                      <TableCell className="text-muted-foreground tabular-nums">{formatDay(i.date)}</TableCell>
-                      <TableCell className="font-semibold">{i.what}</TableCell>
-                      <TableCell>
-                        <Badge variant="success">{i.status}</Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Receipt for ${i.what}, ${formatDay(i.date)}`}
-                          onClick={() => setNote("Receipts download from Paddle. Not connected in this preview.")}
-                        >
-                          <Download />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </SectionCard>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="plans" className="grid gap-8 [&>*]:min-w-0">
-          <div className="grid justify-items-center gap-2 pt-2 text-center">
-            <h2 className="text-3xl font-extrabold tracking-tight">Plans that grow with your label</h2>
-          </div>
-
-          <ul className="grid items-stretch gap-5 pt-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]" aria-label="Plans">
-            {plans.map((p) => {
-              const current = p.id === billing.plan.id;
-              const muted = p.featured ? "text-panel-muted" : "text-muted-foreground";
-              return (
-                <li
-                  key={p.id}
-                  aria-label={`${p.name} plan`}
-                  className={cn(
-                    "relative flex flex-col gap-5 rounded-3xl border p-6",
-                    p.featured ? "border-panel-border bg-panel text-panel-foreground shadow-pop" : "border-border bg-card shadow-card",
-                  )}
-                >
-                  {p.featured && (
-                    <span className="absolute -top-3 left-6 rounded-full bg-sun px-3 py-1 text-[0.7rem] font-extrabold tracking-wide text-foreground uppercase shadow-card">
-                      Most popular
-                    </span>
-                  )}
-                  <div className="grid gap-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xl font-extrabold">{p.name}</p>
-                      {current && <Badge variant="default">Current plan</Badge>}
-                      {p.custom && <Badge variant="muted">Preview</Badge>}
-                    </div>
-                    <p className={cn("text-sm", muted)}>{p.blurb}</p>
-                  </div>
-                  <div>
-                    <p className="text-4xl font-extrabold tracking-tight">{p.price}</p>
-                    <p className={cn("text-xs", muted)}>{p.priceNote}</p>
-                  </div>
-                  <dl className="grid grid-cols-3 gap-2 text-center">
-                    {(
-                      [
-                        ["Credits", p.credits],
-                        ["Slots", p.slots],
-                        ["Accounts", p.accounts],
-                      ] as const
-                    ).map(([k, v]) => (
-                      <div key={k} className={cn("flex flex-col-reverse rounded-xl px-2 py-2.5", p.featured ? "bg-white/8" : "bg-muted")}>
-                        <dt className={cn("text-[0.7rem] font-semibold", muted)}>{k}</dt>
-                        <dd className="text-lg font-extrabold tabular-nums">{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <ul className="grid gap-2 text-sm">
-                    {p.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2.5">
-                        <span
-                          className={cn("mt-0.5 grid size-[1.125rem] shrink-0 place-items-center rounded-full", p.featured ? "bg-sun text-foreground" : "bg-success-soft text-success")}
-                          aria-hidden="true"
-                        >
-                          <CheckIcon className="size-3" strokeWidth={2.6} />
-                        </span>
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-auto">
-                    {current ? (
-                      <Button variant={p.featured ? "panel-outline" : "outline"} className="w-full" disabled>
-                        <CheckIcon />
-                        Your current plan
-                      </Button>
-                    ) : p.custom ? (
-                      <Button variant="outline" className="w-full" onClick={() => setNote("Scale is a preview. Plans beyond Growth are agreed directly; this would open a contact form.")}>
-                        <Mail />
-                        Talk to us
-                      </Button>
-                    ) : canManage && state !== "readonly" ? (
-                      <Button variant={p.featured ? "default" : "outline"} className="w-full" onClick={() => checkout(p.id)} loading={busy === p.id} loadingText="Opening checkout…">
-                        <RefreshCw />
-                        Switch to {p.name}
-                      </Button>
-                    ) : (
-                      <Button variant="outline" className="w-full" disabled>
-                        <LockIcon />
-                        {canManage ? "Fix payment first" : "Owner only"}
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-
           <SectionCard
-            icon={BudgetIcon}
+            icon={SparkleIcon}
             tone="neutral"
-            title="Compare plans"
-            titleId="compare-title"
+            title="What costs credits"
+            titleId="rates-title"
             flush
+            footer={
+              <p className="flex items-start gap-2 text-xs text-muted-foreground">
+                <LockIcon className="size-4 shrink-0" />
+                Approving, editing by hand, publishing and reading results are free. Failed generations are never charged.
+              </p>
+            }
           >
-            <Table className="min-w-[40rem]">
-              <caption className="sr-only">Plan comparison</caption>
+            <Table>
+              <caption className="sr-only">Credit cost of each action</caption>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-2/5">Feature</TableHead>
-                  {plans.map((p) => (
-                    <TableHead key={p.id} className={cn("text-center", p.featured && "bg-sun-soft text-foreground")}>
-                      {p.name}
-                    </TableHead>
-                  ))}
+                  <TableHead>Action</TableHead>
+                  <TableHead className="text-right">Credits</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {compare.map((row) => (
-                  <TableRow key={row.label}>
-                    <TableCell className="font-semibold whitespace-normal">{row.label}</TableCell>
-                    {row.values.map((v, i) => (
-                      <TableCell key={plans[i].id} className={cn("text-center", plans[i].featured && "bg-sun-soft/50")}>
-                        {typeof v === "boolean" ? (
-                          v ? (
-                            <CheckIcon className="mx-auto size-[1.125rem] text-success" strokeWidth={2.4} aria-label="Included" role="img" />
-                          ) : (
-                            <span className="text-muted-foreground" aria-label="Not included" role="img">
-                              —
-                            </span>
-                          )
-                        ) : (
-                          <span className="font-bold tabular-nums">{v}</span>
-                        )}
-                      </TableCell>
-                    ))}
+                {PRICED_ACTIONS.flatMap(([operation, label]) => {
+                  const rate = rates.find((r) => r.operation === operation);
+                  return rate ? [[label, rate.credits] as const] : [];
+                }).map(([label, n]) => (
+                  <TableRow key={label}>
+                    <TableCell className="font-semibold">{label}</TableCell>
+                    <TableCell className="text-right">
+                      <span className="inline-flex min-w-9 justify-center rounded-full bg-stage-creative px-2.5 py-0.5 text-xs font-extrabold text-stage-creative-ink tabular-nums">
+                        {n}
+                      </span>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </SectionCard>
+        </TabsContent>
+
+        <TabsContent value="plans" className="grid gap-8 [&>*]:min-w-0">
+          <PlanCards
+            plans={plans}
+            currentCode={usage.plan.source === "subscription" ? usage.plan.code : null}
+            subscribed={subscribed}
+            canManage={canBuy}
+            busy={busy}
+            onSubscribe={(code) => buy("subscription", code)}
+            onPortal={portal}
+            onContact={() => setNote("Scale is a preview. Plans beyond Growth are agreed directly with the AdAura team.")}
+          />
         </TabsContent>
       </Tabs>
     </div>

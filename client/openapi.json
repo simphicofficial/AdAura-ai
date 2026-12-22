@@ -332,6 +332,63 @@
         "title": "AssetsResponse",
         "type": "object"
       },
+      "BillingUsageOut": {
+        "properties": {
+          "campaign_slots": {
+            "title": "Campaign Slots",
+            "type": "integer"
+          },
+          "campaign_slots_used": {
+            "title": "Campaign Slots Used",
+            "type": "integer"
+          },
+          "connected_accounts": {
+            "title": "Connected Accounts",
+            "type": "integer"
+          },
+          "connected_accounts_used": {
+            "title": "Connected Accounts Used",
+            "type": "integer"
+          },
+          "monthly_credits": {
+            "title": "Monthly Credits",
+            "type": "integer"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/adaura__api__routes__workspace__PlanOut"
+          },
+          "subscription": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_up_credits": {
+            "title": "Top Up Credits",
+            "type": "integer"
+          },
+          "upgrade": {
+            "$ref": "#/components/schemas/UpgradeOut"
+          }
+        },
+        "required": [
+          "plan",
+          "campaign_slots",
+          "campaign_slots_used",
+          "connected_accounts",
+          "connected_accounts_used",
+          "monthly_credits",
+          "top_up_credits",
+          "subscription",
+          "upgrade"
+        ],
+        "title": "BillingUsageOut",
+        "type": "object"
+      },
       "BrandFieldsModel-Input": {
         "description": "Every field is optional so a partial draft can be saved and resumed.",
         "properties": {
@@ -1199,6 +1256,167 @@
           "updated_at"
         ],
         "title": "CampaignSummary",
+        "type": "object"
+      },
+      "CatalogOut": {
+        "properties": {
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogPlanOut"
+            },
+            "title": "Plans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plans"
+        ],
+        "title": "CatalogOut",
+        "type": "object"
+      },
+      "CatalogPlanOut": {
+        "properties": {
+          "campaign_slots": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Slots"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "connected_accounts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected Accounts"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "kind": {
+            "enum": [
+              "subscription",
+              "top_up"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "monthly_credits": {
+            "title": "Monthly Credits",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Minor"
+          },
+          "tier_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier Rank"
+          },
+          "top_up_credits": {
+            "title": "Top Up Credits",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "kind",
+          "price_minor",
+          "currency",
+          "monthly_credits",
+          "top_up_credits",
+          "campaign_slots",
+          "connected_accounts",
+          "tier_rank"
+        ],
+        "title": "CatalogPlanOut",
+        "type": "object"
+      },
+      "CheckoutIn": {
+        "properties": {
+          "plan_code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Plan Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_code"
+        ],
+        "title": "CheckoutIn",
+        "type": "object"
+      },
+      "CheckoutOut": {
+        "properties": {
+          "checkout_id": {
+            "title": "Checkout Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "subscription",
+              "top_up"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "plan_code": {
+            "title": "Plan Code",
+            "type": "string"
+          },
+          "transaction_id": {
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "checkout_id",
+          "transaction_id",
+          "plan_code",
+          "kind"
+        ],
+        "title": "CheckoutOut",
         "type": "object"
       },
       "CompleteOut": {
@@ -4080,6 +4298,19 @@
         "title": "PlanSummary",
         "type": "object"
       },
+      "PortalOut": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "PortalOut",
+        "type": "object"
+      },
       "Pose": {
         "enum": [
           "standing_front",
@@ -4256,6 +4487,45 @@
           "affordable"
         ],
         "title": "QuoteOut",
+        "type": "object"
+      },
+      "RateOut": {
+        "properties": {
+          "credits": {
+            "title": "Credits",
+            "type": "integer"
+          },
+          "operation": {
+            "title": "Operation",
+            "type": "string"
+          },
+          "rate_version": {
+            "title": "Rate Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "operation",
+          "credits",
+          "rate_version"
+        ],
+        "title": "RateOut",
+        "type": "object"
+      },
+      "RatesOut": {
+        "properties": {
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/RateOut"
+            },
+            "title": "Rates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rates"
+        ],
+        "title": "RatesOut",
         "type": "object"
       },
       "Readiness": {
@@ -5856,6 +6126,95 @@
         "title": "StatusChangeOut",
         "type": "object"
       },
+      "SubscriptionOut": {
+        "properties": {
+          "current_period_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Period End"
+          },
+          "next_billed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Billed At"
+          },
+          "renewal_failed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renewal Failed At"
+          },
+          "scheduled_change": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cancel",
+                  "pause",
+                  "resume"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Change"
+          },
+          "scheduled_change_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Change At"
+          },
+          "status": {
+            "enum": [
+              "trialing",
+              "active",
+              "past_due",
+              "paused",
+              "canceled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "current_period_end",
+          "next_billed_at",
+          "scheduled_change",
+          "scheduled_change_at",
+          "renewal_failed_at"
+        ],
+        "title": "SubscriptionOut",
+        "type": "object"
+      },
       "TimingOut": {
         "properties": {
           "ads_per_week": {
@@ -5891,6 +6250,66 @@
           "phases"
         ],
         "title": "TimingOut",
+        "type": "object"
+      },
+      "TopUpIn": {
+        "properties": {
+          "code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "TopUpIn",
+        "type": "object"
+      },
+      "UpgradeOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "none",
+              "next",
+              "highest",
+              "subscribe"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "plan_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Code"
+          },
+          "reached": {
+            "items": {
+              "enum": [
+                "campaign_slots",
+                "connected_accounts",
+                "credits"
+              ],
+              "type": "string"
+            },
+            "title": "Reached",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "plan_code",
+          "reached"
+        ],
+        "title": "UpgradeOut",
         "type": "object"
       },
       "UploadIntentOut": {
@@ -6857,6 +7276,91 @@
         ]
       }
     },
+    "/v1/billing/checkout": {
+      "post": {
+        "description": "A Paddle transaction for a plan, to open in Paddle's checkout overlay (FR-129).",
+        "operationId": "start_billing_checkout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Billing Checkout",
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/v1/billing/plans": {
+      "get": {
+        "operationId": "list_billing_plans",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Billing Plans",
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/v1/billing/portal": {
+      "post": {
+        "description": "A short-lived Paddle portal link for this business's subscription (FR-139).",
+        "operationId": "open_billing_portal",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Open Billing Portal",
+        "tags": [
+          "billing"
+        ]
+      }
+    },
     "/v1/billing/quote": {
       "get": {
         "description": "What one operation costs now, the rate version to send with the request, and whether\nthe business's available credits cover it.",
@@ -6907,15 +7411,80 @@
         ]
       }
     },
+    "/v1/billing/rates": {
+      "get": {
+        "description": "What each paid action costs now, from the same rates a hold uses. A rate of 0 is free.",
+        "operationId": "list_billing_rates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Billing Rates",
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/v1/billing/top-ups": {
+      "post": {
+        "description": "A Paddle transaction for one-time credits, which never expire (FR-134).",
+        "operationId": "start_billing_top_up",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopUpIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Billing Top Up",
+        "tags": [
+          "billing"
+        ]
+      }
+    },
     "/v1/billing/usage": {
       "get": {
+        "description": "Plan, limits, credits, the subscription's renewal and status, and what to buy next\nwhen a limit is reached (FR-136, FR-140).",
         "operationId": "get_billing_usage",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UsageOut"
+                  "$ref": "#/components/schemas/BillingUsageOut"
                 }
               }
             },
@@ -6924,7 +7493,7 @@
         },
         "summary": "Get Billing Usage",
         "tags": [
-          "workspace"
+          "billing"
         ]
       }
     },
@@ -10065,6 +10634,21 @@
           }
         },
         "summary": "Receive Clerk Webhook",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/v1/webhooks/paddle": {
+      "post": {
+        "description": "Verify the raw body, save the event and queue its processing, then answer 200 (FR-137).\nNothing is parsed or trusted before the signature check; nothing is granted here.",
+        "operationId": "receive_paddle_webhook",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Receive Paddle Webhook",
         "tags": [
           "webhooks"
         ]

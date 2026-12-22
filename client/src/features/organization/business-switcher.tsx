@@ -22,13 +22,18 @@ import { CreateBusinessDialog } from "./create-business-dialog";
 const roleNames: Record<string, string> = { "org:owner": "Owner", "org:editor": "Editor", "org:viewer": "Viewer", "org:admin": "Owner", "org:member": "Member" };
 export const roleName = (key?: string | null) => (key ? roleNames[key] ?? key.replace(/^org:/, "") : "");
 
+function initials(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return (words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
+}
+
 export function BusinessMark({ name, imageUrl, className }: { name: string; imageUrl?: string | null; className?: string }) {
   return imageUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={imageUrl} alt="" className={cn("size-8 shrink-0 rounded-lg border border-border object-cover", className)} />
   ) : (
     <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg bg-sun text-sm font-extrabold text-foreground", className)} aria-hidden="true">
-      {name.slice(0, 1).toUpperCase()}
+      {initials(name)}
     </span>
   );
 }
@@ -42,7 +47,7 @@ export function BusinessSwitcher() {
   const [creating, setCreating] = useState(false);
 
   if (!isLoaded) {
-    return <span className="h-11 w-44 animate-pulse rounded-xl bg-card" aria-hidden="true" />;
+    return <span className="h-[38px] w-44 animate-pulse rounded-lg bg-card" aria-hidden="true" />;
   }
 
   const name = organization?.name ?? "Choose a business";
@@ -50,16 +55,15 @@ export function BusinessSwitcher() {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" className="h-11 max-w-[15rem] gap-2.5 pr-2.5 pl-1.5" aria-label="Open organization switcher">
-            <BusinessMark name={name} imageUrl={organization?.imageUrl} />
-            <span className="hidden min-w-0 text-left leading-tight md:grid">
-              <span className="truncate text-sm font-bold">{name}</span>
-              <span className="truncate text-[0.7rem] font-semibold text-muted-foreground">{roleName(membership?.role)}</span>
-            </span>
+          <Button variant="outline" className="h-[38px] max-w-[15rem] gap-[9px] pr-2.5 pl-1.5" aria-label="Open organization switcher">
+            {/* Design system switcher: an ink mark with sun initials, then the business name on one line. */}
+            <BusinessMark name={name} imageUrl={organization?.imageUrl} className="size-[26px] rounded-sm bg-foreground text-[11px] text-sun" />
+            <span className="hidden min-w-0 truncate text-[13.5px] font-bold md:block">{name}</span>
+            <span className="sr-only">{roleName(membership?.role)}</span>
             {switching ? <Spinner className="text-muted-foreground" /> : <ChevronsUpDown className="text-muted-foreground" />}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-72 rounded-2xl p-1.5 shadow-pop">
+        <DropdownMenuContent align="end" className="w-72">
           <DropdownMenuLabel className="px-2.5 text-[0.7rem] font-bold tracking-wide text-muted-foreground uppercase">Your businesses</DropdownMenuLabel>
           <DropdownMenuGroup className="max-h-72 overflow-y-auto">
             {!listLoaded && (

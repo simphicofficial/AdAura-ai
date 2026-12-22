@@ -133,6 +133,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Billing Checkout
+         * @description A Paddle transaction for a plan, to open in Paddle's checkout overlay (FR-129).
+         */
+        post: operations["start_billing_checkout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Billing Plans */
+        get: operations["list_billing_plans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Billing Portal
+         * @description A short-lived Paddle portal link for this business's subscription (FR-139).
+         */
+        post: operations["open_billing_portal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/quote": {
         parameters: {
             query?: never;
@@ -154,6 +211,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Billing Rates
+         * @description What each paid action costs now, from the same rates a hold uses. A rate of 0 is free.
+         */
+        get: operations["list_billing_rates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/top-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Billing Top Up
+         * @description A Paddle transaction for one-time credits, which never expire (FR-134).
+         */
+        post: operations["start_billing_top_up"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/usage": {
         parameters: {
             query?: never;
@@ -161,7 +258,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Billing Usage */
+        /**
+         * Get Billing Usage
+         * @description Plan, limits, credits, the subscription's renewal and status, and what to buy next
+         *     when a limit is reached (FR-136, FR-140).
+         */
         get: operations["get_billing_usage"];
         put?: never;
         post?: never;
@@ -1173,6 +1274,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/webhooks/paddle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive Paddle Webhook
+         * @description Verify the raw body, save the event and queue its processing, then answer 200 (FR-137).
+         *     Nothing is parsed or trusted before the signature check; nothing is granted here.
+         */
+        post: operations["receive_paddle_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspace": {
         parameters: {
             query?: never;
@@ -1311,6 +1433,24 @@ export interface components {
             assets: components["schemas"]["AssetOut"][];
             /** Can Upload */
             can_upload: boolean;
+        };
+        /** BillingUsageOut */
+        BillingUsageOut: {
+            /** Campaign Slots */
+            campaign_slots: number;
+            /** Campaign Slots Used */
+            campaign_slots_used: number;
+            /** Connected Accounts */
+            connected_accounts: number;
+            /** Connected Accounts Used */
+            connected_accounts_used: number;
+            /** Monthly Credits */
+            monthly_credits: number;
+            plan: components["schemas"]["adaura__api__routes__workspace__PlanOut"];
+            subscription: components["schemas"]["SubscriptionOut"] | null;
+            /** Top Up Credits */
+            top_up_credits: number;
+            upgrade: components["schemas"]["UpgradeOut"];
         };
         /**
          * BrandFieldsModel
@@ -1576,6 +1716,56 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** CatalogOut */
+        CatalogOut: {
+            /** Plans */
+            plans: components["schemas"]["CatalogPlanOut"][];
+        };
+        /** CatalogPlanOut */
+        CatalogPlanOut: {
+            /** Campaign Slots */
+            campaign_slots: number | null;
+            /** Code */
+            code: string;
+            /** Connected Accounts */
+            connected_accounts: number | null;
+            /** Currency */
+            currency: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "subscription" | "top_up";
+            /** Monthly Credits */
+            monthly_credits: number;
+            /** Name */
+            name: string;
+            /** Price Minor */
+            price_minor: number | null;
+            /** Tier Rank */
+            tier_rank: number | null;
+            /** Top Up Credits */
+            top_up_credits: number;
+        };
+        /** CheckoutIn */
+        CheckoutIn: {
+            /** Plan Code */
+            plan_code: string;
+        };
+        /** CheckoutOut */
+        CheckoutOut: {
+            /** Checkout Id */
+            checkout_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "subscription" | "top_up";
+            /** Plan Code */
+            plan_code: string;
+            /** Transaction Id */
+            transaction_id: string;
         };
         /** CompleteOut */
         CompleteOut: {
@@ -2603,6 +2793,11 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** PortalOut */
+        PortalOut: {
+            /** Url */
+            url: string;
+        };
         /**
          * Pose
          * @enum {string}
@@ -2657,6 +2852,20 @@ export interface components {
             operation: string;
             /** Rate Version */
             rate_version: number;
+        };
+        /** RateOut */
+        RateOut: {
+            /** Credits */
+            credits: number;
+            /** Operation */
+            operation: string;
+            /** Rate Version */
+            rate_version: number;
+        };
+        /** RatesOut */
+        RatesOut: {
+            /** Rates */
+            rates: components["schemas"]["RateOut"][];
         };
         /** Readiness */
         Readiness: {
@@ -3226,6 +3435,24 @@ export interface components {
             from_status: components["schemas"]["CampaignStatus"] | null;
             to_status: components["schemas"]["CampaignStatus"];
         };
+        /** SubscriptionOut */
+        SubscriptionOut: {
+            /** Current Period End */
+            current_period_end: string | null;
+            /** Next Billed At */
+            next_billed_at: string | null;
+            /** Renewal Failed At */
+            renewal_failed_at: string | null;
+            /** Scheduled Change */
+            scheduled_change: ("cancel" | "pause" | "resume") | null;
+            /** Scheduled Change At */
+            scheduled_change_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "trialing" | "active" | "past_due" | "paused" | "canceled";
+        };
         /** TimingOut */
         TimingOut: {
             /** Ads Per Week */
@@ -3241,6 +3468,23 @@ export interface components {
             suggested_start: string;
             /** Tone */
             tone: string;
+        };
+        /** TopUpIn */
+        TopUpIn: {
+            /** Code */
+            code: string;
+        };
+        /** UpgradeOut */
+        UpgradeOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "none" | "next" | "highest" | "subscribe";
+            /** Plan Code */
+            plan_code: string | null;
+            /** Reached */
+            reached: ("campaign_slots" | "connected_accounts" | "credits")[];
         };
         /** UploadIntentOut */
         UploadIntentOut: {
@@ -3693,6 +3937,79 @@ export interface operations {
             };
         };
     };
+    start_billing_checkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_billing_plans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogOut"];
+                };
+            };
+        };
+    };
+    open_billing_portal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalOut"];
+                };
+            };
+        };
+    };
     get_quote: {
         parameters: {
             query: {
@@ -3724,6 +4041,59 @@ export interface operations {
             };
         };
     };
+    list_billing_rates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatesOut"];
+                };
+            };
+        };
+    };
+    start_billing_top_up: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopUpIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_billing_usage: {
         parameters: {
             query?: never;
@@ -3739,7 +4109,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UsageOut"];
+                    "application/json": components["schemas"]["BillingUsageOut"];
                 };
             };
         };
@@ -5769,6 +6139,24 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    receive_paddle_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

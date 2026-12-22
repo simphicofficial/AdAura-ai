@@ -11,6 +11,7 @@ from adaura.adapters.notifications import Notification
 from adaura.adapters.tenancy import Member
 from adaura.api.dependencies.auth import current_member
 from adaura.api.errors import install_error_handlers
+from adaura.api.routes.billing import router as billing_router
 from adaura.api.routes.workspace import router
 from adaura.domain.billing.entitlements import Entitlement, EntitlementSource, Usage, WriteMode
 from adaura.domain.identity.roles import MemberRole
@@ -65,6 +66,7 @@ def build(role: MemberRole = MemberRole.VIEWER) -> tuple[TestClient, Member, Not
     app = FastAPI()
     install_error_handlers(app)
     app.include_router(router)
+    app.include_router(billing_router)
     notes = Notifications(me.user_id)
     app.state.team = FakeTeam([row])
     app.state.entitlements = Entitlements()

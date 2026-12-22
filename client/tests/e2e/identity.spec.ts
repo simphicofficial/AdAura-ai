@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { deleteUser, findUserByEmail } from "./support/clerk-admin";
 import {
   clerkTestsEnabled,
-  enterCode,
+  continueWithCode,
   loadFixtures,
   setupClerkTestingToken,
   signInTo,
@@ -41,8 +41,7 @@ test.describe("FR-001 sign-up", () => {
     await page.goto("/sign-up");
     await page.getByLabel("Email address").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(strongPassword);
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await enterCode(page);
+    await continueWithCode(page);
 
     await expect(page).toHaveURL(/\/select-business/);
     await expect(page.getByRole("heading", { level: 1, name: "Choose your business." })).toBeVisible();
@@ -55,8 +54,7 @@ test("FR-002 signed-out deep link to /desk redirects to sign-in and returns afte
   await expect(page).toHaveURL(/\/sign-in\?redirect_url=.*desk/);
 
   await page.getByLabel("Email address").fill(owner.email);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await enterCode(page);
+  await continueWithCode(page);
 
   // Clerk may ask which business to open first; the owner belongs to two.
   const chooser = page.getByRole("button", { name: new RegExp(businessA.name) });

@@ -16,12 +16,14 @@ resource "azurerm_container_app_environment" "main" {
 
 locals {
   api_secrets = {
-    ADAURA_DATABASE_URL         = "database-url"
-    ADAURA_REDIS_URL            = "redis-url"
-    ADAURA_CLERK_JWT_KEY        = "clerk-jwt-key"
-    ADAURA_CLERK_SECRET_KEY     = "clerk-secret-key"
-    ADAURA_CLERK_WEBHOOK_SECRET = "clerk-webhook-secret"
-    ADAURA_SUPABASE_SECRET_KEY  = "supabase-secret-key"
+    ADAURA_DATABASE_URL          = "database-url"
+    ADAURA_REDIS_URL             = "redis-url"
+    ADAURA_CLERK_JWT_KEY         = "clerk-jwt-key"
+    ADAURA_CLERK_SECRET_KEY      = "clerk-secret-key"
+    ADAURA_CLERK_WEBHOOK_SECRET  = "clerk-webhook-secret"
+    ADAURA_SUPABASE_SECRET_KEY   = "supabase-secret-key"
+    ADAURA_PADDLE_API_KEY        = "paddle-api-key"
+    ADAURA_PADDLE_WEBHOOK_SECRET = "paddle-webhook-secret"
   }
   api_settings = {
     ADAURA_ENVIRONMENT              = var.environment

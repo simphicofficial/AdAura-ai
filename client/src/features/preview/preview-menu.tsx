@@ -33,7 +33,7 @@ export function PreviewMenu({ states, current }: { states?: { id: string; label:
   const active = states.find((s) => s.id === current) ?? states[0];
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className={cn(pill, "hover:bg-sun-soft focus-visible:ring-3 focus-visible:ring-sun/60 focus-visible:outline-none")} aria-label={`Preview states, showing ${active.label}`}>
+      <DropdownMenuTrigger className={cn(pill, "hover:bg-sun-soft focus-visible:ring-3 focus-visible:ring-violet/30 focus-visible:outline-none")} aria-label={`Preview states, showing ${active.label}`}>
         {label}
         <span className="text-foreground">· {active.label}</span>
         <ChevronDown className="size-3.5" aria-hidden="true" />
