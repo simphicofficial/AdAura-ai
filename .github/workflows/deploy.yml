@@ -138,7 +138,7 @@ jobs:
 
       # Migrations first and additive only (TECHNICAL-PLAN), so the running revision keeps
       # working on the new schema. Skipped when the environment has no migration URL.
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         if: ${{ env.MIGRATION_URL_SET == 'true' }}
       - name: Apply database migrations
         env:
