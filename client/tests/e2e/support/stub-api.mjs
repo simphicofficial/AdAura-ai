@@ -98,13 +98,14 @@ const billingRates = {
 
 function billingUsage() {
   const readOnly = billingState === "readonly";
+  const canceling = billingState === "canceling";
   return {
     plan: { code: "sandbox_starter", name: "Starter", source: "subscription", write_mode: readOnly ? "read_only" : "full" },
     campaign_slots: 3, campaign_slots_used: 1, connected_accounts: 1, connected_accounts_used: 1,
     monthly_credits: 62, top_up_credits: 50,
     subscription: {
-      status: readOnly ? "past_due" : "active", current_period_end: "2027-01-15T10:00:00Z", next_billed_at: readOnly ? null : "2027-01-15T10:00:00Z",
-      scheduled_change: null, scheduled_change_at: null, renewal_failed_at: readOnly ? "2026-12-14T10:00:00Z" : null,
+      status: readOnly ? "past_due" : "active", current_period_end: "2027-01-15T10:00:00Z", next_billed_at: readOnly || canceling ? null : "2027-01-15T10:00:00Z",
+      scheduled_change: canceling ? "cancel" : null, scheduled_change_at: canceling ? "2027-01-15T10:00:00Z" : null, renewal_failed_at: readOnly ? "2026-12-14T10:00:00Z" : null,
     },
     upgrade: { kind: "none", plan_code: null, reached: [] },
   };

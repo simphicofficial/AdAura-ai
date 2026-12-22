@@ -83,6 +83,13 @@ test("billing shows the real plan and turns read-only after a failed renewal", a
   await expect(prices.getByRole("row", { name: /Replacement for a declining ad/ })).toContainText("3");
   await page.getByRole("tab", { name: "Explore plans" }).click();
   await expect(page.getByRole("listitem", { name: "Growth plan" })).toContainText("$49.00");
+  // A cancel scheduled in the Paddle portal: the plan ends, it does not renew.
+  await request.post(`${stubApi}/__stub/billing?state=canceling`);
+  await page.goto(`${origin}/billing`);
+  const summary = page.getByRole("list", { name: "Billing summary" });
+  await expect(summary).toContainText("Ends 15 Jan 2027");
+  await expect(summary).not.toContainText("Renews");
+  await expect(page.getByText("Unused credits expire 15 Jan 2027")).toBeVisible();
   await request.post(`${stubApi}/__stub/billing?state=readonly`);
   await page.goto(`${origin}/billing`);
   await expect(page.getByRole("alert").filter({ hasText: "Your renewal payment failed on" })).toBeVisible();

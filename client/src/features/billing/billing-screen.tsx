@@ -95,6 +95,9 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
   const confirmed = waiting !== null && fingerprint(usage) !== waiting.baseline;
   const expired = waiting !== null && !confirmed && now - waiting.started > CONFIRM_MS;
   const renews = subscription?.next_billed_at ?? subscription?.current_period_end ?? null;
+  // A scheduled cancel means no renewal: the plan, and its unused monthly credits, end on that date.
+  const ends = subscription?.scheduled_change === "cancel" ? subscription.scheduled_change_at : null;
+  const nextDate = ends ?? renews;
 
   useEffect(() => {
     if (!waiting || confirmed || expired) return;
@@ -182,7 +185,7 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
         )}
         {current && left <= 0 && !readOnly && (
           <FormMessage tone="error">
-            No credits left. Generating is paused until {renews ? formatDay(renews) : "your plan renews"} or a top-up. Approving and publishing still work.
+            No credits left. Generating is paused until {ends ? "you buy a top-up" : `${renews ? formatDay(renews) : "your plan renews"} or a top-up`}. Approving and publishing still work.
           </FormMessage>
         )}
         {usage.upgrade.kind !== "none" && usage.upgrade.reached.length > 0 && (
@@ -220,7 +223,7 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
                 tone="sun"
                 label="Current plan"
                 value={usage.plan.name ?? "No plan"}
-                hint={readOnly ? "Read-only" : renews ? `Renews ${formatDay(renews)}` : usage.plan.source === "test_override" ? "Test plan" : "Choose a plan"}
+                hint={readOnly ? "Read-only" : ends ? `Ends ${formatDay(ends)}` : renews ? `Renews ${formatDay(renews)}` : usage.plan.source === "test_override" ? "Test plan" : "Choose a plan"}
               />
             </li>
             <li>
@@ -254,7 +257,7 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
               }
             >
               <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
-                <Meter icon={SparkleIcon} label="Monthly credits used" used={used} total={allowance} hint={renews ? `Resets ${formatDay(renews)}` : "Resets each billing month"} />
+                <Meter icon={SparkleIcon} label="Monthly credits used" used={used} total={allowance} hint={ends ? `Unused credits expire ${formatDay(ends)}` : renews ? `Resets ${formatDay(renews)}` : "Resets each billing month"} />
                 <Meter icon={HangerIcon} label="Campaign slots" used={usage.campaign_slots_used} total={usage.campaign_slots} hint="Active, from brief to live" />
                 <Meter icon={ConnectionIcon} label="Ad accounts" used={usage.connected_accounts_used} total={usage.connected_accounts} hint="Connected to Meta" />
                 <div className="grid content-between gap-2 rounded-2xl border border-border bg-muted/50 p-4">
@@ -284,9 +287,9 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
                 </div>
                 <dl className="grid grid-cols-2 gap-2.5 text-sm">
                   <div className="rounded-xl bg-white/8 px-3.5 py-3">
-                    <dt className="text-xs font-semibold text-panel-muted">{subscription?.scheduled_change === "cancel" ? "Ends" : "Renews"}</dt>
+                    <dt className="text-xs font-semibold text-panel-muted">{ends ? "Ends" : "Renews"}</dt>
                     <dd className="font-bold">
-                      {subscription?.scheduled_change_at ? formatDay(subscription.scheduled_change_at) : renews ? formatDay(renews) : "—"}
+                      {nextDate ? formatDay(nextDate) : "—"}
                     </dd>
                   </div>
                   <div className="rounded-xl bg-white/8 px-3.5 py-3">
