@@ -106,3 +106,11 @@ jobs:
           trap 'kill "$api_pid"' EXIT
           curl --fail --silent --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
           pnpm --dir client test:e2e
+      - name: Keep the traces of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-failures
+          path: client/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
