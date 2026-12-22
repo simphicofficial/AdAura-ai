@@ -138,8 +138,12 @@ jobs:
 
       # Migrations first and additive only (TECHNICAL-PLAN), so the running revision keeps
       # working on the new schema. Skipped when the environment has no migration URL.
+      # The CLI version is pinned because its flags and prompts change between releases (3.x
+      # stopped reading the answer from standard input). Test `db push` before changing it.
       - uses: supabase/setup-cli@v3
         if: ${{ env.MIGRATION_URL_SET == 'true' }}
+        with:
+          version: 3.7.0
       - name: Apply database migrations
         env:
           DB_URL: ${{ secrets.SUPABASE_MIGRATION_DB_URL }}
@@ -149,11 +153,7 @@ jobs:
             echo "No SUPABASE_MIGRATION_DB_URL in the mvp environment: migrations must already be applied." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          # Newer CLIs name the target with --remote; older ones with --db-url. Not every
-          # version has --yes, so the confirmation prompt is answered on standard input.
-          target=(--db-url "$DB_URL")
-          if supabase db push --help | grep -q -- '--remote'; then target=(--remote="$DB_URL"); fi
-          echo y | supabase db push "${target[@]}"
+          supabase db push --remote="$DB_URL" --yes
 
       - name: Deploy the API as a new revision with no traffic
         if: env.API_APP != ''
