@@ -354,7 +354,7 @@ All of these can be changed later.
   ```
 
   Then run the last release again so the VM gets its image.
-- **Redis restarts on every deploy of VM-A,** so a rotated password applies at once. Queue truth is in Postgres, and Redis keeps its AOF.
+- **Redis restarts on every deploy of VM-A,** so a rotated password applies at once. Queue truth is in Postgres, and Redis keeps its AOF. The `interactive` worker on VM-B then exits with a `Connection closed by server` traceback and Compose starts it again within seconds; one such traceback per release in Log Analytics is expected.
 - **Supabase is reached through the session pooler** (IPv4). The direct host is IPv6-only, and the VMs have IPv4 outbound only.
 - **Container memory limits:** scheduler 256 MB, batch worker 320 MB, interactive worker 720 MB. The 1.5 GB swap file absorbs peaks. On 10 December 2026, importing the scheduler took about 90 MB and importing the worker tasks about 120 MB (measured on Windows; Linux is similar). Watch the `vm resources` lines during the first fixture sets.
 - **The release smoke test uses `docker run`** with the deployed image and the VM's settings, without a memory limit, so it cannot be killed by the scheduler's limit.
