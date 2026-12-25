@@ -148,7 +148,7 @@ Billing errors from the definer functions map as follows:
   - A transient or rate-limited failure with attempts left is retried through the outbox (key `{op}:retry:{n}`). The delay is full-jitter backoff that honours `retry_after`.
   - Anything else, or the last attempt, fails the job and notifies whoever started it.
   - When retries run out, the attempt also writes a `dead_letters` row with reason `attempts_exhausted`.
-- **Scheduler.** `python -m adaura.workers.scheduler` holds the `scheduler` lease (30 s TTL) and is the only process that runs the outbox relay and the periodic ticks: `reconcile_jobs` every 60 s (`stalled_jobs`: an expired lease, or not started within 10 minutes) and `purge_keys` hourly.
+- **Scheduler.** `python -m adaura.workers.scheduler` holds the `scheduler` lease (30 s TTL) and is the only process that runs the outbox relay and the periodic ticks: `reconcile_jobs` every 60 s (`stalled_jobs`: an expired lease, or not started within 10 minutes) and `purge_keys` hourly. The ticks run beside the relay and the lease renewal, never in front of them (D54). A new tick must be safe to repeat and to interrupt, and may use only one connection at a time.
 - **Outbox.** Each relay pass claims rows with a 30 s lock. A failed send backs off `2^attempts` seconds, capped at 5 minutes. A row is dead-lettered after `max_attempts` (default 10), or immediately for an unknown task, and only once.
 
 **Credits and slots.** Runtime roles cannot write `credit_ledger`, `credit_reservations` or `quota_usage` directly. Workers call:

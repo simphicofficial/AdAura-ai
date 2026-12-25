@@ -15,6 +15,16 @@ Ticks run in-process and are safe to repeat: each one only moves work toward a c
 - purge_models     every day          delete the files of long-archived models (needs storage)
 - heartbeat        every minute       log queue depths per pool and the lease holder (health.py)
 
+The ticks run beside the relay, never in front of it: one round of ticks may take minutes, and
+new work and the lease renewal must not wait for it (D54). What must stay true:
+
+- The relay loop starts each round of ticks. If the relay hangs, no round starts and the
+  heartbeat stops, so the "scheduler down" alert still covers both.
+- One round at a time, one tick after another, and a tick uses one connection at a time. The
+  relay and the lease share the second one of ``scheduler_pool_size``.
+- A round ends when the lease is lost, because the next leader runs the ticks. An interrupted
+  tick is due again at once.
+
 Later milestones add their own ticks (insights, digests, publish reconcile).
 
 Run: python -m adaura.workers.scheduler
@@ -56,6 +66,8 @@ HOLDER = f"{socket.gethostname()}:{os.getpid()}:{uuid4().hex[:8]}"
 LEASE_NAME = "scheduler"
 LEASE_TTL = timedelta(seconds=30)
 IDLE_SECONDS = 1.0
+# How long a stopping scheduler lets a running tick finish; the deployment allows 20 s in all.
+TICK_GRACE_SECONDS = 5.0
 
 
 async def acquire_lease(pool: AsyncConnectionPool, holder: str, ttl: timedelta) -> bool:
@@ -153,9 +165,64 @@ async def run_due(pool: AsyncConnectionPool, ticks: list[Periodic], now: float) 
         try:
             await tick.run(pool)
             ran.append(tick.name)
+        except asyncio.CancelledError:
+            tick.due = now  # not finished: a daily tick must not wait another day
+            raise
         except Exception as error:  # noqa: BLE001 -- the next interval retries
             log.warning("tick %s failed: %s", tick.name, type(error).__name__)
     return ran
+
+
+async def lead(stopped: asyncio.Event, acquire: Callable[[], Awaitable[bool]],
+               deliver: Callable[[], Awaitable[int]],
+               tick: Callable[[float], Awaitable[object]]) -> bool:
+    """Hold the lease and deliver new work until stopped, with the ticks running beside it.
+    Returns whether this instance still held the lease at the end."""
+    leader = False
+    renew_at = 0.0
+    round_: asyncio.Future[object] | None = None
+    try:
+        while not stopped.is_set():
+            now = time.monotonic()
+            if now >= renew_at:
+                try:
+                    held = await acquire()
+                except Exception as error:  # noqa: BLE001
+                    log.warning("lease check failed: %s", type(error).__name__)
+                    held = False
+                if held != leader:
+                    log.info("scheduler %s %s the lease", HOLDER, "holds" if held else "lost")
+                leader = held
+                renew_at = now + LEASE_TTL.total_seconds() / 3
+            claimed = 0
+            if leader:
+                try:
+                    claimed = await deliver()
+                except Exception:
+                    log.exception("relay pass failed")
+                if round_ is None or round_.done():
+                    round_ = asyncio.ensure_future(tick(now))
+            elif round_ is not None:
+                await _end(round_, 0)
+                round_ = None
+            if claimed < BATCH_SIZE:
+                try:
+                    await asyncio.wait_for(stopped.wait(), IDLE_SECONDS)
+                except TimeoutError:
+                    pass
+    finally:
+        if round_ is not None:
+            await _end(round_, TICK_GRACE_SECONDS)
+    return leader
+
+
+async def _end(round_: asyncio.Future[object], grace: float) -> None:
+    """Let a round of ticks finish within ``grace`` seconds, then cancel it. Every tick is safe
+    to repeat, so an interrupted one loses nothing."""
+    _, unfinished = await asyncio.wait({round_}, timeout=grace)
+    if unfinished:
+        round_.cancel()
+        await asyncio.wait({round_})
 
 
 async def serve(stopped: asyncio.Event) -> None:
@@ -180,33 +247,10 @@ async def serve(stopped: asyncio.Event) -> None:
                               heartbeat(redis, settings.queue_prefix, list(brokers), HOLDER)))
         outbox, send = PostgresOutbox(pool), taskiq_sender(brokers)
         leader = False
-        renew_at = 0.0
         try:
-            while not stopped.is_set():
-                now = time.monotonic()
-                if now >= renew_at:
-                    try:
-                        held = await acquire_lease(pool, HOLDER, LEASE_TTL)
-                    except Exception as error:  # noqa: BLE001
-                        log.warning("lease check failed: %s", type(error).__name__)
-                        held = False
-                    if held != leader:
-                        log.info("scheduler %s %s the lease", HOLDER,
-                                 "holds" if held else "lost")
-                    leader = held
-                    renew_at = now + LEASE_TTL.total_seconds() / 3
-                claimed = 0
-                if leader:
-                    try:
-                        claimed = await relay_once(outbox, send)
-                    except Exception:
-                        log.exception("relay pass failed")
-                    await run_due(pool, ticks, now)
-                if claimed < BATCH_SIZE:
-                    try:
-                        await asyncio.wait_for(stopped.wait(), IDLE_SECONDS)
-                    except TimeoutError:
-                        pass
+            leader = await lead(stopped, lambda: acquire_lease(pool, HOLDER, LEASE_TTL),
+                                lambda: relay_once(outbox, send),
+                                lambda now: run_due(pool, ticks, now))
         finally:
             if leader:
                 try:

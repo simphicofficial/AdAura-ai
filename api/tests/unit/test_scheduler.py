@@ -1,10 +1,14 @@
 """Scheduler ticks run when due, survive a failing tick and never run early."""
 
+import asyncio
+from collections.abc import Awaitable, Callable
+from datetime import timedelta
 from typing import Any
 
 import pytest
 
-from adaura.workers.scheduler import Periodic, default_ticks, run_due
+from adaura.workers import scheduler
+from adaura.workers.scheduler import Periodic, default_ticks, lead, run_due
 
 pytestmark = pytest.mark.anyio
 
@@ -39,6 +43,19 @@ async def test_a_failing_tick_does_not_stop_the_others() -> None:
     assert ticks[0].due == 10.0  # retried next interval, not in a tight loop
 
 
+async def test_an_interrupted_tick_is_due_again_at_once() -> None:
+    async def slow(pool: Any) -> None:
+        await asyncio.Event().wait()
+
+    ticks = [Periodic("daily", 86_400.0, slow)]
+    round_ = asyncio.create_task(run_due(None, ticks, 50.0))  # type: ignore[arg-type]
+    await asyncio.sleep(0)
+    round_.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await round_
+    assert ticks[0].due == 50.0
+
+
 def test_default_ticks_cover_reconcile_purge_and_occasion_alerts() -> None:
     assert {t.name for t in default_ticks()} == {"reconcile_jobs", "reconcile_reviews",
                                                  "purge_keys", "occasion_alerts",
@@ -57,7 +74,6 @@ def test_default_ticks_cover_reconcile_purge_and_occasion_alerts() -> None:
 
 async def test_the_upload_sweep_runs_only_with_storage(monkeypatch: pytest.MonkeyPatch) -> None:
     from adaura.adapters.storage import UnavailableStorage
-    from adaura.workers import scheduler
 
     seen: list[object] = []
 
@@ -77,7 +93,6 @@ async def test_the_upload_sweep_runs_only_with_storage(monkeypatch: pytest.Monke
 async def test_the_hold_reconciler_and_the_model_purge_are_wired(
         monkeypatch: pytest.MonkeyPatch) -> None:
     from adaura.adapters.storage import UnavailableStorage
-    from adaura.workers import scheduler
 
     seen: list[tuple[str, object]] = []
 
@@ -126,3 +141,106 @@ async def test_a_broker_that_cannot_connect_at_first_is_started_again() -> None:
     with pytest.raises(TimeoutError):
         await start_brokers([dead], pause=pause)
     assert dead.calls == STARTUP_ATTEMPTS
+
+
+class Loop:
+    """``lead`` with a counted lease and relay, and time shortened a hundredfold."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch,
+                 holds: Callable[[int], bool] = bool) -> None:
+        monkeypatch.setattr(scheduler, "IDLE_SECONDS", 0.01)
+        monkeypatch.setattr(scheduler, "LEASE_TTL", timedelta(seconds=0.09))
+        monkeypatch.setattr(scheduler, "TICK_GRACE_SECONDS", 0.05, raising=False)
+        self.stopped = asyncio.Event()
+        self.leases = self.passes = 0
+        self._holds = holds
+
+    async def acquire(self) -> bool:
+        self.leases += 1
+        return self._holds(self.leases)
+
+    async def deliver(self) -> int:
+        self.passes += 1
+        return 0
+
+    async def run(self, tick: Callable[[float], Awaitable[object]],
+                  until: Callable[[], bool]) -> bool:
+        """Run until ``until`` is true. Fails after two seconds."""
+        running = asyncio.create_task(lead(self.stopped, self.acquire, self.deliver, tick))
+        try:
+            async with asyncio.timeout(2):
+                while not until():  # noqa: ASYNC110 -- the condition is the caller's
+                    await asyncio.sleep(0.005)
+                self.stopped.set()
+                return await running
+        finally:
+            running.cancel()
+
+
+async def test_new_work_and_the_lease_do_not_wait_for_a_slow_tick(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """25 December 2026: a job saved just after a start waited two minutes for the ticks."""
+    loop, started = Loop(monkeypatch), 0
+
+    async def slow(now: float) -> None:
+        nonlocal started
+        started += 1
+        await asyncio.Event().wait()
+
+    assert await loop.run(slow, lambda: loop.passes >= 10 and loop.leases >= 3)
+    assert started == 1  # and a second round never starts beside the first
+
+
+async def test_ticks_run_again_after_a_round_ends(monkeypatch: pytest.MonkeyPatch) -> None:
+    loop, rounds = Loop(monkeypatch), 0
+
+    async def quick(now: float) -> None:
+        nonlocal rounds
+        rounds += 1
+
+    await loop.run(quick, lambda: rounds >= 3)
+
+
+async def test_a_standby_sends_nothing_and_runs_no_tick(monkeypatch: pytest.MonkeyPatch) -> None:
+    loop, rounds = Loop(monkeypatch, holds=lambda n: False), 0
+
+    async def tick(now: float) -> None:
+        nonlocal rounds
+        rounds += 1
+
+    assert not await loop.run(tick, lambda: loop.leases >= 3)
+    assert (loop.passes, rounds) == (0, 0)
+
+
+async def test_a_lost_lease_stops_the_tick_that_is_running(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """The next leader runs the ticks, so the old one must not go on beside it."""
+    loop, ended = Loop(monkeypatch, holds=lambda n: n < 3), 0
+
+    async def slow(now: float) -> None:
+        nonlocal ended
+        try:
+            await asyncio.Event().wait()
+        finally:
+            ended += 1
+
+    assert not await loop.run(slow, lambda: ended == 1)
+
+
+@pytest.mark.parametrize(("seconds", "finishes"), [(0.02, True), (60.0, False)])
+async def test_stopping_gives_a_tick_a_moment_and_then_ends_it(
+        monkeypatch: pytest.MonkeyPatch, seconds: float, finishes: bool) -> None:
+    loop, state = Loop(monkeypatch), "waiting"
+
+    async def tick(now: float) -> None:
+        nonlocal state
+        state = "running"
+        try:
+            await asyncio.sleep(seconds)
+            state = "finished"
+        except asyncio.CancelledError:
+            state = "cancelled"
+            raise
+
+    await loop.run(tick, lambda: state != "waiting")
+    assert state == ("finished" if finishes else "cancelled")

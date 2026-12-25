@@ -294,6 +294,13 @@ Tests: `api/tests/unit/test_paddle_*.py`, `test_billing_worker.py`, `test_billin
 
 Sources, read on 25 December 2026: [API or SDK](https://resend.com/docs/api-vs-sdk), [requests](https://resend.com/docs/api-reference/introduction), [errors](https://resend.com/docs/api-reference/errors), [idempotency keys](https://resend.com/docs/dashboard/emails/idempotency-keys), [suppressed addresses](https://resend.com/docs/dashboard/emails/email-suppressions), [API key permissions](https://resend.com/docs/dashboard/api-keys/permissions). Contract and codes: [DATA-AND-API](DATA-AND-API.md#email-service-d53).
 
+**D54 · New work never waits for the scheduler's ticks · 26 December 2026 · FR-119 to FR-121.** The owner asked to fix the delay found on 25 December: a job saved just after the scheduler started waited about two minutes, because the outbox relay, the lease renewal and every periodic tick ran in one loop. Decisions:
+
+- **The ticks run beside the relay, in the same process.** Alternatives not taken: a second process for the relay (one more process and more connections on the smallest VM), Taskiq's own scheduler (it starts tasks at set times but does not drain our outbox, and its documentation allows one instance only, so no standby), and Procrastinate or Temporal (they would replace the queue or add a server). If the job system becomes hard to maintain, look at Procrastinate first.
+- **The relay loop starts each round of ticks.** A relay that hangs therefore also stops the heartbeat, and the existing alert still covers both.
+- **One round at a time.** A round ends when the lease is lost, because the next leader runs the ticks. A stop gives a running tick 5 seconds. Every tick is safe to repeat, and an interrupted one is due again at once.
+- **No new connections.** A tick uses one connection at a time; the relay and the lease share the other one of `scheduler_pool_size` (2). A new tick must keep to one, or the relay waits for it again.
+
 **D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
 
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.

@@ -4,7 +4,7 @@ AdAura is a campaign workspace for small and medium-sized fashion businesses in 
 
 **Project status.** The Next.js app in `client/` and the FastAPI service and Taskiq workers in `api/` install and run independently. The app has Clerk sign-in, business selection and a workspace shell whose Campaign desk shows the active business, your role and the team; Owners can change roles there. The API verifies Clerk session tokens, resolves the active business and role, ingests signed Clerk webhooks and serves `/v1/me` and `/v1/members`. The brand-profile API (`GET`/`PUT /v1/brand`, FR-016–020) is applied to the shared test project, unit-tested and verified by the cloud integration tests under the runtime roles. The app has the four-step brand setup (`/onboarding`), the Brand profile editor (`/brand`) and a setup card on the desk; they are typechecked, linted and built but not yet exercised in a browser. The platform core is implemented and tested, but its endpoints have no screens yet. It covers:
 
-- Durable background jobs with leases, retries, dead letters and a leased scheduler.
+- Durable background jobs with leases, retries, dead letters and a leased scheduler that keeps sending new work while it does its periodic clean-up.
 - Idempotent commands.
 - Rate limits.
 - Billing read-only mode.
