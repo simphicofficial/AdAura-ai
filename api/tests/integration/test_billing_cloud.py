@@ -75,6 +75,19 @@ async def credits(worker: AsyncConnectionPool, business: UUID) -> tuple[int, int
     return (int(row[0]), int(row[1])) if row else (0, 0)
 
 
+async def inbox_id(worker: AsyncConnectionPool, event_id: str) -> UUID:
+    async with worker.connection() as conn:
+        row = await (
+            await conn.execute(
+                "select id from adaura.inbox_events where provider = 'paddle'"
+                " and provider_event_id = %s",
+                (event_id,),
+            )
+        ).fetchone()
+    assert row is not None
+    return UUID(str(row[0]))
+
+
 def iso(moment: datetime) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
@@ -215,16 +228,7 @@ async def billing(
         async def deliver(event_id: str, kind: str, data: dict[str, Any]) -> str:
             payload = p.event(kind, data, event_id=f"evt_{t.suffix}{business}{event_id}")
             assert await inbox.receive(payload["event_id"], kind, datetime.now(UTC), payload)
-            async with worker.connection() as conn:
-                row = await (
-                    await conn.execute(
-                        "select id from adaura.inbox_events where provider = 'paddle'"
-                        " and provider_event_id = %s",
-                        (payload["event_id"],),
-                    )
-                ).fetchone()
-            assert row is not None
-            return await process_event(events, paddle, row[0])
+            return await process_event(events, paddle, await inbox_id(worker, payload["event_id"]))
 
         yield Billing(
             api,
@@ -317,6 +321,27 @@ def test_a_paid_checkout_grants_once_goes_read_only_and_recovers(
             # End the subscription so later readbacks skip this test business.
             paddle.subscriptions[sub].update(status="canceled", updated_at="2026-12-16T03:00:00Z")
             assert await deliver("9", "subscription.canceled", p.subscription(sub)) == "applied"
+
+    run(scenario)
+
+
+def test_an_event_that_met_a_paddle_outage_can_be_queued_again(
+    urls: tuple[str, str], tenants: Tenants
+) -> None:
+    """The scheduler's sweep queues it as the worker role, which may add to the outbox but not
+    read it. Twice for the same attempt is one message, not an error."""
+
+    async def scenario() -> None:
+        async with billing(urls, tenants, "a", "u1") as b:
+            data = p.subscription(f"sub_{b.suffix}outage")
+            b.paddle.down = True
+            assert await b.deliver("outage", "subscription.updated", data) == "retry"
+            event = await inbox_id(b.worker, f"evt_{b.suffix}outage")
+            await b.events.requeue(event, 1)
+            await b.events.requeue(event, 1)
+            # Paddle answers again. It does not know this subscription, so the event ends here.
+            b.paddle.down = False
+            assert await process_event(b.events, b.paddle, event) == "unmatched"
 
     run(scenario)
 

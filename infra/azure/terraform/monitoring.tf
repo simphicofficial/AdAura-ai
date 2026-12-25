@@ -129,7 +129,7 @@ locals {
       description = "A Paddle event ended failed, unmatched or conflict: a payment may not have reached its business. Run api/scripts/billing_health.sql."
       query       = <<-KQL
         AdauraVm_CL
-        | where TimeGenerated > ago(15m) and Service in ("batch", "scheduler")
+        | where TimeGenerated > ago(30m) and Service in ("batch", "scheduler")
         | where RawData has_any ("paddle_event_failed", "paddle_event_unmatched", "paddle_event_conflict")
       KQL
     }
@@ -158,8 +158,10 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "alert" {
   # is no heartbeat. Stateful: one email when it fires and one when it resolves.
   enabled                 = var.api_image != ""
   auto_mitigation_enabled = true
-  window_duration         = each.key == "supabase-storage" ? "P1D" : "PT15M"
-  tags                    = local.tags
+  # billing-inbox looks for a line that is logged once: its window overlaps the last check, so
+  # one that reaches Azure a few seconds late is still seen.
+  window_duration = lookup({ "supabase-storage" = "P1D", "billing-inbox" = "PT30M" }, each.key, "PT15M")
+  tags            = local.tags
 
   criteria {
     query                   = each.value.query

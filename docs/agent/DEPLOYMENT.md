@@ -292,9 +292,17 @@ Alerts email the owner once when they fire and once when they resolve. They are 
 | `queue-not-draining` | A pool had messages waiting on 3 or more heartbeats in a row |
 | `vm-memory` | A VM used more than 85% of its memory on 3 or more minutes |
 | `supabase-storage` | Supabase files above 700 MB, 70% of the free 1 GB (checked hourly over a day) |
-| `billing-inbox` | The batch worker or scheduler logged `paddle_event_failed`, `paddle_event_unmatched` or `paddle_event_conflict` in the last 15 minutes: a Paddle event did not reach a business. Run the billing health check. A sandbox simulation (`ntfsimevt_` IDs) has no AdAura checkout and also ends `unmatched` |
+| `billing-inbox` | The batch worker or scheduler logged `paddle_event_failed`, `paddle_event_unmatched` or `paddle_event_conflict` in the last 30 minutes (wider than the 15-minute check, so a late line is not missed): a Paddle event did not reach a business. Run the billing health check. A sandbox simulation (`ntfsimevt_` IDs) has no AdAura checkout and also ends `unmatched` |
 | Budget | 50% and 100% of $6 a month |
 | Uptime monitor (external) | `/health` or `/ready` fails |
+
+**Worker lines were missing until the 25 December 2026 fix.** `ship-logs.sh` called Compose without `--env-file /etc/adaura/image.env`. The Compose file refuses to load without the image name, so only `vm` and `backup` lines reached Azure: `scheduler-silent` stayed fired from 10 December, and `queue-not-draining` and `billing-inbox` could not fire. `api/tests/unit/test_vm_scripts.py` guards it. A VM built before the fix needs it once, on **both** VMs (it changes the one script, restarts nothing, and the timer uses it the next minute):
+
+```powershell
+az vm run-command invoke -g rg-adaura-mvp -n <vm> --command-id RunShellScript --scripts "grep -q env-file /opt/adaura/ship-logs.sh || sed -i 's#--file /opt/adaura/compose.yaml#& --env-file /etc/adaura/image.env#' /opt/adaura/ship-logs.sh; bash -n /opt/adaura/ship-logs.sh && grep -c env-file /opt/adaura/ship-logs.sh"
+```
+
+After any change to logging, check that each service still arrives: `AdauraVm_CL | where TimeGenerated > ago(15m) | summarize count() by Service`.
 
 Useful queries:
 
@@ -310,14 +318,14 @@ AdauraVm_CL | where RawData has "scheduler heartbeat" | project TimeGenerated, R
 
 [`api/scripts/billing_health.sql`](../../api/scripts/billing_health.sql) only reads. Each row it returns is a problem; no rows means billing is consistent. It checks for a bucket below zero, a hold older than an hour, two open subscriptions for one business, a paid period without exactly one base grant, a period granted more than the largest plan, monthly credits left after the plan ended, a Paddle event unprocessed after 10 minutes, and `failed`, `unmatched` or `conflict` events in the last 30 days. It reads across businesses, so run it as an operator (Supabase connector `execute_sql`, or `psql` as `postgres`), never as `adaura_api` or `adaura_worker`.
 
-Run it after every release that touches billing, before and after a sandbox acceptance check, and when `billing-inbox` fires. On 22 December 2026 it returned one row on `adaura-mvp`: the Paddle dashboard simulation of 20 December (`ntfsimevt_01maabx07z5wypy1x03b8dz2wh`, `unmatched`, expected). The new alert needs one `terraform plan` and `apply` by the owner in Cloud Shell, as for the other alerts.
+Run it after every release that touches billing, before and after a sandbox acceptance check, and when `billing-inbox` fires. On 22 December 2026 it returned one row on `adaura-mvp`: the Paddle dashboard simulation of 20 December (`ntfsimevt_01maabx07z5wypy1x03b8dz2wh`, `unmatched`, expected). The `billing-inbox` alert was created on 25 December 2026.
 
 ## Going live with Paddle (not done)
 
 AdAura is sandbox-only by decision (D52; owner, 22 December 2026). Taking real money is a separate owner decision and needs, in order:
 
 1. An approved Paddle **live** account: business verification and an approved website domain (Paddle checks the domain, its pricing page, terms, privacy and refund policy).
-2. Final prices from the owner's cost calculation, created as live products and prices with `custom_data {adaura_code, catalog_version}`, and a **new catalog version** migration that carries the live price IDs (never an edit of version 2).
+2. Final prices from the owner's cost calculation, created as live products and prices with `custom_data {adaura_code, catalog_version}`, and a **new catalog version** migration that carries the live price IDs (never an edit of version 2). Set each price's `quantity` to minimum 1, maximum 1: Paddle's default lets the buyer raise it at checkout, pay a multiple and still get one plan (happened in the sandbox on 25 December 2026; the three sandbox prices are limited since then).
 3. Live secrets in Key Vault: a live API key (`pdl_live_apikey_…`), the live notification destination's secret (destination URL `https://<api>/v1/webhooks/paddle`, the same events as the sandbox one), and a live client-side token (`live_…`) in Vercel.
 4. Code changes, reviewed and released like any other: the key prefix check in `api/adaura/settings.py` and `SANDBOX_API`/`SANDBOX_KEY_PREFIX` in `api/adaura/adapters/paddle.py` become environment-driven; `client/src/features/billing/paddle.ts` sets the environment from configuration instead of `"sandbox"` and accepts a `live_` token; the webhook route stops accepting `ntfsimevt_` simulations in live mode; the screens drop the "SANDBOX TEST" wording.
 5. Before switching: run the billing health check, the cloud billing tests and one live purchase with a real card and a refund, then record the evidence.

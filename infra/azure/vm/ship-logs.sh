@@ -12,15 +12,18 @@ host=$(hostname)
 batch=$(mktemp /run/adaura/logs.XXXXXX)
 trap 'rm -f "$batch"' EXIT
 
+compose() {  # The Compose file does not load without the deployed image's name.
+  docker compose --project-name adaura --file /opt/adaura/compose.yaml --env-file /etc/adaura/image.env "$@"
+}
 record() {  # stdin: raw lines; $1: service
   jq -Rc --arg s "$1" --arg c "$host" --arg t "$now" \
     '{TimeGenerated: $t, Computer: $c, Service: $s, RawData: .}'
 }
 {
   if [ -f /etc/adaura/image.env ]; then
-    for service in $(docker compose --project-name adaura --file /opt/adaura/compose.yaml config --services); do
-      docker compose --project-name adaura --file /opt/adaura/compose.yaml logs --no-color \
-        --no-log-prefix --since "$since" --until "$now" "$service" 2>/dev/null | record "$service"
+    for service in $(compose config --services); do
+      compose logs --no-color --no-log-prefix --since "$since" --until "$now" "$service" \
+        2>/dev/null | record "$service"
     done
   fi
   journalctl --unit adaura-backup.service --since "$since" --until "$now" --output cat --quiet \

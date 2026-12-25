@@ -2,3 +2,5 @@
 # on every checkout, including Windows with core.autocrlf=true. A CR breaks bash and YAML.
 *.sh text eol=lf
 infra/azure/vm/** text eol=lf
+# Alert queries are sent to Azure as written: a CR would show every alert as changed on Windows.
+*.tf text eol=lf

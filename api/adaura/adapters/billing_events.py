@@ -128,10 +128,12 @@ class PostgresBillingEvents:
         return [(UUID(str(row[0])), int(row[1])) for row in rows]
 
     async def requeue(self, inbox_id: UUID, attempts: int) -> None:
+        # No conflict target: naming the column needs SELECT on the outbox, which the worker
+        # role does not have. Only ``operation_key`` can repeat.
         async with self._pool.connection() as conn, conn.transaction():
             await conn.execute(
                 "insert into adaura.outbox (operation_key, pool, task_name, payload)"
-                " values (%s, 'batch', %s, %s) on conflict (operation_key) do nothing",
+                " values (%s, 'batch', %s, %s) on conflict do nothing",
                 (f"paddle-event:{inbox_id}:{attempts}", PROCESS_TASK,
                  Jsonb({"inbox_id": str(inbox_id)})),
             )
