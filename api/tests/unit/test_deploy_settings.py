@@ -90,3 +90,36 @@ def test_only_a_paddle_sandbox_key_is_accepted() -> None:
     for live in ("pdl_live_apikey_01x", "0123456789abcdef"):
         with pytest.raises(ValidationError, match="sandbox"):
             worker(paddle_api_key=live)
+
+
+RESEND = {"email_provider": "resend", "resend_api_key": "re_x",
+          "email_from": "AdAura <notifications@updates.adaura.test>"}
+
+
+def test_email_is_off_unless_it_is_chosen() -> None:
+    assert worker().email_provider == "off"
+    assert worker(environment="mvp", **WORKER).email_provider == "off"
+
+
+@pytest.mark.parametrize("missing", ["resend_api_key", "email_from"])
+def test_a_deployed_worker_sending_email_needs_its_key_and_sender(missing: str) -> None:
+    assert worker(environment="mvp", **WORKER, **RESEND)
+    values = {key: value for key, value in RESEND.items() if key != missing}
+    with pytest.raises(ValidationError, match=f"ADAURA_{missing.upper()}"):
+        worker(environment="mvp", **WORKER, **values)
+    # Terraform's placeholder for a secret nobody has set yet counts as missing.
+    with pytest.raises(ValidationError, match=f"ADAURA_{missing.upper()}"):
+        worker(environment="mvp", **WORKER, **values, **{missing: "unset"})
+
+
+def test_production_refuses_fixture_email() -> None:
+    assert worker(environment="mvp", email_provider="fixture", **WORKER)
+    with pytest.raises(ValidationError, match="fixture"):
+        worker(environment="production", email_provider="fixture", **WORKER)
+
+
+@pytest.mark.parametrize("sender", ["notifications", "a@x.test\nBcc: b@x.test", "AdAura <>"])
+def test_the_sender_is_one_address_with_an_optional_name(sender: str) -> None:
+    assert worker(email_from="hello@updates.adaura.test").email_from
+    with pytest.raises(ValidationError, match="email_from"):
+        worker(email_from=sender)

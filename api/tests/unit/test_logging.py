@@ -15,6 +15,7 @@ from adaura.adapters.logging import MASK, JsonFormatter, redact, redact_text
         ("jwt eyJhbGciOiJIUzI1.eyJzdWIiOiIxMjM0.SflKxwRJSMeKKF2QT4", "eyJhbGciOiJIUzI1"),
         ("https://x.supabase.co/obj?token=s3cr3tvalue&w=1", "s3cr3tvalue"),
         ("key sk_test_abcdefghijklmnop", "sk_test_abcdefghijklmnop"),
+        ("key re_" + "a1b2c3d4_" * 3, "a1b2c3d4"),
         ("postgresql://adaura_api:hunter22@db.example:5432/postgres", "hunter22"),
         ("rediss://default:p4ssw0rd@finer.upstash.io:6379", "p4ssw0rd"),
         ("owner owner@example.com invited", "owner@example.com"),

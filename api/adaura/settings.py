@@ -39,6 +39,9 @@ def validate_supabase_url(value: str) -> str:
 SupabaseUrl = Annotated[str, AfterValidator(validate_supabase_url)]
 
 AiProvider = Literal["off", "fixture", "gemini"]
+EmailProvider = Literal["off", "fixture", "resend"]
+# "address@domain" or "Name <address@domain>", on one line.
+EMAIL_FROM = r"^([^\s@<>]+@[^\s@<>]+\.[^\s@<>]+|[^<>@\r\n]+ <[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>)$"
 # The value Terraform gives every Key Vault secret until the owner sets it (D45).
 PLACEHOLDER = "unset"
 # Where the process runs (D45). ``local`` (default) needs nothing; ``mvp`` and ``production``
@@ -176,6 +179,12 @@ class WorkerSettings(Settings):
     gemini_image_edit_model: str | None = Field(default=None, pattern=r"^[a-z0-9.\-]{1,80}$")
     # The model that reviews content. Unset: the text model.
     gemini_review_model: str | None = Field(default=None, pattern=r"^[a-z0-9.\-]{1,80}$")
+    # Email service (D53), used only by workers. "off" sends nothing, "fixture" keeps emails in
+    # memory for local runs and tests, "resend" sends through Resend. The key is Resend's
+    # "Sending access" type, which cannot read anything back.
+    email_provider: EmailProvider = "off"
+    email_from: str | None = Field(default=None, pattern=EMAIL_FROM, max_length=320)
+    resend_api_key: SecretStr | None = None
     # Connections per worker process. Only the interactive worker runs LangGraph threads, so
     # only it opens the checkpoint pool.
     interactive_pool_size: int = Field(default=3, ge=1, le=10)
@@ -192,7 +201,15 @@ class WorkerSettings(Settings):
         needed = [*super().required_when_deployed(), "worker_database_url"]
         if "gemini" in (self.image_generation, self.text_generation):
             needed.append("gemini_api_key")
+        if self.email_provider == "resend":
+            needed += ["resend_api_key", "email_from"]
         return needed
+
+    @model_validator(mode="after")
+    def check_production_email(self) -> Self:
+        if self.environment == "production" and self.email_provider == "fixture":
+            raise ValueError("Production refuses fixture email; choose resend or off.")
+        return self
 
     def pool_size(self, process: str) -> int:
         """Connections for ``interactive``, ``publish``, ``batch`` or ``scheduler``."""

@@ -13,6 +13,7 @@ from typing import Any, Protocol
 
 import httpx
 
+from adaura.adapters.http_errors import retry_after
 from adaura.domain.campaigns.jobs import RetryPolicy, next_delay
 
 SANDBOX_API = "https://sandbox-api.paddle.com"
@@ -140,7 +141,7 @@ class PaddleHttp:
     async def _request(self, method: str, path: str, attempts: int = POLICY.max_attempts,
                        **kwargs: Any) -> dict[str, Any]:
         for attempt in range(1, attempts + 1):
-            retry_after: timedelta | None = None
+            wait: timedelta | None = None
             try:
                 response = await self._client.request(method, path, **kwargs)
             except httpx.HTTPError as error:
@@ -152,10 +153,10 @@ class PaddleHttp:
                 if response.status_code != 429 and response.status_code < 500:
                     raise PaddleRejected(code, response.status_code)
                 failure = PaddleUnavailable(code, response.status_code)
-                retry_after = _retry_after(response)
+                wait = retry_after(response)
             if attempt == attempts:
                 raise failure
-            await self._sleep(next_delay(POLICY, attempt, retry_after).total_seconds())
+            await self._sleep(next_delay(POLICY, attempt, wait).total_seconds())
         raise PaddleUnavailable("unreachable")  # pragma: no cover - the loop always returns
 
 
@@ -173,8 +174,3 @@ def _error_code(response: httpx.Response) -> str:
         return str(response.json()["error"]["code"])
     except (ValueError, KeyError, TypeError):
         return f"http_{response.status_code}"
-
-
-def _retry_after(response: httpx.Response) -> timedelta | None:
-    value = response.headers.get("Retry-After", "")
-    return timedelta(seconds=int(value)) if value.isdigit() else None

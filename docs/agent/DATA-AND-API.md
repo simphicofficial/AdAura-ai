@@ -636,6 +636,38 @@ An acceptance that cannot be paid (402) or whose rate changed (409 `quote_change
 
 **Known limits.** The reviewer is proven with a fixture only: our reading, scoring and limits are proven, a real model's judgement is not (FR-070 especially). The weights, caps and the checklist `meta_policy.v1` are working values until model selection and the P4 check against Meta's current policy. Reviews are free for the customer and count against the same daily AI caps as paid work. The sweep does not retry a failed review of a campaign that is at `content_approved`; it does once the approval is withdrawn. `invalidate_content` clears a selection only while the campaign is editable; what a locked campaign's selection does when an input changes is a P4 decision. The planner still has its own provider error classification.
 
+## Email service (D53)
+
+`api/adaura/adapters/email/` hands one email to an email service. Nothing calls it yet, so no route, table or migration belongs to it.
+
+| Type | Content |
+| --- | --- |
+| `EmailMessage` | `to` (one plain address), `subject` (one line), `text`, optional `html`, `kind` (1 to 64 letters, digits, `_`, `-`; becomes the service's tag) and `key` (1 to 256 visible ASCII characters, for example `job.failed/<notification id>`). Address, subject and content are left out when it is printed |
+| `EmailReceipt` | `provider` and `message_id`. The service **accepted** the email; bounces are reported later. Store both, so a delivery report can be matched |
+| `EmailError` | `code`, its `FailureClass`, an optional `retry_after`, and `detail`, the service's own short error name |
+
+| Code | Meaning (Resend's answer) | Failure class |
+| --- | --- | --- |
+| `email_unavailable` | Timeout, 5xx, an unreadable answer or `concurrent_idempotent_requests`. Send the same message again | `transient` |
+| `email_rate_limited` | `rate_limit_exceeded`, 10 requests a second per Resend team. Wait `retry_after` | `rate_limited` |
+| `email_quota_exhausted` | `daily_quota_exceeded` or `monthly_quota_exceeded`. Waits for the next UTC day; a used-up month is tried again daily | `rate_limited` |
+| `email_misconfigured` | 401, 403, or 400 "API key is invalid"; also a sender domain that is not verified. An operator must act | `invalid_input` |
+| `email_key_reused` | `invalid_idempotent_request`: the key was used for different content, or the From address changed between tries | `invalid_input` |
+| `email_refused` | Any other 4xx, or a message our own checks refuse | `invalid_input` |
+| `email_off` | Email is off, or its key or sender address is missing | `invalid_input` |
+| `email_outcome_unknown` | Never from Resend. For a service that cannot recognise a repeated key, after a lost answer: look it up, do not send again | `ambiguous_external` |
+
+**To add a service:**
+
+1. Write its sender in one new file, `adapters/email/<service>.py`, with `provider`, `send` and `aclose`. Translate its answers into the codes above. Read its documentation for repeated sends first: without idempotency keys, a lost answer is `email_outcome_unknown`.
+2. Add a line to `make_email_sender` in `adapters/email/__init__.py`.
+3. Add its name to `EmailProvider` and its key to `WorkerSettings` in `settings.py`, with the start-up check, and to `.env.example`.
+4. Add it to `SERVICES` in `tests/unit/test_email_adapters.py` with a fake server. The shared tests must pass without being changed. If its keys have a new shape, add that shape to `PATTERNS` in `adapters/logging.py`.
+
+Code that sends email does not change. When switching a live service, let started retries finish first: a key known to the old service means nothing to the new one.
+
+**What the sending job must know (next slice).** Resend forgets a key after 24 hours, so the job keeps its own record of what was sent. A retry must send identical content, so store the finished text or build it only from stored values. Keep below 10 requests a second. Delivery reports get their own neutral contract; Resend signs them with Svix, which `adapters/webhook_signatures.py` already verifies for Clerk.
+
 ## Lifecycle and external effects
 
 | From | Event | To |

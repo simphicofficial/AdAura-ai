@@ -25,6 +25,8 @@ PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?i)([?&](?:token|signature|sig|x-amz-signature|access_token|code)=)[^&\s]+"),
      r"\1" + MASK),
     (re.compile(r"(?i)\b(sk|pk|rk|whsec|pri|pdl)_(live|test|sandbox)?_?[a-z0-9]{12,}"), MASK),
+    # Resend API keys. The digit keeps ordinary names that start with re_ readable.
+    (re.compile(r"\bre_(?=[\w-]*\d)[\w-]{16,}"), MASK),
     (re.compile(r"(?i)(postgres(?:ql)?|rediss?)://[^\s:@/]+:[^\s@/]+@"), r"\1://" + MASK + "@"),
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "[email]"),
 )
