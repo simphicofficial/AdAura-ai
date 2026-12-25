@@ -37,11 +37,11 @@ def unavailable(error: PaddleError) -> ApiError:
 
 async def start_checkout(store: BillingStore, paddle: PaddleBilling, team: TeamStore,
                          member: Member, code: str, kind: Kind) -> CheckoutStarted:
-    plan = await _catalog_item(store, code, kind)
+    plan = await catalog_item(store, code, kind)
     open_subscription = await store.subscription(member)
     if kind == "subscription" and open_subscription is not None:
         raise ApiError(409, "subscription_exists",
-                       "This business already has a plan. Change it in Manage billing.")
+                       "This business already has a plan. Change it on the Billing screen.")
     if kind == "top_up" and open_subscription is None:
         raise ApiError(409, "no_subscription", "Choose a plan before buying extra credits.")
     reusable = await store.reusable_session(member, plan)
@@ -90,7 +90,7 @@ async def ensure_customer(store: BillingStore, paddle: PaddleBilling, team: Team
     return await store.save_customer(member, found)
 
 
-async def _catalog_item(store: BillingStore, code: str, kind: Kind) -> CatalogItem:
+async def catalog_item(store: BillingStore, code: str, kind: Kind) -> CatalogItem:
     for item in await store.catalog():
         if item.code == code and item.kind == kind:
             return item

@@ -95,7 +95,7 @@ class Entitlements:
         return self.entitlement
 
     async def usage(self, member: Member) -> Usage:
-        return Usage(self.entitlement, 0, 0, 0, 0)
+        return Usage(self.entitlement, 0, 0, 0, 0, 0)
 
 
 def actor(row: TeamMember) -> Member:

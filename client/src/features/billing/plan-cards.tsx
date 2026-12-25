@@ -6,6 +6,7 @@ import { BudgetIcon, CheckIcon, LockIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatDay } from "@/features/shared/format";
 import { cn } from "@/lib/utils";
 import type { components } from "@/server/api-schema";
 
@@ -25,8 +26,13 @@ const copy: Record<string, { blurb: string; features: string[]; featured?: boole
 };
 
 export function price(plan: CatalogPlan): string {
-  if (plan.price_minor == null || !plan.currency) return "Test price";
-  return new Intl.NumberFormat("en", { style: "currency", currency: plan.currency }).format(plan.price_minor / 100);
+  return money(plan.price_minor, plan.currency);
+}
+
+/** An amount in minor units; a catalog row without a price has no amount to show. */
+export function money(minor: number | null, currency: string | null): string {
+  if (minor == null || !currency) return "Test price";
+  return new Intl.NumberFormat("en", { style: "currency", currency }).format(minor / 100);
 }
 
 type Card = {
@@ -39,6 +45,7 @@ type Card = {
   slots: string;
   accounts: string;
   features: string[];
+  rank: number;
   featured?: boolean;
   custom?: boolean;
 };
@@ -56,6 +63,7 @@ function cards(plans: CatalogPlan[]): Card[] {
       slots: `${p.campaign_slots ?? "—"}`,
       accounts: `${p.connected_accounts ?? "—"}`,
       features: copy[p.code]?.features ?? ["Everything AdAura does today"],
+      rank: p.tier_rank ?? 0,
       featured: copy[p.code]?.featured,
     })),
     {
@@ -67,6 +75,7 @@ function cards(plans: CatalogPlan[]): Card[] {
       credits: "Custom",
       slots: "Custom",
       accounts: "Custom",
+      rank: Infinity,
       custom: true,
       features: ["Everything in Growth", "Limits set for your group", "Help setting up each label", "A direct contact for support"],
     },
@@ -76,17 +85,22 @@ function cards(plans: CatalogPlan[]): Card[] {
 type Props = {
   plans: CatalogPlan[];
   currentCode: string | null;
+  /** A smaller plan that starts at the renewal. */
+  waitingPlan: { code: string; starts_at: string | null } | null;
   subscribed: boolean;
+  /** The Owner, for switching; a first plan also needs Paddle's checkout on this site. */
   canManage: boolean;
+  canCheckout: boolean;
   busy: string | null;
   onSubscribe: (code: string) => void;
-  onPortal: () => void;
+  onSwitch: (code: string) => void;
   onContact: () => void;
 };
 
 /** The catalog as cards and a comparison (UI contract 15; FR-128, FR-139, D49). */
-export function PlanCards({ plans, currentCode, subscribed, canManage, busy, onSubscribe, onPortal, onContact }: Props) {
+export function PlanCards({ plans, currentCode, waitingPlan, subscribed, canManage, canCheckout, busy, onSubscribe, onSwitch, onContact }: Props) {
   const shown = cards(plans);
+  const currentRank = shown.find((c) => c.code === currentCode)?.rank ?? 0;
   const compare: { label: string; values: (string | boolean)[] }[] = [
     { label: "Credits each month", values: shown.map((c) => c.credits) },
     { label: "Campaign slots", values: shown.map((c) => c.slots) },
@@ -162,7 +176,7 @@ export function PlanCards({ plans, currentCode, subscribed, canManage, busy, onS
                 ))}
               </ul>
               <div className="mt-auto">
-                {current ? (
+                {current && !(waitingPlan && canManage) ? (
                   <Button variant={p.featured ? "panel-outline" : "outline"} className="w-full" disabled>
                     <CheckIcon />
                     Your current plan
@@ -172,15 +186,20 @@ export function PlanCards({ plans, currentCode, subscribed, canManage, busy, onS
                     <Mail />
                     Talk to us
                   </Button>
-                ) : !canManage ? (
+                ) : p.code === waitingPlan?.code ? (
+                  <Button variant="outline" className="w-full" disabled>
+                    <CheckIcon />
+                    {waitingPlan.starts_at ? `Starts ${formatDay(waitingPlan.starts_at)}` : "Starts at your renewal"}
+                  </Button>
+                ) : !(subscribed ? canManage : canCheckout) ? (
                   <Button variant="outline" className="w-full" disabled>
                     <LockIcon />
                     Owner only
                   </Button>
                 ) : subscribed ? (
-                  <Button variant={p.featured ? "default" : "outline"} className="w-full" onClick={onPortal} loading={busy === "portal"} loadingText="Opening portal…">
+                  <Button variant={p.featured ? "default" : "outline"} className="w-full" onClick={() => onSwitch(p.code)} loading={busy === p.code} loadingText="Checking…" disabled={busy !== null}>
                     <ArrowUpRight />
-                    Switch in the billing portal
+                    {current ? "Keep" : p.rank > currentRank ? "Upgrade to" : "Switch to"} {p.name}
                   </Button>
                 ) : (
                   <Button

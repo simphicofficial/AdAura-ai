@@ -144,6 +144,11 @@ class FakePaddle:
     down: bool = False
     created: list[tuple[str, str, dict[str, str]]] = field(default_factory=list)
     customers: dict[str, str] = field(default_factory=dict)
+    changes: list[tuple[str, str, bool]] = field(default_factory=list)
+    change_refusal: str | None = None
+    # The answer to a plan change never arrives, though Paddle may have applied it.
+    lose_answer: bool = False
+    apply_lost: bool = False
 
     async def find_or_create_customer(self, email: str, name: str | None) -> str:
         self._check()
@@ -159,6 +164,25 @@ class FakePaddle:
         self._check()
         if subscription_id not in self.subscriptions:
             raise PaddleRejected("entity_not_found", 404)
+        return self.subscriptions[subscription_id]
+
+    async def preview_change(self, subscription_id: str, price_id: str,
+                             charge: bool) -> dict[str, Any]:
+        self._check()
+        totals = {"grand_total": "1500", "currency_code": "USD"}
+        return {"immediate_transaction": {"details": {"totals": totals}} if charge else None}
+
+    async def change_plan(self, subscription_id: str, price_id: str,
+                          charge: bool) -> dict[str, Any]:
+        self._check()
+        if self.change_refusal:
+            raise PaddleRejected(self.change_refusal, 400)
+        self.changes.append((subscription_id, price_id, charge))
+        if self.lose_answer and not self.apply_lost:
+            raise PaddleUnavailable("ReadTimeout")
+        self.subscriptions[subscription_id]["items"][0]["price"]["id"] = price_id
+        if self.lose_answer:
+            raise PaddleUnavailable("ReadTimeout")
         return self.subscriptions[subscription_id]
 
     async def portal_url(self, customer_id: str, subscription_ids: list[str]) -> str:
@@ -183,12 +207,16 @@ class FakeBillingStore:
     customer_id: str | None = None
     sessions: dict[UUID, dict[str, Any]] = field(default_factory=dict)
     busy: bool = False
+    upgrade_gain: int = 0
 
     async def catalog(self) -> list[Any]:
         return self.items
 
     async def subscription(self, member: Any) -> Any:
         return self.summary
+
+    async def upgrade_credits(self, member: Any, plan: Any) -> int:
+        return self.upgrade_gain
 
     async def reusable_session(self, member: Any, plan: Any) -> Any:
         from adaura.adapters.billing_accounts import Session

@@ -265,7 +265,7 @@ Scope BO-8, §7 and M10 FE-1–7. The organization owns the entitlement. Use Pad
 | FR-136 | Usage screen | Compare plan, monthly usage/allocation, top-up balance, campaign and account usage/limits, renewal date and billing status with persisted records. |
 | FR-137 | Webhook synchronization | Replay authenticated subscription and payment events including repeats and late delivery. Verify the effective subscription and ledger reconcile with sandbox state. |
 | FR-138 | Failed renewal | After confirmed failure, members can view existing campaigns. Test mutation refusal and billing recovery after the issue resolves. |
-| FR-139 | Self-service portal | Open an authorized Paddle sandbox portal session and check the supported paths for payment details, invoice history, tier switch and cancellation. |
+| FR-139 | Self-service portal | Open an authorized Paddle sandbox portal session and check the supported paths for payment details, invoice history, and cancellation. Switch tiers inside AdAura (D52, 25 December 2026): an upgrade charges and grants the share of the month left, a downgrade starts at the renewal and can be undone, and a declined card changes nothing. |
 | FR-140 | Capacity upgrade guidance | Exhaust a tier before cycle end and show the next available tier with a capacity-based justification. Handle the highest tier without inventing a larger plan. |
 
 ## Scope features and revision decisions

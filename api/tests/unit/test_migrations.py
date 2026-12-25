@@ -42,6 +42,7 @@ APPLIED_CLOUD_VERSIONS = [
     # Upgrade grants once per period and monthly credits ending with the plan (D52), applied
     # 2026-12-21 (UTC).
     "20261221202558",
+    "20261224222702",
 ]
 
 

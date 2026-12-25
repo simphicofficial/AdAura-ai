@@ -140,6 +140,8 @@ ENDPOINT_POLICY: dict[str, Policy] = {
     "start_billing_checkout": Policy("member", TEAM, bucket=WRITE),
     "start_billing_top_up": Policy("member", TEAM, bucket=WRITE),
     "open_billing_portal": Policy("member", TEAM, bucket=WRITE),
+    "preview_plan_change": Policy("member", TEAM, bucket=READ),
+    "change_plan": Policy("member", TEAM, bucket=WRITE),
     "list_notifications": Policy("member", bucket=READ),
     "mark_notification_read": Policy("member", bucket=WRITE, tenant_ids=("notification_id",)),
     "get_events": Policy("member", bucket=Bucket.EVENTS),

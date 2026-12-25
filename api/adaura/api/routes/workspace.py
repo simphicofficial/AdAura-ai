@@ -44,6 +44,7 @@ class UsageOut(BaseModel):
     connected_accounts: int
     connected_accounts_used: int
     monthly_credits: int
+    monthly_credits_granted: int
     top_up_credits: int
 
 
@@ -87,6 +88,7 @@ def usage_out(usage: Usage) -> UsageOut:
         connected_accounts=e.connected_accounts,
         connected_accounts_used=usage.connected_accounts_used,
         monthly_credits=usage.monthly_credits,
+        monthly_credits_granted=usage.monthly_granted,
         top_up_credits=usage.top_up_credits,
     )
 

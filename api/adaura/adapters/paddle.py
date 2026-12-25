@@ -19,6 +19,8 @@ SANDBOX_API = "https://sandbox-api.paddle.com"
 SANDBOX_KEY_PREFIX = "pdl_sdbx_apikey_"
 POLICY = RetryPolicy(max_attempts=3, base=timedelta(milliseconds=500), cap=timedelta(seconds=8))
 MAX_PAGES = 20
+# A plan change waits while Paddle attempts the payment.
+CHARGE_TIMEOUT = 30.0
 
 
 class PaddleError(Exception):
@@ -47,6 +49,12 @@ class PaddleBilling(Protocol):
                                  custom_data: dict[str, str]) -> str: ...
 
     async def get_subscription(self, subscription_id: str) -> dict[str, Any]: ...
+
+    async def preview_change(self, subscription_id: str, price_id: str,
+                             charge: bool) -> dict[str, Any]: ...
+
+    async def change_plan(self, subscription_id: str, price_id: str,
+                          charge: bool) -> dict[str, Any]: ...
 
     async def portal_url(self, customer_id: str, subscription_ids: list[str]) -> str: ...
 
@@ -93,6 +101,21 @@ class PaddleHttp:
         answer = await self._request("GET", f"/subscriptions/{subscription_id}")
         return dict(answer["data"])
 
+    async def preview_change(self, subscription_id: str, price_id: str,
+                             charge: bool) -> dict[str, Any]:
+        """What the change would cost now. Changes nothing."""
+        answer = await self._request("PATCH", f"/subscriptions/{subscription_id}/preview",
+                                     json=_plan_change(price_id, charge))
+        return dict(answer["data"])
+
+    async def change_plan(self, subscription_id: str, price_id: str,
+                          charge: bool) -> dict[str, Any]:
+        """Move the subscription to another price now. Sent once and never retried: a lost
+        answer may hide a payment, so the caller reads the subscription back instead."""
+        answer = await self._request("PATCH", f"/subscriptions/{subscription_id}", attempts=1,
+                                     json=_plan_change(price_id, charge), timeout=CHARGE_TIMEOUT)
+        return dict(answer["data"])
+
     async def portal_url(self, customer_id: str, subscription_ids: list[str]) -> str:
         answer = await self._request("POST", f"/customers/{customer_id}/portal-sessions",
                                      json={"subscription_ids": subscription_ids})
@@ -114,8 +137,9 @@ class PaddleHttp:
             answer = await self._request("GET", str(following).removeprefix(SANDBOX_API))
         raise PaddleUnavailable("too_many_pages")
 
-    async def _request(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
-        for attempt in range(1, POLICY.max_attempts + 1):
+    async def _request(self, method: str, path: str, attempts: int = POLICY.max_attempts,
+                       **kwargs: Any) -> dict[str, Any]:
+        for attempt in range(1, attempts + 1):
             retry_after: timedelta | None = None
             try:
                 response = await self._client.request(method, path, **kwargs)
@@ -129,10 +153,19 @@ class PaddleHttp:
                     raise PaddleRejected(code, response.status_code)
                 failure = PaddleUnavailable(code, response.status_code)
                 retry_after = _retry_after(response)
-            if attempt == POLICY.max_attempts:
+            if attempt == attempts:
                 raise failure
             await self._sleep(next_delay(POLICY, attempt, retry_after).total_seconds())
         raise PaddleUnavailable("unreachable")  # pragma: no cover - the loop always returns
+
+
+def _plan_change(price_id: str, charge: bool) -> dict[str, Any]:
+    """``items`` is always the subscription's complete list. A declined card leaves the plan as
+    it was; an uncharged change is billed at the new price from the next renewal."""
+    billing = ({"proration_billing_mode": "prorated_immediately",
+                "on_payment_failure": "prevent_change"} if charge
+               else {"proration_billing_mode": "do_not_bill"})
+    return {"items": [{"price_id": price_id, "quantity": 1}], **billing}
 
 
 def _error_code(response: httpx.Response) -> str:

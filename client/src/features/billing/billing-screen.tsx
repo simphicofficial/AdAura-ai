@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { openPortal, startCheckout } from "@/features/billing/actions";
+import { changePlan, openPortal, previewPlanChange, startCheckout } from "@/features/billing/actions";
+import { ChangePlanDialog, type PlanChange } from "@/features/billing/change-plan-dialog";
 import { checkoutConfigured, openCheckout } from "@/features/billing/paddle";
 import { type CatalogPlan, PlanCards, price } from "@/features/billing/plan-cards";
 import { formatDay } from "@/features/shared/format";
@@ -63,16 +64,16 @@ function Meter({ label, used, total, hint, icon: Icon }: { label: string; used: 
 
 const reachedWords = { campaign_slots: "every campaign slot", connected_accounts: "every ad account", credits: "all your credits" } as const;
 
-/** What changes when Paddle's webhook has been applied: the plan, the credits or the status. */
+/** What changes when Paddle's webhook has been applied: a plan, the credits or the status. */
 function fingerprint(usage: BillingUsage): string {
-  return [usage.plan.code, usage.monthly_credits + usage.top_up_credits, usage.subscription?.status ?? "none"].join("|");
+  return [usage.plan.code, usage.monthly_credits + usage.top_up_credits, usage.subscription?.status ?? "none", usage.subscription?.waiting_plan?.code ?? ""].join("|");
 }
 
 type Props = { plans: CatalogPlan[]; usage: BillingUsage; rates: CreditRate[]; canManage: boolean };
 
 /**
- * Plan, allowance and Paddle sandbox checkout (UI contract 13, 15; FR-128 to FR-140, D52). A
- * finished checkout grants nothing by itself: the screen waits until the API shows the change
+ * Plan, allowance, Paddle sandbox checkout and plan changes (UI contract 13, 15; FR-128 to FR-140,
+ * D52). A finished checkout or plan change grants nothing by itself: the screen waits until the API shows the change
  * that only a verified webhook can make.
  */
 export function BillingScreen({ plans, usage, rates, canManage }: Props) {
@@ -81,14 +82,17 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [waiting, setWaiting] = useState<{ baseline: string; started: number } | null>(null);
+  const [waiting, setWaiting] = useState<{ baseline: string; started: number; paid: boolean } | null>(null);
+  const [change, setChange] = useState<PlanChange | null>(null);
+  const [refusal, setRefusal] = useState<{ code: string; message: string } | null>(null);
   const [now, setNow] = useState(0);
 
   const current = plans.find((p) => p.code === usage.plan.code);
   const subscription = usage.subscription;
   const subscribed = Boolean(subscription && subscription.status !== "canceled");
   const readOnly = usage.plan.write_mode === "read_only";
-  const allowance = current?.monthly_credits ?? 0;
+  const waitingPlan = subscription?.waiting_plan ?? null;
+  const allowance = usage.monthly_credits_granted;
   const used = Math.max(0, allowance - usage.monthly_credits);
   const left = usage.monthly_credits + usage.top_up_credits;
   const topUps = plans.filter((p) => p.kind === "top_up");
@@ -108,6 +112,38 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
     return () => window.clearInterval(id);
   }, [waiting, confirmed, expired, router]);
 
+  function waitFor(baseline: string, paid: boolean) {
+    const started = Date.now();
+    setNow(started);
+    setWaiting({ baseline, started, paid });
+    setTab("manage");
+  }
+
+  async function chooseSwitch(code: string) {
+    setBusy(code);
+    setProblem(null);
+    setNote(null);
+    setRefusal(null);
+    const answer = await previewPlanChange(code);
+    setBusy(null);
+    if (answer.status === "preview") setChange(answer.change);
+    else setProblem(answer.message);
+  }
+
+  async function confirmSwitch(chosen: PlanChange) {
+    setBusy("switch");
+    setRefusal(null);
+    const baseline = fingerprint(usage);
+    const answer = await changePlan(chosen.plan_code, chosen.kind, crypto.randomUUID());
+    setBusy(null);
+    if (answer.status === "error") {
+      setRefusal(answer);
+      return;
+    }
+    setChange(null);
+    waitFor(baseline, chosen.due_now_minor > 0);
+  }
+
   async function buy(kind: "subscription" | "top_up", code: string) {
     setBusy(code);
     setProblem(null);
@@ -122,10 +158,7 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
     try {
       await openCheckout(handoff.transactionId, (completed) => {
         if (!completed) return;
-        const started = Date.now();
-        setNow(started);
-        setWaiting({ baseline, started });
-        setTab("manage");
+        waitFor(baseline, true);
       });
     } catch {
       setProblem("Paddle's checkout could not load. Check your connection and try again.");
@@ -157,12 +190,12 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
 
       <div aria-live="polite" className="grid gap-3 empty:hidden">
         {waiting && !confirmed && !expired && (
-          <FormMessage tone="info">Payment received by Paddle. Waiting for its confirmation to reach AdAura; this usually takes a few seconds.</FormMessage>
+          <FormMessage tone="info">{waiting.paid ? "Payment received by Paddle." : "Change sent to Paddle."} Waiting for its confirmation to reach AdAura; this usually takes a few seconds.</FormMessage>
         )}
-        {waiting && confirmed && <FormMessage tone="success">Payment confirmed. Your plan and credits are up to date.</FormMessage>}
+        {waiting && confirmed && <FormMessage tone="success">{waiting.paid ? "Payment confirmed." : "Change confirmed."} Your plan and credits are up to date.</FormMessage>}
         {expired && (
           <FormMessage tone="info">
-            Paddle has not confirmed the payment yet. Nothing is lost: AdAura applies it as soon as the confirmation arrives, at the latest within a day. Reload this page later.
+            Paddle has not confirmed the {waiting?.paid ? "payment" : "change"} yet. Nothing is lost: AdAura applies it as soon as the confirmation arrives, at the latest within a day. Reload this page later.
           </FormMessage>
         )}
         {readOnly && (
@@ -182,6 +215,18 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
               </Button>
             )}
           </div>
+        )}
+        {waitingPlan && (
+          <FormMessage tone="info">
+            <span className="flex flex-wrap items-center gap-3">
+              {usage.plan.name} until {waitingPlan.starts_at ? formatDay(waitingPlan.starts_at) : "your renewal"}, then {waitingPlan.name}.
+              {canManage && usage.plan.code && (
+                <Button size="sm" variant="outline" onClick={() => chooseSwitch(usage.plan.code!)} loading={busy === usage.plan.code} loadingText="Checking…" disabled={busy !== null}>
+                  Keep {usage.plan.name}
+                </Button>
+              )}
+            </span>
+          </FormMessage>
         )}
         {current && left <= 0 && !readOnly && (
           <FormMessage tone="error">
@@ -371,15 +416,30 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
           <PlanCards
             plans={plans}
             currentCode={usage.plan.source === "subscription" ? usage.plan.code : null}
+            waitingPlan={waitingPlan}
             subscribed={subscribed}
-            canManage={canBuy}
+            canManage={canManage}
+            canCheckout={canBuy}
             busy={busy}
             onSubscribe={(code) => buy("subscription", code)}
-            onPortal={portal}
+            onSwitch={chooseSwitch}
             onContact={() => setNote("Scale is a preview. Plans beyond Growth are agreed directly with the AdAura team.")}
           />
         </TabsContent>
       </Tabs>
+
+      {change && (
+        <ChangePlanDialog
+          change={change}
+          currentName={usage.plan.name ?? "your plan"}
+          ends={ends}
+          busy={busy === "switch"}
+          problem={refusal}
+          onConfirm={() => confirmSwitch(change)}
+          onPortal={portal}
+          onClose={() => setChange(null)}
+        />
+      )}
     </div>
   );
 }

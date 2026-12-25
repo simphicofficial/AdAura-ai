@@ -46,12 +46,12 @@ class PostgresEntitlementStore:
             entitlement = await current_entitlement(conn)
             cursor = await conn.execute(
                 "select coalesce(u.campaign_slots_used, 0), coalesce(u.connected_accounts_used, 0),"
-                " b.monthly_available, b.top_up_available"
+                " b.monthly_available, b.top_up_available, b.monthly_granted"
                 " from adaura.credit_balances b"
                 " left join adaura.quota_usage u on u.business_id = b.business_id"
                 " where b.business_id = %s",
                 (member.business_id,),
             )
             row = await cursor.fetchone()
-        used = row or (0, 0, 0, 0)
-        return Usage(entitlement, int(used[0]), int(used[1]), int(used[2]), int(used[3]))
+        used = row or (0, 0, 0, 0, 0)
+        return Usage(entitlement, *(int(value) for value in used))

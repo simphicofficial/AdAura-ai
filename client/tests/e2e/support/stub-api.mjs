@@ -78,7 +78,8 @@ function saveBrand(request, response) {
   });
 }
 
-// Billing (D52): a Starter subscription, switched to read-only by POST /__stub/billing.
+// Billing (D52): a Starter subscription, switched to read-only by POST /__stub/billing. A plan
+// change (FR-139) follows the API: an upgrade at once, a downgrade waiting for the renewal.
 const billingPlans = {
   plans: [
     { code: "sandbox_starter", name: "Starter", kind: "subscription", price_minor: 1900, currency: "USD", monthly_credits: 100, top_up_credits: 0, campaign_slots: 3, connected_accounts: 1, tier_rank: 1 },
@@ -87,6 +88,8 @@ const billingPlans = {
   ],
 };
 let billingState = "active";
+let paidPlan = "sandbox_starter";
+let nextPlan = "sandbox_starter";
 // The rates a hold takes (operation_rates in force); the screen prices actions from these.
 const billingRates = {
   rates: [
@@ -99,16 +102,41 @@ const billingRates = {
 function billingUsage() {
   const readOnly = billingState === "readonly";
   const canceling = billingState === "canceling";
+  const paid = billingPlans.plans.find((p) => p.code === paidPlan);
+  const next = billingPlans.plans.find((p) => p.code === nextPlan);
+  const upgraded = paidPlan === "sandbox_growth";
   return {
-    plan: { code: "sandbox_starter", name: "Starter", source: "subscription", write_mode: readOnly ? "read_only" : "full" },
-    campaign_slots: 3, campaign_slots_used: 1, connected_accounts: 1, connected_accounts_used: 1,
-    monthly_credits: 62, top_up_credits: 50,
+    plan: { code: paid.code, name: paid.name, source: "subscription", write_mode: readOnly ? "read_only" : "full" },
+    campaign_slots: paid.campaign_slots, campaign_slots_used: upgraded ? 4 : 1, connected_accounts: paid.connected_accounts, connected_accounts_used: 1,
+    monthly_credits: upgraded ? 212 : 62, monthly_credits_granted: upgraded ? 250 : 100, top_up_credits: 50,
     subscription: {
       status: readOnly ? "past_due" : "active", current_period_end: "2027-01-15T10:00:00Z", next_billed_at: readOnly || canceling ? null : "2027-01-15T10:00:00Z",
       scheduled_change: canceling ? "cancel" : null, scheduled_change_at: canceling ? "2027-01-15T10:00:00Z" : null, renewal_failed_at: readOnly ? "2026-12-14T10:00:00Z" : null,
+      waiting_plan: paidPlan === nextPlan ? null : { code: next.code, name: next.name, starts_at: "2027-01-15T10:00:00Z" },
     },
     upgrade: { kind: "none", plan_code: null, reached: [] },
   };
+}
+
+/** The change to `code`, half-way through the month. */
+function planChange(code) {
+  const plan = billingPlans.plans.find((p) => p.code === code);
+  const kind = code === paidPlan ? "keep" : code === "sandbox_growth" ? "upgrade" : "downgrade";
+  return {
+    kind, plan_code: code, plan_name: plan.name, starts_at: kind === "downgrade" ? "2027-01-15T10:00:00Z" : null,
+    due_now_minor: kind === "upgrade" ? 1500 : 0, currency: "USD", price_minor: plan.price_minor, monthly_credits: plan.monthly_credits,
+    credits_added: kind === "upgrade" ? 150 : 0, renews_at: "2027-01-15T10:00:00Z", over_limits: kind === "downgrade" ? ["campaign_slots"] : [],
+  };
+}
+
+async function changePlan(request, response) {
+  const { plan_code: code, kind } = await readJson(request);
+  if (billingState === "declined") {
+    return send(response, 402, { code: "payment_declined", message: "Your card was declined. Your plan has not changed. Update your payment method and try again.", request_id: "stub" });
+  }
+  nextPlan = code;
+  if (kind !== "downgrade") paidPlan = code;
+  return send(response, 200, { kind, plan_code: code, starts_at: planChange(code).starts_at });
 }
 
 function send(response, status, body) {
@@ -178,9 +206,13 @@ createServer((request, response) => {
   }
   if (request.method === "POST" && path === "/__stub/billing") {
     billingState = url.searchParams.get("state") ?? "active";
+    paidPlan = nextPlan = "sandbox_starter";
     return send(response, 200, { billingState });
   }
   if (path === "/v1/billing/plans") return send(response, 200, billingPlans);
+  if (path === "/v1/billing/plan-change") {
+    return request.method === "POST" ? changePlan(request, response) : send(response, 200, planChange(url.searchParams.get("plan_code")));
+  }
   if (path === "/v1/billing/usage") return send(response, 200, billingUsage());
   if (path === "/v1/billing/rates") return send(response, 200, billingRates);
   if (path === "/v1/workspace") {

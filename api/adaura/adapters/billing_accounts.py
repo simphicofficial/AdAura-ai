@@ -40,6 +40,9 @@ class CatalogItem:
 
 @dataclass(frozen=True)
 class SubscriptionSummary:
+    """``plan`` is what Paddle charges at the renewal; ``paid_plan`` is what the running month is
+    paid at. They differ only while a downgrade waits (``adaura.effective_plan``)."""
+
     paddle_subscription_id: str
     paddle_customer_id: str
     plan_code: str
@@ -49,6 +52,11 @@ class SubscriptionSummary:
     scheduled_change: str | None
     scheduled_change_at: datetime | None
     renewal_failed_at: datetime | None
+    plan_name: str
+    paddle_price_id: str
+    paid_plan_code: str
+    paid_plan_name: str
+    paid_tier_rank: int
 
 
 @dataclass(frozen=True)
@@ -63,6 +71,8 @@ class BillingStore(Protocol):
     async def catalog(self) -> list[CatalogItem]: ...
 
     async def subscription(self, member: Member) -> SubscriptionSummary | None: ...
+
+    async def upgrade_credits(self, member: Member, plan: CatalogItem) -> int: ...
 
     async def reusable_session(self, member: Member, plan: CatalogItem) -> Session | None: ...
 
@@ -98,12 +108,26 @@ class PostgresBillingStore:
             row = await (await conn.execute(
                 "select s.paddle_subscription_id, s.paddle_customer_id, p.code, s.status::text,"
                 " s.current_period_end, s.next_billed_at, s.scheduled_change,"
-                " s.scheduled_change_at, s.renewal_failed_at"
+                " s.scheduled_change_at, s.renewal_failed_at, p.name, p.paddle_price_id,"
+                " paid.code, paid.name, coalesce(paid.tier_rank, 0)"
                 " from adaura.subscriptions s join adaura.plan_catalog p on p.id = s.plan_id"
+                " join adaura.plan_catalog paid on paid.id = adaura.effective_plan(s.id)"
                 " where s.business_id = %s and s.status <> 'canceled'",
                 (member.business_id,),
             )).fetchone()
         return SubscriptionSummary(*row) if row else None
+
+    async def upgrade_credits(self, member: Member, plan: CatalogItem) -> int:
+        """The credits an upgrade to ``plan`` would add now, by the formula the grant uses."""
+        async with tenant_transaction(self._pool, member) as conn:
+            row = await (await conn.execute(
+                "select adaura.upgrade_credits(adaura.effective_plan(s.id), %s,"
+                " s.current_period_start, s.current_period_end, now())"
+                " from adaura.subscriptions s"
+                " where s.business_id = %s and s.status <> 'canceled'",
+                (plan.id, member.business_id),
+            )).fetchone()
+        return int(row[0]) if row else 0
 
     async def reusable_session(self, member: Member, plan: CatalogItem) -> Session | None:
         async with tenant_transaction(self._pool, member) as conn:

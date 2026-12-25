@@ -354,6 +354,10 @@
             "title": "Monthly Credits",
             "type": "integer"
           },
+          "monthly_credits_granted": {
+            "title": "Monthly Credits Granted",
+            "type": "integer"
+          },
           "plan": {
             "$ref": "#/components/schemas/adaura__api__routes__workspace__PlanOut"
           },
@@ -382,6 +386,7 @@
           "connected_accounts",
           "connected_accounts_used",
           "monthly_credits",
+          "monthly_credits_granted",
           "top_up_credits",
           "subscription",
           "upgrade"
@@ -3993,6 +3998,173 @@
         "title": "PlanAccepted",
         "type": "object"
       },
+      "PlanChangeIn": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "upgrade",
+              "downgrade",
+              "keep"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "plan_code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Plan Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_code",
+          "kind"
+        ],
+        "title": "PlanChangeIn",
+        "type": "object"
+      },
+      "PlanChangeOut": {
+        "properties": {
+          "credits_added": {
+            "title": "Credits Added",
+            "type": "integer"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "due_now_minor": {
+            "title": "Due Now Minor",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "upgrade",
+              "downgrade",
+              "keep"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "monthly_credits": {
+            "title": "Monthly Credits",
+            "type": "integer"
+          },
+          "over_limits": {
+            "items": {
+              "enum": [
+                "campaign_slots",
+                "connected_accounts"
+              ],
+              "type": "string"
+            },
+            "title": "Over Limits",
+            "type": "array"
+          },
+          "plan_code": {
+            "title": "Plan Code",
+            "type": "string"
+          },
+          "plan_name": {
+            "title": "Plan Name",
+            "type": "string"
+          },
+          "price_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Minor"
+          },
+          "renews_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renews At"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "required": [
+          "kind",
+          "plan_code",
+          "plan_name",
+          "starts_at",
+          "due_now_minor",
+          "currency",
+          "price_minor",
+          "monthly_credits",
+          "credits_added",
+          "renews_at",
+          "over_limits"
+        ],
+        "title": "PlanChangeOut",
+        "type": "object"
+      },
+      "PlanChangedOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "upgrade",
+              "downgrade",
+              "keep"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "plan_code": {
+            "title": "Plan Code",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "required": [
+          "kind",
+          "plan_code",
+          "starts_at"
+        ],
+        "title": "PlanChangedOut",
+        "type": "object"
+      },
       "PlanEdit": {
         "description": "Only the fields sent change. Objective, occasion and placement come from the campaign.",
         "properties": {
@@ -6202,6 +6374,16 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "waiting_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingPlanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -6210,7 +6392,8 @@
           "next_billed_at",
           "scheduled_change",
           "scheduled_change_at",
-          "renewal_failed_at"
+          "renewal_failed_at",
+          "waiting_plan"
         ],
         "title": "SubscriptionOut",
         "type": "object"
@@ -6442,6 +6625,10 @@
             "title": "Monthly Credits",
             "type": "integer"
           },
+          "monthly_credits_granted": {
+            "title": "Monthly Credits Granted",
+            "type": "integer"
+          },
           "plan": {
             "$ref": "#/components/schemas/adaura__api__routes__workspace__PlanOut"
           },
@@ -6457,6 +6644,7 @@
           "connected_accounts",
           "connected_accounts_used",
           "monthly_credits",
+          "monthly_credits_granted",
           "top_up_credits"
         ],
         "title": "UsageOut",
@@ -6746,6 +6934,38 @@
         ],
         "title": "VisualTreatment",
         "type": "string"
+      },
+      "WaitingPlanOut": {
+        "description": "A smaller plan that starts at the renewal. Until then the paid plan stays.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "starts_at"
+        ],
+        "title": "WaitingPlanOut",
+        "type": "object"
       },
       "Work": {
         "description": "What the worker does. Several actions can mean the same work.",
@@ -7313,6 +7533,92 @@
           }
         },
         "summary": "Start Billing Checkout",
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/v1/billing/plan-change": {
+      "get": {
+        "description": "What switching to a plan costs and changes, before the Owner confirms (FR-139).",
+        "operationId": "preview_plan_change",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "plan_code",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-z0-9_]+$",
+              "title": "Plan Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Plan Change",
+        "tags": [
+          "billing"
+        ]
+      },
+      "post": {
+        "description": "Switch the plan at Paddle (FR-139). The webhook that follows changes the business.",
+        "operationId": "change_plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanChangedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Plan",
         "tags": [
           "billing"
         ]

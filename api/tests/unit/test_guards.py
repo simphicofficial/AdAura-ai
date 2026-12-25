@@ -45,7 +45,7 @@ class FakeEntitlements:
         return self.entitlement
 
     async def usage(self, member: Member) -> Usage:
-        return Usage(self.entitlement, 0, 0, 0, 0)
+        return Usage(self.entitlement, 0, 0, 0, 0, 0)
 
 
 def build(entitlement: Entitlement = NO_PLAN, error: Exception | None = None) -> TestClient:

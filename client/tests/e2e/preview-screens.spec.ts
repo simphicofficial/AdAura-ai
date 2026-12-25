@@ -99,3 +99,46 @@ test("billing shows the real plan and turns read-only after a failed renewal", a
   await expect(page.getByRole("button", { name: "Update payment method" })).toBeVisible();
   await request.post(`${stubApi}/__stub/billing?state=active`);
 });
+
+test("the Owner upgrades, moves down at the renewal and undoes it", async ({ page, request }) => {
+  await request.post(`${stubApi}/__stub/billing?state=declined`);
+  await page.goto(`${origin}/billing`);
+  const summary = page.getByRole("list", { name: "Billing summary" });
+  const dialog = page.getByRole("dialog");
+
+  // A declined card changes nothing and points to the payment method.
+  await page.getByRole("tab", { name: "Explore plans" }).click();
+  await page.getByRole("button", { name: "Upgrade to Growth" }).click();
+  await expect(dialog).toContainText("$15.00");
+  await expect(dialog).toContainText("150");
+  await expect(dialog).toContainText("$49.00 and 400 credits a month");
+  await dialog.getByRole("button", { name: "Pay $15.00 and upgrade" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Your card was declined.");
+  await expect(dialog.getByRole("button", { name: "Update payment method" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await request.post(`${stubApi}/__stub/billing?state=active`);
+  await page.getByRole("button", { name: "Upgrade to Growth" }).click();
+  await dialog.getByRole("button", { name: "Pay $15.00 and upgrade" }).click();
+  await expect(page.getByText("Payment confirmed.")).toBeVisible();
+  await expect(summary).toContainText("Growth");
+  // Used is measured against the 250 credits this month was given, not Growth's 400.
+  await expect(page.getByRole("meter", { name: "Monthly credits used" })).toHaveAttribute("aria-valuemax", "250");
+
+  // Down: Growth stays until the renewal, with a warning about the limits in use.
+  await page.getByRole("tab", { name: "Explore plans" }).click();
+  await page.getByRole("button", { name: "Switch to Starter" }).click();
+  await expect(dialog).toContainText("You keep Growth");
+  await expect(dialog).toContainText("You use more campaign slots than Starter includes.");
+  await dialog.getByRole("button", { name: "Switch to Starter" }).click();
+  await expect(page.getByText("Growth until 15 Jan 2027, then Starter.")).toBeVisible();
+  await expect(summary).toContainText("Growth");
+
+  // Undone for free.
+  await page.getByRole("button", { name: "Keep Growth" }).first().click();
+  await expect(dialog).toContainText("$0.00");
+  await dialog.getByRole("button", { name: "Keep Growth" }).click();
+  await expect(page.getByText("Change confirmed.")).toBeVisible();
+  await expect(page.getByText("Growth until 15 Jan 2027, then Starter.")).toBeHidden();
+  await request.post(`${stubApi}/__stub/billing?state=active`);
+});

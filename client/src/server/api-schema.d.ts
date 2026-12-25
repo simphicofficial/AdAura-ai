@@ -153,6 +153,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/plan-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Plan Change
+         * @description What switching to a plan costs and changes, before the Owner confirms (FR-139).
+         */
+        get: operations["preview_plan_change"];
+        put?: never;
+        /**
+         * Change Plan
+         * @description Switch the plan at Paddle (FR-139). The webhook that follows changes the business.
+         */
+        post: operations["change_plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/plans": {
         parameters: {
             query?: never;
@@ -1446,6 +1470,8 @@ export interface components {
             connected_accounts_used: number;
             /** Monthly Credits */
             monthly_credits: number;
+            /** Monthly Credits Granted */
+            monthly_credits_granted: number;
             plan: components["schemas"]["adaura__api__routes__workspace__PlanOut"];
             subscription: components["schemas"]["SubscriptionOut"] | null;
             /** Top Up Credits */
@@ -2720,6 +2746,56 @@ export interface components {
             /** Stage */
             stage: string;
         };
+        /** PlanChangeIn */
+        PlanChangeIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "upgrade" | "downgrade" | "keep";
+            /** Plan Code */
+            plan_code: string;
+        };
+        /** PlanChangeOut */
+        PlanChangeOut: {
+            /** Credits Added */
+            credits_added: number;
+            /** Currency */
+            currency: string | null;
+            /** Due Now Minor */
+            due_now_minor: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "upgrade" | "downgrade" | "keep";
+            /** Monthly Credits */
+            monthly_credits: number;
+            /** Over Limits */
+            over_limits: ("campaign_slots" | "connected_accounts")[];
+            /** Plan Code */
+            plan_code: string;
+            /** Plan Name */
+            plan_name: string;
+            /** Price Minor */
+            price_minor: number | null;
+            /** Renews At */
+            renews_at: string | null;
+            /** Starts At */
+            starts_at: string | null;
+        };
+        /** PlanChangedOut */
+        PlanChangedOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "upgrade" | "downgrade" | "keep";
+            /** Plan Code */
+            plan_code: string;
+            /** Starts At */
+            starts_at: string | null;
+        };
         /**
          * PlanEdit
          * @description Only the fields sent change. Objective, occasion and placement come from the campaign.
@@ -3452,6 +3528,7 @@ export interface components {
              * @enum {string}
              */
             status: "trialing" | "active" | "past_due" | "paused" | "canceled";
+            waiting_plan: components["schemas"]["WaitingPlanOut"] | null;
         };
         /** TimingOut */
         TimingOut: {
@@ -3555,6 +3632,8 @@ export interface components {
             connected_accounts_used: number;
             /** Monthly Credits */
             monthly_credits: number;
+            /** Monthly Credits Granted */
+            monthly_credits_granted: number;
             plan: components["schemas"]["adaura__api__routes__workspace__PlanOut"];
             /** Top Up Credits */
             top_up_credits: number;
@@ -3638,6 +3717,18 @@ export interface components {
          * @enum {string}
          */
         VisualTreatment: "studio" | "lifestyle" | "promotional";
+        /**
+         * WaitingPlanOut
+         * @description A smaller plan that starts at the renewal. Until then the paid plan stays.
+         */
+        WaitingPlanOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Starts At */
+            starts_at: string | null;
+        };
         /**
          * Work
          * @description What the worker does. Several actions can mean the same work.
@@ -3957,6 +4048,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_plan_change: {
+        parameters: {
+            query: {
+                plan_code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanChangeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanChangedOut"];
                 };
             };
             /** @description Validation Error */

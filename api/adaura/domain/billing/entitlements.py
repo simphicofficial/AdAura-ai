@@ -44,6 +44,8 @@ class Usage:
     connected_accounts_used: int
     monthly_credits: int
     top_up_credits: int
+    # Every monthly credit this month was given; the share used is measured against it.
+    monthly_granted: int
 
     def free(self, kind: SlotKind) -> int:
         if kind is SlotKind.CAMPAIGN:

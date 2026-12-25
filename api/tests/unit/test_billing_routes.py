@@ -33,7 +33,9 @@ SECRET = "pdl_ntfset_01secret"
 
 
 class Entitlements:
-    def __init__(self, plan: str | None = None, read_only: bool = False) -> None:
+    def __init__(self, plan: str | None = None, read_only: bool = False,
+                 slots_used: int = 3) -> None:
+        self.slots_used = slots_used
         self.e = Entitlement(plan, plan, 3 if plan else 0, 1 if plan else 0,
                              WriteMode.READ_ONLY if read_only else WriteMode.FULL,
                              EntitlementSource.SUBSCRIPTION if plan else EntitlementSource.NONE)
@@ -42,7 +44,7 @@ class Entitlements:
         return self.e
 
     async def usage(self, member: Member) -> Usage:
-        return Usage(self.e, 3, 0, 0, 0)
+        return Usage(self.e, self.slots_used, 0, 0, 0, 0)
 
 
 class Team:
@@ -85,7 +87,8 @@ def build(role: MemberRole = MemberRole.OWNER, **state: Any) -> tuple[TestClient
 
 def subscribed() -> SubscriptionSummary:
     return SubscriptionSummary("sub_01a", "ctm_01", "sandbox_starter", "active",
-                               datetime(2027, 1, 15, tzinfo=UTC), None, None, None, None)
+                               datetime(2027, 1, 15, tzinfo=UTC), None, None, None, None,
+                               "Starter", p.PRICE_STARTER, "sandbox_starter", "Starter", 1)
 
 
 def checkout(client: TestClient, plan: str = "sandbox_starter") -> Any:
@@ -124,7 +127,7 @@ def test_choosing_another_plan_replaces_the_open_checkout() -> None:
     assert statuses == ["expired", "open"]
 
 
-def test_a_business_with_a_plan_changes_it_in_the_portal_instead() -> None:
+def test_a_business_with_a_plan_cannot_buy_a_second_one() -> None:
     store = FakeBillingStore(items=[STARTER, GROWTH, TOP_UP], summary=subscribed())
     client, _ = build(billing=store)
     answer = checkout(client, "sandbox_growth")

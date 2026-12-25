@@ -25,7 +25,7 @@ class Entitlements:
         return PLAN
 
     async def usage(self, member: Member) -> Usage:
-        return Usage(PLAN, 1, 0, 90, 50)
+        return Usage(PLAN, 1, 0, 90, 50, 250)
 
 
 class Notifications:
@@ -88,7 +88,8 @@ def test_workspace_summarises_role_plan_usage_and_cursor() -> None:
 
 def test_billing_usage_is_visible_to_every_member() -> None:
     client, _, _ = build(MemberRole.VIEWER)
-    assert client.get("/v1/billing/usage").json()["monthly_credits"] == 90
+    billing = client.get("/v1/billing/usage").json()
+    assert (billing["monthly_credits"], billing["monthly_credits_granted"]) == (90, 250)
 
 
 def test_notifications_are_listed_and_marked_read_once() -> None:

@@ -5,8 +5,9 @@ definer functions. Paddle itself is the in-memory fake: this proves the SQL keep
 unit tests check against fakes (one grant per Paddle ID, newer snapshots only, read-only on a
 failed renewal, refunds never below zero, and tenant isolation of checkout records). It also
 spends credits through reserve_credits and settle_credits with no AI provider, so the billing
-rules are proven without image generation: monthly first, top-up after, one upgrade grant per
-period, and monthly credits ending with the plan (owner decisions of 22 December 2026).
+rules are proven without image generation: monthly first, top-up after, and monthly credits
+ending with the plan (owner decision of 22 December 2026). Switching plans: an upgrade adds the
+share of the month left, and a downgrade waits for the renewal (owner decision of 25 December).
 """
 
 import asyncio
@@ -24,10 +25,10 @@ from psycopg_pool import AsyncConnectionPool
 from adaura.adapters.billing_accounts import PostgresBillingStore
 from adaura.adapters.billing_events import PostgresBillingEvents, PostgresPaddleInbox
 from adaura.adapters.credits import Reservation, reserve_credits, settle_credits
-from adaura.adapters.entitlements import current_entitlement
+from adaura.adapters.entitlements import PostgresEntitlementStore, current_entitlement
 from adaura.adapters.quotes import read_rates
 from adaura.adapters.tenancy import Member, business_transaction, resolve_member
-from adaura.domain.billing.entitlements import WriteMode
+from adaura.domain.billing.entitlements import Entitlement, WriteMode
 from adaura.settings import ApiSettings, WorkerSettings
 from adaura.workers.billing import process_event
 from tests.fixtures import paddle_payloads as p
@@ -98,9 +99,10 @@ class Billing:
     suffix: str
     deliver: Callable[[str, str, dict[str, Any]], Awaitable[str]]
 
-    async def subscribe(self, sub: str, txn: str, code: str) -> None:
-        """Checkout, readback and the paid transaction: one open period with the plan's
-        credits."""
+    async def subscribe(self, sub: str, txn: str, code: str, starts_at: str = STARTS,
+                        ends_at: str = ENDS) -> None:
+        """Checkout, readback and the paid transaction: one period with the plan's credits,
+        open now unless other dates are given."""
         plan = next(item for item in await self.store.catalog() if item.code == code)
         session = await self.store.open_session(self.member, plan)
         await self.store.attach_transaction(self.member, session, txn)
@@ -110,16 +112,16 @@ class Billing:
             price=plan.paddle_price_id,
             custom_data=data,
             updated_at=iso(NOW),
-            starts_at=STARTS,
-            ends_at=ENDS,
+            starts_at=starts_at,
+            ends_at=ends_at,
         )
         paid = p.transaction(
             txn,
             sub_id=sub,
             price=plan.paddle_price_id,
             custom_data=data,
-            starts_at=STARTS,
-            ends_at=ENDS,
+            starts_at=starts_at,
+            ends_at=ends_at,
         )
         assert await self.deliver(f"{txn}-paid", "transaction.completed", paid) == "applied"
 
@@ -143,6 +145,32 @@ class Billing:
             updated_at=iso(NOW + timedelta(minutes=minutes)), **fields
         )
         return await self.deliver(f"{sub}-{minutes}", kind, p.subscription(sub))
+
+    async def move_to(self, sub: str, code: str, minutes: int) -> str:
+        """Paddle reports the subscription on another plan, ``minutes`` after it began."""
+        price = next(i.paddle_price_id for i in await self.store.catalog() if i.code == code)
+        return await self.change(sub, minutes, items=p.subscription(price=price)["items"])
+
+    async def renew(self, sub: str, txn: str) -> str:
+        """The next month is paid, at whatever plan Paddle has now."""
+        paid = p.transaction(txn, origin="subscription_recurring", sub_id=sub,
+                             starts_at=ENDS, ends_at=iso(NOW + timedelta(days=59)))
+        return await self.deliver(f"{txn}-paid", "transaction.completed", paid)
+
+    async def entitlement(self) -> Entitlement:
+        async with business_transaction(self.api, self.member.business_id) as conn:
+            return await current_entitlement(conn)
+
+    async def upgrade_credits(self, before: str, after: str, at: datetime) -> int:
+        async with business_transaction(self.api, self.member.business_id) as conn:
+            row = await (await conn.execute(
+                "select adaura.upgrade_credits(f.id, t.id, %s::timestamptz,"
+                " %s::timestamptz, %s)"
+                " from adaura.plan_catalog f, adaura.plan_catalog t"
+                " where f.active and t.active and f.code = %s and t.code = %s",
+                (STARTS, ENDS, at, before, after))).fetchone()
+        assert row is not None
+        return int(row[0])
 
     async def credits(self) -> tuple[int, int]:
         return await credits(self.worker, self.member.business_id)
@@ -293,40 +321,88 @@ def test_a_paid_checkout_grants_once_goes_read_only_and_recovers(
     run(scenario)
 
 
-def test_an_upgrade_tops_the_period_up_once(urls: tuple[str, str], tenants: Tenants) -> None:
-    """Growth -> Starter -> Growth in one period adds nothing; Starter -> Growth adds the
-    difference once, and a replay of the same snapshot adds nothing more."""
+DAY = 24 * 60
+
+
+def test_an_upgrade_adds_the_share_of_the_month_left_once(
+    urls: tuple[str, str], tenants: Tenants
+) -> None:
+    """Starter -> Growth adds 300 credits times the share of the paid month that is left."""
+    s = tenants.suffix
+
+    async def scenario() -> None:
+        async with billing(urls, tenants, "b", "u4") as b:
+            sub = f"sub_{s}s"
+            await b.subscribe(sub, f"txn_{s}s", "sandbox_starter")
+            assert await b.credits() == (100, 0)
+            month = NOW - timedelta(days=1)
+            for days_gone, added in ((0, 300), (10, 200), (15, 150), (27, 30), (30, 0), (31, 0)):
+                at = month + timedelta(days=days_gone)
+                assert await b.upgrade_credits("sandbox_starter", "sandbox_growth", at) == added
+            # A smaller plan never adds credits.
+            assert await b.upgrade_credits("sandbox_growth", "sandbox_starter", month) == 0
+
+            # The preview uses the same formula, now: 29 of the 30 days are left.
+            growth = next(i for i in await b.store.catalog() if i.code == "sandbox_growth")
+            assert await b.store.upgrade_credits(b.member, growth) == 290
+
+            # 15 of the 30 days are left when Paddle changes the plan.
+            assert await b.move_to(sub, "sandbox_growth", 14 * DAY) == "applied"
+            assert await b.credits() == (250, 0)
+            assert sorted(amount for amount, _ in await b.ledger("grant")) == [100, 150]
+            assert (await b.entitlement()).campaign_slots == 10
+            # "Used" is measured against the 250 credits this month was given.
+            usage = await PostgresEntitlementStore(b.api).usage(b.member)
+            assert (usage.monthly_credits, usage.monthly_granted) == (250, 250)
+            # The same state delivered again under a new event ID is stale.
+            assert (
+                await b.deliver("replay", "subscription.updated", p.subscription(sub)) == "ignored"
+            )
+            # Down and up again: Growth is already paid for this month, so nothing is added.
+            assert await b.move_to(sub, "sandbox_starter", 15 * DAY) == "applied"
+            assert (await b.entitlement()).plan_code == "sandbox_growth"
+            assert await b.move_to(sub, "sandbox_growth", 16 * DAY) == "applied"
+            assert await b.credits() == (250, 0)
+            assert await b.change(sub, 17 * DAY, "subscription.canceled", status="canceled") == (
+                "applied"
+            )
+
+    run(scenario)
+
+
+def test_a_downgrade_waits_for_the_renewal(urls: tuple[str, str], tenants: Tenants) -> None:
     s = tenants.suffix
 
     async def scenario() -> None:
         async with billing(urls, tenants, "a", "u1") as a:
             sub = f"sub_{s}g"
             await a.subscribe(sub, f"txn_{s}g", "sandbox_growth")
+            assert await a.move_to(sub, "sandbox_starter", 1) == "applied"
+            # The month is paid at Growth: its limits and credits stay.
+            held = await a.entitlement()
+            assert (held.plan_code, held.campaign_slots, held.connected_accounts) == (
+                "sandbox_growth", 10, 3)
             assert await a.credits() == (400, 0)
-            catalog = {item.code: item for item in await a.store.catalog()}
-            starter = catalog["sandbox_starter"].paddle_price_id
-            growth = catalog["sandbox_growth"].paddle_price_id
-            assert await a.change(sub, 1, items=p.subscription(price=starter)["items"]) == "applied"
-            assert await a.credits() == (400, 0)
-            assert await a.change(sub, 2, items=p.subscription(price=growth)["items"]) == "applied"
-            assert await a.credits() == (400, 0)
-            assert [amount for amount, _ in await a.ledger("grant")] == [400]
-            assert await a.change(sub, 3, "subscription.canceled", status="canceled") == "applied"
 
-        async with billing(urls, tenants, "b", "u4") as b:
-            sub = f"sub_{s}s"
-            await b.subscribe(sub, f"txn_{s}s", "sandbox_starter")
-            assert await b.credits() == (100, 0)
-            items = p.subscription(price=growth)["items"]
-            assert await b.change(sub, 1, items=items) == "applied"
-            assert await b.credits() == (400, 0)
-            # The same state delivered again under a new event ID is stale.
-            assert (
-                await b.deliver("replay", "subscription.updated", p.subscription(sub)) == "ignored"
-            )
-            assert await b.credits() == (400, 0)
-            assert sorted(amount for amount, _ in await b.ledger("grant")) == [100, 300]
-            assert await b.change(sub, 2, "subscription.canceled", status="canceled") == "applied"
+            waiting = await a.store.subscription(a.member)
+            assert waiting is not None
+            assert (waiting.plan_code, waiting.paid_plan_code, waiting.paid_tier_rank) == (
+                "sandbox_starter", "sandbox_growth", 2)
+
+            # The renewal starts the smaller plan with its own credits.
+            assert await a.renew(sub, f"txn_{s}r") == "applied"
+            smaller = await a.entitlement()
+            assert (smaller.plan_code, smaller.campaign_slots) == ("sandbox_starter", 3)
+            assert await a.credits() == (100, 0)
+            assert await a.change(sub, 2, "subscription.canceled", status="canceled") == "applied"
+
+            # Once the paid month is over the bigger plan is not held, even before a renewal.
+            over = f"sub_{s}o"
+            await a.subscribe(over, f"txn_{s}o", "sandbox_growth",
+                              iso(NOW - timedelta(days=31)), iso(NOW - timedelta(minutes=1)))
+            assert await a.move_to(over, "sandbox_starter", 3) == "applied"
+            assert (await a.entitlement()).plan_code == "sandbox_starter"
+            assert await a.change(over, 4, "subscription.canceled", status="canceled") == "applied"
 
     run(scenario)
 

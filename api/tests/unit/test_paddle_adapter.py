@@ -137,3 +137,36 @@ async def test_pages_never_leave_paddles_host() -> None:
 
     with pytest.raises(PaddleUnavailable):
         await client(handler).completed_transactions(datetime.now(UTC) - timedelta(days=1))
+
+
+@pytest.mark.parametrize("charge", [True, False])
+async def test_a_plan_change_sends_the_whole_plan_and_how_to_bill(charge: bool) -> None:
+    seen: list[tuple[str, str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path, json.loads(request.content)))
+        return ok({"id": "sub_01a"})
+
+    paddle = client(handler)
+    await paddle.preview_change("sub_01a", "pri_01b", charge)
+    await paddle.change_plan("sub_01a", "pri_01b", charge)
+    body = {"items": [{"price_id": "pri_01b", "quantity": 1}]}
+    body |= ({"proration_billing_mode": "prorated_immediately",
+              "on_payment_failure": "prevent_change"} if charge
+             else {"proration_billing_mode": "do_not_bill"})
+    assert seen == [("PATCH", "/subscriptions/sub_01a/preview", body),
+                    ("PATCH", "/subscriptions/sub_01a", body)]
+
+
+async def test_a_plan_change_that_may_have_charged_is_never_repeated() -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        assert request.extensions["timeout"]["read"] == 30.0
+        raise httpx.ReadTimeout("slow", request=request)
+
+    with pytest.raises(PaddleUnavailable):
+        await client(handler).change_plan("sub_01a", "pri_01b", True)
+    assert calls == 1

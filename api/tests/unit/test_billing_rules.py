@@ -42,7 +42,7 @@ def test_invalid_amounts_are_rejected() -> None:
 
 def test_free_slots_never_go_negative() -> None:
     plan = Entitlement("p", "P", 3, 1, WriteMode.FULL, EntitlementSource.OVERRIDE)
-    usage = Usage(plan, 5, 0, 0, 0)
+    usage = Usage(plan, 5, 0, 0, 0, 0)
     assert usage.free(SlotKind.CAMPAIGN) == 0 and usage.free(SlotKind.ACCOUNT) == 1
     assert NO_PLAN.writable and not Entitlement(
         None, None, 0, 0, WriteMode.READ_ONLY, EntitlementSource.NONE).writable
