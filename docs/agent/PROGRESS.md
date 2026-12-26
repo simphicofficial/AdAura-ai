@@ -54,7 +54,8 @@ Everything that was left for later, in one place. **Update this list at every ha
 | Release | The fixes are on `main`, not live. The owner approves a Deploy run, which applies `20261226212712_reference_too_little_text` first |
 | Texts stored before D57 | They keep their menus until the site is read again. **Nothing refreshes a site**: a member can retry only a failed one, or remove and add it. Decide on a refresh (a button, or a monthly check) |
 | robots.txt of a second host | When a page redirects to another host, that host's robots.txt is not read. Check it in `_follow` whenever the host changes; it costs one more request within the 10 seconds |
-| Very heavy home pages | One of the ten shops has its products after the first 8 MB, so it ends as `too_little_text`. The member can try a collection page. Reading compressed answers piece by piece would fix it; build it only if it happens often |
+| Very heavy home pages | One of the ten shops has its products after the first 8 MB, so it ends as `too_little_text`. **Its collection pages did not help (27 December 2026):** they answered 429 `local_rate_limited`, also to one request 90 seconds later, although its robots.txt allowed the page and its home page answered 200. Tried from one home connection only, not from Azure. Do not work around the limit by hiding who we are. Reading compressed answers piece by piece would fix it; build it only if it happens often |
+| A site that answers 429 | It ends as `http_error`, "The website returned an error", and is not tried again. Proposed: its own reason, with one later attempt that respects `Retry-After` |
 | Pages built by JavaScript | Not read. None of the ten needed it for text, but one gave offers and only one price |
 | Better use of the text | Proposed, not decided: summarise each site once into tone, offers and price range, and give prompts the summary instead of the first 4,000 characters. Needs live Gemini |
 
