@@ -326,14 +326,14 @@ Run it after every release that touches billing, before and after a sandbox acce
 
 Occasion emails are off until these steps are done, in this order. A worker that is told to use Resend without a key refuses to start, and VM-A's scheduler and batch worker do everything else too, so **the key comes before the setting**.
 
-1. **Domain.** In Resend, Domains > Add: `updates.<domain>`, a subdomain, so its reputation stays apart from the company's own mail. Leave open and click tracking off. Copy the records Resend shows (DKIM and the return path's SPF and MX) to where the domain's DNS is managed, then press Verify. Add a TXT record `_dmarc.updates.<domain>` with `v=DMARC1; p=none;` and make it stricter after some weeks without problems.
+1. **Domain.** In Resend, Domains > Add: a subdomain (for AdAura `adaura.simphic.com`), so its reputation stays apart from the company's own mail. Leave open and click tracking off. Copy the records Resend shows (DKIM and the return path's SPF and MX) to where the domain's DNS is managed, then press Verify. Add a TXT record `_dmarc.<subdomain>` with `v=DMARC1; p=none;` and make it stricter after some weeks without problems.
 2. **Webhook.** Resend, Webhooks > Add: `https://<api>/v1/webhooks/resend`, events `email.delivered`, `email.bounced`, `email.complained`, `email.suppressed` and `email.failed`. Copy its signing secret.
 3. **Secrets.** Run `terraform apply` once so both secrets exist, then `set-app-secrets.ps1` for `resend-api-key` (Sending access, limited to this domain) and `resend-webhook-secret`.
 4. **Settings.** In `terraform.tfvars`: `email_provider = "resend"`, `email_from`, `web_url` and `email_postal_address`. Apply.
 5. **VM-A was built before D56**, and a VM keeps the list and settings it was built with. Tell it once, with the same values:
 
    ```powershell
-   az vm run-command invoke -g <resource_group> -n <queue_vm> --command-id RunShellScript --scripts "grep -q resend-api-key /etc/adaura/site.env || sed -i 's/^SECRETS=\"\(.*\)\"$/SECRETS=\"\1 resend-api-key\"/' /etc/adaura/site.env; sed -i '/^ADAURA_EMAIL_\|^ADAURA_WEB_URL/d' /etc/adaura/config.env; printf '%s\n' 'ADAURA_EMAIL_PROVIDER=resend' 'ADAURA_EMAIL_FROM=AdAura <notifications@updates.DOMAIN>' 'ADAURA_WEB_URL=https://WEB_APP' 'ADAURA_EMAIL_POSTAL_ADDRESS=ADDRESS' >> /etc/adaura/config.env; grep -c resend-api-key /etc/adaura/site.env"
+   az vm run-command invoke -g <resource_group> -n <queue_vm> --command-id RunShellScript --scripts "grep -q resend-api-key /etc/adaura/site.env || sed -i 's/^SECRETS=\"\(.*\)\"$/SECRETS=\"\1 resend-api-key\"/' /etc/adaura/site.env; sed -i '/^ADAURA_EMAIL_\|^ADAURA_WEB_URL/d' /etc/adaura/config.env; printf '%s\n' 'ADAURA_EMAIL_PROVIDER=resend' 'ADAURA_EMAIL_FROM=AdAura <notifications@SUBDOMAIN>' 'ADAURA_WEB_URL=https://WEB_APP' 'ADAURA_EMAIL_POSTAL_ADDRESS=ADDRESS' >> /etc/adaura/config.env; grep -c resend-api-key /etc/adaura/site.env"
    ```
 
 6. **Release.** Approve a Deploy run; it applies the migration, passes the key to the workers and gives the API its new settings.
