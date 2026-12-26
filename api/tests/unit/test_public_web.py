@@ -6,13 +6,16 @@ import pytest
 
 from adaura.adapters.public_web import (
     MAX_BYTES,
+    MAX_ROBOTS_BYTES,
+    MAX_ROBOTS_REDIRECTS,
     PublicOnlyBackend,
     PublicWebFetcher,
 )
 from adaura.domain.brand.references import FailureReason
 
 PUBLIC_IP = "93.184.215.14"
-PAGE = b"<html><head><title>Noor</title></head><body><p>Lawn suits</p></body></html>"
+TEXT = " ".join(["Lawn suits"] * 40)  # comfortably more than MIN_TEXT
+PAGE = f"<html><head><title>Noor</title></head><body><p>{TEXT}</p></body></html>".encode()
 
 
 def response(
@@ -22,7 +25,7 @@ def response(
     extra: Iterable[str] = (),
 ) -> bytes:
     reason = {200: "OK", 301: "Moved", 302: "Found", 403: "Forbidden", 404: "Not Found",
-              500: "Server Error"}[status]
+              429: "Too Many Requests", 500: "Server Error", 503: "Unavailable"}[status]
     headers = [f"Content-Type: {content_type}", f"Content-Length: {len(body)}",
                "Connection: close", *extra]
     return (f"HTTP/1.1 {status} {reason}\r\n" + "\r\n".join(headers) + "\r\n\r\n").encode() + body
@@ -74,7 +77,7 @@ def fetch(f: PublicWebFetcher, url: str = "https://example.com/"):  # type: igno
 def test_a_public_page_is_read_and_connected_by_its_checked_address() -> None:
     scripted = Scripted(NO_ROBOTS, response())
     outcome = fetch(fetcher(scripted))
-    assert outcome.ok and outcome.title == "Noor" and outcome.text == "Lawn suits"
+    assert outcome.ok and outcome.title == "Noor" and outcome.text == TEXT
     assert outcome.final_url == "https://example.com/"
     assert len(outcome.content_sha256 or "") == 64
     assert scripted.connected == [PUBLIC_IP, PUBLIC_IP]
@@ -113,11 +116,45 @@ def test_too_many_redirects_fail() -> None:
     assert fetch(fetcher(scripted)).failure is FailureReason.HTTP_ERROR
 
 
-def test_robots_disallow_is_honoured() -> None:
-    robots = response(200, b"User-agent: *\nDisallow: /\n", "text/plain")
-    scripted = Scripted(robots, response())
+DISALLOW = response(200, b"User-agent: *\nDisallow: /\n", "text/plain")
+ROBOTS_MOVED = response(301, b"", extra=["Location: https://www.example.com/robots.txt"])
+
+
+@pytest.mark.parametrize("answers", [
+    (DISALLOW,),
+    (ROBOTS_MOVED, DISALLOW),
+    (*[ROBOTS_MOVED] * MAX_ROBOTS_REDIRECTS, DISALLOW),
+    (response(403, b"", "text/plain"),),
+], ids=["direct", "after a redirect", "after the last redirect", "access controlled"])
+def test_robots_disallow_is_honoured(answers: tuple[bytes, ...]) -> None:
+    scripted = Scripted(*answers, response())
     assert fetch(fetcher(scripted)).failure is FailureReason.ROBOTS_DISALLOWED
+    assert len(scripted.connected) == len(answers)
+
+
+@pytest.mark.parametrize("status", [429, 500, 503])
+def test_a_page_is_not_read_while_robots_cannot_be_served(status: int) -> None:
+    scripted = Scripted(response(status, b"", "text/plain"), response())
+    assert fetch(fetcher(scripted)).failure is FailureReason.HTTP_ERROR
     assert len(scripted.connected) == 1
+
+
+def test_robots_that_redirects_without_end_imposes_no_rule() -> None:
+    scripted = Scripted(*[ROBOTS_MOVED] * (MAX_ROBOTS_REDIRECTS + 1), response())
+    assert fetch(fetcher(scripted)).ok
+
+
+def test_robots_that_redirects_to_a_private_address_is_blocked() -> None:
+    moved = response(301, b"", extra=["Location: http://169.254.169.254/robots.txt"])
+    scripted = Scripted(moved, response())
+    assert fetch(fetcher(scripted)).failure is FailureReason.BLOCKED_ADDRESS
+    assert scripted.connected == [PUBLIC_IP]
+
+
+def test_a_long_robots_file_still_applies_its_first_rules() -> None:
+    robots = b"User-agent: *\nDisallow: /\n" + b"# filler\n" * (MAX_ROBOTS_BYTES // 9 + 1)
+    scripted = Scripted(response(200, robots, "text/plain"), response())
+    assert fetch(fetcher(scripted)).failure is FailureReason.ROBOTS_DISALLOWED
 
 
 def test_non_html_is_refused() -> None:
@@ -125,9 +162,16 @@ def test_non_html_is_refused() -> None:
     assert fetch(fetcher(scripted)).failure is FailureReason.NOT_HTML
 
 
-def test_an_oversized_page_is_refused() -> None:
-    big = response(body=b"x" * (MAX_BYTES + 1))
-    assert fetch(fetcher(Scripted(NO_ROBOTS, big))).failure is FailureReason.TOO_LARGE
+def test_an_oversized_page_is_read_up_to_the_limit() -> None:
+    big = response(body=PAGE + b"<p>" + b"x" * MAX_BYTES + b"</p><p>past the limit</p>")
+    outcome = fetch(fetcher(Scripted(NO_ROBOTS, big)))
+    assert outcome.ok and (outcome.text or "").startswith(TEXT)
+    assert "past the limit" not in (outcome.text or "")
+
+
+def test_a_page_with_very_little_text_asks_for_a_better_link() -> None:
+    picker = response(body=b"<title>Noor</title><p>Select your country</p><p>Pakistan</p>")
+    assert fetch(fetcher(Scripted(NO_ROBOTS, picker))).failure is FailureReason.TOO_LITTLE_TEXT
 
 
 def test_an_error_status_is_recorded() -> None:

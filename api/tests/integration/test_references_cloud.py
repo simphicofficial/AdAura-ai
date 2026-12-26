@@ -1,6 +1,7 @@
 """Competitor references on the Supabase Cloud test project (FR-018, FR-021 to FR-023).
 
-Needs the ``brand_references`` migration applied and network access to example.com.
+Needs the ``brand_references`` and ``reference_too_little_text`` migrations applied, and
+network access to iana.org (a page worth reading) and example.com (a page with too little text).
 """
 
 import asyncio
@@ -28,6 +29,9 @@ from adaura.workers.retrieval import retrieve_reference
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
 
 pytestmark = pytest.mark.integration
+
+PAGE = "https://www.iana.org/help/example-domains"
+THIN_PAGE = "https://example.com/"
 
 Scenario = Callable[[AsyncConnectionPool, AsyncConnectionPool, Tenants], Awaitable[None]]
 
@@ -138,7 +142,7 @@ def test_retrieval_records_text_or_a_reason_and_context_skips_failures(
     async def scenario(api: AsyncConnectionPool, worker: AsyncConnectionPool, t: Tenants) -> None:
         store = PostgresReferenceStore(api)
         owner = await member_of(api, t, "a", "u1")
-        sites = await store.replace(owner, ["https://example.com/", "https://unreachable.invalid/"])
+        sites = await store.replace(owner, [PAGE, "https://unreachable.invalid/", THIN_PAGE])
         fetcher = PublicWebFetcher()
         outcomes = [
             await retrieve_reference(
@@ -150,7 +154,8 @@ def test_retrieval_records_text_or_a_reason_and_context_skips_failures(
             )
             for site in sites
         ]
-        assert outcomes == ["ready", FailureReason.UNREACHABLE.value]
+        assert outcomes == ["ready", FailureReason.UNREACHABLE.value,
+                            FailureReason.TOO_LITTLE_TEXT.value]
 
         # A replayed message has no second effect.
         replay = await retrieve_reference(
@@ -163,9 +168,10 @@ def test_retrieval_records_text_or_a_reason_and_context_skips_failures(
         assert replay == "duplicate"
 
         current = {s.url: s for s in await store.current(owner)}
-        ready, failed = current["https://example.com/"], current["https://unreachable.invalid/"]
+        ready, failed = current[PAGE], current["https://unreachable.invalid/"]
         assert ready.status is ReferenceStatus.READY and ready.excerpt
         assert failed.failure_reason is FailureReason.UNREACHABLE
+        assert current[THIN_PAGE].failure_reason is FailureReason.TOO_LITTLE_TEXT
 
         jobs = PostgresJobStore(api)
         done = await jobs.get(owner, ready.last_job_id)  # type: ignore[arg-type]
@@ -175,7 +181,7 @@ def test_retrieval_records_text_or_a_reason_and_context_skips_failures(
 
         context = await PostgresBrandContextReader(worker).load(owner.business_id)
         assert context.version == 0
-        assert [r.url for r in context.references] == ["https://example.com/"]
+        assert [r.url for r in context.references] == [PAGE]
         assert context.references[0].untrusted
 
         retried = await store.retry(owner, failed.id)
@@ -201,7 +207,7 @@ def test_relay_and_batch_worker_deliver_a_retrieval_through_redis(
             api: AsyncConnectionPool, worker: AsyncConnectionPool, t: Tenants
         ) -> None:
             owner = await member_of(api, t, "a", "u1")
-            [site] = await PostgresReferenceStore(api).replace(owner, ["https://example.com/"])
+            [site] = await PostgresReferenceStore(api).replace(owner, [PAGE])
             jobs = PostgresJobStore(api)
             deadline = time.monotonic() + 90
             while time.monotonic() < deadline:

@@ -45,6 +45,8 @@ APPLIED_CLOUD_VERSIONS = [
     "20261224222702",
     # Occasion emails: choices, deliveries and blocked addresses (D56), applied 2026-12-26 (UTC).
     "20261226143941",
+    # A page with too little text is its own failure reason (D57), applied 2026-12-26 (UTC).
+    "20261226212712",
 ]
 
 

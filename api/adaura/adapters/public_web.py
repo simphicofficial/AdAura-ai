@@ -4,6 +4,10 @@ Every connection goes through ``PublicOnlyBackend``, which resolves the host its
 connects only to globally routable addresses. TLS still verifies the original host name.
 Because the checked address is the one connected to, a DNS answer that changes after the
 save cannot redirect the worker to a private network.
+
+A body is read up to its limit and the rest is left unread, so a very large page still gives
+its first part and never more memory than the batch worker has (D57). The site's robots.txt is
+found through its redirects and read first (RFC 9309).
 """
 
 import asyncio
@@ -20,21 +24,28 @@ import httpcore
 
 from adaura.adapters.html_text import extract_text
 from adaura.domain.brand.references import (
+    MIN_TEXT,
     FailureReason,
     InvalidReferenceUrl,
     is_public_address,
     normalize_reference_url,
 )
 
-FETCHER_VERSION = "public-web/1"
+# Recorded with every document. Raise it when the text a page gives would change.
+FETCHER_VERSION = "public-web/2"
 USER_AGENT = "AdAuraBot/0.1 (brand context reader)"
+# The batch worker has 320 MB and reads up to four pages at once.
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ROBOTS_BYTES = 512 * 1024
 MAX_REDIRECTS = 3
+MAX_ROBOTS_REDIRECTS = 5  # RFC 9309, section 2.3.1.2
 TOTAL_SECONDS = 10.0
 STEP_TIMEOUTS = {"connect": 5.0, "read": 5.0, "write": 5.0, "pool": 5.0}
 HTML_TYPES = ("text/html", "application/xhtml+xml")
 
+REDIRECTS = (301, 302, 303, 307, 308)
+
+Headers = list[tuple[bytes, bytes]]
 Resolver = Callable[[str, int], Awaitable[list[str]]]
 
 
@@ -113,7 +124,7 @@ class _Failed(Exception):
         self.reason = reason
 
 
-def _header(headers: list[tuple[bytes, bytes]], name: bytes) -> str | None:
+def _header(headers: Headers, name: bytes) -> str | None:
     for key, value in headers:
         if key.lower() == name:
             return value.decode("latin-1")
@@ -147,42 +158,51 @@ class PublicWebFetcher:
         ) as pool:
             if not await self._robots_allow(pool, url):
                 raise _Failed(FailureReason.ROBOTS_DISALLOWED)
-            current = url
-            for _ in range(MAX_REDIRECTS + 1):
-                status, headers, body = await self._get(pool, current, MAX_BYTES)
-                if status in (301, 302, 303, 307, 308):
-                    location = _header(headers, b"location")
-                    if not location:
-                        raise _Failed(FailureReason.HTTP_ERROR)
-                    try:
-                        current = normalize_reference_url(urljoin(current, location))
-                    except InvalidReferenceUrl as error:
-                        raise _Failed(FailureReason.BLOCKED_ADDRESS) from error
-                    continue
-                if status >= 400:
-                    raise _Failed(FailureReason.HTTP_ERROR)
-                content_type = _header(headers, b"content-type") or ""
-                if content_type.split(";")[0].strip().lower() not in HTML_TYPES:
-                    raise _Failed(FailureReason.NOT_HTML)
-                try:
-                    html = body.decode(_charset(content_type), errors="replace")
-                except LookupError:
-                    html = body.decode("utf-8", errors="replace")
-                page = extract_text(html)
-                if not page.text:
-                    raise _Failed(FailureReason.NOT_HTML)
-                return FetchOutcome(
-                    url,
-                    final_url=current,
-                    title=page.title,
-                    text=page.text,
-                    content_sha256=hashlib.sha256(page.text.encode("utf-8")).hexdigest(),
-                )
-            raise _Failed(FailureReason.HTTP_ERROR)
+            final_url, status, headers, body = await self._follow(
+                pool, url, MAX_BYTES, MAX_REDIRECTS
+            )
+            if status >= 400:
+                raise _Failed(FailureReason.HTTP_ERROR)
+            content_type = _header(headers, b"content-type") or ""
+            if content_type.split(";")[0].strip().lower() not in HTML_TYPES:
+                raise _Failed(FailureReason.NOT_HTML)
+            try:
+                html = body.decode(_charset(content_type), errors="replace")
+            except LookupError:
+                html = body.decode("utf-8", errors="replace")
+            page = extract_text(html)
+            if len(page.text) < MIN_TEXT:
+                raise _Failed(FailureReason.TOO_LITTLE_TEXT)
+            return FetchOutcome(
+                url,
+                final_url=final_url,
+                title=page.title,
+                text=page.text,
+                content_sha256=hashlib.sha256(page.text.encode("utf-8")).hexdigest(),
+            )
+
+    async def _follow(
+        self, pool: httpcore.AsyncConnectionPool, url: str, limit: int, redirects: int
+    ) -> tuple[str, int, Headers, bytes]:
+        """The first answer that is not a redirect, with the address that gave it. Every
+        address on the way must be one a member could have entered."""
+        for _ in range(redirects + 1):
+            status, headers, body = await self._get(pool, url, limit)
+            if status not in REDIRECTS:
+                return url, status, headers, body
+            location = _header(headers, b"location")
+            if not location:
+                break
+            try:
+                url = normalize_reference_url(urljoin(url, location))
+            except InvalidReferenceUrl as error:
+                raise _Failed(FailureReason.BLOCKED_ADDRESS) from error
+        raise _Failed(FailureReason.HTTP_ERROR)
 
     async def _get(
         self, pool: httpcore.AsyncConnectionPool, url: str, limit: int
-    ) -> tuple[int, list[tuple[bytes, bytes]], bytes]:
+    ) -> tuple[int, Headers, bytes]:
+        """One answer, with at most ``limit`` bytes of its body."""
         try:
             async with pool.stream(
                 "GET",
@@ -194,19 +214,14 @@ class PublicWebFetcher:
                 ],
                 extensions={"timeout": STEP_TIMEOUTS},
             ) as response:
-                declared = _header(response.headers, b"content-length")
-                if declared and declared.isdigit() and int(declared) > limit:
-                    raise _Failed(FailureReason.TOO_LARGE)
                 chunks: list[bytes] = []
                 size = 0
                 async for chunk in response.aiter_stream():
-                    size += len(chunk)
-                    if size > limit:
-                        raise _Failed(FailureReason.TOO_LARGE)
                     chunks.append(chunk)
-                return response.status, response.headers, b"".join(chunks)
-        except _Failed:
-            raise
+                    size += len(chunk)
+                    if size >= limit:
+                        break
+                return response.status, response.headers, b"".join(chunks)[:limit]
         except BlockedAddress as error:
             raise _Failed(FailureReason.BLOCKED_ADDRESS) from error
         except httpcore.TimeoutException as error:
@@ -220,12 +235,15 @@ class PublicWebFetcher:
         parts = urlsplit(url)
         robots_url = f"{parts.scheme}://{parts.netloc}/robots.txt"
         try:
-            status, _, body = await self._get(pool, robots_url, MAX_ROBOTS_BYTES)
+            _, status, _, body = await self._follow(
+                pool, robots_url, MAX_ROBOTS_BYTES, MAX_ROBOTS_REDIRECTS
+            )
         except _Failed as failed:
-            if failed.reason in (FailureReason.BLOCKED_ADDRESS, FailureReason.UNREACHABLE,
-                                 FailureReason.TIMEOUT):
+            if failed.reason is not FailureReason.HTTP_ERROR:
                 raise
-            return True  # An unreadable robots.txt imposes no rule.
+            return True  # Redirects without an end count as a file that is not there.
+        if status == 429 or status >= 500:
+            raise _Failed(FailureReason.HTTP_ERROR)  # The rules exist but are unknown for now.
         if status in (401, 403):
             return False  # robots.txt convention: an access-controlled file disallows all.
         if status >= 300:

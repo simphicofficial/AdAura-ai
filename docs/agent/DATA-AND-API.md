@@ -63,7 +63,7 @@ Errors use the standard envelope. `field_errors` maps a field to its message for
 
 These replace `POST /brand/references/refresh` in the API surface table.
 
-**`GET /v1/brand/references`** (any member) returns `{references, max_references: 3, can_edit}`. Each reference has `id`, `url`, `position` (1–3), `status` (`pending`, `ready` or `failed`), `failure_reason`, `failure_message`, `retrieved_at`, `job_id` and, when ready, a short `excerpt`. The possible `failure_reason` values are `timeout`, `unreachable`, `blocked_address`, `robots_disallowed`, `not_html`, `too_large` and `http_error`.
+**`GET /v1/brand/references`** (any member) returns `{references, max_references: 3, can_edit}`. Each reference has `id`, `url`, `position` (1–3), `status` (`pending`, `ready` or `failed`), `failure_reason`, `failure_message`, `retrieved_at`, `job_id` and, when ready, a short `excerpt`. The possible `failure_reason` values are `timeout`, `unreachable`, `blocked_address`, `robots_disallowed`, `not_html`, `too_little_text`, `http_error` and `too_large` (only on rows from before D57). `too_little_text` means under 300 characters, and its message asks for a more specific link. The stored text leaves out menus, headers, footers and dialogs, unless the page has almost nothing else. `reference_documents.fetcher_version` says which reader wrote a text: `public-web/2` since D57. Raise it whenever the same page would give different text.
 
 **`PUT /v1/brand/references`** (Owner or Editor) takes `{urls}` with at most three entries and replaces the whole set. Before the limit is checked, URLs are normalized: the default scheme is `https`, the host is lowercased and the fragment dropped. Duplicates collapse.
 - An unchanged URL keeps its row and status.

@@ -16,6 +16,9 @@ from adaura.domain.identity.roles import Capability, MemberRole, can
 
 MAX_REFERENCES = 3
 MAX_URL_LENGTH = 2048
+# Less readable text than this tells the planner nothing: a country picker or an empty shell.
+# In the D57 trial such pages gave 149 and 206 characters, and useful ones 1,217 or more.
+MIN_TEXT = 300
 
 
 class ReferenceStatus(StrEnum):
@@ -30,7 +33,9 @@ class FailureReason(StrEnum):
     BLOCKED_ADDRESS = "blocked_address"
     ROBOTS_DISALLOWED = "robots_disallowed"
     NOT_HTML = "not_html"
+    # Not produced since public-web/2, which reads the start of a large page. Older rows hold it.
     TOO_LARGE = "too_large"
+    TOO_LITTLE_TEXT = "too_little_text"
     HTTP_ERROR = "http_error"
 
 
@@ -41,6 +46,8 @@ FAILURE_MESSAGES: dict[FailureReason, str] = {
     FailureReason.ROBOTS_DISALLOWED: "The website asks automated readers not to read this page.",
     FailureReason.NOT_HTML: "The address is not a web page.",
     FailureReason.TOO_LARGE: "The page is too large to read.",
+    FailureReason.TOO_LITTLE_TEXT: "This page has very little text to read. Add a more specific "
+                                   "link, such as a collection page or the shop for your country.",
     FailureReason.HTTP_ERROR: "The website returned an error.",
 }
 

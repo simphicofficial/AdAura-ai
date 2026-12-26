@@ -12,6 +12,7 @@ from adaura.api.errors import install_error_handlers
 from adaura.api.routes.jobs import router as jobs_router
 from adaura.api.routes.references import router
 from adaura.domain.brand.references import (
+    FAILURE_MESSAGES,
     FailureReason,
     ReferenceSite,
     ReferenceStatus,
@@ -129,6 +130,11 @@ def test_retry_only_from_failed_and_unknown_ids_are_404() -> None:
     retried = client.post(f"/v1/brand/references/{site.id}/retry")
     assert retried.status_code == 200 and retried.json()["status"] == "pending"
     assert client.post(f"/v1/brand/references/{uuid4()}/retry").status_code == 404
+
+
+def test_every_failure_reason_has_a_message_and_a_thin_page_asks_for_a_better_link() -> None:
+    assert set(FAILURE_MESSAGES) == set(FailureReason)
+    assert "more specific link" in FAILURE_MESSAGES[FailureReason.TOO_LITTLE_TEXT]
 
 
 def test_job_status_is_read_and_another_business_job_is_404() -> None:

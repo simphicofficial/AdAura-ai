@@ -1953,6 +1953,7 @@
           "robots_disallowed",
           "not_html",
           "too_large",
+          "too_little_text",
           "http_error"
         ],
         "title": "FailureReason",

@@ -1,4 +1,9 @@
+import pytest
+
 from adaura.adapters.html_text import MAX_TEXT, extract_text
+from adaura.domain.brand.references import MIN_TEXT
+
+LONG = "Embroidered lawn suit. " * (MIN_TEXT // 20)
 
 
 def test_title_description_and_visible_text_are_kept() -> None:
@@ -22,3 +27,18 @@ def test_unclosed_head_and_form_wrappers_keep_the_body_text() -> None:
 def test_text_is_truncated() -> None:
     page = extract_text("<p>" + "word " * 10_000 + "</p>")
     assert len(page.text) == MAX_TEXT
+
+
+@pytest.mark.parametrize("tag", ["nav", "header", "footer", "dialog"])
+def test_menus_and_page_furniture_are_left_out(tag: str) -> None:
+    page = extract_text(f"<{tag}><ul><li>Track order</li></ul></{tag}><main><p>{LONG}</p></main>")
+    assert page.text == LONG.strip()
+
+
+def test_a_page_that_is_all_furniture_keeps_its_text() -> None:
+    page = extract_text(f"<header><p>{LONG}</p></header><p>Hi</p>")
+    assert page.text.splitlines() == [LONG.strip(), "Hi"]
+
+
+def test_a_menu_that_is_never_closed_does_not_swallow_the_page() -> None:
+    assert LONG.strip() in extract_text(f"<nav><a>Sale</a><main><p>{LONG}</p></main>").text

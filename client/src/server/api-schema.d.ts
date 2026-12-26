@@ -2038,7 +2038,7 @@ export interface components {
          * FailureReason
          * @enum {string}
          */
-        FailureReason: "timeout" | "unreachable" | "blocked_address" | "robots_disallowed" | "not_html" | "too_large" | "http_error";
+        FailureReason: "timeout" | "unreachable" | "blocked_address" | "robots_disallowed" | "not_html" | "too_large" | "too_little_text" | "http_error";
         /** FittingDecisionRequest */
         FittingDecisionRequest: {
             decision: components["schemas"]["Decision"];
