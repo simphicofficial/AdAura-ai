@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
+import { clerkTestsEnabled, loadFixtures, openReady, setupClerkTestingToken, signInTo } from "./support/identity";
 
 // FR-040 against the stub API on port 3109: the file goes from the browser straight to storage,
 // is checked in the background, and the chosen list is saved to the campaign.
@@ -14,7 +14,12 @@ const photo = (name: string, buffer = pixel) => ({ name, mimeType: "image/png", 
 let url = "";
 
 const panel = (page: Page) => page.getByRole("region", { name: "Product images" });
-const choose = (page: Page, ...files: ReturnType<typeof photo>[]) => page.getByLabel("Choose product images").setInputFiles(files);
+const picker = (page: Page) => page.getByLabel("Choose product images");
+// setInputFiles does not wait for an enabled field by itself.
+const choose = async (page: Page, ...files: ReturnType<typeof photo>[]) => {
+  await expect(picker(page)).toBeEnabled();
+  await picker(page).setInputFiles(files);
+};
 const next = (page: Page) => page.getByRole("button", { name: "Save images and continue" });
 
 async function reset(request: import("@playwright/test").APIRequestContext, role = "owner") {
@@ -30,7 +35,19 @@ test.beforeEach(async ({ page, request }) => {
   await reset(request);
   const { owner, businessA } = loadFixtures();
   await signInTo(page, owner.email, businessA.id, origin);
-  await page.goto(url);
+  await openReady(page, url);
+});
+
+test("photos can be chosen only once the page can take them", async ({ page }) => {
+  // A slow connection: the page is visible before its code has arrived.
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.continue();
+  });
+  await page.goto(url, { waitUntil: "commit" });
+  await expect(page.getByRole("button", { name: "Choose images" })).toBeDisabled();
+  await choose(page, photo("front.png"));
+  await expect(panel(page).getByRole("listitem")).toHaveCount(1);
 });
 
 test("uploads, checks and saves images that are still there after a reload", async ({ page }) => {

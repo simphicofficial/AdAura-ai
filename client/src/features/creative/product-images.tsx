@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { StepFooter } from "./creative-steps";
 import { saveProductImages } from "./image-actions";
 import type { SavedImages } from "./load-product-images";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { counts, IMAGE_TYPES, type ScreenImage, useImageUploads } from "./use-image-uploads";
 
 const WORKING = { uploading: "Uploading", checking: "Checking" } as const;
@@ -238,6 +239,7 @@ function ImageTile({
 function DropZone({ free, onFiles }: { free: number; onFiles: (files: FileList | null) => void }) {
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const ready = useHydrated();
   const hintId = useId();
   return (
     <div
@@ -268,6 +270,7 @@ function DropZone({ free, onFiles }: { free: number; onFiles: (files: FileList |
       <input
         ref={input}
         type="file"
+        disabled={!ready}
         accept={IMAGE_TYPES.join()}
         multiple
         className="sr-only"
@@ -278,7 +281,7 @@ function DropZone({ free, onFiles }: { free: number; onFiles: (files: FileList |
           event.target.value = "";
         }}
       />
-      <Button type="button" variant="outline" onClick={() => input.current?.click()}>
+      <Button type="button" variant="outline" disabled={!ready} onClick={() => input.current?.click()}>
         Choose images
       </Button>
     </div>

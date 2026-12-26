@@ -46,4 +46,13 @@ export async function continueWithCode(page: Page) {
   await page.keyboard.type(testCode);
 }
 
+/**
+ * Opens a page and waits until Clerk has started on it. In a development instance Clerk renews its
+ * cookies while it starts, and a form sent in that moment is answered as signed out.
+ */
+export async function openReady(page: Page, url: string) {
+  await page.goto(url);
+  await clerk.loaded({ page });
+}
+
 export { setupClerkTestingToken };

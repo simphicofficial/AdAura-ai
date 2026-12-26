@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
+import { clerkTestsEnabled, loadFixtures, openReady, setupClerkTestingToken, signInTo } from "./support/identity";
 import { choose } from "./support/select";
 
 // FR-025 to FR-032 and FR-095 on the campaign brief, against the stub API.
@@ -28,7 +28,7 @@ test.beforeEach(async ({ page, request }) => {
 });
 
 test("the guide shows each stage, what it needs and the next action", async ({ page, request }) => {
-  await page.goto(`${origin}/campaigns/${await campaignId(request, "Everyday elegance")}`);
+  await openReady(page, `${origin}/campaigns/${await campaignId(request, "Everyday elegance")}`);
   const steps = page.getByRole("list", { name: "Campaign steps" });
   await expect(steps.getByRole("listitem")).toHaveCount(6);
   // A created campaign has its brief; the API makes "Plan" the current stage.
@@ -42,7 +42,7 @@ test("the guide shows each stage, what it needs and the next action", async ({ p
 });
 
 test("drafting a plan shows progress and then the editable proposal", async ({ page, request }) => {
-  await page.goto(`${origin}/campaigns/${await campaignId(request, "Everyday elegance")}`);
+  await openReady(page, `${origin}/campaigns/${await campaignId(request, "Everyday elegance")}`);
   const panel = page.getByRole("region", { name: "Your proposed campaign" });
   await choose(panel.getByLabel("Occasion"), "Autumn edit launch · 30 Oct 2026");
   await panel.getByLabel("Start date").fill("2026-10-23");
@@ -59,7 +59,7 @@ test("drafting a plan shows progress and then the editable proposal", async ({ p
 
 test("editing the proposal saves a new version and opens the plan review", async ({ page, request }) => {
   const id = await campaignId(request, "Autumn edit · Emerald");
-  await page.goto(`${origin}/campaigns/${id}`);
+  await openReady(page, `${origin}/campaigns/${id}`);
   const panel = page.getByRole("region", { name: "Your proposed campaign" });
   await panel.getByLabel("Audience").fill("Women 25–40 · Lahore and Karachi");
   const first = panel.getByRole("group", { name: "Phase 1" }).getByLabel("Phase budget");
@@ -73,7 +73,7 @@ test("editing the proposal saves a new version and opens the plan review", async
 });
 
 test("phase budgets that do not add up are refused with the reason", async ({ page, request }) => {
-  await page.goto(`${origin}/campaigns/${await campaignId(request, "Autumn edit · Emerald")}`);
+  await openReady(page, `${origin}/campaigns/${await campaignId(request, "Autumn edit · Emerald")}`);
   const panel = page.getByRole("region", { name: "Your proposed campaign" });
   const first = panel.getByRole("group", { name: "Phase 1" }).getByLabel("Phase budget");
   await first.fill(String(Number(await first.inputValue()) + 5000));
@@ -84,7 +84,7 @@ test("phase budgets that do not add up are refused with the reason", async ({ pa
 
 test("a failed draft offers another attempt", async ({ page, request }) => {
   await request.post(`${stubApi}/__stub/fail-next-plan`);
-  await page.goto(`${origin}/campaigns/${await campaignId(request, "Everyday elegance")}`);
+  await openReady(page, `${origin}/campaigns/${await campaignId(request, "Everyday elegance")}`);
   const panel = page.getByRole("region", { name: "Your proposed campaign" });
   await panel.getByRole("button", { name: "Draft the plan" }).click();
   await expect(panel.getByText("The plan could not be drafted.")).toBeVisible({ timeout: 20_000 });
@@ -95,7 +95,7 @@ test("a failed draft offers another attempt", async ({ page, request }) => {
 test("a failed redraft after asking for changes says why and keeps the last plan", async ({ page, request }) => {
   const id = await campaignId(request, "Autumn edit · Emerald");
   await request.post(`${stubApi}/__stub/fail-next-plan`);
-  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await openReady(page, `${origin}/campaigns/${id}/plan`);
   await page.getByText("Ask for changes").click();
   await page.getByLabel("What should change?").fill("Use a bolder tone.");
   await page.getByRole("button", { name: "Ask for a new draft" }).click();
@@ -108,7 +108,7 @@ test("a failed redraft after asking for changes says why and keeps the last plan
 test("a proposal whose phase budgets are not whole units saves an edit", async ({ page, request }) => {
   const id = await campaignId(request, "Autumn edit · Emerald");
   await request.post(`${stubApi}/__stub/uneven-plan`, { data: { campaignId: id } });
-  await page.goto(`${origin}/campaigns/${id}`);
+  await openReady(page, `${origin}/campaigns/${id}`);
   const panel = page.getByRole("region", { name: "Your proposed campaign" });
   await panel.getByLabel("Tone").fill("Calm and assured");
   await panel.getByRole("button", { name: "Save and review plan" }).click();
@@ -117,7 +117,7 @@ test("a proposal whose phase budgets are not whole units saves an edit", async (
 
 test("a daily budget is labelled per day and its plan saves an edit", async ({ page, request }) => {
   const id = await campaignId(request, "Everyday elegance");
-  await page.goto(`${origin}/campaigns/${id}`);
+  await openReady(page, `${origin}/campaigns/${id}`);
   const panel = page.getByRole("region", { name: "Your proposed campaign" });
   await panel.getByLabel("Budget", { exact: true }).fill("2000");
   await panel.getByLabel("Daily budget").check();
@@ -129,7 +129,7 @@ test("a daily budget is labelled per day and its plan saves an edit", async ({ p
 });
 
 test("changing the product after approval asks for a new plan", async ({ page, request }) => {
-  await page.goto(`${origin}/campaigns/${await campaignId(request, "Winter textures")}`);
+  await openReady(page, `${origin}/campaigns/${await campaignId(request, "Winter textures")}`);
   await expect(page.getByRole("link", { name: "View the approved plan" })).toBeVisible();
   await page.getByLabel("Product or collection").fill("Pashmina shawls");
   await page.getByRole("button", { name: "Save details" }).click();
@@ -147,7 +147,7 @@ test("an unknown campaign id shows not found", async ({ page }) => {
 
 test("a Viewer sees the brief and proposal without inputs", async ({ page, request }) => {
   await reset(request, { role: "viewer" });
-  await page.goto(`${origin}/campaigns/${await campaignId(request, "Autumn edit · Emerald")}`);
+  await openReady(page, `${origin}/campaigns/${await campaignId(request, "Autumn edit · Emerald")}`);
   await expect(page.getByRole("region", { name: "Your proposed campaign" }).getByText("Women 22–45 · Pakistan")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save details" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save and review plan" })).toHaveCount(0);
