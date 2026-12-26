@@ -54,12 +54,14 @@ The adapter is built and off. Everything below is open.
 | Item | What is needed |
 | --- | --- |
 | See the test email in Resend | Resend accepted it on 26 December 2026 (log below). Owner: open Resend > Emails and check that the email to `delivered@resend.dev` shows as delivered |
-| Notices to email (owner agreed, 26 December 2026) | On by default: something could not be finished, a plan or content waits for approval, an occasion is 14 days away. Off by default: something is ready. Later: the weekly digest, once it exists |
+| Occasion emails, the only kind possible today | Rules in ALIGNMENT D56. Build them with the sending job, saved preferences and unsubscribe. A test must run a full year of the calendar for PK, IN and BD and check the count, the spacing and that none is late |
+| Emails that wait for other work | Ad rejected or stopped, and the Owner's approval reminder: P4 and P5. Weekly results: P5. In P4, check whether Meta already emails about a rejected ad |
+| Payment emails | None from AdAura (D56). Owner: in Paddle, check that Payment Recovery emails are on; they are the only ones the customer gets |
 | Plain words in every notice | Customers are not technical (owner, 26 December 2026). Never write "job", "task" or "not completed" to them: name the thing and the next step, for example "Your ad images are ready". `outcome_notice` in `domain/campaigns/notifications.py` still builds titles from internal descriptions ("Generate ad visuals and copy: not completed"), so in-app notices need the same rewrite before emails reuse them |
 | Preferences | The email choices on the Notifications page are sample state. They need a table, a route and the page connected to the API |
 | Sending job | An outbox task on the batch worker that calls `make_email_sender`, at most 10 emails a second, with its own record of what was sent: Resend forgets a key after 24 hours, and a retry must send identical content. The batch worker needs the recipient's address, which it must read from the business's current members |
 | Delivery reports | A signed webhook for bounced, complained and suppressed emails, translated into our own event names. Resend signs with Svix, like Clerk (`adapters/webhook_signatures.py`) |
-| Unsubscribe | One-click link (`List-Unsubscribe`, RFC 8058) for the weekly digest. This needs a field for it in `EmailMessage`. Job results normally do not need one |
+| Unsubscribe | One-click link (`List-Unsubscribe`, RFC 8058) for occasion emails, so it belongs to the first version, and later for weekly results. This needs a field for it in `EmailMessage` |
 | Before customers get email | A domain owned by the project with a verified subdomain (SPF, DKIM, DMARC) and open and click tracking off; `ADAURA_EMAIL_FROM` and the key for the batch worker only, in Key Vault and Terraform (`secrets.tf`, `vms.tf`, `set-app-secrets.ps1`); a new key at least every 90 days; Resend named in the privacy policy (data in the United States); a paid Resend plan before 100 emails a day |
 
 ### Paddle sandbox billing (16 December 2026, D52)

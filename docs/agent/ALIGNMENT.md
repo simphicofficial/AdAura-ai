@@ -309,6 +309,29 @@ Sources, read on 25 December 2026: [API or SDK](https://resend.com/docs/api-vs-s
 - **Images are shown unoptimized.** The view links are private and last five minutes, so Next.js must not fetch or cache them. A page left open longer needs a reload to show an image it has not loaded yet.
 - **A saved image has no file name.** The API does not store one, so it is shown as "Product image 1".
 
+**D56 · Which notices are emailed · 26 December 2026 · FR-038, FR-108, FR-126, extends D53.** The owner decided that AdAura does not email every event, and agreed to the list below. The points marked *(default)* came from checking that list against the system and stand until the owner changes them. Nothing here is built.
+
+**The rule:** email only when the person is probably away **and** waiting would cost them something. Every notice still appears inside the app.
+
+| Event | Email | Who gets it | Possible from |
+| --- | --- | --- | --- |
+| Images, text or a plan are ready or could not be made; a photo was refused | Never | – | – |
+| An occasion is coming | Yes; can be turned off | Active Owners and Editors | Now |
+| A plan payment failed | None from AdAura *(default)*: Paddle emails the customer itself | – | – |
+| An ad was rejected, or stopped without anyone in the business stopping it | Straight away | Owners, and the person who made the campaign *(default)* | P4 |
+| Publishing, a replacement ad or a budget change waits for the Owner | One reminder after 24 hours, if still undecided and unopened | Owners, never the person who prepared it *(default)* | P4 and P5 |
+| Weekly results | Optional | People who turned it on | P5 |
+
+- **Approval reminders wait for P4.** Owners and Editors can both approve a plan (G1) and content (G2), so nobody is stuck there. Only G3, G4 and G5 need the Owner. A G5 proposal expires, so its reminder must go out before that.
+- **Occasion emails follow the suggested start, not a fixed 14 days** *(default)*. The email is due at 14 days or `lead_days` before the occasion, whichever is earlier: Eid-ul-Fitr's lead is 28 days, so 14 is already late. The in-app alert stays at 14 days (FR-038).
+- **One email covers everything due in the next two weeks** *(default)*. This replaces "at most one a week", which delayed Eid-ul-Fitr to 8 days before, because Chand Raat's email went out the week before it. Run over catalog v1 for PK, IN and BD in 2026 to 2028, the two-week rule gives 8 to 10 emails a year, at least 15 days apart, and none late. Custom occasions add to this, so a limit of one a week stays as a safety net, and a held occasion joins the next email.
+- **No occasion email** when a campaign's plan already names that occasion and occurrence (`OccasionRef` in the plan), or while the business is read-only, because it cannot start a campaign then *(default)*.
+- **Send in the morning of the business's timezone** (D28) *(default)*. Check membership, role, preference and the reason again just before sending. Name the business in the email, because one person can belong to several.
+- **An occasion email encourages use of the product**, so treat it as promotional: one-click unsubscribe is part of the first version, not a later step.
+- **Words:** customers are not technical. Never write "job", "task" or "not completed"; name the thing and the next step. Lunar dates are estimates, so write "expected around".
+
+Evidence, read on 26 December 2026: in [LinkedIn's one-week test](https://www.linkedin.com/blog/engineering/archive/less-is-more-optimizing-email-volume-part-1), sending every email brought 45% more complaints than sending about half, and random cuts lost 2.6% of page views; 59% of 2,473 US online shoppers told [Baymard](https://baymard.com/research-articles/newsletter-frequency) they get too many emails (from a search summary; the page was not opened); [Nielsen Norman Group](https://www.nngroup.com/articles/transactional-notifications/) advises notifying only for urgent content; [Google Ads](https://support.google.com/google-ads/answer/1704338?hl=en) keeps critical ad alerts with at least one user; [Paddle](https://developer.paddle.com/build/retain/configure-payment-recovery-dunning) emails customers when a renewal fails, on by default and in the sandbox too. Whether Meta emails about a rejected ad was not confirmed; check it in P4.
+
 **D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
 
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.
