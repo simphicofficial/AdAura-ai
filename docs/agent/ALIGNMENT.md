@@ -301,6 +301,14 @@ Sources, read on 25 December 2026: [API or SDK](https://resend.com/docs/api-vs-s
 - **One round at a time.** A round ends when the lease is lost, because the next leader runs the ticks. A stop gives a running tick 5 seconds. Every tick is safe to repeat, and an interrupted one is due again at once.
 - **No new connections.** A tick uses one connection at a time; the relay and the lease share the other one of `scheduler_pool_size` (2). A new tick must keep to one, or the relay waits for it again.
 
+**D55 · Product images in the web app · 26 December 2026 · FR-040, applies D32.** The product images screen was a preview that kept files in the browser tab; the owner asked to connect it. Decisions:
+
+- **The browser sends the file straight to private storage** with the API's one-time link. A server action asks for the link, so the member's token never reaches browser code, and neither Next.js nor FastAPI carries a 10 MB file.
+- **Uploads start when a file is chosen; the list is saved by "Save images and continue".** Saving on every change was not taken: it would write a new revision for each click, and two tabs would refuse each other. An image that is uploaded but not saved stays in the business's library and belongs to no campaign.
+- **One request follows all waiting checks** (`GET /v1/assets?kind=product`, every 2 seconds, never two at once). The browser's own type and size tests only save a wasted upload; the API and the worker decide.
+- **Images are shown unoptimized.** The view links are private and last five minutes, so Next.js must not fetch or cache them. A page left open longer needs a reload to show an image it has not loaded yet.
+- **A saved image has no file name.** The API does not store one, so it is shown as "Product image 1".
+
 **D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
 
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.

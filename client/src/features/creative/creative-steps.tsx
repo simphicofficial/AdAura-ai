@@ -59,14 +59,17 @@ export function CreativeSteps({ campaignId, onModel, current }: { campaignId: st
   );
 }
 
-/** Back and continue for a step screen. `next.disabled` explains itself through `next.hint`. */
+/**
+ * Back and continue for a step screen. `next.disabled` explains itself through `next.hint`.
+ * With `next.onSave` the button saves first, and the screen opens `next.href` itself.
+ */
 export function StepFooter({
   back,
   next,
   children,
 }: {
   back: { href: string; label: string };
-  next: { href: string; label: string; disabled?: boolean; hint?: ReactNode };
+  next: { href: string; label: string; disabled?: boolean; hint?: ReactNode; onSave?: () => void; saving?: boolean };
   children?: ReactNode;
 }) {
   return (
@@ -80,8 +83,8 @@ export function StepFooter({
       <div className="flex flex-wrap items-center justify-end gap-3">
         {next.hint && <p className="text-sm text-muted-foreground">{next.hint}</p>}
         {children}
-        {next.disabled ? (
-          <Button disabled>
+        {next.disabled || next.onSave ? (
+          <Button type="button" onClick={next.onSave} disabled={next.disabled} loading={next.saving} loadingText="Saving…">
             {next.label}
             <ArrowIcon />
           </Button>

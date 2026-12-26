@@ -22,13 +22,6 @@ export const sampleImages = {
   model: "/sample/model.webp",
 } as const;
 
-export type ProductImage = { id: string; src: string; name: string; status: "ready" | "checking" | "rejected"; note?: string };
-
-export const productImages: ProductImage[] = [
-  { id: "img-1", src: sampleImages.flatlay, name: "emerald-flatlay.jpg", status: "ready" },
-  { id: "img-2", src: sampleImages.studio, name: "emerald-front.jpg", status: "ready" },
-];
-
 export type SampleModel = {
   id: string;
   name: string;

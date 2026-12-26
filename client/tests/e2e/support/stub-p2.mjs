@@ -18,7 +18,7 @@ const NEXT = {
   brief: "Generate a plan.",
   planning: "The plan is being drafted. It appears here when it is ready.",
   plan_review: "Review the plan, edit it if needed, then approve or ask for a new draft.",
-  creative_input: "Add your product image. This step opens in the next release.",
+  creative_input: "Upload your product images and choose the main one. Then choose a model, generate a fitting and accept it, then generate the visuals and text.",
 };
 const MATERIAL = ["objective", "product_name", "product_description", "presentation_mode"];
 const EDITABLE = ["name", "objective", "product_name", "product_description", "presentation_mode"];

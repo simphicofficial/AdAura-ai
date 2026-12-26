@@ -42,7 +42,7 @@ test("approving the shown version records G1 and moves on", async ({ page }) => 
   await page.getByRole("button", { name: "Approve plan" }).click();
   await expect(page).toHaveURL(new RegExp(`/campaigns/${id}\\?approved=1$`));
   await expect(page.getByText("Plan approved.")).toBeVisible();
-  await expect(page.getByText("Add your product image. This step opens in the next release.")).toBeVisible();
+  await expect(page.getByText("Upload your product images and choose the main one. Then choose a model, generate a fitting and accept it, then generate the visuals and text.")).toBeVisible();
 });
 
 test("approving an outdated version shows the reload message", async ({ page, request }) => {
