@@ -93,7 +93,8 @@ def test_only_a_paddle_sandbox_key_is_accepted() -> None:
 
 
 RESEND = {"email_provider": "resend", "resend_api_key": "re_x",
-          "email_from": "AdAura <notifications@updates.adaura.test>"}
+          "email_from": "AdAura <notifications@updates.adaura.test>",
+          "web_url": "https://app.adaura.test"}
 
 
 def test_email_is_off_unless_it_is_chosen() -> None:
@@ -101,7 +102,7 @@ def test_email_is_off_unless_it_is_chosen() -> None:
     assert worker(environment="mvp", **WORKER).email_provider == "off"
 
 
-@pytest.mark.parametrize("missing", ["resend_api_key", "email_from"])
+@pytest.mark.parametrize("missing", ["resend_api_key", "email_from", "web_url"])
 def test_a_deployed_worker_sending_email_needs_its_key_and_sender(missing: str) -> None:
     assert worker(environment="mvp", **WORKER, **RESEND)
     values = {key: value for key, value in RESEND.items() if key != missing}
@@ -110,6 +111,18 @@ def test_a_deployed_worker_sending_email_needs_its_key_and_sender(missing: str) 
     # Terraform's placeholder for a secret nobody has set yet counts as missing.
     with pytest.raises(ValidationError, match=f"ADAURA_{missing.upper()}"):
         worker(environment="mvp", **WORKER, **values, **{missing: "unset"})
+
+
+def test_production_needs_a_postal_address_to_send_email() -> None:
+    with pytest.raises(ValidationError, match="ADAURA_EMAIL_POSTAL_ADDRESS"):
+        worker(environment="production", **WORKER, **RESEND)
+
+
+@pytest.mark.parametrize("url", ["http://app.adaura.test", "https://app.adaura.test/",
+                                 "https://app.adaura.test/x?y=1", "app.adaura.test"])
+def test_the_web_address_in_emails_is_a_plain_https_origin(url: str) -> None:
+    with pytest.raises(ValidationError, match="web_url"):
+        worker(web_url=url)
 
 
 def test_production_refuses_fixture_email() -> None:

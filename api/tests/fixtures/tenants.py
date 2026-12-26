@@ -41,7 +41,8 @@ class Tenants:
         return None
 
 
-def build_tenants() -> Tenants:
+def build_tenants(address: str = "{name}@example.test") -> Tenants:
+    """``address`` gives every person an email address; the default one can never be written to."""
     suffix = uuid4().hex[:12]
     now = datetime.now(UTC)
     memberships: dict[tuple[str, str], ClerkMembership] = {}
@@ -53,7 +54,7 @@ def build_tenants() -> Tenants:
                 org_name=f"Acceptance business {business.upper()}",
                 org_updated_at=now,
                 clerk_user_id=f"user_acc_{person}_{suffix}",
-                email=f"{person}.{suffix}@example.test",
+                email=address.format(name=f"{person}.{suffix}"),
                 display_name=person.upper(),
                 user_updated_at=now,
                 role_key=role_key,

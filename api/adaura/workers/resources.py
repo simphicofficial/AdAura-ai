@@ -21,6 +21,7 @@ from adaura.adapters.ai.planner import make_planner
 from adaura.adapters.ai.reviewer import make_reviewer
 from adaura.adapters.ai_usage import PostgresUsageMeter
 from adaura.adapters.checkpointer import checkpoint_pool
+from adaura.adapters.email import make_email_sender
 from adaura.adapters.events import Wakeups
 from adaura.adapters.image_processing import ImageChecker
 from adaura.adapters.paddle import PaddleHttp
@@ -66,6 +67,10 @@ calls = (
 # inbox and the sweep keeps them until a key is configured.
 _paddle_key = settings.paddle_api_key
 paddle = PaddleHttp(_paddle_key.get_secret_value()) if _paddle_key else None
+_resend_key = settings.resend_api_key
+email_sender = make_email_sender(settings.email_provider,
+                                 _resend_key.get_secret_value() if _resend_key else None,
+                                 settings.email_from)
 _redis: Redis = Redis.from_url(
     settings.redis_url.get_secret_value(), socket_connect_timeout=5, socket_timeout=5
 )
@@ -111,6 +116,7 @@ async def _close(state: TaskiqState) -> None:
         await pool.close()
     if _storage is not None:
         await _storage.aclose()
+    await email_sender.aclose()
     await _redis.aclose()
 
 

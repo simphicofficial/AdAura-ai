@@ -24,6 +24,7 @@ locals {
     ADAURA_SUPABASE_SECRET_KEY   = "supabase-secret-key"
     ADAURA_PADDLE_API_KEY        = "paddle-api-key"
     ADAURA_PADDLE_WEBHOOK_SECRET = "paddle-webhook-secret"
+    ADAURA_RESEND_WEBHOOK_SECRET = "resend-webhook-secret"
   }
   api_settings = {
     ADAURA_ENVIRONMENT              = var.environment
@@ -33,6 +34,7 @@ locals {
     ADAURA_CLERK_AUTHORIZED_PARTIES = jsonencode(var.clerk_authorized_parties)
     ADAURA_AI_PROVIDER              = var.ai_provider
     ADAURA_TEXT_PROVIDER            = var.text_provider
+    ADAURA_EMAIL_PROVIDER           = var.email_provider
   }
 }
 

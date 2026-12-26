@@ -7,6 +7,11 @@ github_repository        = "owner/AdAura-ai"
 supabase_url             = "https://<ref>.supabase.co"
 clerk_issuer             = "https://<your-instance>.clerk.accounts.dev"
 clerk_authorized_parties = ["http://localhost:3000"]
+# Occasion emails (D56), once the domain is verified in Resend and resend-api-key is stored:
+# email_provider = "resend"
+# email_from     = "AdAura <notifications@updates.example.com>"
+# web_url        = "https://<your web app>"
+# email_postal_address = "Street, city, country" # required when environment is production
 # The first day of the month in which you first apply.
 budget_start = "2026-12-01T00:00:00Z"
 # After the first image is pushed (DEPLOYMENT.md, first setup):

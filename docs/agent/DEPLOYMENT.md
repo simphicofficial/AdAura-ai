@@ -185,6 +185,8 @@ The pooler host for `adaura-mvp` is `aws-0-ap-southeast-1.pooler.supabase.com`. 
 | `clerk-jwt-key`, `clerk-secret-key`, `clerk-webhook-secret` | API | The Clerk development instance |
 | `paddle-api-key` | API and VM-A | The Paddle **sandbox** API key (D52); without it billing answers 503 and Paddle events wait in the inbox |
 | `paddle-webhook-secret` | API | The Paddle notification destination's secret key; without it `/v1/webhooks/paddle` answers 503 |
+| `resend-api-key` | VM-A | Resend's "Sending access" key for the sending domain (D53). Store it before `email_provider` is `resend` |
+| `resend-webhook-secret` | API | The Resend webhook's signing secret; without it `/v1/webhooks/resend` answers 503 |
 | `gemini-api-key` | Both VMs | Only if `ai_provider` or `text_provider` is `gemini`; otherwise leave it `unset` |
 | `backup-database-url` | VM-A | For now, the `postgres` session-pooler URL, because no read-only backup role exists yet (Open follow-ups) |
 
@@ -292,7 +294,7 @@ Alerts email the owner once when they fire and once when they resolve. They are 
 | `queue-not-draining` | A pool had messages waiting on 3 or more heartbeats in a row |
 | `vm-memory` | A VM used more than 85% of its memory on 3 or more minutes |
 | `supabase-storage` | Supabase files above 700 MB, 70% of the free 1 GB (checked hourly over a day) |
-| `billing-inbox` | The batch worker or scheduler logged `paddle_event_failed`, `paddle_event_unmatched` or `paddle_event_conflict` in the last 30 minutes (wider than the 15-minute check, so a late line is not missed): a Paddle event did not reach a business. Run the billing health check. A sandbox simulation (`ntfsimevt_` IDs) has no AdAura checkout and also ends `unmatched` |
+| `billing-inbox` | An email could not be sent (see Email), or the batch worker or scheduler logged `paddle_event_failed`, `paddle_event_unmatched` or `paddle_event_conflict` in the last 30 minutes (wider than the 15-minute check, so a late line is not missed): a Paddle event did not reach a business. Run the billing health check. A sandbox simulation (`ntfsimevt_` IDs) has no AdAura checkout and also ends `unmatched` |
 | Budget | 50% and 100% of $6 a month |
 | Uptime monitor (external) | `/health` or `/ready` fails |
 
@@ -319,6 +321,27 @@ AdauraVm_CL | where RawData has "scheduler heartbeat" | project TimeGenerated, R
 [`api/scripts/billing_health.sql`](../../api/scripts/billing_health.sql) only reads. Each row it returns is a problem; no rows means billing is consistent. It checks for a bucket below zero, a hold older than an hour, two open subscriptions for one business, a paid period without exactly one base grant, a period granted more than the largest plan, monthly credits left after the plan ended, a Paddle event unprocessed after 10 minutes, and `failed`, `unmatched` or `conflict` events in the last 30 days. It reads across businesses, so run it as an operator (Supabase connector `execute_sql`, or `psql` as `postgres`), never as `adaura_api` or `adaura_worker`.
 
 Run it after every release that touches billing, before and after a sandbox acceptance check, and when `billing-inbox` fires. On 22 December 2026 it returned one row on `adaura-mvp`: the Paddle dashboard simulation of 20 December (`ntfsimevt_01maabx07z5wypy1x03b8dz2wh`, `unmatched`, expected). The `billing-inbox` alert was created on 25 December 2026.
+
+## Email (D53, D56)
+
+Occasion emails are off until these steps are done, in this order. A worker that is told to use Resend without a key refuses to start, and VM-A's scheduler and batch worker do everything else too, so **the key comes before the setting**.
+
+1. **Domain.** In Resend, Domains > Add: `updates.<domain>`, a subdomain, so its reputation stays apart from the company's own mail. Leave open and click tracking off. Copy the records Resend shows (DKIM and the return path's SPF and MX) to where the domain's DNS is managed, then press Verify. Add a TXT record `_dmarc.updates.<domain>` with `v=DMARC1; p=none;` and make it stricter after some weeks without problems.
+2. **Webhook.** Resend, Webhooks > Add: `https://<api>/v1/webhooks/resend`, events `email.delivered`, `email.bounced`, `email.complained`, `email.suppressed` and `email.failed`. Copy its signing secret.
+3. **Secrets.** Run `terraform apply` once so both secrets exist, then `set-app-secrets.ps1` for `resend-api-key` (Sending access, limited to this domain) and `resend-webhook-secret`.
+4. **Settings.** In `terraform.tfvars`: `email_provider = "resend"`, `email_from`, `web_url` and `email_postal_address`. Apply.
+5. **VM-A was built before D56**, and a VM keeps the list and settings it was built with. Tell it once, with the same values:
+
+   ```powershell
+   az vm run-command invoke -g <resource_group> -n <queue_vm> --command-id RunShellScript --scripts "grep -q resend-api-key /etc/adaura/site.env || sed -i 's/^SECRETS=\"\(.*\)\"$/SECRETS=\"\1 resend-api-key\"/' /etc/adaura/site.env; sed -i '/^ADAURA_EMAIL_\|^ADAURA_WEB_URL/d' /etc/adaura/config.env; printf '%s\n' 'ADAURA_EMAIL_PROVIDER=resend' 'ADAURA_EMAIL_FROM=AdAura <notifications@updates.DOMAIN>' 'ADAURA_WEB_URL=https://WEB_APP' 'ADAURA_EMAIL_POSTAL_ADDRESS=ADDRESS' >> /etc/adaura/config.env; grep -c resend-api-key /etc/adaura/site.env"
+   ```
+
+6. **Release.** Approve a Deploy run; it applies the migration, passes the key to the workers and gives the API its new settings.
+7. **Check.** The Notifications page no longer says that emails are not switched on. Send to `bounced@resend.dev` and look for `email_report` in the API log.
+
+**To stop all emails at once**, set `ADAURA_EMAIL_PROVIDER=off` in `/etc/adaura/config.env` on VM-A and restart its services. No new email is written, so nothing piles up; written ones wait up to 23 hours and are then given up.
+
+**When `billing-inbox` reports `email_failed` or `email_misconfigured`:** the line holds the reason. `email_misconfigured` is a wrong key or an unverified domain, and the email is tried again every hour. `expired` means it was given up after 23 hours. To unblock an address after a mistake, an operator deletes its row from `adaura.email_suppressions`.
 
 ## Going live with Paddle (not done)
 

@@ -270,6 +270,19 @@ async def record_alert(conn: AsyncConnection, business_id: UUID, occasion_id: UU
     return await cursor.fetchone() is not None
 
 
+async def handled_occasions(conn: AsyncConnection, kind: str) -> set[tuple[str, str]]:
+    """Occasions this business was already told about in this way, and those the latest plan
+    of one of its campaigns is made for. Pairs of occasion ID and occurrence."""
+    cursor = await conn.execute(
+        "select coalesce(occasion_id, business_occasion_id)::text, occurrence"
+        " from adaura.occasion_alerts where kind = %s"
+        " union select o ->> 'occasion_id', o ->> 'occurrence' from ("
+        "  select distinct on (campaign_id) brief -> 'occasion' as o from adaura.plan_versions"
+        "  order by campaign_id, version desc) latest"
+        " where jsonb_typeof(o) = 'object'", (kind,))
+    return {(row[0], row[1]) for row in await cursor.fetchall()}
+
+
 async def notify_planners(conn: AsyncConnection, business_id: UUID, kind: str, title: str,
                           body: str, link: str) -> int:
     """One notice for each active Owner and Editor of the business."""

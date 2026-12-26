@@ -47,6 +47,16 @@ async def test_the_request_is_the_documented_one() -> None:
     assert (receipt.provider, receipt.message_id) == ("resend", "id-1")
 
 
+async def test_our_id_and_the_unsubscribe_link_reach_the_mailbox() -> None:
+    """RFC 8058 needs both headers; the tag comes back in delivery reports."""
+    server = FakeResend()
+    link = "https://app.example/api/email/unsubscribe?token=abc"
+    await resend(server).send(replace(MESSAGE, reference="0001", unsubscribe_url=link))
+    assert server.body["headers"] == {"List-Unsubscribe": f"<{link}>",
+                                      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
+    assert {"name": "reference", "value": "0001"} in server.body["tags"]  # type: ignore[operator]
+
+
 async def test_an_email_without_html_sends_none() -> None:
     server = FakeResend()
     await resend(server).send(replace(MESSAGE, html=None))

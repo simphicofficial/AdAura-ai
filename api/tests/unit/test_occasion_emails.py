@@ -133,7 +133,7 @@ def test_emails_go_out_in_the_local_morning_only() -> None:
 def written(today: date, customs: Collection[CustomOccasion] = (), business: str = "Zari & Co",
             catalog: bool = False) -> EmailContent:
     found = occasions_to_email(calendar(today, customs=customs, catalog=catalog), (), today, None)
-    return compose(found, today, business, WEB)
+    return compose(found, today, business, lambda page: WEB + page)
 
 
 def test_the_words_are_plain_and_honest_about_estimated_dates() -> None:

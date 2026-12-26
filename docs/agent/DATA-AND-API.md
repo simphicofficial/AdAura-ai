@@ -638,11 +638,11 @@ An acceptance that cannot be paid (402) or whose rate changed (409 `quote_change
 
 ## Email service (D53)
 
-`api/adaura/adapters/email/` hands one email to an email service. Nothing calls it yet, so no route, table or migration belongs to it.
+`api/adaura/adapters/email/` hands one email to an email service. [Occasion emails](#occasion-emails-d56) are the only ones AdAura sends.
 
 | Type | Content |
 | --- | --- |
-| `EmailMessage` | `to` (one plain address), `subject` (one line), `text`, optional `html`, `kind` (1 to 64 letters, digits, `_`, `-`; becomes the service's tag) and `key` (1 to 256 visible ASCII characters, for example `job.failed/<notification id>`). Address, subject and content are left out when it is printed |
+| `EmailMessage` | `to` (one plain address), `subject` (one line), `text`, optional `html`, `kind` (1 to 64 letters, digits, `_`, `-`; becomes the service's tag) and `key` (1 to 256 visible ASCII characters, for example `occasions/<delivery id>/<address hash>`). Optional: `reference`, our own ID, which comes back in delivery reports, and `unsubscribe_url`, which becomes the mail program's unsubscribe button. Address, subject and content are left out when it is printed |
 | `EmailReceipt` | `provider` and `message_id`. The service **accepted** the email; bounces are reported later. Store both, so a delivery report can be matched |
 | `EmailError` | `code`, its `FailureClass`, an optional `retry_after`, and `detail`, the service's own short error name |
 
@@ -666,7 +666,27 @@ An acceptance that cannot be paid (402) or whose rate changed (409 `quote_change
 
 Code that sends email does not change. When switching a live service, let started retries finish first: a key known to the old service means nothing to the new one.
 
-**What the sending job must know (next slice).** Resend forgets a key after 24 hours, so the job keeps its own record of what was sent. A retry must send identical content, so store the finished text or build it only from stored values. Keep below 10 requests a second. Delivery reports get their own neutral contract; Resend signs them with Svix, which `adapters/webhook_signatures.py` already verifies for Clerk.
+### Occasion emails (D56)
+
+Rules are pure code in `domain/planning/occasion_emails.py`; the look is one function, `adapters/email/layout.py`, which writes the HTML and the plain text from the same `EmailContent`. A later kind of email needs its own content function and a value in the `kind` checks, not another template.
+
+| Step | Where | What must stay true |
+| --- | --- | --- |
+| Write | `workers/occasion_emails.py`, hourly on the scheduler, only when an email provider and `ADAURA_WEB_URL` are set | The occasions (`occasion_alerts`, kind `email`) and one `email_deliveries` row per person are saved in one transaction. Nothing is saved when nobody can get it |
+| Hand out | `queue_due`, every minute, through the outbox to the batch pool | One message per attempt; a lost message is queued again after ten minutes |
+| Send | `workers/email.py`, task `email.send` | The row is claimed with a two-minute lease. Role, choice, blocked address and read-only mode are checked again. Same content and key on every try, at most 8 a second in the one batch worker, and none after 23 hours, because Resend forgets a key after 24 |
+| Report | `POST /v1/webhooks/resend` → `record_email_report` | The row is found by our own ID, sent as the tag `reference`. A report only moves a row forward, so repeats and wrong order are harmless |
+
+`email_deliveries.status`: `queued` → `sending` → `sent` → `delivered`, `bounced` or `complained`; or `skipped` (may not get it any more) or `failed`. The written email is removed when the row leaves `queued` and `sending`. No row holds an address; the unsubscribe token and blocked addresses are stored as SHA-256.
+
+| Route | Who | Result |
+| --- | --- | --- |
+| `GET /v1/email-preferences` | Any member | `occasions`, `can_receive` (Owner or Editor), `sending` (a provider is on), `address_blocked` |
+| `PUT /v1/email-preferences` | Any member, also in read-only mode | Saves the member's own choice for the open business |
+| `POST /v1/email/unsubscribe` | Anyone with the token of one email | Turns that kind off for that person and business. 404 for an unknown token; repeating it is harmless |
+| `POST /v1/webhooks/resend` | Resend, signed by Svix | 400 for a bad signature or a malformed event, 503 until `ADAURA_RESEND_WEBHOOK_SECRET` is set. The payload is not stored |
+
+The web app has `/unsubscribe` (asks, then stops), `POST /api/email/unsubscribe` (the one-click address in `List-Unsubscribe`, RFC 8058) and `/open?business=&to=`, which only leads to `/occasions` and `/notifications`.
 
 ## Lifecycle and external effects
 

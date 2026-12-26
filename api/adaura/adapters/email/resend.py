@@ -68,6 +68,11 @@ class ResendSender:
         }
         if message.html is not None:
             body["html"] = message.html
+        if message.reference is not None:
+            body["tags"].append({"name": "reference", "value": message.reference})
+        if message.unsubscribe_url is not None:
+            body["headers"] = {"List-Unsubscribe": f"<{message.unsubscribe_url}>",
+                               "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
         try:
             response = await self._client.post("/emails", json=body,
                                                headers={"Idempotency-Key": message.key})

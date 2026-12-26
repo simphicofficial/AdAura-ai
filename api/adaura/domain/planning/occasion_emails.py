@@ -9,7 +9,7 @@ occasion joins the next email.
 This is separate from the in-app alert (``alerts.py``), which stays at 14 days (FR-038).
 """
 
-from collections.abc import Collection, Iterable
+from collections.abc import Callable, Collection, Iterable
 from datetime import date, datetime, timedelta
 
 from adaura.domain.email_content import Action, DateItem, EmailContent
@@ -73,8 +73,9 @@ def _details(occurrence: Occurrence, today: date) -> tuple[str, str]:
 
 
 def compose(occurrences: list[Occurrence], today: date, business: str,
-            web_url: str) -> EmailContent:
-    """The email for one business. ``occurrences`` is what ``occasions_to_email`` returned."""
+            link: Callable[[str], str]) -> EmailContent:
+    """The email for one business. ``occurrences`` is what ``occasions_to_email`` returned;
+    ``link`` turns a page of the web app into a full address."""
     # The occasion that needs the most preparation leads the subject; the list is by date.
     names = [_name(o) for o in sorted(occurrences, key=lambda o: -o.lead_days)]
     if len(names) == 1:
@@ -93,14 +94,13 @@ def compose(occurrences: list[Occurrence], today: date, business: str,
         heading=subject,
         intro=intro,
         items=tuple(DateItem(o.date, _name(o), _details(o, today),
-                             Action("Plan this campaign", _link(web_url, o))) for o in shown),
+                             Action("Plan this campaign", link(_page(o)))) for o in shown),
         more=Action(f"See {hidden} more in your calendar" if hidden
-                    else "See all occasions", f"{web_url}/occasions"),
+                    else "See all occasions", link("/occasions")),
         reason=f"You get this email because you plan campaigns for {' '.join(business.split())}"
                " on AdAura.",
     )
 
 
-def _link(web_url: str, occurrence: Occurrence) -> str:
-    return (f"{web_url}/occasions?occasion={occurrence.occasion_id}"
-            f"&occurrence={occurrence.occurrence}")
+def _page(occurrence: Occurrence) -> str:
+    return f"/occasions?occasion={occurrence.occasion_id}&occurrence={occurrence.occurrence}"

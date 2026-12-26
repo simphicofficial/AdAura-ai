@@ -126,11 +126,11 @@ locals {
       KQL
     }
     "billing-inbox" = {
-      description = "A Paddle event ended failed, unmatched or conflict: a payment may not have reached its business. Run api/scripts/billing_health.sql."
+      description = "A Paddle event ended failed, unmatched or conflict: a payment may not have reached its business. Run api/scripts/billing_health.sql. Or an email could not be sent (email_failed, email_misconfigured): see DEPLOYMENT.md, Email."
       query       = <<-KQL
         AdauraVm_CL
         | where TimeGenerated > ago(30m) and Service in ("batch", "scheduler")
-        | where RawData has_any ("paddle_event_failed", "paddle_event_unmatched", "paddle_event_conflict")
+        | where RawData has_any ("paddle_event_failed", "paddle_event_unmatched", "paddle_event_conflict", "email_failed", "email_misconfigured")
       KQL
     }
     "supabase-storage" = {

@@ -47,6 +47,7 @@ MAX_ADDRESS = 254
 _ADDRESS = re.compile(r"[^\s@<>,;:\"()]+@[^\s@<>,;:\"()]+\.[^\s@<>,;:\"()]+")
 _KEY = re.compile(r"[!-~]{1,256}")
 _KIND = re.compile(r"[A-Za-z0-9_-]{1,64}")
+_URL = re.compile(r"https://[!-;=?-~]{1,2000}")
 
 
 class EmailError(Exception):
@@ -65,8 +66,10 @@ class EmailError(Exception):
 @dataclass(frozen=True)
 class EmailMessage:
     """One email to one person. ``key`` names this email, for example
-    ``job.failed/<notification id>``. ``kind`` groups emails of one sort in the service's
-    reports; letters, digits, ``_`` and ``-`` only."""
+    ``occasions/<delivery id>``. ``kind`` groups emails of one sort in the service's
+    reports; letters, digits, ``_`` and ``-`` only. ``reference`` is our own ID, which the
+    service returns in its delivery reports. ``unsubscribe_url`` accepts a POST and turns these
+    emails off without a visit (RFC 8058); mail programs show it as their own button."""
 
     to: str = field(repr=False)
     subject: str = field(repr=False)
@@ -74,12 +77,18 @@ class EmailMessage:
     kind: str
     key: str
     html: str | None = field(default=None, repr=False)
+    reference: str | None = None
+    unsubscribe_url: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         if not _KEY.fullmatch(self.key):
             raise ValueError("An email key is 1 to 256 visible ASCII characters.")
         if not _KIND.fullmatch(self.kind):
             raise ValueError("An email kind is 1 to 64 letters, digits, _ or -.")
+        if self.reference is not None and not _KIND.fullmatch(self.reference):
+            raise ValueError("An email reference is 1 to 64 letters, digits, _ or -.")
+        if self.unsubscribe_url is not None and not _URL.fullmatch(self.unsubscribe_url):
+            raise ValueError("An unsubscribe link is one https address.")
         # A line break could add headers, and a comma a second recipient.
         if len(self.to) > MAX_ADDRESS or not _ADDRESS.fullmatch(self.to):
             raise EmailError(REFUSED, detail="recipient")

@@ -15,6 +15,7 @@ from adaura.adapters.brand import PostgresBrandStore
 from adaura.adapters.campaigns import PostgresCampaignStore
 from adaura.adapters.clerk_directory import ClerkBackendDirectory
 from adaura.adapters.clerk_inbox import PostgresClerkInbox
+from adaura.adapters.email_deliveries import PostgresEmailStore
 from adaura.adapters.entitlements import PostgresEntitlementStore
 from adaura.adapters.events import PostgresEventStore
 from adaura.adapters.fittings import PostgresFittingStore
@@ -45,6 +46,7 @@ from adaura.api.routes.assets import router as assets_router
 from adaura.api.routes.billing import router as billing_router
 from adaura.api.routes.brand import router as brand_router
 from adaura.api.routes.campaigns import router as campaigns_router
+from adaura.api.routes.email import router as email_router
 from adaura.api.routes.events import StreamConfig
 from adaura.api.routes.events import router as events_router
 from adaura.api.routes.fittings import router as fittings_router
@@ -93,6 +95,8 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
         app.state.billing = None
         app.state.paddle_inbox = None
         app.state.paddle = None
+        app.state.emails = None
+        app.state.email_on = settings.email_provider != "off"
         # A paid generation is refused before any credit is held when the daily caps are
         # reached or the image provider is off. Both come from settings, never the request.
         app.state.ai_caps = settings.ai_caps
@@ -125,6 +129,7 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
             app.state.quotes = QuoteStore(app.state.postgres)
             app.state.billing = PostgresBillingStore(app.state.postgres)
             app.state.paddle_inbox = PostgresPaddleInbox(app.state.postgres)
+            app.state.emails = PostgresEmailStore(app.state.postgres)
             key = settings.supabase_secret_key
             storage = make_storage(settings.supabase_url,
                                    key.get_secret_value() if key else None,
@@ -149,6 +154,11 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
         app.state.paddle_webhook_secret = (
             settings.paddle_webhook_secret.get_secret_value()
             if settings.paddle_webhook_secret
+            else None
+        )
+        app.state.resend_webhook_secret = (
+            settings.resend_webhook_secret.get_secret_value()
+            if settings.resend_webhook_secret
             else None
         )
         if settings.paddle_api_key:
@@ -183,7 +193,7 @@ ROUTERS: tuple[APIRouter, ...] = (
     references_router, assets_router, models_router, fittings_router, generations_router,
     studio_router, reviews_router,
     billing_router,
-    jobs_router, webhooks_router, workspace_router, events_router,
+    jobs_router, webhooks_router, workspace_router, email_router, events_router,
 )
 
 

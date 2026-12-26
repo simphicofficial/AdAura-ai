@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from adaura.workers import scheduler
+from adaura.workers.occasion_emails import Site
 from adaura.workers.scheduler import Periodic, default_ticks, lead, run_due
 
 pytestmark = pytest.mark.anyio
@@ -63,6 +64,9 @@ def test_default_ticks_cover_reconcile_purge_and_occasion_alerts() -> None:
                                                  "paddle_inbox_sweep"}
     # The daily Paddle readback needs a Paddle client (D52).
     assert "reconcile_subscriptions" in {t.name for t in default_ticks(paddle=object())}  # type: ignore[arg-type]
+    # Emails are written and handed out only when there is a site to link to (D56).
+    site = {t.name: t.every for t in default_ticks(site=Site("https://app.example"))}
+    assert (site["occasion_emails"], site["queue_emails"]) == (3600.0, 60.0)
     # A failed review waits for its own retry time, so the pass that looks for it is frequent.
     reviews = next(t for t in default_ticks() if t.name == "reconcile_reviews")
     assert reviews.every == 60.0

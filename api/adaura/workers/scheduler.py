@@ -8,6 +8,8 @@ Ticks run in-process and are safe to repeat: each one only moves work toward a c
 - reconcile_jobs   every minute       requeue or fail jobs whose attempt died or message was lost
 - purge_keys       every hour         drop expired idempotency keys
 - occasion_alerts  every hour         14-day occasion alerts on each business's local date
+- occasion_emails  every hour         write occasion emails where it is morning (D56)
+- queue_emails     every minute       hand waiting emails to the batch pool
 - reconcile_reviews every minute      end reviews whose job died; queue missing reviews and
                                       failed ones whose retry time has passed
 - reconcile_holds  every 5 minutes    release credit holds and fail generations whose job died
@@ -38,7 +40,7 @@ import socket
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from types import FrameType
 from uuid import UUID, uuid4
 
@@ -46,6 +48,7 @@ from psycopg_pool import AsyncConnectionPool
 from redis.asyncio import Redis
 
 from adaura.adapters.billing_events import PostgresBillingEvents
+from adaura.adapters.email_deliveries import queue_due
 from adaura.adapters.generations import purge_history
 from adaura.adapters.jobs import requeue_stalled
 from adaura.adapters.paddle import PaddleBilling, PaddleHttp
@@ -56,6 +59,7 @@ from adaura.workers import billing
 from adaura.workers.assets import sweep_uploads
 from adaura.workers.creative import purge_archived_models, reconcile_reservations
 from adaura.workers.health import heartbeat
+from adaura.workers.occasion_emails import Site, scan_occasion_emails
 from adaura.workers.occasions import scan_occasion_alerts
 from adaura.workers.relay import BATCH_SIZE, PostgresOutbox, relay_once, taskiq_sender
 from adaura.workers.review import reconcile_reviews
@@ -124,9 +128,11 @@ class Periodic:
 
 
 def default_ticks(storage: ObjectStore | None = None,
-                  paddle: PaddleBilling | None = None) -> list[Periodic]:
+                  paddle: PaddleBilling | None = None,
+                  site: Site | None = None) -> list[Periodic]:
     """``storage`` adds the upload sweep and the model purge; without it there is nothing
-    they could delete. ``paddle`` adds the daily subscription readback (D52)."""
+    they could delete. ``paddle`` adds the daily subscription readback (D52).
+    ``site`` adds emails; without it none is written, so nothing piles up while email is off."""
     ticks = [
         Periodic("reconcile_jobs", 60.0, reconcile_jobs),
         Periodic("reconcile_reviews", 60.0, reconcile_reviews),
@@ -144,6 +150,15 @@ def default_ticks(storage: ObjectStore | None = None,
             return await billing.reconcile(PostgresBillingEvents(pool), paddle)
 
         ticks.append(Periodic("reconcile_subscriptions", 86_400.0, paddle_reconcile))
+    if site is not None:
+        async def write_occasions(pool: AsyncConnectionPool) -> object:
+            return await scan_occasion_emails(pool, site)
+
+        async def queue_emails(pool: AsyncConnectionPool) -> object:
+            return await queue_due(pool, datetime.now(UTC))
+
+        ticks.append(Periodic("occasion_emails", 3600.0, write_occasions))
+        ticks.append(Periodic("queue_emails", 60.0, queue_emails))
     if storage is not None:
         async def sweep(pool: AsyncConnectionPool) -> object:
             return await sweep_uploads(pool, storage)
@@ -237,7 +252,9 @@ async def serve(stopped: asyncio.Event) -> None:
                            settings.storage_bucket)
     paddle_key = settings.paddle_api_key
     paddle = PaddleHttp(paddle_key.get_secret_value()) if paddle_key else None
-    ticks = default_ticks(storage, paddle)
+    site = (Site(settings.web_url, settings.email_postal_address)
+            if settings.email_provider != "off" and settings.web_url else None)
+    ticks = default_ticks(storage, paddle, site)
     async with database_pool(settings.worker_database_url.get_secret_value(),
                              settings.scheduler_pool_size) as pool:
         await start_brokers(brokers.values())

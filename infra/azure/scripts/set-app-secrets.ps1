@@ -1,11 +1,12 @@
 <#
 .SYNOPSIS
-  Store the secrets only the owner can copy from a provider dashboard, Clerk and Paddle, in Key
-  Vault without showing them (D45, D52).
+  Store the secrets only the owner can copy from a provider dashboard, Clerk, Paddle and Resend, in
+  Key Vault without showing them (D45, D52, D56).
 .DESCRIPTION
   Asks, with hidden input, for the Clerk secret key (API keys, sk_test_...) and the webhook
   signing secret (Webhooks, whsec_...) of the development instance, and for the Paddle SANDBOX
-  API key (pdl_sdbx_apikey_...) and the Paddle webhook destination's secret key. Press Enter to
+  API key (pdl_sdbx_apikey_...) and the Paddle webhook destination's secret key, and for the
+  Resend API key (Sending access, re_...) and its webhook's signing secret. Press Enter to
   skip one and keep what Key Vault has; until set, the API runs without that feature (503).
   -LocalEnv also writes the Paddle key to api/.env for local tests, replacing an earlier line.
   Nothing is printed or logged. Supabase secrets come from set-supabase-secrets.ps1, and the
@@ -23,13 +24,20 @@ $values = [ordered]@{
   "clerk-webhook-secret" = "Clerk webhook signing secret (whsec_..., Enter to skip)"
   "paddle-api-key"       = "Paddle SANDBOX API key (pdl_sdbx_apikey_..., Enter to skip)"
   "paddle-webhook-secret" = "Paddle webhook destination secret key (Enter to skip)"
+  "resend-api-key"        = "Resend API key with Sending access (re_..., Enter to skip)"
+  "resend-webhook-secret" = "Resend webhook signing secret (whsec_..., Enter to skip)"
+}
+$prefixes = @{
+  "paddle-api-key"        = "pdl_sdbx_apikey_"
+  "resend-api-key"        = "re_"
+  "resend-webhook-secret" = "whsec_"
 }
 foreach ($name in $values.Keys) {
   $value = Read-Hidden $values[$name]
   if (-not $value) { continue }
   $value = $value.Trim()
-  if ($name -eq "paddle-api-key" -and -not $value.StartsWith("pdl_sdbx_apikey_")) {
-    Write-Host "That is not a Paddle sandbox key (pdl_sdbx_apikey_...). Nothing stored."
+  if ($prefixes[$name] -and -not $value.StartsWith($prefixes[$name])) {
+    Write-Host "That is not a $name value ($($prefixes[$name])...). Nothing stored."
     continue
   }
   Set-VaultSecret $VaultName $name $value

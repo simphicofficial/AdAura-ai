@@ -38,6 +38,9 @@ locals {
     # worker and scheduler read subscriptions back. The webhook secret is the API's only.
     "paddle-api-key"        = ["api", "queue"]
     "paddle-webhook-secret" = ["api"]
+    # Resend (D53, D56): only the queue VM sends; the API only checks delivery reports.
+    "resend-api-key"        = ["queue"]
+    "resend-webhook-secret" = ["api"]
   }
   secret_grants = merge([
     for secret, readers in local.secret_readers : {

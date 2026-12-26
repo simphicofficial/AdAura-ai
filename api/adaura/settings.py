@@ -93,6 +93,10 @@ class Settings(BaseSettings):
     # batch worker and the scheduler read subscriptions back. Only a sandbox key is accepted,
     # so no setting can make AdAura charge real money. Without it billing answers 503.
     paddle_api_key: SecretStr | None = None
+    # Email service (D53). "off" sends nothing, "fixture" keeps emails in memory for local runs
+    # and tests, "resend" sends through Resend. Workers send; the API only tells the
+    # Notifications page whether emails go out at all.
+    email_provider: EmailProvider = "off"
 
     def required_when_deployed(self) -> list[str]:
         return list(self.REQUIRED_WHEN_DEPLOYED)
@@ -155,6 +159,8 @@ class ApiSettings(Settings):
     clerk_webhook_secret: SecretStr | None = None
     # The Paddle notification destination's secret key. Without it the webhook answers 503.
     paddle_webhook_secret: SecretStr | None = None
+    # The signing secret of the Resend webhook. Without it the webhook answers 503.
+    resend_webhook_secret: SecretStr | None = None
     # Optional cache Redis for rate limits (may evict). Falls back to ADAURA_REDIS_URL.
     cache_redis_url: SecretStr | None = None
     database_pool_size: int = Field(default=3, ge=1, le=10)
@@ -179,12 +185,15 @@ class WorkerSettings(Settings):
     gemini_image_edit_model: str | None = Field(default=None, pattern=r"^[a-z0-9.\-]{1,80}$")
     # The model that reviews content. Unset: the text model.
     gemini_review_model: str | None = Field(default=None, pattern=r"^[a-z0-9.\-]{1,80}$")
-    # Email service (D53), used only by workers. "off" sends nothing, "fixture" keeps emails in
-    # memory for local runs and tests, "resend" sends through Resend. The key is Resend's
+    # The sender and key of the email service (D53), read only by workers. The key is Resend's
     # "Sending access" type, which cannot read anything back.
-    email_provider: EmailProvider = "off"
     email_from: str | None = Field(default=None, pattern=EMAIL_FROM, max_length=320)
     resend_api_key: SecretStr | None = None
+    # The web app that links in emails open, without a slash at the end.
+    web_url: str | None = Field(default=None, pattern=r"^https://[A-Za-z0-9.-]+(:\d+)?$")
+    # The company's postal address, printed in every email. Several countries require it for
+    # emails that promote a product, so production does not send without one.
+    email_postal_address: str | None = Field(default=None, min_length=8, max_length=300)
     # Connections per worker process. Only the interactive worker runs LangGraph threads, so
     # only it opens the checkpoint pool.
     interactive_pool_size: int = Field(default=3, ge=1, le=10)
@@ -202,7 +211,9 @@ class WorkerSettings(Settings):
         if "gemini" in (self.image_generation, self.text_generation):
             needed.append("gemini_api_key")
         if self.email_provider == "resend":
-            needed += ["resend_api_key", "email_from"]
+            needed += ["resend_api_key", "email_from", "web_url"]
+            if self.environment == "production":
+                needed.append("email_postal_address")
         return needed
 
     @model_validator(mode="after")

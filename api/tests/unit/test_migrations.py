@@ -43,6 +43,8 @@ APPLIED_CLOUD_VERSIONS = [
     # 2026-12-21 (UTC).
     "20261221202558",
     "20261224222702",
+    # Occasion emails: choices, deliveries and blocked addresses (D56), applied 2026-12-26 (UTC).
+    "20261226143941",
 ]
 
 

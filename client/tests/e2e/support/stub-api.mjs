@@ -38,6 +38,29 @@ const requiredBrand = [
 const emptyBrand = () => ({ fields: {}, setup_state: "not_started", return_step: null, revision: 0, version: 0 });
 let brand = emptyBrand();
 
+// Email choices (D56). POST /__stub/email sets any of these; `failures` refuses the next calls.
+const emailToken = "stub-unsubscribe-token-000001";
+let email;
+const resetEmail = () => (email = { occasions: true, can_receive: true, sending: true, address_blocked: false, failures: 0 });
+resetEmail();
+
+async function handleEmail(request, response, path) {
+  const { failures, ...choices } = email;
+  if (request.method === "GET") return send(response, 200, choices);
+  const body = await readJson(request);
+  if (failures > 0) {
+    email.failures -= 1;
+    return send(response, 503, { code: "service_unavailable", message: "This service is not available. Try again.", request_id: "stub" });
+  }
+  if (path === "/v1/email/unsubscribe") {
+    if (body.token !== emailToken) return send(response, 404, { code: "not_found", message: "That link is not valid.", request_id: "stub" });
+    email.occasions = false;
+    return send(response, 200, { kind: "occasions", business_name: "Noor Threads" });
+  }
+  email.occasions = body.occasions;
+  return send(response, 200, { ...choices, occasions: body.occasions });
+}
+
 function brandView() {
   const missing = requiredBrand.filter((name) => !brand.fields[name]);
   return {
@@ -248,6 +271,10 @@ createServer((request, response) => {
   if (path === "/v1/brand") {
     return request.method === "PUT" ? saveBrand(request, response) : send(response, 200, brandView());
   }
+  if (request.method === "POST" && path === "/__stub/email") {
+    return readJson(request).then((change) => send(response, 200, Object.assign(resetEmail(), change)));
+  }
+  if (path === "/v1/email-preferences" || path === "/v1/email/unsubscribe") return handleEmail(request, response, path);
   if (path === "/v1/members") return send(response, 200, members);
   return handleP2(request, response, url);
 }).listen(port, "127.0.0.1");

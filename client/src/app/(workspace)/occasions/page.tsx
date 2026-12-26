@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PageHeader, PageTitle } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,13 +17,16 @@ import { BellIcon } from "@/components/icons";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Occasion calendar" };
 
-type SearchParams = Promise<{ month?: string; region?: string; selected?: string }>;
+// `occasion` and `occurrence` come from links in notices and emails.
+type SearchParams = Promise<{ month?: string; region?: string; selected?: string; occasion?: string; occurrence?: string }>;
 type Region = "PK" | "IN" | "BD";
 
 export default async function OccasionsPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
   const region = params.region && params.region in regionNames ? (params.region as Region) : undefined;
   const askedMonth = params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : undefined;
+
+  const wanted = params.selected ?? (params.occasion ? `${params.occasion}|${params.occurrence}` : undefined);
 
   let loaded;
   try {
@@ -68,8 +72,8 @@ export default async function OccasionsPage({ searchParams }: { searchParams: Se
   const shownRegion = page.region;
   const occasions = page.occasions;
   const selected =
-    occasions.find((o) => refOf(o) === params.selected) ??
-    inMonth.data?.occasions.find((o) => refOf(o) === params.selected) ??
+    occasions.find((o) => refOf(o) === wanted) ??
+    inMonth.data?.occasions.find((o) => refOf(o) === wanted) ??
     occasions.find((o) => o.status === "upcoming" || o.status === "today");
 
   const hrefFor = (next: { month?: string; selected?: string }) => {
@@ -127,7 +131,11 @@ export default async function OccasionsPage({ searchParams }: { searchParams: Se
             <BellIcon className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
             <p>
               <strong className="font-semibold text-foreground">Occasion reminders.</strong> Relevant occasions appear in your
-              notifications within 14 days. Lunar dates remain estimates and can be adjusted.
+              notifications within 14 days. You can also get an email when it is time to start:{" "}
+              <Link href="/notifications" className="font-semibold text-foreground underline underline-offset-2">
+                choose your emails
+              </Link>
+              . Lunar dates remain estimates and can be adjusted.
             </p>
           </section>
           {isOwner && settings.data && <SettingsForm settings={settings.data} />}

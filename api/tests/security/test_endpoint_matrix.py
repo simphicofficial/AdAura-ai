@@ -48,6 +48,12 @@ ENDPOINT_POLICY: dict[str, Policy] = {
     "readiness": Policy("public"),
     "receive_clerk_webhook": Policy("signature"),
     "receive_paddle_webhook": Policy("signature"),
+    "receive_resend_webhook": Policy("signature"),
+    # The link in an email. Its 256-bit token is the permission (D56).
+    "unsubscribe": Policy("public"),
+    # Personal choices: every role, and in read-only mode too.
+    "get_email_preferences": Policy("member", bucket=READ),
+    "save_email_preferences": Policy("member", bucket=WRITE),
     "get_me": Policy("member", bucket=READ),
     "list_members": Policy("member", bucket=READ),
     "change_member_role": Policy("member", TEAM, bucket=WRITE, tenant_ids=("membership_id",)),

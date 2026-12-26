@@ -2,11 +2,10 @@
 
 import { Archive, ArrowRight, BellOff, CheckCheck, Circle } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { AutoGrid, SectionCard, StatCard } from "@/components/app/surface";
+import { type ReactNode, useMemo, useState } from "react";
+import { AutoGrid, StatCard } from "@/components/app/surface";
 import { ApproveIcon, BellIcon, BudgetIcon, ConnectionIcon, OccasionIcon, SparkleIcon, WarningIcon, type AppIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Notice } from "@/features/preview/sample";
 import { cn } from "@/lib/utils";
@@ -52,10 +51,9 @@ function dayGroup(when: string, newest: Date) {
 const timeOf = (when: string) => new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" }).format(new Date(when));
 
 /** In-app notifications (FR-121–127): approvals waiting, finished jobs, declines, account and billing events. */
-export function NotificationList({ initial }: { initial: Notice[] }) {
+export function NotificationList({ initial, emailChoices }: { initial: Notice[]; emailChoices: ReactNode }) {
   const [items, setItems] = useState(initial);
   const [filter, setFilter] = useState<Filter>("all");
-  const [email, setEmail] = useState({ approvals: true, results: true, system: false });
 
   const unread = items.filter((n) => n.unread).length;
   const count = (f: Filter) => (f === "all" ? items.length : f === "unread" ? unread : items.filter((n) => kinds[n.kind].group === f).length);
@@ -194,26 +192,7 @@ export function NotificationList({ initial }: { initial: Notice[] }) {
         </section>
 
         <aside className="grid gap-4 xl:sticky xl:top-24">
-          <SectionCard icon={BellIcon} tone="sun" title="Email me about" titleId="email-prefs-title">
-            <div className="grid gap-3">
-              {(
-                [
-                  ["approvals", "Approvals waiting", "Plans, content, publishing and live changes."],
-                  ["results", "Results and finished work", "Declining ads and completed generation."],
-                  ["system", "Accounts and billing", "Expired connections, payments and renewals."],
-                ] as const
-              ).map(([key, label, hint]) => (
-                <label key={key} htmlFor={`email-${key}`} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-muted/60 p-3.5">
-                  <span className="grid flex-1 gap-0.5">
-                    <span className="text-sm font-bold">{label}</span>
-                    <span className="text-xs text-muted-foreground">{hint}</span>
-                  </span>
-                  <Switch id={`email-${key}`} checked={email[key]} onCheckedChange={(v) => setEmail((e) => ({ ...e, [key]: v }))} />
-                </label>
-              ))}
-              <p className="text-xs text-muted-foreground">Preview: email preferences are not saved yet.</p>
-            </div>
-          </SectionCard>
+          {emailChoices}
         </aside>
       </div>
     </div>

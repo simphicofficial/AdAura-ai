@@ -17,13 +17,21 @@ locals {
       services = ["scheduler", "batch"]
       # A running VM keeps the list it was built with (custom_data is ignored after creation);
       # DEPLOYMENT.md says how to add a secret to it.
-      secrets = ["worker-database-url", "redis-url", "supabase-secret-key", "gemini-api-key", "redis-password", "backup-database-url", "paddle-api-key"]
+      secrets = ["worker-database-url", "redis-url", "supabase-secret-key", "gemini-api-key", "redis-password", "backup-database-url", "paddle-api-key", "resend-api-key"]
+      # Only the scheduler and the batch worker write and send emails (D56).
+      config = {
+        ADAURA_EMAIL_PROVIDER       = var.email_provider
+        ADAURA_EMAIL_FROM           = var.email_from
+        ADAURA_WEB_URL              = var.web_url
+        ADAURA_EMAIL_POSTAL_ADDRESS = var.email_postal_address
+      }
     }
     media = {
       size     = var.media_vm_size
       ip       = local.media_ip
       services = ["interactive"]
       secrets  = ["worker-database-url", "redis-url", "supabase-secret-key", "gemini-api-key"]
+      config   = {}
     }
   }
   # Settings that are not secret, shared by every worker process (ADAURA_*).
@@ -109,7 +117,7 @@ resource "azurerm_linux_virtual_machine" "vm" {
       "BACKUP_ACCOUNT=${azurerm_storage_account.backup.name}",
       "SUPABASE_URL=${var.supabase_url}",
     ])
-    config = join("\n", [for k, v in local.worker_config : "${k}=${v}" if v != ""])
+    config = join("\n", [for k, v in merge(local.worker_config, each.value.config) : "${k}=${v}" if v != ""])
   }))
 
   lifecycle {

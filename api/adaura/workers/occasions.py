@@ -8,6 +8,7 @@ runs hourly because a business's day starts at a different UTC hour in each time
 """
 
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -42,11 +43,12 @@ async def alert_business(conn: AsyncConnection, business_id: UUID, now: datetime
     return created
 
 
-async def scan_occasion_alerts(pool: AsyncConnectionPool, now: datetime | None = None,
-                               only: set[UUID] | None = None) -> dict[str, int]:
-    """Alert every live business. ``only`` limits the scan (tests use it)."""
-    moment = now or datetime.now(UTC)
-    counts = {"businesses": 0, "alerts": 0, "errors": 0}
+async def each_business(pool: AsyncConnectionPool, what: str,
+                        work: Callable[[AsyncConnection, UUID], Awaitable[int]],
+                        only: set[UUID] | None = None) -> dict[str, int]:
+    """Run ``work`` in every live business's own transaction; one failure does not stop the
+    others. ``work`` returns how many of ``what`` it made. ``only`` limits it (tests use it)."""
+    counts = {"businesses": 0, what: 0, "errors": 0}
     after: UUID | None = None
     while True:
         async with pool.connection() as conn, conn.transaction():
@@ -61,14 +63,22 @@ async def scan_occasion_alerts(pool: AsyncConnectionPool, now: datetime | None =
             counts["businesses"] += 1
             try:
                 async with business_transaction(pool, business_id) as conn:
-                    counts["alerts"] += await alert_business(conn, business_id, moment)
+                    counts[what] += await work(conn, business_id)
             except Exception as error:  # noqa: BLE001 -- one business must not stop the scan
-                log.warning("occasion alerts for %s failed: %s", business_id,
+                log.warning("occasion %s for %s failed: %s", what, business_id,
                             type(error).__name__)
                 counts["errors"] += 1
         if len(page) < PAGE:
             break
         after = page[-1]
-    if counts["alerts"]:
-        log.info("occasion alerts: %s", counts)
+    if counts[what]:
+        log.info("occasion %s: %s", what, counts)
     return counts
+
+
+async def scan_occasion_alerts(pool: AsyncConnectionPool, now: datetime | None = None,
+                               only: set[UUID] | None = None) -> dict[str, int]:
+    """Alert every live business."""
+    moment = now or datetime.now(UTC)
+    return await each_business(
+        pool, "alerts", lambda conn, business: alert_business(conn, business, moment), only)

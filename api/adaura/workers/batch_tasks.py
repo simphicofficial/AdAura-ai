@@ -3,17 +3,29 @@
 from uuid import UUID
 
 from adaura.adapters.billing_events import PROCESS_TASK, PostgresBillingEvents
+from adaura.adapters.email_deliveries import SEND_TASK
 from adaura.adapters.public_web import PublicWebFetcher
 from adaura.adapters.references import RETRIEVE_TASK
 from adaura.adapters.reviews import REVIEW_TASK
 from adaura.workers import billing, retrieval
 from adaura.workers.brokers import batch
-from adaura.workers.resources import calls, paddle, require_pool, reviewer, wakeups
+from adaura.workers.email import EmailWorker
+from adaura.workers.resources import (
+    calls,
+    email_sender,
+    paddle,
+    pool,
+    require_pool,
+    reviewer,
+    wakeups,
+)
 from adaura.workers.review import ReviewRuntime
 
 fetcher = PublicWebFetcher()
 # One runtime per process: it remembers the provider's daily quota between reviews.
 reviews = ReviewRuntime(calls, reviewer) if calls is not None else None
+# One per process as well: it keeps emails under the service's rate limit.
+emails = EmailWorker(pool, email_sender) if pool is not None else None
 
 
 @batch.task(task_name=RETRIEVE_TASK)
@@ -44,3 +56,11 @@ async def process_paddle_event(inbox_id: str) -> str:
         return "no_paddle_key"
     return await billing.process_event(PostgresBillingEvents(require_pool()), paddle,
                                        UUID(inbox_id))
+
+
+@batch.task(task_name=SEND_TASK)
+async def send_email(business_id: str, delivery_id: str) -> str:
+    """Send one written email (D56). The row holds the words; the message only names it."""
+    if emails is None:
+        raise RuntimeError("Email workers need ADAURA_WORKER_DATABASE_URL.")
+    return await emails.run(UUID(business_id), UUID(delivery_id))

@@ -928,6 +928,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/email-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Email Preferences */
+        get: operations["get_email_preferences"];
+        /**
+         * Save Email Preferences
+         * @description Personal state, so allowed in read-only mode.
+         */
+        put: operations["save_email_preferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/email/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unsubscribe */
+        post: operations["unsubscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events": {
         parameters: {
             query?: never;
@@ -1313,6 +1351,27 @@ export interface paths {
          *     Nothing is parsed or trusted before the signature check; nothing is granted here.
          */
         post: operations["receive_paddle_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive Resend Webhook
+         * @description Apply one signed delivery report. Reports only move an email forward, so a repeated one
+         *     changes nothing and needs no inbox; the payload holds an address and is not kept.
+         */
+        post: operations["receive_resend_webhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1958,6 +2017,22 @@ export interface components {
             headline?: string | null;
             /** Primary Text */
             primary_text?: string | null;
+        };
+        /** EmailPreferencesChange */
+        EmailPreferencesChange: {
+            /** Occasions */
+            occasions: boolean;
+        };
+        /** EmailPreferencesOut */
+        EmailPreferencesOut: {
+            /** Address Blocked */
+            address_blocked: boolean;
+            /** Can Receive */
+            can_receive: boolean;
+            /** Occasions */
+            occasions: boolean;
+            /** Sending */
+            sending: boolean;
         };
         /**
          * FailureReason
@@ -3550,6 +3625,18 @@ export interface components {
         TopUpIn: {
             /** Code */
             code: string;
+        };
+        /** UnsubscribeRequest */
+        UnsubscribeRequest: {
+            /** Token */
+            token: string;
+        };
+        /** UnsubscribeResponse */
+        UnsubscribeResponse: {
+            /** Business Name */
+            business_name: string;
+            /** Kind */
+            kind: string;
         };
         /** UpgradeOut */
         UpgradeOut: {
@@ -5616,6 +5703,92 @@ export interface operations {
             };
         };
     };
+    get_email_preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPreferencesOut"];
+                };
+            };
+        };
+    };
+    save_email_preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailPreferencesChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPreferencesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsubscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnsubscribeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnsubscribeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_events: {
         parameters: {
             query?: {
@@ -6302,6 +6475,24 @@ export interface operations {
         };
     };
     receive_paddle_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    receive_resend_webhook: {
         parameters: {
             query?: never;
             header?: never;

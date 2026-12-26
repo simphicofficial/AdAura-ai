@@ -1904,6 +1904,47 @@
         "title": "EditRequest",
         "type": "object"
       },
+      "EmailPreferencesChange": {
+        "properties": {
+          "occasions": {
+            "title": "Occasions",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "occasions"
+        ],
+        "title": "EmailPreferencesChange",
+        "type": "object"
+      },
+      "EmailPreferencesOut": {
+        "properties": {
+          "address_blocked": {
+            "title": "Address Blocked",
+            "type": "boolean"
+          },
+          "can_receive": {
+            "title": "Can Receive",
+            "type": "boolean"
+          },
+          "occasions": {
+            "title": "Occasions",
+            "type": "boolean"
+          },
+          "sending": {
+            "title": "Sending",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "occasions",
+          "can_receive",
+          "sending",
+          "address_blocked"
+        ],
+        "title": "EmailPreferencesOut",
+        "type": "object"
+      },
       "FailureReason": {
         "enum": [
           "timeout",
@@ -6451,6 +6492,40 @@
         "title": "TopUpIn",
         "type": "object"
       },
+      "UnsubscribeRequest": {
+        "properties": {
+          "token": {
+            "maxLength": 200,
+            "minLength": 20,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "UnsubscribeRequest",
+        "type": "object"
+      },
+      "UnsubscribeResponse": {
+        "properties": {
+          "business_name": {
+            "title": "Business Name",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "business_name"
+        ],
+        "title": "UnsubscribeResponse",
+        "type": "object"
+      },
       "UpgradeOut": {
         "properties": {
           "kind": {
@@ -9959,6 +10034,108 @@
         ]
       }
     },
+    "/v1/email-preferences": {
+      "get": {
+        "operationId": "get_email_preferences",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailPreferencesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Email Preferences",
+        "tags": [
+          "email"
+        ]
+      },
+      "put": {
+        "description": "Personal state, so allowed in read-only mode.",
+        "operationId": "save_email_preferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailPreferencesChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailPreferencesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Email Preferences",
+        "tags": [
+          "email"
+        ]
+      }
+    },
+    "/v1/email/unsubscribe": {
+      "post": {
+        "operationId": "unsubscribe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnsubscribeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsubscribeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unsubscribe",
+        "tags": [
+          "email"
+        ]
+      }
+    },
     "/v1/events": {
       "get": {
         "operationId": "get_events",
@@ -10955,6 +11132,21 @@
           }
         },
         "summary": "Receive Paddle Webhook",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/v1/webhooks/resend": {
+      "post": {
+        "description": "Apply one signed delivery report. Reports only move an email forward, so a repeated one\nchanges nothing and needs no inbox; the payload holds an address and is not kept.",
+        "operationId": "receive_resend_webhook",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Receive Resend Webhook",
         "tags": [
           "webhooks"
         ]

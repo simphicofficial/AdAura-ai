@@ -44,6 +44,7 @@ export const ApproveIcon = make("M12 3l2.2 1.6 2.7-.1.8 2.6 2.2 1.6-.9 2.6.9 2.6
 export const PublishIcon = make("M3 10v4h3l7 4V6l-7 4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11", "megaphone");
 export const BudgetIcon = make("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM14.8 9.3A3 3 0 0 0 12 8c-1.7 0-3 .9-3 2s1.3 1.6 3 2 3 .9 3 2-1.3 2-3 2a3 3 0 0 1-2.8-1.3M12 6v2M12 16v2", "coin");
 export const BellIcon = make("M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0", "bell");
+export const MailIcon = make("M3 6h18v13H3zM3.5 6.5L12 13l8.5-6.5", "mail");
 export const SearchIcon = make("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.6-3.6", "search");
 export const PlusIcon = make("M12 5v14M5 12h14", "plus");
 export const ArrowIcon = make("M5 12h14M13 6l6 6-6 6", "arrow");

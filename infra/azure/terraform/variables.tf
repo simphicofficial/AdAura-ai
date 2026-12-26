@@ -66,6 +66,34 @@ variable "text_provider" {
   default     = ""
 }
 
+variable "email_provider" {
+  description = "off or resend (D53, D56). Store resend-api-key first: with resend and no key, the queue VM's workers refuse to start."
+  type        = string
+  default     = "off"
+  validation {
+    condition     = var.email_provider == "off" || (var.email_from != "" && var.web_url != "")
+    error_message = "Sending email needs email_from and web_url."
+  }
+}
+
+variable "email_from" {
+  description = "Sender on the domain verified in Resend, for example AdAura <notifications@updates.example.com>."
+  type        = string
+  default     = ""
+}
+
+variable "web_url" {
+  description = "Origin of the web app that links in emails open, without a slash at the end."
+  type        = string
+  default     = ""
+}
+
+variable "email_postal_address" {
+  description = "The company's postal address, printed in every email. Required when environment is production."
+  type        = string
+  default     = ""
+}
+
 variable "queue_vm_size" {
   description = "VM-A: Redis, scheduler, batch worker. Must differ from media_vm_size so both use free hours."
   type        = string
