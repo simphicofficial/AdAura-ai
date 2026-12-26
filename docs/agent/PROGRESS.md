@@ -54,7 +54,8 @@ The adapter is built and off. Everything below is open.
 | Item | What is needed |
 | --- | --- |
 | See the test email in Resend | Resend accepted it on 26 December 2026 (log below). Owner: open Resend > Emails and check that the email to `delivered@resend.dev` shows as delivered |
-| Decide which notices are emailed | Owner decision, for example finished and failed jobs (FR-126), 14-day occasion alerts (FR-038) and the weekly digest (FR-108). The PRD asks only for notices inside the app |
+| Notices to email (owner agreed, 26 December 2026) | On by default: something could not be finished, a plan or content waits for approval, an occasion is 14 days away. Off by default: something is ready. Later: the weekly digest, once it exists |
+| Plain words in every notice | Customers are not technical (owner, 26 December 2026). Never write "job", "task" or "not completed" to them: name the thing and the next step, for example "Your ad images are ready". `outcome_notice` in `domain/campaigns/notifications.py` still builds titles from internal descriptions ("Generate ad visuals and copy: not completed"), so in-app notices need the same rewrite before emails reuse them |
 | Preferences | The email choices on the Notifications page are sample state. They need a table, a route and the page connected to the API |
 | Sending job | An outbox task on the batch worker that calls `make_email_sender`, at most 10 emails a second, with its own record of what was sent: Resend forgets a key after 24 hours, and a retry must send identical content. The batch worker needs the recipient's address, which it must read from the business's current members |
 | Delivery reports | A signed webhook for bounced, complained and suppressed emails, translated into our own event names. Resend signs with Svix, like Clerk (`adapters/webhook_signatures.py`) |
