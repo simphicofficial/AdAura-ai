@@ -6,6 +6,7 @@ import {
   loadFixtures,
   setupClerkTestingToken,
   signInTo,
+  switchTo,
 } from "./support/identity";
 
 // FR-001 to FR-005 against the Clerk development instance and the running FastAPI service.
@@ -98,7 +99,7 @@ test("FR-005 viewer does not see team management actions", async ({ page }) => {
   await signInTo(page, owner.email, businessA.id);
   await expect(page.getByRole("button", { name: "Save role" }).first()).toBeVisible();
 
-  await page.evaluate((organization) => window.Clerk!.setActive({ organization }), businessB.id);
+  await switchTo(page, businessB.id);
   await page.goto("/desk");
   await expect(page.getByRole("heading", { level: 1, name: businessB.name })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Team" })).toBeVisible();

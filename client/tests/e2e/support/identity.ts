@@ -16,14 +16,16 @@ export function loadFixtures(): IdentityFixtures {
 }
 
 /** Signs in with a server-side sign-in token, then makes `organizationId` the active business. */
+/** Makes a business active. Clerk loads after the page, and refuses the change until it has. */
+export async function switchTo(page: Page, organizationId: string) {
+  await page.waitForFunction(() => Boolean(window.Clerk?.loaded && window.Clerk.session));
+  await page.evaluate((organization) => window.Clerk!.setActive({ organization }), organizationId);
+}
+
 export async function signInTo(page: Page, email: string, organizationId: string, baseURL?: string) {
   await page.goto(`${baseURL ?? ""}/sign-in`);
   await clerk.signIn({ page, emailAddress: email });
-  await page.waitForFunction(() => Boolean(window.Clerk?.session));
-  await page.evaluate(
-    (organization) => window.Clerk!.setActive({ organization }),
-    organizationId,
-  );
+  await switchTo(page, organizationId);
   await page.goto(`${baseURL ?? ""}/desk`);
 }
 
