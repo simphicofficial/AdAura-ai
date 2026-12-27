@@ -141,6 +141,7 @@ From client/ run `pnpm install --frozen-lockfile` only when needed after task 0.
 | 6.2 pass I | Done | `app/(workspace)/desk` | Stub API: signed out goes to sign-in; Drafts view survives reload with the same hero; 9 page links resolve; API unreachable shows the retry panel. Fixed: a failed campaign list made the page look like a new business | Next: 6.3 |
 | 6.3 pass V | Approved (owner, 28 Dec) | `app/(workspace)/brand`, `features/brand/` | Screenshots of the three tabs and phone; `brand`, `references` and `p2-journey` specs 12/12; stale save refused with the typed choice kept, reload shows the other save; Viewer cannot save; preview follows the form; lint, `tsc`, build. Snapshot panel replaced by the ad preview | Pass I |
 | 6.3 pass I | Done | `app/(workspace)/brand` | Stub API: signed out goes to sign-in; unsaved edits survive tab switches; saved values and tab survive reload; a refused field opens its tab; a role removed mid-edit refuses the save and keeps typing; API unreachable shows the retry panel. No code change needed | Next: 6.4 |
+| 5.1 change | Done (owner request, 28 Dec) | `app/page.tsx` | `/` shows the landing page to signed-in people too; `/sign-in` and `/sign-up` still send them to `/desk` | None |
 
 ## Component list for design approval (4.3)
 
