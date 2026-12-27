@@ -36,7 +36,10 @@ What this shows:
 - The free tier is often busy (503). A backup model matters more than the best model.
 - The lite models invented small budgets (PKR 1,050 to 14,000) when none was given; `gemini-3.6-flash` proposed PKR 210,000. Give the planner a budget during tests.
 - **After step 1, through our own workers' code** (saved live tests, 27 December 2026, `gemini-3.5-flash-lite`): 8 of 8 passed. Ad text gave 3 usable variants of 3 in English, Roman Urdu and Urdu in one call each; one valid plan; garment match 6 for the right drawing and 1 for the wrong one. **It gave an ordinary text 10 of 10 on every point**, so its text scores may be too generous: check this with the test set.
-- **Not tested:** Cloudflare pictures (no account yet), the quality of the Urdu, and real garment photos.
+- **Cloudflare, called directly with made-up inputs (27 December 2026).** The owner's token works; it is a *user* token, so it is checked at `/user/tokens/verify`.
+  - **Klein 4B works.** A drawn red kurta with white buttons came back on a person in a courtyard, right colour and buttons, 896 x 1120, in 2.3 seconds for 108 neurons. A fashion model from words only took 5.4 seconds and 104 neurons. Pictures come as JPEG in `result.image` (base64). The person got a bindi nobody asked for, so the prompt must describe such details for this market.
+  - **Schnell did not work.** It refused `seed` (400, code 5006), although its page lists it. Without `seed`, five requests, one of them only "a red apple on a table", gave no answer in 45 to 90 seconds, while Klein answered in the same minutes and Cloudflare's status page showed no problem.
+- **Not tested:** the quality of the Urdu, and real garment photos.
 
 ## 3. Free services compared
 
@@ -147,7 +150,7 @@ Keep the results with the date and the model name. The best public guide we foun
 1. **Done, 27 December 2026.** One shared text connection for plans, ad text and scoring.
 2. A model list with each model's abilities and price, one setting per job, and the production guard. A wrong pair, such as Schnell for fitting, stops the start.
 3. The backup rule.
-4. Cloudflare pictures, in one folder that can be deleted without changing anything else. **Needs the owner:** a free Cloudflare account and a token allowed to use Workers AI only, saved in `api/.env`.
+4. Cloudflare pictures, in one folder that can be deleted without changing anything else. The owner's free account and token are ready (`ADAURA_CLOUDFLARE_ACCOUNT_ID` and `ADAURA_CLOUDFLARE_API_TOKEN` in `api/.env`; no code reads them yet).
 5. The small test set, and one complete campaign from plan to scored ad.
 
 At launch: switch on Gemini billing, change the settings, run the test set, release, then delete the Cloudflare folder.
