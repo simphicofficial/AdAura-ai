@@ -52,6 +52,8 @@ Everything that was left for later, in one place. **Update this list at every ha
 | Item | What is needed |
 | --- | --- |
 | Browser tests | Of three focused specs one passed. The health spec needs a running API; the signed-out spec needs `NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in` in `client/.env.local` (as in `.env.example`). The signed-in specs and `tests/visual/capture.mjs` were not run: their setup creates test users in the Clerk development instance, so it needs the owner's yes. Phases 2 and 3 changed controls and step bars those specs use |
+| Design approval of the component showcase (task 4.3) | Owner reviews `/dev/components`; no screen is rebuilt before that |
+| Live progress watcher | Restyled and now shows queued and retrying; not run against the API |
 | Signed-in screens in the new colours | Not looked at yet. Phase 3 also restyled the live page titles, cards, tables and campaign step bars |
 | Merge `main` before rebuilding screens it changed | The branch is behind (products, notifications, occasions). Owner said not now on 28 December |
 | Two frontend plans | `ADAURA-FRONTEND-TODOS.md` sets the order now; `docs/agent/FRONTEND-REDESIGN.md` phases differ |
@@ -324,3 +326,5 @@ For each implementation update, add **date, milestone + FR IDs, owner, code or c
 **2026-12-28 · Frontend redesign, tasks 2.1–2.5 (shared controls; no FR behaviour changed).** Twin A logo and loader, buttons, fields, choices, tabs, badges and overlays restyled to the prototype. Local evidence: lint, type check, `api:check` and the full production build pass; samples checked in Chrome for width, keyboard focus and Escape. Not verified: signed-in screens and their browser tests. Next: owner approval, then task 3.1.
 
 **2026-12-28 · Frontend redesign, tasks 3.1–3.4 (layout and data components; no FR behaviour changed).** Page layouts, sidebar pieces, one step bar for campaign and Photos & ads steps, figures, pagination and chart wrapper; cards, tables and titles restyled. Local evidence: lint, type check, `api:check` and the full production build pass; samples checked in Chrome at 390, 1024, 1366 and 1440 px. Not verified: signed-in screens and their browser tests. Next: owner approval, then task 4.1.
+
+**2026-12-28 · Frontend redesign, tasks 4.1–4.3 (feedback and progress states; no FR behaviour changed).** State panel, offline notice, warning message and task progress added; the live progress watcher uses it. Local evidence: lint, type check, `api:check` and the production build pass; in Chrome, the eight progress states step through from fixtures, the offline notice shows and clears, keyboard stops have names and focus marks, no low-contrast text on light surfaces, and nothing animates under reduced motion. Not verified: signed-in screens, their browser tests, and the watcher against the API. Next: owner design approval, then task 5.1.

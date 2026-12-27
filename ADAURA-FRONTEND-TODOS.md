@@ -124,3 +124,11 @@ From client/ run `pnpm install --frozen-lockfile` only when needed after task 0.
 | 3.4 | Approved (owner, 28 Dec) | `components/app/{data,chart-card,surface}`, `ds/{card,stat,table}` | Samples; zero, estimated, unavailable and empty states. Lint, `tsc`, `api:check`, build pass | Next: 4.1 |
 | 4.1 | Built, awaiting design review at 4.3 | `components/app/{state-panel,offline-notice,page}`, `brand/twin-loader` | Samples at 390 and 1440; offline banner shows and clears; lint and `tsc` pass | Screens adopt them in phases 5–9 |
 | 4.2 | Built, awaiting design review at 4.3 | `components/app/task-progress`, `features/shared/job-watcher` | Fixtures step through all eight states; lint and `tsc` pass. The live watcher also shows queued and retrying now | Watcher not run against the API |
+| 4.3 | Awaiting design approval | `dev/components`, `ui/tabs` | 138 tab stops with a name and focus mark (one missing mark fixed), no low-contrast text on light surfaces, nothing animating under reduced motion, lint, `tsc`, `api:check`, build | Stop: no page migration before approval |
+
+## Component list for design approval (4.3)
+
+- **Reused as they were:** `ui/{breadcrumb,spinner,skeleton,progress-slide animation}`, `app/{skeletons,submit-button}`, Recharts.
+- **Restyled to the prototype:** `ui/{button,input,textarea,select,input-group,label,checkbox,radio-group,switch,tabs,badge,avatar,dialog,dropdown-menu,sheet}`, `app/{form,page,surface,sunny}`, `ds/{card,stat,table}`, `campaign-header`, `creative-steps`, `job-watcher`.
+- **Created:** `brand/{twin-a,twin-paths,twin-logo,twin-loader}`, `app/{inputs,confirm-dialog,layout,nav,stepper,data,chart-card,state-panel,offline-notice,task-progress}`.
+- **Not yet used by any screen:** `twin-logo`, `layout`, `nav`, `data`, `chart-card`, `state-panel`, `offline-notice`. Phases 5–9 adopt them.
