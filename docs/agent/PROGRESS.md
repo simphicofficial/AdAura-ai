@@ -52,7 +52,6 @@ Everything that was left for later, in one place. **Update this list at every ha
 | Item | What is needed |
 | --- | --- |
 | Browser tests | The signed-out sign-in spec passes (28 December); its setup reads the existing test users and businesses in the Clerk development instance and creates any that are missing. The health spec needs a running API. The signed-in specs and `tests/visual/capture.mjs` have not been run on the new design |
-| Sign-in pass I (task 5.2) | Owner syncs the Windows clock (it was 157 s fast on 28 December, so Clerk treated new sessions as expired). Then check reload after sign-in, and that signed-in `/` and `/sign-in` go to `/desk` |
 | Landing page wording and pictures | The four product-tour pictures are prototype screenshots that show Instagram and sample data, though AdAura publishes to Facebook Feed only; replace them once those screens are rebuilt. Sample claims (AI review score 92, smart calendar) need the owner's decision |
 | Landing page prices | Shows the active sandbox catalogue (Starter USD 19, Growth USD 49), not the prototype's three PKR plans. Owner: real prices, and whether Pro exists. `features/landing/pricing.tsx` must change with the catalogue |
 | No browser tab icon | `/favicon.ico` answers 404; add `client/src/app/icon.svg` when the owner wants one |
