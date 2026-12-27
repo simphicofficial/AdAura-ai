@@ -1,15 +1,12 @@
-import { UserButton } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { type CSSProperties, type ReactNode, Suspense } from "react";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { TwinLogo } from "@/components/brand/twin-logo";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { ReadOnlyBanner } from "@/features/billing/read-only-banner";
 import { clerkConfigured } from "@/features/identity/clerk-config";
-import { AppSidebar } from "@/features/shell/app-sidebar";
-import { BusinessSwitcher } from "@/features/organization/business-switcher";
-import { NotificationBell } from "@/features/shell/notification-bell";
-import { TopBreadcrumb } from "@/features/shell/top-breadcrumb";
+import { AppSidebar, MenuButton } from "@/features/shell/app-sidebar";
+import { SidebarCredits } from "@/features/shell/sidebar-credits";
 
 export default async function WorkspaceLayout({ children }: Readonly<{ children: ReactNode }>) {
   if (!clerkConfigured()) {
@@ -23,31 +20,30 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
   if (!orgId) {
     redirect("/select-business");
   }
-  // The sidebar remembers whether it was collapsed to icons.
-  const defaultOpen = (await cookies()).get("sidebar_state")?.value !== "false";
-
   return (
-    <SidebarProvider defaultOpen={defaultOpen} style={{ "--header-height": "4rem", "--sidebar-width": "16rem" } as CSSProperties}>
-      <AppSidebar />
-      <SidebarInset className="min-w-0">
-        <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center gap-3 border-b border-border bg-white/60 px-4 text-[13.5px] backdrop-blur-[10px] md:px-7">
-          <SidebarTrigger className="-ml-1 size-[38px] rounded-lg bg-transparent text-muted-foreground hover:bg-surface-muted hover:text-foreground" aria-label="Toggle navigation" />
-          {/* Below 640 px the page title says where you are, so the bar keeps room for the bell and switcher. */}
-          <div className="hidden min-w-0 flex-1 sm:block">
-            <TopBreadcrumb />
-          </div>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <NotificationBell />
-            <BusinessSwitcher />
-            <UserButton />
-          </div>
+    <SidebarProvider
+      // On desktop there is no top bar; on phones a slim one holds the wordmark and the menu button.
+      className="[--header-height:4rem] md:[--header-height:0px]"
+      style={{ "--sidebar-width": "16.375rem", "--sidebar": "var(--bright-snow)" } as CSSProperties}
+    >
+      <AppSidebar
+        credits={
+          <Suspense fallback={<span className="h-[68px] animate-pulse rounded-[14px] bg-card" aria-hidden="true" />}>
+            <SidebarCredits />
+          </Suspense>
+        }
+      />
+      <SidebarInset className="min-w-0 md:border md:border-border md:bg-card md:peer-data-[variant=inset]:m-3.5 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-[20px]">
+        <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center justify-between border-b border-border bg-bright-snow px-4 md:hidden">
+          <TwinLogo href="/desk" />
+          <MenuButton />
         </header>
-        <main className="mx-auto w-full max-w-[90rem] flex-1 px-4 pt-6 pb-10 md:px-7">
+        <div className="mx-auto w-full max-w-[90rem] flex-1 px-4 pt-6 pb-10 md:px-7">
           <Suspense fallback={null}>
             <ReadOnlyBanner />
           </Suspense>
           {children}
-        </main>
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );

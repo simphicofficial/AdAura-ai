@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { WarningIcon } from "@/components/icons";
-import { getAuthorizedApiClient } from "@/server/api";
+import { getWorkspace } from "@/features/shell/workspace";
 
 /**
  * Shown on every workspace screen while billing makes the business read-only: a failed renewal
@@ -8,12 +8,7 @@ import { getAuthorizedApiClient } from "@/server/api";
  * Any failure to read the workspace shows nothing: each screen reports its own errors.
  */
 export async function ReadOnlyBanner() {
-  let workspace;
-  try {
-    workspace = (await (await getAuthorizedApiClient()).GET("/v1/workspace")).data;
-  } catch {
-    return null;
-  }
+  const workspace = await getWorkspace();
   if (!workspace || workspace.usage.plan.write_mode !== "read_only") return null;
   const owner = workspace.role === "owner";
   return (

@@ -59,16 +59,16 @@ test("publishing is blocked for an expired account and allowed after approval", 
 
 test("the sidebar reaches performance, accounts, billing and notifications", async ({ page }) => {
   await page.goto(`${origin}/desk`);
-  const nav: [string, string][] = [
+  const nav: [string | RegExp, string][] = [
     ["Performance", "Performance"],
     ["Accounts & team", "Accounts & team"],
-    ["Billing", "Billing"],
+    [/^Billing:/, "Billing"],
   ];
   for (const [link, heading] of nav) {
-    await page.getByRole("navigation", { name: link === "Performance" ? "Results" : "Settings" }).getByRole("link", { name: link }).click();
+    await page.getByRole("complementary", { name: "Workspace navigation" }).or(page.locator('[data-slot="sidebar"]')).getByRole("link", { name: link }).first().click();
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   }
-  await page.getByRole("link", { name: /Notifications, \d+ unread/ }).click();
+  await page.getByRole("link", { name: /Notifications \d+ unread/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
 });
 

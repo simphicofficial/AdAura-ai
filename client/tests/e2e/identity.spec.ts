@@ -85,7 +85,7 @@ test("FR-004 org switch shows the other business and its role", async ({ page })
   await expect(page.getByRole("heading", { level: 1, name: businessA.name })).toBeVisible();
   await expect(page.locator(".desk-heading .role-badge")).toHaveText("Owner");
 
-  await page.getByRole("button", { name: "Open organization switcher" }).click();
+  await page.getByRole("button", { name: "Open business switcher" }).click();
   await page.getByRole("menuitem", { name: new RegExp(businessB.name) }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: businessB.name })).toBeVisible();
@@ -117,7 +117,7 @@ test("keyboard reaches the sign-in form and opens the business switcher", async 
   await expect(email).toBeFocused();
 
   await signInTo(page, owner.email, businessA.id);
-  const switcher = page.getByRole("button", { name: "Open organization switcher" });
+  const switcher = page.getByRole("button", { name: "Open business switcher" });
   await expect(switcher).toBeVisible();
   await switcher.focus();
   await expect(switcher).toBeFocused();

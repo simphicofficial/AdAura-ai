@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronsUpDown, Zap } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Spinner } from "@/components/ui/spinner";
 import type { AppIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
@@ -37,14 +38,19 @@ export function NavLink({ href, label, icon: Icon, current = false, count }: { h
 }
 
 /** The look of the business switcher button; pass it to a menu with `asChild`. */
-export function SwitcherButton({ name, className, ...props }: ComponentProps<"button"> & { name: string }) {
+export function SwitcherButton({ name, imageUrl, busy, className, ...props }: ComponentProps<"button"> & { name: string; imageUrl?: string; busy?: boolean }) {
   return (
     <button type="button" className={cn("flex min-h-12 w-full items-center gap-2.5 rounded-[13px] border border-border bg-card px-2.5 text-left text-sm font-semibold shadow-card hover:border-accent-line", className)} {...props}>
-      <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg bg-onyx text-[13px] text-white">
-        {name.trim().charAt(0).toUpperCase()}
-      </span>
+      {imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={imageUrl} alt="" className="size-7 shrink-0 rounded-lg object-cover" />
+      ) : (
+        <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg bg-onyx text-[13px] text-white">
+          {name.trim().charAt(0).toUpperCase()}
+        </span>
+      )}
       <span className="min-w-0 flex-1 truncate">{name}</span>
-      <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      {busy ? <Spinner className="text-muted-foreground" /> : <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
     </button>
   );
 }
@@ -53,7 +59,7 @@ export function SwitcherButton({ name, className, ...props }: ComponentProps<"bu
 export function CreditsCard({ href, left, total, plan }: { href: string; left: number | null; total?: number; plan: string }) {
   const used = left === null || !total ? 0 : Math.round((1 - Math.min(left, total) / total) * 100);
   return (
-    <Link href={href} className="flex items-center gap-3 rounded-[14px] border border-border bg-[linear-gradient(110deg,var(--card),var(--seashell))] px-3 py-3.5 shadow-card hover:border-accent-line">
+    <Link href={href} aria-label={`Billing: ${left === null ? "credits unavailable" : `${left} credits left`}, ${plan}`} className="flex items-center gap-3 rounded-[14px] border border-border bg-[linear-gradient(110deg,var(--card),var(--seashell))] px-3 py-3.5 shadow-card hover:border-accent-line">
       <span aria-hidden="true" className="grid size-[38px] shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(var(--crimson-carrot) ${used}%, var(--border) 0)` }}>
         <span className="grid size-[30px] place-items-center rounded-full bg-card text-rusty-spice">
           <Zap className="size-4" />
@@ -72,14 +78,16 @@ export function UserRow({ name, role, menu }: { name: string; role: string; menu
   const initials = name.split(/\s+/).map((part) => part.charAt(0)).slice(0, 2).join("").toUpperCase();
   return (
     <div className="flex items-center gap-3 border-t border-border px-2 pt-3">
-      <Avatar>
-        <AvatarFallback className="text-[13px]">{initials}</AvatarFallback>
-      </Avatar>
+      {/* The account button, where there is one, stands in for the initials. */}
+      {menu ?? (
+        <Avatar>
+          <AvatarFallback className="text-[13px]">{initials}</AvatarFallback>
+        </Avatar>
+      )}
       <span className="min-w-0 flex-1 text-sm leading-[19px]">
         <span className="block truncate font-semibold">{name}</span>
         <span className="block text-[13px] text-muted-foreground">{role}</span>
       </span>
-      {menu}
     </div>
   );
 }
