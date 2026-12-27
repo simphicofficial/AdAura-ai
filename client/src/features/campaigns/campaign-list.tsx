@@ -59,7 +59,9 @@ function focusOf(campaigns: Campaign[]) {
 
 export function CampaignList({ campaigns, canCreate, category }: { campaigns: Campaign[]; canCreate: boolean; category: Category }) {
   const params = useSearchParams();
-  const status = params.get("status") ?? "all";
+  const asked = params.get("status") ?? "all";
+  // Anything else typed into the address shows everything.
+  const status = Object.hasOwn(campaignStates, asked) ? (asked as CampaignState) : "all";
   const query = params.get("q") ?? "";
 
   // Filters live in the address, so a reload or a shared link shows the same list.
@@ -72,6 +74,7 @@ export function CampaignList({ campaigns, canCreate, category }: { campaigns: Ca
     return next.size ? `/campaigns?${next}` : "/campaigns";
   }
   const filter = (changes: Record<string, string>) => window.history.replaceState(null, "", hrefWith(changes));
+  const showDetails = (campaign: string) => filter({ campaign });
 
   // The search box keeps its own text: the address updates a moment later, and writing that back would move
   // the cursor. It takes the address's text only when something else changed it, such as Clear filters.
@@ -89,7 +92,7 @@ export function CampaignList({ campaigns, canCreate, category }: { campaigns: Ca
   const step = focus && nextStep(focus);
   const art = categories[category];
   // "Needs attention" is offered only when a campaign is in that state.
-  const options = (Object.keys(campaignStates) as CampaignState[]).filter((s) => s !== "problem" || states.includes(s));
+  const options = (Object.keys(campaignStates) as CampaignState[]).filter((s) => s !== "problem" || s === status || states.includes(s));
 
   return (
     <div className="@container grid gap-5">
@@ -129,9 +132,9 @@ export function CampaignList({ campaigns, canCreate, category }: { campaigns: Ca
                     </Link>
                   </Button>
                 )}
-                <Link href={hrefWith({ campaign: focus.id })} scroll={false} className="text-sm font-medium text-rusty-spice hover:underline">
+                <button type="button" onClick={() => showDetails(focus.id)} className="text-sm font-medium text-rusty-spice hover:underline">
                   View details
-                </Link>
+                </button>
               </div>
             </div>
             <div className="relative order-first h-40 @xl:order-none @xl:h-auto @xl:min-h-56">
@@ -218,7 +221,7 @@ export function CampaignList({ campaigns, canCreate, category }: { campaigns: Ca
                       ) : (
                         <span className="text-[13px] text-muted-foreground">{next.label}</span>
                       )}
-                      <RowMenu id={campaign.id} name={campaign.name} detailsHref={hrefWith({ campaign: campaign.id })} openHref={`/campaigns/${campaign.id}`} next={next} />
+                      <RowMenu id={campaign.id} name={campaign.name} onShowDetails={() => showDetails(campaign.id)} openHref={`/campaigns/${campaign.id}`} next={next} />
                     </div>
                   </li>
                 );

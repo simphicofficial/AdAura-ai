@@ -8,7 +8,7 @@ import { formatDay, formatMoney, objectiveLabels, PLACEMENT, presentationLabels 
 import { campaignState, campaignStates, nextStep, statusLabel } from "./stages";
 
 /** The selected campaign's configuration, plan budget, history and next action (FR-093). */
-export function CampaignInspector({ campaign, plan }: { campaign: Detail; plan: Plan | null }) {
+export function CampaignInspector({ campaign, plan, planUnread = false }: { campaign: Detail; plan: Plan | null; planUnread?: boolean }) {
   const next = nextStep(campaign);
   return (
     <DecisionPanel aria-labelledby="inspector-title">
@@ -30,7 +30,7 @@ export function CampaignInspector({ campaign, plan }: { campaign: Detail; plan: 
           { label: "Presentation", value: presentationLabels[campaign.presentation_mode] ?? campaign.presentation_mode },
           {
             label: "Planned budget",
-            value: plan ? formatMoney(plan.brief.budget.amount_minor, plan.brief.budget.currency) : "No plan yet",
+            value: plan ? formatMoney(plan.brief.budget.amount_minor, plan.brief.budget.currency) : planUnread ? "Could not load" : "No plan yet",
           },
           { label: "Brand version", value: `v${campaign.brand_version}` },
         ]}

@@ -17,21 +17,3 @@ export async function loadAllCampaigns(client: ApiClient) {
   }
   return { campaigns, failure: null, more: Boolean(cursor) };
 }
-
-/** A campaign and its newest plan, or null when it cannot be read. */
-export async function loadCampaignDetails(id: string) {
-  try {
-    const client = await getAuthorizedApiClient();
-    const [selected, plans] = await Promise.all([
-      client.GET("/v1/campaigns/{campaign_id}", { params: { path: { campaign_id: id } } }),
-      client.GET("/v1/campaigns/{campaign_id}/plans", { params: { path: { campaign_id: id } } }),
-    ]);
-    const newest = plans.data?.versions[0];
-    const plan = newest
-      ? await client.GET("/v1/campaigns/{campaign_id}/plans/{version}", { params: { path: { campaign_id: id, version: newest.version } } })
-      : null;
-    return selected.data ? { campaign: selected.data, plan: plan?.data ?? null } : null;
-  } catch {
-    return null;
-  }
-}

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { type ActionState, idempotencyKeyFrom, refused, requireSession, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
+import type { CampaignDetail, PlanOut } from "@/features/shared/api-types";
 
 const CAMPAIGN_FIELDS = ["name", "objective", "product_name", "product_description", "presentation_mode"] as const;
 type CampaignField = (typeof CAMPAIGN_FIELDS)[number];
@@ -35,6 +36,7 @@ export async function createCampaign(_previous: ActionState, form: FormData): Pr
     return { ...unavailable, values };
   }
   revalidatePath("/desk");
+  revalidatePath("/campaigns");
   // An occasion chosen on the calendar travels on to the brief, where the plan is requested.
   const occasion = String(form.get("occasion") ?? "");
   redirect(occasion ? `/campaigns/${id}?occasion=${encodeURIComponent(occasion)}` : `/campaigns/${id}`);
@@ -67,5 +69,33 @@ export async function updateCampaign(_previous: ActionState, form: FormData): Pr
   }
   revalidatePath(`/campaigns/${campaignId}`);
   revalidatePath("/desk");
+  revalidatePath("/campaigns");
   return { status: "saved" };
+}
+
+export type CampaignDetails =
+  | { state: "ok"; campaign: CampaignDetail; plan: PlanOut | null; planUnread: boolean }
+  | { state: "not_found" }
+  | { state: "failed" };
+
+/** A campaign and its newest plan, for the list's details panel (FR-093). A failed read is not "not found". */
+export async function readCampaignDetails(id: string): Promise<CampaignDetails> {
+  await requireSession();
+  // The id comes from the address.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return { state: "not_found" };
+  try {
+    const client = await getAuthorizedApiClient();
+    const [selected, plans] = await Promise.all([
+      client.GET("/v1/campaigns/{campaign_id}", { params: { path: { campaign_id: id } } }),
+      client.GET("/v1/campaigns/{campaign_id}/plans", { params: { path: { campaign_id: id } } }),
+    ]);
+    if (!selected.data) return { state: selected.response.status === 404 ? "not_found" : "failed" };
+    const newest = plans.data?.versions[0];
+    const plan = newest
+      ? await client.GET("/v1/campaigns/{campaign_id}/plans/{version}", { params: { path: { campaign_id: id, version: newest.version } } })
+      : null;
+    return { state: "ok", campaign: selected.data, plan: plan?.data ?? null, planUnread: !plans.data || (plan !== null && !plan.data) };
+  } catch {
+    return { state: "failed" };
+  }
 }

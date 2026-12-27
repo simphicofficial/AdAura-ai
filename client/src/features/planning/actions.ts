@@ -50,6 +50,7 @@ export async function requestPlan(_previous: ActionState, form: FormData): Promi
     return { ...unavailable, values: snapshot(form) };
   }
   revalidatePath("/desk");
+  revalidatePath("/campaigns");
   redirect(`/campaigns/${campaignId}?job=${jobId}`);
 }
 
@@ -126,6 +127,7 @@ export async function decidePlan(_previous: ActionState, form: FormData): Promis
   }
   revalidatePath(`/campaigns/${campaignId}`);
   revalidatePath("/desk");
+  revalidatePath("/campaigns");
   redirect(
     decision === "approved"
       ? `/campaigns/${campaignId}?approved=1`

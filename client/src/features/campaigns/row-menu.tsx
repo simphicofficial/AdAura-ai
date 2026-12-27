@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 /** A campaign row's "more" menu. */
-export function RowMenu({ id, name, detailsHref, openHref, next }: { id: string; name: string; detailsHref: string; openHref: string; next: { label: string; href: string | null } }) {
+export function RowMenu({ id, name, onShowDetails, openHref, next }: { id: string; name: string; onShowDetails: () => void; openHref: string; next: { label: string; href: string | null } }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -28,11 +28,9 @@ export function RowMenu({ id, name, detailsHref, openHref, next }: { id: string;
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-[208px]">
         <DropdownMenuLabel className="truncate">{name}</DropdownMenuLabel>
-        <DropdownMenuItem asChild>
-          <Link href={detailsHref} scroll={false}>
-            <EditIcon className="text-muted-foreground" />
-            Show details
-          </Link>
+        <DropdownMenuItem onSelect={onShowDetails}>
+          <EditIcon className="text-muted-foreground" />
+          Show details
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href={openHref}>

@@ -92,6 +92,8 @@ export function resetP2(options = {}) {
     overrides: new Map(),
     settings: { region: "PK", timezone: "Asia/Karachi", revision: 1, saved: true },
     failNextPlan: false,
+    failing: null,
+    slowMs: 0,
   };
   const count = options.campaigns ?? 0;
   SEED.slice(0, count).forEach((seed, index) => {
@@ -294,7 +296,24 @@ function references() {
 const isPublicUrl = (url) => /^https?:\/\/[^/]+\.[a-z]{2,}/i.test(url) && !/localhost|127\.0\.0\.1/.test(url);
 
 /** Handles one P2 request. Returns `{status, body}` or null when the route is not P2. */
+/** Test control: which campaign read fails ("list", "detail" or "plan"), and how slow they all are. */
+function campaignReadTrouble(method, path) {
+  const read = method === "GET" && path.match(/^\/v1\/campaigns(\/[^/]+(\/plans)?)?$/);
+  if (!read) return null;
+  const what = read[2] ? "plan" : read[1] ? "detail" : "list";
+  return { fail: state.failing === what, delayMs: state.slowMs };
+}
+
 export function routeP2(method, path, query, body, headers, ctx) {
+  const trouble = campaignReadTrouble(method, path);
+  if (trouble) {
+    const result = trouble.fail ? err(500, "internal_error", "Something went wrong.") : answer(method, path, query, body, headers, ctx);
+    return { ...result, delayMs: trouble.delayMs };
+  }
+  return answer(method, path, query, body, headers, ctx);
+}
+
+function answer(method, path, query, body, headers, ctx) {
   const viewer = state.role === "viewer";
   const write = method !== "GET";
   if (write && viewer && path.startsWith("/v1/") && path !== "/v1/notifications") return err(403, "forbidden", "Your role does not allow this.");
@@ -471,6 +490,11 @@ export function routeP2(method, path, query, body, headers, ctx) {
 export function controlP2(method, path, body) {
   if (method === "POST" && path === "/__stub/p2-reset") {
     resetP2(body);
+    return { status: 200, body: { ok: true } };
+  }
+  if (method === "POST" && path === "/__stub/campaign-trouble") {
+    state.failing = body.fail ?? null;
+    state.slowMs = body.slowMs ?? 0;
     return { status: 200, body: { ok: true } };
   }
   if (method === "POST" && path === "/__stub/uneven-plan") {

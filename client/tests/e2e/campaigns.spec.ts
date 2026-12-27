@@ -21,6 +21,19 @@ test.beforeEach(async ({ page, request }) => {
   await signInTo(page, owner.email, businessA.id, origin);
 });
 
+const trouble = (request: APIRequestContext, data: { fail?: "list" | "detail" | "plan"; slowMs?: number }) =>
+  request.post(`${stubApi}/__stub/campaign-trouble`, { data });
+/** A campaign's id by its name; the stub makes new ones on every reset. */
+const idOf = async (request: APIRequestContext, name: string) => {
+  const { campaigns } = (await (await request.get(`${stubApi}/__stub/campaigns`)).json()) as { campaigns: { id: string; name: string }[] };
+  return campaigns.find((c) => c.name === name)!.id;
+};
+const openDetails = async (page: Page, name: string) => {
+  await page.getByRole("button", { name: `More actions for ${name}` }).click();
+  await page.getByRole("menuitem", { name: "Show details" }).click();
+  return page.getByRole("dialog", { name: "Campaign details" });
+};
+
 const list = (page: Page) => page.getByRole("list", { name: "Campaigns" });
 const rows = (page: Page) => list(page).getByRole("listitem");
 const row = (page: Page, name: string) => rows(page).filter({ hasText: name });
@@ -103,6 +116,8 @@ test("a Viewer reads the list and cannot create", async ({ page, request }) => {
   await page.goto(`${origin}/campaigns`);
   await expect(rows(page)).toHaveCount(3);
   await expect(page.getByRole("link", { name: "New campaign" })).toHaveCount(0);
+  await page.goto(`${origin}/campaigns?campaign=${await idOf(request, "Autumn edit · Emerald")}`);
+  await expect(page.getByRole("dialog", { name: "Campaign details" }).getByText("Traffic")).toBeVisible();
   await reset(request, { role: "owner" });
 });
 
@@ -120,4 +135,77 @@ test("typing in the middle of a search keeps the cursor where it is", async ({ p
   await search.pressSequentially("a");
   await expect(search).toHaveValue("khaddar");
   await expect(rows(page)).toHaveCount(1);
+});
+
+test("details open at once on a slow connection, and the list stays", async ({ page, request }) => {
+  await page.goto(`${origin}/campaigns`);
+  await trouble(request, { slowMs: 4000 });
+  const details = await openDetails(page, "Autumn edit · Emerald");
+  await expect(details.getByRole("status")).toContainText("Loading campaign details", { timeout: 2000 });
+  await expect(details.getByText("Traffic")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(details).toBeHidden({ timeout: 2000 });
+  // The menu still works after the panel: nothing is left blocking clicks.
+  await expect(await openDetails(page, "Everyday elegance")).toContainText("Lawn suits");
+});
+
+test("details that cannot be read say so, and can be tried again", async ({ page, request }) => {
+  await page.goto(`${origin}/campaigns`);
+  await trouble(request, { fail: "detail" });
+  const details = await openDetails(page, "Autumn edit · Emerald");
+  await expect(details.getByRole("alert")).toContainText("We couldn't load these details.");
+  await expect(details.getByText("not found")).toHaveCount(0);
+  await trouble(request, {});
+  await details.getByRole("button", { name: "Try again" }).click();
+  await expect(details.getByText("Traffic")).toBeVisible();
+});
+
+test("a plan that cannot be read is not reported as missing", async ({ page, request }) => {
+  await page.goto(`${origin}/campaigns`);
+  await trouble(request, { fail: "plan" });
+  const details = await openDetails(page, "Autumn edit · Emerald");
+  await expect(details.getByText("Planned budget").locator("..")).toHaveText("Planned budgetCould not load");
+});
+
+test("an address naming a campaign that is not there says so", async ({ page }) => {
+  await page.goto(`${origin}/campaigns?campaign=00000000-0000-4000-8000-000000000000`);
+  await expect(page.getByRole("dialog", { name: "Campaign details" })).toContainText("Campaign not found");
+});
+
+test("a list that cannot be read is reported, not shown as empty", async ({ page, request }) => {
+  await trouble(request, { fail: "list" });
+  await page.goto(`${origin}/campaigns`);
+  await expect(page.getByRole("alert").filter({ hasText: "Try again" })).toBeVisible();
+  await expect(page.getByText("Create your first campaign")).toHaveCount(0);
+  await expect(list(page)).toHaveCount(0);
+});
+
+test("a slow list shows a loading state", async ({ page, request }) => {
+  await page.goto(`${origin}/occasions`);
+  await trouble(request, { slowMs: 3000 });
+  await page.getByRole("link", { name: "Campaigns", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Loading your campaigns" })).toBeVisible({ timeout: 2000 });
+  await expect(rows(page)).toHaveCount(3);
+});
+
+test("an unknown status in the address shows everything, and the sidebar clears the filters", async ({ page }) => {
+  await page.goto(`${origin}/campaigns?status=bogus`);
+  await expect(rows(page)).toHaveCount(3);
+  await expect(page.getByRole("combobox", { name: "Filter by status" })).toHaveText("All campaigns");
+
+  const search = page.getByRole("searchbox", { name: "Search campaigns or products" });
+  await search.fill("khaddar");
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByRole("link", { name: "Campaigns", exact: true }).click();
+  await expect(rows(page)).toHaveCount(3);
+  await expect(search).toHaveValue("");
+});
+
+test("signed out goes to sign-in, and an unreachable service says so", async ({ page }) => {
+  // Cookies are shared across localhost ports; 3108 cannot reach the API.
+  await page.goto("http://localhost:3108/campaigns");
+  await expect(page.getByRole("alert").filter({ hasText: "Try again" })).toBeVisible();
+  await page.context().clearCookies();
+  await page.goto(`${origin}/campaigns`);
+  await expect(page).toHaveURL(/\/sign-in/);
 });
