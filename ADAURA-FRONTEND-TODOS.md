@@ -56,7 +56,7 @@ All prototype page filenames below are relative to AdAura-Prototype-Reference/pa
 
 - [x] 5.1 Landing page – ../index.html, ../landing.css and ../landing.js. Preserve the hero, navigation, selected feature layout, gallery, interactive canvas and pricing. Verify all links and keep /desk protected. Do not expose design switchers.
 - [x] 5.2 Full-page sign-in – sign-in.html. Restyle Clerk, retain real redirects and pending session handling.
-- [ ] 5.3 Sign-up and recovery – verify configured Clerk flows, errors and return URLs.
+- [x] 5.3 Sign-up and recovery – verify configured Clerk flows, errors and return URLs.
 - [ ] 5.4 Business selection – preserve organization and membership handling.
 - [ ] 5.5 Onboarding – onboarding.html. Map each field, test resume and completion, and show the branded workspace loader. Keep marketing role choices separate from access permissions.
 
@@ -129,7 +129,8 @@ From client/ run `pnpm install --frozen-lockfile` only when needed after task 0.
 | 5.1 pass I | Done (public page, no API calls of its own) | `features/landing/` | Production build in Chrome: all 10 visible sign-in and sign-up links land on their page (5 more sit in closed panels), in-page links resolve, menus, tabs (arrows, Home, End), panels, canvas, viewer, FAQ and phone menu work, `/desk` redirects signed out | Next: 5.2 |
 | 5.2 pass V | Approved (owner, 28 Dec) | `features/identity/{account-shell,campaign-showcase}`, `app/sign-in`, `proxy.ts` | Side by side with the prototype at 1440 and 390; slides, email validation, focus marks, sign-up link and signed-out `/desk` redirect checked in Chrome; `sign-in.spec` passes; lint, `tsc`, build pass | Pass I |
 | 5.2 pass I | Done | `app/sign-in`, `proxy.ts` | With the test user in Chrome: a wrong code is refused, the right one reaches `/desk`, the session survives reloads (also after 70 s), signed-in `/` and `/sign-in` go to `/desk`, and `identity.spec` FR-002 passes. The API was a stub. First run failed because the computer clock was 157 s fast; fixed by the owner | Next: 5.3 |
-| 5.3 pass V | Built, awaiting visual approval | `app/sign-up`, `features/identity/` | Chrome with a temporary `+clerk_test` account, since deleted: weak and taken email, wrong code and wrong password refused; sign-up lands on business selection; password recovery works; a return address inside the app is honoured and an outside one ignored; lint, `tsc`, build pass | Owner approval, then pass I |
+| 5.3 pass V | Approved (owner, 28 Dec) | `app/sign-up`, `features/identity/` | Chrome with a temporary `+clerk_test` account, since deleted: weak and taken email, wrong code and wrong password refused; sign-up lands on business selection; password recovery works; a return address inside the app is honoured and an outside one ignored; lint, `tsc`, build pass | Pass I |
+| 5.3 pass I | Done | `app/sign-up` | `identity.spec` FR-001 and `sign-in.spec` pass; keyboard focus marks on every control; a refresh during email verification stays on that step; the pass V flow checks stand. Google sign-up not tested | Next: 5.4 |
 
 ## Component list for design approval (4.3)
 
