@@ -10,7 +10,8 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  // Signed-in people go straight to work, as before; everyone else sees the landing page.
-  if (clerkConfigured() && (await auth()).userId) redirect("/desk");
+  // Signed-in people go straight to work, as before; everyone else sees the landing page. Someone
+  // who has not chosen a business yet counts as signed in: the desk sends them to choose one.
+  if (clerkConfigured() && (await auth({ treatPendingAsSignedOut: false })).userId) redirect("/desk");
   return <LandingPage />;
 }

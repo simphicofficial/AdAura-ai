@@ -57,7 +57,7 @@ All prototype page filenames below are relative to AdAura-Prototype-Reference/pa
 - [x] 5.1 Landing page – ../index.html, ../landing.css and ../landing.js. Preserve the hero, navigation, selected feature layout, gallery, interactive canvas and pricing. Verify all links and keep /desk protected. Do not expose design switchers.
 - [x] 5.2 Full-page sign-in – sign-in.html. Restyle Clerk, retain real redirects and pending session handling.
 - [x] 5.3 Sign-up and recovery – verify configured Clerk flows, errors and return URLs.
-- [ ] 5.4 Business selection – preserve organization and membership handling.
+- [x] 5.4 Business selection – preserve organization and membership handling.
 - [ ] 5.5 Onboarding – onboarding.html. Map each field, test resume and completion, and show the branded workspace loader. Keep marketing role choices separate from access permissions.
 
 ## Phase 6 – Workspace and business
@@ -131,7 +131,8 @@ From client/ run `pnpm install --frozen-lockfile` only when needed after task 0.
 | 5.2 pass I | Done | `app/sign-in`, `proxy.ts` | With the test user in Chrome: a wrong code is refused, the right one reaches `/desk`, the session survives reloads (also after 70 s), signed-in `/` and `/sign-in` go to `/desk`, and `identity.spec` FR-002 passes. The API was a stub. First run failed because the computer clock was 157 s fast; fixed by the owner | Next: 5.3 |
 | 5.3 pass V | Approved (owner, 28 Dec) | `app/sign-up`, `features/identity/` | Chrome with a temporary `+clerk_test` account, since deleted: weak and taken email, wrong code and wrong password refused; sign-up lands on business selection; password recovery works; a return address inside the app is honoured and an outside one ignored; lint, `tsc`, build pass | Pass I |
 | 5.3 pass I | Done | `app/sign-up` | `identity.spec` FR-001 and `sign-in.spec` pass; keyboard focus marks on every control; a refresh during email verification stays on that step; the pass V flow checks stand. Google sign-up not tested | Next: 5.4 |
-| 5.4 pass V | Built, awaiting visual approval | `app/select-business`, `features/identity/`, `app/layout.tsx` (wording) | Chrome with a temporary account and business, since deleted: a new user sees business creation, an invited member sees their business, creating one lands on `/desk`; phone width; lint, `tsc`, build, `identity.spec` FR-001 pass | Owner approval, then pass I |
+| 5.4 pass V | Approved (owner, 28 Dec) | `app/select-business`, `features/identity/`, `app/layout.tsx` (wording) | Chrome with a temporary account and business, since deleted: a new user sees business creation, an invited member sees their business, creating one lands on `/desk`; phone width; lint, `tsc`, build, `identity.spec` FR-001 pass | Pass I |
+| 5.4 pass I | Done | `app/select-business`, `app/page.tsx` | Signed out goes to sign-in; with no business, `/desk` and `/` go to business selection; opening an invited business lands on `/desk` and survives a reload; with a business chosen, the screen goes to `/desk`. Fixed: since 5.1, `/` showed the landing page to someone with no business | Next: 5.5 |
 
 ## Component list for design approval (4.3)
 
