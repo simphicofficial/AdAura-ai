@@ -4,7 +4,7 @@ import type { AppIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 /**
- * Card anatomy from the AdAura Agent OS design system (design.md, "Cards"): fixed padding, one-line titles,
+ * Card anatomy from the AdAura design system (design.md, "Cards"): fixed padding, one-line titles,
  * and nothing inside wraps unexpectedly. Long names truncate with an ellipsis; values and dates never do.
  */
 
@@ -35,7 +35,7 @@ export function DsCardHead({
     <div className={cn("flex min-w-0 items-center gap-3 px-6 pt-5", className)}>
       {icon && <IconTile icon={icon} tone={tone} />}
       <div className="min-w-0 flex-1">
-        <h2 id={titleId} className="truncate text-base leading-[22px] font-extrabold">
+        <h2 id={titleId} className="truncate text-xl leading-tight font-semibold tracking-[-0.04em]">
           {title}
         </h2>
         {sub && <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">{sub}</p>}
@@ -53,7 +53,7 @@ export function DsCardFoot({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "mt-auto flex min-w-0 items-center gap-2.5 overflow-hidden rounded-b-2xl border-t border-line-soft bg-surface-sunken px-6 py-3 text-[12.5px] whitespace-nowrap text-muted-foreground",
+        "mt-auto flex min-w-0 items-center gap-2.5 overflow-hidden rounded-b-2xl border-t border-border px-6 py-3 text-[12.5px] whitespace-nowrap text-muted-foreground",
         className,
       )}
       {...props}
@@ -66,7 +66,7 @@ export function KvRow({ label, value, className }: { label: ReactNode; value: Re
   return (
     <div className={cn("flex min-h-10 items-center justify-between gap-4 border-t border-line-soft text-[13.5px] first:border-t-0", className)}>
       <span className="min-w-0 truncate font-semibold text-muted-foreground">{label}</span>
-      <span className="shrink-0 font-extrabold whitespace-nowrap tabular-nums">{value}</span>
+      <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{value}</span>
     </div>
   );
 }
@@ -89,7 +89,7 @@ export function ListRow({
     <div className={cn("flex min-h-14 min-w-0 items-center gap-3 border-t border-line-soft py-2 first:border-t-0", className)}>
       {lead}
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13.5px] font-extrabold">{title}</div>
+        <div className="truncate text-[13.5px] font-semibold">{title}</div>
         {meta && <div className="truncate text-xs text-muted-foreground">{meta}</div>}
       </div>
       {end && <div className="shrink-0 text-right whitespace-nowrap">{end}</div>}
@@ -100,7 +100,7 @@ export function ListRow({
 /** The count beside a title: a small quiet pill. */
 export function CountPill({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cn("inline-grid h-5 min-w-5 place-items-center rounded-full bg-surface-muted px-1.5 text-[11px] font-extrabold text-ink-2 tabular-nums", className)}>
+    <span className={cn("inline-grid h-5 min-w-5 place-items-center rounded-full bg-surface-muted px-1.5 text-[11px] font-semibold text-ink-2 tabular-nums", className)}>
       {children}
     </span>
   );

@@ -32,10 +32,10 @@ Work on one checkbox per request. Inspect the current Git diff first and preserv
 
 ## Phase 3 – Layout and data components
 
-- [ ] 3.1 Create reusable container, header, breadcrumbs, section heading, two- and three-column layouts and sticky action panel. Test edge alignment at 1024, 1366 and 1440 px.
-- [ ] 3.2 Prepare navigation components for sidebar, organization switcher, user menu and credit display. Keep real Clerk and organization logic intact.
-- [ ] 3.3 Build the shared campaign stepper and stage header. Derive active, completed and locked states from existing workflow helpers. Handle skipped model and fitting stages.
-- [ ] 3.4 Standardize cards, metrics, tables, filter bars, pagination and chart wrappers using existing primitives and Recharts. Distinguish unavailable, estimated and zero values.
+- [x] 3.1 Create reusable container, header, breadcrumbs, section heading, two- and three-column layouts and sticky action panel. Test edge alignment at 1024, 1366 and 1440 px.
+- [x] 3.2 Prepare navigation components for sidebar, organization switcher, user menu and credit display. Keep real Clerk and organization logic intact.
+- [x] 3.3 Build the shared campaign stepper and stage header. Derive active, completed and locked states from existing workflow helpers. Handle skipped model and fitting stages.
+- [x] 3.4 Standardize cards, metrics, tables, filter bars, pagination and chart wrappers using existing primitives and Recharts. Distinguish unavailable, estimated and zero values.
 
 ## Phase 4 – Feedback and component approval
 
@@ -118,3 +118,7 @@ From client/ run `pnpm install --frozen-lockfile` only when needed after task 0.
 | 2.3 | Approved (owner, 28 Dec) | `field-control` in `globals.css`, `ui/{input,textarea,select,input-group,label}`, `app/{form,inputs}` | Password toggle; error state; aligned rows | |
 | 2.4 | Approved (owner, 28 Dec) | `ui/{checkbox,radio-group,switch,tabs,select}`, `app/form` ChoiceGroup | Tab arrow keys, choice card selection, disabled states | |
 | 2.5 | Approved (owner, 28 Dec) | `ui/{badge,avatar,dialog,dropdown-menu,sheet}`, `app/confirm-dialog` | Escape, initial focus and focus restoration for dialog, sheet, confirmation and menu | Lint, `tsc`, `api:check`, full build pass. Signed-in browser tests not run. Next: 3.1 |
+| 3.1 | Approved (owner, 28 Dec) | `components/app/{layout,page}` | Samples at 390, 1024, 1366, 1440; left and right edges measured | |
+| 3.2 | Approved (owner, 28 Dec) | `components/app/nav` | Samples only; the live shell is unchanged until 6.1 | |
+| 3.3 | Approved (owner, 28 Dec) | `components/app/{stepper,sunny}`, `creative-steps`, `campaign-header`, `dev/components` | Sample checked. States come from the API guide (done, current, upcoming); later steps are not links. Model and fitting stay skipped for product only | Campaign screens not seen signed in |
+| 3.4 | Approved (owner, 28 Dec) | `components/app/{data,chart-card,surface}`, `ds/{card,stat,table}` | Samples; zero, estimated, unavailable and empty states. Lint, `tsc`, `api:check`, build pass | Next: 4.1 |

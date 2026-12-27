@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Layouts } from "./layouts";
 import { Primitives } from "./primitives";
 
 export const metadata: Metadata = { title: "Design system", robots: { index: false } };
@@ -49,7 +50,7 @@ export default function DesignSystemPage() {
   if (process.env.NODE_ENV === "production") notFound();
 
   return (
-    <main className="mx-auto flex max-w-page flex-col gap-10 px-4 py-9 sm:px-gutter">
+    <main className="mx-auto flex max-w-[1500px] flex-col gap-10 px-4 py-9 sm:px-gutter">
       <header className="flex flex-col gap-2">
         <h1 className="text-[32px] leading-[1.15] font-semibold sm:text-[40px]">
           The AdAura <em className="display-accent">design system</em>
@@ -115,6 +116,10 @@ export default function DesignSystemPage() {
       </Section>
 
       <Primitives />
+
+      <Section title="Layout and data">
+        <Layouts />
+      </Section>
 
       <Section title="Dark panels">
         <div className="bg-aura aura-glow rounded-2xl p-6">
