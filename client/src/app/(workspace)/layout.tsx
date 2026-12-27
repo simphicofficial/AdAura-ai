@@ -22,6 +22,8 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
   }
   return (
     <SidebarProvider
+      // Always open on desktop, as in the prototype: the Ctrl+B shortcut would hide it with no button to return.
+      open
       // On desktop there is no top bar; on phones a slim one holds the wordmark and the menu button.
       className="[--header-height:4rem] md:[--header-height:0px]"
       style={{ "--sidebar-width": "16.375rem", "--sidebar": "var(--bright-snow)" } as CSSProperties}

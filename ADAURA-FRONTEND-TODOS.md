@@ -62,7 +62,7 @@ All prototype page filenames below are relative to AdAura-Prototype-Reference/pa
 
 ## Phase 6 – Workspace and business
 
-- [ ] 6.1 Connect the shared workspace shell in the existing workspace layout. Verify business switching, read-only banners, profile navigation and deep links.
+- [x] 6.1 Connect the shared workspace shell in the existing workspace layout. Verify business switching, read-only banners, profile navigation and deep links.
 - [ ] 6.2 Marketing dashboard – overview.html. Reuse /desk loaders. Check getting started, completed setup and empty workspace.
 - [ ] 6.3 Brand profile – brand.html. Verify all tabs, brand preview, competitor references, saved versions and stale edits.
 - [ ] 6.4 Business settings – business.html. Preserve tenant boundaries, persistence and permissions.
@@ -135,7 +135,8 @@ From client/ run `pnpm install --frozen-lockfile` only when needed after task 0.
 | 5.4 pass I | Done | `app/select-business`, `app/page.tsx` | Signed out goes to sign-in; with no business, `/desk` and `/` go to business selection; opening an invited business lands on `/desk` and survives a reload; with a business chosen, the screen goes to `/desk`. Fixed: since 5.1, `/` showed the landing page to someone with no business | Next: 5.5 |
 | 5.5 pass V | Approved (owner, 28 Dec) | `app/onboarding`, `features/brand/{brand-form,choice-field,wizard-extras}` | `brand.spec` and `references.spec` pass against the stub API (save and finish later, resume, required gaps, completion); 1440 and 390; lint, `tsc`, build. Role, team size and campaign goal are left out: the API cannot save them | Pass I |
 | 5.5 pass I | Done | `app/onboarding`, `features/brand/actions.ts` | Against the stub API: signed out goes to sign-in; answers survive a reload; a stale edit is refused with a message; a role lowered to Viewer cannot save and cannot reopen the screen; a completed profile goes to `/brand`. Added the missing read-only billing message (not exercised) | Next: 6.1 |
-| 6.1 pass V | Built, awaiting visual approval | `app/(workspace)/layout`, `features/shell/`, `business-switcher`, `components/app/nav` | Prototype sidebar with real businesses, roles and credits. Stub API: switching, deep link after reload, settings link, sign out, read-only banner, phone menu. Full suite: 59 passed; `p2-journey` fixed (missed in 5.5) and rerun. Not run: FR-004, FR-005 and `status` "Connected" need the real API. 1440 and 390; lint, `tsc`, build | Owner approval, then pass I |
+| 6.1 pass V | Approved (owner, 28 Dec) | `app/(workspace)/layout`, `features/shell/`, `business-switcher`, `components/app/nav` | Prototype sidebar with real businesses, roles and credits. Stub API: switching, deep link after reload, settings link, sign out, read-only banner, phone menu. Full suite: 59 passed; `p2-journey` fixed (missed in 5.5) and rerun. Not run: FR-004, FR-005 and `status` "Connected" need the real API. 1440 and 390; lint, `tsc`, build | Pass I |
+| 6.1 pass I | Done, except the real-API checks | `app/(workspace)/layout` | Stub API: every sidebar link and its current mark; Viewer sees no role controls or Create campaign; unreachable API shows "credits unavailable"; phone menu closes on Escape and on following a link. Fixed: Ctrl+B could hide the sidebar. FR-004, FR-005 and `status` not run: no `api/.env` in this checkout | Next: 6.2 |
 
 ## Component list for design approval (4.3)
 
