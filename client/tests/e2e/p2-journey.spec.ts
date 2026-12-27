@@ -32,7 +32,7 @@ async function draftAndApprove(page: Page) {
 test("a first-time member reaches G1 through the guided journey", async ({ page, request }) => {
   await request.post(`${stubApi}/__stub/p2-reset`, { data: { campaigns: 0, brandComplete: false } });
   await page.goto(`${origin}/desk`);
-  await expect(page.getByText("No campaigns yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your first campaign." })).toBeVisible();
   await page.getByRole("link", { name: "Start brand setup" }).click();
   await page.getByLabel("Brand name").fill("Noor Threads");
   await page.getByRole("radio", { name: "Ready-to-wear" }).check();

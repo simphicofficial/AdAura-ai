@@ -142,7 +142,7 @@ test("changing the product after approval asks for a new plan", async ({ page, r
 test("an unknown campaign id shows not found", async ({ page }) => {
   await page.goto(`${origin}/campaigns/00000000-0000-4000-8000-000000000000`);
   await expect(page.getByRole("heading", { name: "Campaign not found" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Back to Campaign desk" })).toHaveAttribute("href", "/desk");
+  await expect(page.getByRole("link", { name: "Back to campaigns" })).toHaveAttribute("href", "/campaigns");
 });
 
 test("a Viewer sees the brief and proposal without inputs", async ({ page, request }) => {

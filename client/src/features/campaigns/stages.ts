@@ -40,20 +40,32 @@ export function nextStep(campaign: { id: string; stage: string }): { label: stri
   }
 }
 
-export type DeskTab = "all" | "review" | "draft";
+/** Where a campaign stands, as the campaign list groups and filters it. */
+export const campaignStates = {
+  live: "Live",
+  scheduled: "Scheduled",
+  approval: "Needs approval",
+  draft: "Draft",
+  paused: "Paused",
+  ended: "Ended",
+  problem: "Needs attention",
+};
 
-export const deskTabs: { id: DeskTab; label: string }[] = [
-  { id: "all", label: "All campaigns" },
-  { id: "review", label: "Needs review" },
-  { id: "draft", label: "Drafts" },
-];
+export type CampaignState = keyof typeof campaignStates;
 
-export function deskHref(params: { tab?: string; q?: string; stage?: string; campaign?: string }): string {
-  const search = new URLSearchParams();
-  if (params.tab && params.tab !== "all") search.set("tab", params.tab);
-  if (params.q) search.set("q", params.q);
-  if (params.stage) search.set("stage", params.stage);
-  if (params.campaign) search.set("campaign", params.campaign);
-  const query = search.toString();
-  return query ? `/desk?${query}` : "/desk";
+const byStatus: Record<string, CampaignState> = {
+  active: "live",
+  submitting: "scheduled",
+  submitted: "scheduled",
+  platform_review: "scheduled",
+  scheduled: "scheduled",
+  review: "approval",
+  paused: "paused",
+  completed: "ended",
+  rejected: "problem",
+  failed: "problem",
+};
+
+export function campaignState({ status, stage }: { status: string; stage: string }): CampaignState {
+  return byStatus[status] ?? (stage === "plan_review" || stage === "content_review" ? "approval" : "draft");
 }

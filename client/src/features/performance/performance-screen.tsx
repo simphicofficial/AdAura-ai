@@ -443,7 +443,7 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
         <h2 className="text-xl font-extrabold">No results yet</h2>
         <p className="max-w-md text-sm text-muted-foreground">Results appear here after a campaign is live on Facebook Feed and Meta reports its first day.</p>
         <Button asChild>
-          <Link href="/desk">Go to the Campaign desk</Link>
+          <Link href="/campaigns">Go to campaigns</Link>
         </Button>
       </section>
     );

@@ -91,8 +91,8 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
         active="brief"
         title={c.name}
         eyebrow={
-          <Link className="hover:text-foreground hover:underline" href={`/desk?campaign=${c.id}`}>
-            Campaign desk
+          <Link className="hover:text-foreground hover:underline" href={`/campaigns?campaign=${c.id}`}>
+            Campaigns
           </Link>
         }
       />

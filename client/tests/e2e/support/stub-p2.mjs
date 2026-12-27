@@ -103,6 +103,17 @@ export function resetP2(options = {}) {
       if (seed.stage === "creative_input") approve(campaign, latest(campaign));
     }
   });
+  // For the campaign list: campaigns past publishing, and enough older drafts to need a second page.
+  const extra = (name, fields, age) => {
+    const campaign = newCampaign({ name, objective: "traffic", product_name: "Lawn suits", presentation_mode: "on_model", product_description: null });
+    Object.assign(campaign, fields, { updated_at: new Date(Date.parse("2026-10-01T09:00:00Z") - age * 60_000).toISOString() });
+  };
+  if (options.delivered) {
+    extra("Summer lawn", { status: "active", stage: "active" }, 1);
+    extra("Eid formals", { status: "paused", stage: "paused" }, 2);
+    extra("Spring florals", { status: "completed", stage: "completed" }, 3);
+  }
+  for (let n = count - SEED.length; n > 0; n -= 1) extra(`Archive draft ${n}`, {}, 100 + n);
 }
 resetP2();
 
@@ -335,7 +346,9 @@ export function routeP2(method, path, query, body, headers, ctx) {
   if (path === "/v1/campaigns" && method === "GET") {
     const rows = state.campaigns.filter((c) => !query.get("status") || c.status === query.get("status"));
     rows.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-    return { status: 200, body: { campaigns: rows.map(summary), next_cursor: null } };
+    const from = Number(query.get("cursor") ?? 0);
+    const to = from + Number(query.get("limit") ?? 50);
+    return { status: 200, body: { campaigns: rows.slice(from, to).map(summary), next_cursor: to < rows.length ? String(to) : null } };
   }
   if (path === "/v1/campaigns" && method === "POST") return idem(headers, body, () => {
     if (!ctx.brandComplete()) return err(409, "brand_incomplete", "Complete the brand profile before creating a campaign.");

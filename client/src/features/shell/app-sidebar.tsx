@@ -12,12 +12,12 @@ import { Button } from "@/components/ui/button";
 import { BusinessSwitcher, roleName } from "@/features/organization/business-switcher";
 import { notices } from "@/features/preview/sample";
 
-type Item = { href: string; label: string; icon: AppIcon; count?: number; also?: string };
+type Item = { href: string; label: string; icon: AppIcon; count?: number };
 
 const main: Item[] = [
   // The unread count is sample data until notifications are wired.
   { href: "/notifications", label: "Notifications", icon: BellIcon, count: notices.filter((n) => n.unread).length },
-  { href: "/desk", label: "Campaigns", icon: HangerIcon, also: "/campaigns" },
+  { href: "/campaigns", label: "Campaigns", icon: HangerIcon },
   { href: "/performance", label: "Performance", icon: ChartIcon },
   { href: "/occasions", label: "Calendar", icon: OccasionIcon },
   { href: "/brand", label: "Brand", icon: SwatchIcon },
@@ -49,9 +49,7 @@ export function AppSidebar({ credits }: { credits: ReactNode }) {
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
 
   const links = (items: Item[]) =>
-    items.map(({ also, ...item }) => (
-      <NavLink key={item.href} {...item} current={[item.href, also].some((base) => base && (pathname === base || pathname.startsWith(`${base}/`)))} />
-    ));
+    items.map((item) => <NavLink key={item.href} {...item} current={pathname === item.href || pathname.startsWith(`${item.href}/`)} />);
 
   return (
     <Sidebar variant="inset" aria-label="Workspace navigation" className="px-2 py-4">

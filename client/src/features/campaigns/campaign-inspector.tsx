@@ -5,7 +5,7 @@ import { SparkleIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type { CampaignDetail as Detail, PlanOut as Plan } from "@/features/shared/api-types";
 import { formatDay, formatMoney, objectiveLabels, PLACEMENT, presentationLabels } from "@/features/shared/format";
-import { nextStep, statusLabel } from "./stages";
+import { campaignState, campaignStates, nextStep, statusLabel } from "./stages";
 
 /** The selected campaign's configuration, plan budget, history and next action (FR-093). */
 export function CampaignInspector({ campaign, plan }: { campaign: Detail; plan: Plan | null }) {
@@ -23,7 +23,8 @@ export function CampaignInspector({ campaign, plan }: { campaign: Detail; plan: 
         tone="dark"
         items={[
           { label: "Objective", value: objectiveLabels[campaign.objective] ?? campaign.objective },
-          { label: "Status", value: statusLabel(campaign.status) },
+          // A draft may be waiting for approval: say so, as the list does.
+          { label: "Status", value: campaign.status === "draft" ? campaignStates[campaignState(campaign)] : statusLabel(campaign.status) },
           { label: "Placement", value: PLACEMENT },
           { label: "Product", value: campaign.product_name },
           { label: "Presentation", value: presentationLabels[campaign.presentation_mode] ?? campaign.presentation_mode },

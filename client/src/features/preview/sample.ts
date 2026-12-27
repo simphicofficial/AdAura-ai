@@ -292,7 +292,7 @@ export const notices: Notice[] = [
     title: "A plan is waiting for your approval",
     body: "Autumn edit · Emerald, version 2. Approving spends nothing.",
     when: "2026-12-11T09:10:00Z",
-    href: "/desk?tab=review",
+    href: "/campaigns?status=approval",
     action: "Review plans",
     unread: true,
   },
@@ -322,7 +322,7 @@ export const notices: Notice[] = [
     title: "Visuals and text are ready",
     body: "3 of 4 visuals and 3 texts for Autumn edit · Emerald. One visual can be generated again.",
     when: "2026-12-10T12:30:00Z",
-    href: "/desk",
+    href: "/campaigns",
     action: "Open the campaign",
   },
   {

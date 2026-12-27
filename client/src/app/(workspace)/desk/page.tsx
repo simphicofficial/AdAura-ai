@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cache, Suspense, type ComponentProps } from "react";
-import { DecisionPanel, PageTitle } from "@/components/app/page";
-import { CardSkeleton, TableSkeleton } from "@/components/app/skeletons";
-import { stageFamily, type StageFamily } from "@/components/app/sunny";
+import { cache, Suspense } from "react";
+import { PageTitle } from "@/components/app/page";
 import { PlusIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BrandChip, SetupCard, SetupOutcome } from "@/features/brand/setup-card";
-import { CampaignInspector } from "@/features/campaigns/campaign-inspector";
-import { CampaignTable, stageOrder } from "@/features/campaigns/campaign-table";
-import { type DeskTab } from "@/features/campaigns/stages";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { categoryFor } from "@/features/overview/categories";
 import { GettingStarted } from "@/features/overview/getting-started";
@@ -25,31 +20,20 @@ import { getAuthorizedApiClient, getMe, toFailure } from "@/server/api";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Overview" };
 
-type SearchParams = Promise<{
-  brand?: string;
-  tab?: string;
-  q?: string;
-  campaign?: string;
-  cursor?: string;
-  stage?: string;
-}>;
+type SearchParams = Promise<{ brand?: string }>;
 
 const REMINDER_DAYS = 14;
 
 /**
- * The desk renders its header from /v1/me, then streams each block behind its own skeleton:
- * the campaign overview and the selected campaign's details. A slow block never holds up the rest.
+ * The overview renders its header from /v1/me, then streams the rest behind a skeleton.
+ * The campaign list itself is on /campaigns.
  */
 export default async function DeskPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const tab: DeskTab = params.tab === "review" || params.tab === "draft" ? params.tab : "all";
-  const query = (params.q ?? "").trim().slice(0, 120);
-  const stage = stageOrder.find((family) => family === params.stage);
-  const selectedId = params.campaign && /^[0-9a-f-]{36}$/i.test(params.campaign) ? params.campaign : undefined;
 
   // Start every read the desk needs now, so the overview does not wait behind /v1/me.
   void getBrand().catch(() => null);
-  void getCampaigns(tab, params.cursor).catch(() => null);
+  void getCampaigns().catch(() => null);
   void getOccasions().catch(() => null);
 
   let me;
@@ -58,7 +42,7 @@ export default async function DeskPage({ searchParams }: { searchParams: SearchP
   } catch {
     return (
       <>
-        <PageTitle className="mb-6">Campaign desk</PageTitle>
+        <PageTitle className="mb-6">Overview</PageTitle>
         <WorkspaceProblem code="api_unavailable" />
       </>
     );
@@ -66,7 +50,7 @@ export default async function DeskPage({ searchParams }: { searchParams: SearchP
   if (!me.data) {
     return (
       <>
-        <PageTitle className="mb-6">Campaign desk</PageTitle>
+        <PageTitle className="mb-6">Overview</PageTitle>
         {routeFailure(toFailure(me.response.status, me.error))}
       </>
     );
@@ -91,6 +75,9 @@ export default async function DeskPage({ searchParams }: { searchParams: SearchP
           <Suspense fallback={null}>
             <BrandStatus />
           </Suspense>
+          <Link href="/campaigns" className="text-sm font-semibold hover:text-rusty-spice">
+            All campaigns
+          </Link>
           {canCreate && (
             <Button asChild>
               <Link href="/campaigns/new">
@@ -103,15 +90,7 @@ export default async function DeskPage({ searchParams }: { searchParams: SearchP
       </header>
 
       <Suspense fallback={<OverviewSkeleton />}>
-        <Overview
-          tab={tab}
-          query={query}
-          cursor={params.cursor}
-          selectedId={selectedId}
-          stage={stage}
-          canCreate={canCreate}
-          brandOutcome={params.brand}
-        />
+        <Overview canCreate={canCreate} brandOutcome={params.brand} />
       </Suspense>
     </div>
   );
@@ -119,9 +98,7 @@ export default async function DeskPage({ searchParams }: { searchParams: SearchP
 
 /** One read of each per request, shared by the header chip and the overview, started early by the page. */
 const getBrand = cache(async () => (await getAuthorizedApiClient()).GET("/v1/brand"));
-const getCampaigns = cache(async (tab: DeskTab, cursor?: string) =>
-  (await getAuthorizedApiClient()).GET("/v1/campaigns", { params: { query: { status: tab === "draft" ? "draft" : undefined, cursor, limit: 50 } } }),
-);
+const getCampaigns = cache(async () => (await getAuthorizedApiClient()).GET("/v1/campaigns", { params: { query: { limit: 50 } } }));
 const getOccasions = cache(async () => (await getAuthorizedApiClient()).GET("/v1/occasions"));
 
 async function BrandStatus() {
@@ -139,62 +116,32 @@ function OverviewSkeleton() {
     <div role="status" aria-live="polite" className="grid gap-6">
       <span className="sr-only">Loading your campaigns…</span>
       <Skeleton className="h-80 rounded-[22px]" />
-      <div className="grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_23rem]">
-        <TableSkeleton rows={5} />
-        <div className="grid content-start gap-6">
-          <CardSkeleton lines={4} />
-          <CardSkeleton lines={4} />
-        </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Skeleton className="h-56 rounded-[20px]" />
+        <Skeleton className="h-56 rounded-[20px]" />
       </div>
     </div>
   );
 }
 
-async function Overview({
-  tab,
-  query,
-  cursor,
-  selectedId,
-  stage,
-  canCreate,
-  brandOutcome,
-}: {
-  stage?: StageFamily;
-  tab: DeskTab;
-  query: string;
-  cursor?: string;
-  selectedId?: string;
-  canCreate: boolean;
-  brandOutcome?: string;
-}) {
+async function Overview({ canCreate, brandOutcome }: { canCreate: boolean; brandOutcome?: string }) {
   let loaded;
   try {
-    const [brand, campaigns, occasions] = await Promise.all([getBrand(), getCampaigns(tab, cursor), getOccasions()]);
+    const [brand, campaigns, occasions] = await Promise.all([getBrand(), getCampaigns(), getOccasions()]);
     loaded = { brand, campaigns, occasions };
   } catch {
     return <WorkspaceProblem code="api_unavailable" />;
   }
   const { brand, campaigns, occasions } = loaded;
 
-  const all = campaigns.data?.campaigns ?? [];
-  const needle = query.toLowerCase();
-  const shown = all
-    .filter((c) => tab !== "review" || c.stage === "plan_review")
-    .filter((c) => !stage || stageFamily(c.stage) === stage)
-    .filter((c) => !needle || c.name.toLowerCase().includes(needle) || c.product_name.toLowerCase().includes(needle));
-  // The Drafts tab asks the API for a subset, so an empty answer there means "no matches".
-  const noneYet = tab !== "draft" && all.length === 0 && !cursor;
+  // Unknown when the list cannot be read: the overview must not then describe a new business.
+  const everything = campaigns.data?.campaigns;
   const upcoming = occasions.data?.occasions.find(
     (o) => (o.status === "upcoming" || o.status === "today") && o.days_remaining >= 0 && o.days_remaining <= REMINDER_DAYS,
   );
-  // The overview describes every campaign, whichever table tab is open.
-  // Unknown when the list cannot be read: the overview must not then describe a new business.
-  const everything = (tab === "draft" || cursor ? await getCampaigns("all") : campaigns).data?.campaigns;
   // The one to pick up: a plan waiting for approval first, then a brief waiting for a plan, then the newest.
   const current = everything?.find((c) => c.stage === "plan_review") ?? everything?.find((c) => c.stage === "brief") ?? everything?.[0] ?? null;
   const category = categoryFor(brand.data?.fields.fashion_category);
-  const reviewCount = all.filter((c) => c.stage === "plan_review").length;
-  const byStage = Object.fromEntries(stageOrder.map((family) => [family, all.filter((c) => stageFamily(c.stage) === family).length])) as Record<StageFamily, number>;
 
   return (
     <>
@@ -210,59 +157,7 @@ async function Overview({
           <Inspiration initial={category} canCreate={canCreate} />
         </div>
       </div>
-
-      <div id="campaigns" className="min-w-0 scroll-mt-6">
-      {campaigns.data ? (
-        <CampaignTable
-          campaigns={shown}
-          noneYet={noneYet}
-          tab={tab}
-          query={query}
-          stage={stage}
-          selected={selectedId}
-          canCreate={canCreate}
-          counts={{ total: all.length, review: reviewCount, byStage }}
-          nextCursor={campaigns.data.next_cursor}
-        />
-      ) : (
-        <WorkspaceProblem code={toFailure(campaigns.response.status, campaigns.error).code} />
-      )}
-      </div>
-
-      {selectedId && (
-        <aside aria-label="Details" className="grid min-w-0 @3xl:max-w-xl">
-          <Suspense key={selectedId} fallback={<CardSkeleton lines={7} className="bg-panel" />}>
-            <Inspector id={selectedId} />
-          </Suspense>
-        </aside>
-      )}
+      {!campaigns.data && <WorkspaceProblem code={toFailure(campaigns.response.status, campaigns.error).code} />}
     </>
-  );
-}
-
-async function Inspector({ id }: { id: string }) {
-  let found: ComponentProps<typeof CampaignInspector> | null = null;
-  try {
-    const client = await getAuthorizedApiClient();
-    const [selected, plans] = await Promise.all([
-      client.GET("/v1/campaigns/{campaign_id}", { params: { path: { campaign_id: id } } }),
-      client.GET("/v1/campaigns/{campaign_id}/plans", { params: { path: { campaign_id: id } } }),
-    ]);
-    const newest = plans.data?.versions[0];
-    const plan = newest
-      ? await client.GET("/v1/campaigns/{campaign_id}/plans/{version}", { params: { path: { campaign_id: id, version: newest.version } } })
-      : null;
-    if (selected.data) found = { campaign: selected.data, plan: plan?.data ?? null };
-  } catch {
-    // Fall through to the not-found panel: the rest of the desk stays usable.
-  }
-  if (found) return <CampaignInspector campaign={found.campaign} plan={found.plan} />;
-  return (
-    <DecisionPanel aria-labelledby="inspector-missing">
-      <h2 id="inspector-missing" className="text-lg font-semibold">
-        Campaign not found
-      </h2>
-      <p className="text-sm text-panel-muted">It may belong to another business or have been removed.</p>
-    </DecisionPanel>
   );
 }
