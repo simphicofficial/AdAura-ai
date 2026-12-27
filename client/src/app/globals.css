@@ -312,11 +312,12 @@
   }
   /* Design-system card surface: white with a hairline ring and a soft lift (no border, so sizes stay exact). */
   .ds-surface { background-color: var(--card); box-shadow: var(--shadow-card); }
-  /* One or two words of a heading in italic Instrument Serif: <em className="display-accent">. */
-  .display-accent {
-    font-family: var(--font-display); font-style: italic; font-weight: 400; font-size: 1.13em;
-    letter-spacing: -0.025em; color: var(--rusty-spice);
-  }
+}
+
+/* One or two words of a heading in italic Instrument Serif: <em className="display-accent">. */
+@utility display-accent {
+  font-family: var(--font-display); font-style: italic; font-weight: 400; font-size: 1.13em;
+  letter-spacing: -0.025em; color: var(--rusty-spice);
 }
 
 /* The one look for every text control (prototype `.f`). The 1px edge is darker than the prototype's
@@ -362,3 +363,8 @@
 }
 @keyframes twin-trace { 0% { stroke-dashoffset: 102; } 45%, 100% { stroke-dashoffset: 0; } }
 @keyframes twin-wave { 0% { transform: scale(0.64); opacity: 0; } 24% { opacity: 0.26; } 100% { transform: scale(1.21); opacity: 0; } }
+
+/* Buttons on a workspace page are pills (prototype `.has .main .b`); dialogs and forms outside it are not. */
+@layer utilities {
+  [data-slot="sidebar-inset"] main [data-slot="button"], .pill-buttons [data-slot="button"] { border-radius: var(--radius-pill); }
+}
