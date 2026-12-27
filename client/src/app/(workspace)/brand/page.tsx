@@ -1,19 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PageHeader, PageTitle, StatusBadge } from "@/components/app/page";
+import { PageTitle } from "@/components/app/page";
 import { CardSkeleton } from "@/components/app/skeletons";
 import { BrandEditor } from "@/features/brand/brand-editor";
-import { BrandSnapshot } from "@/features/brand/brand-snapshot";
 import { ReferencesPanel } from "@/features/brand/references-panel";
-import { brandSteps } from "@/features/brand/fields";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { getAuthorizedApiClient, toFailure } from "@/server/api";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Brand profile" };
-
-const stateLabel = { not_started: "Not started", deferred: "In progress", complete: "Complete" } as const;
 
 export default async function BrandPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
@@ -39,32 +35,22 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
   }
 
   const profile = brand.data;
-  const name = profile.fields.brand_name || "Your brand";
-  const stateStatus = { not_started: "draft", deferred: "pending", complete: "ready" }[profile.setup_state];
   return (
-    <>
-      <PageHeader
-        title={name}
-        actions={<StatusBadge status={stateStatus}>{stateLabel[profile.setup_state]}</StatusBadge>}
-      />
-      <div className="grid items-start gap-6 xl:grid-cols-[21rem_minmax(0,1fr)]">
-        <BrandSnapshot profile={profile} steps={brandSteps} />
-        <BrandEditor
-          steps={brandSteps}
-          values={profile.fields}
-          revision={profile.revision}
-          canEdit={profile.can_edit}
-          missing={profile.missing_fields}
-          initialTab={tab}
-          references={
-            /* References are optional context: they load on their own and never hold up the profile. */
-            <Suspense fallback={<CardSkeleton lines={5} />}>
-              <References />
-            </Suspense>
-          }
-        />
-      </div>
-    </>
+    <BrandEditor
+      values={profile.fields}
+      revision={profile.revision}
+      version={profile.version}
+      setupState={profile.setup_state}
+      canEdit={profile.can_edit}
+      missing={profile.missing_fields}
+      initialTab={tab}
+      references={
+        /* References are optional context: they load on their own and never hold up the profile. */
+        <Suspense fallback={<CardSkeleton lines={5} />}>
+          <References />
+        </Suspense>
+      }
+    />
   );
 }
 

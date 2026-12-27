@@ -1,6 +1,7 @@
 "use client";
 
 import { Camera, Image as ImageIcon, Tag, type LucideIcon } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,7 @@ export function ChoiceField({
   cards,
   otherLabel,
   otherPlaceholder,
+  images,
 }: {
   id: string;
   name: string;
@@ -41,6 +43,8 @@ export function ChoiceField({
   cards?: boolean;
   otherLabel?: string;
   otherPlaceholder?: string;
+  /** A photo for each value, shown in place of the icon on the larger cards. */
+  images?: Record<string, { src: string; position: string; zoom?: boolean }>;
 }) {
   const known = options.some((option) => option.value === defaultValue);
   const [picked, setPicked] = useState(defaultValue && !known && otherLabel ? OTHER : defaultValue);
@@ -56,6 +60,7 @@ export function ChoiceField({
       <div className={cn(cards ? "grid gap-3 sm:grid-cols-3" : "flex flex-wrap gap-2")}>
         {all.map((option, index) => {
           const Icon = cardIcons[option.value];
+          const image = images?.[option.value];
           return (
             <label
               key={option.value}
@@ -71,7 +76,12 @@ export function ChoiceField({
                 required={requireInBrowser && index === 0}
                 className="absolute inset-0 cursor-pointer opacity-0"
               />
-              {cards && Icon && <Icon className="size-9 rounded-[10px] bg-bright-snow p-2 text-muted-foreground" aria-hidden="true" />}
+              {image && (
+                <span className="relative block aspect-square w-full overflow-hidden rounded-xl" aria-hidden="true">
+                  <Image src={image.src} alt="" fill sizes="220px" className={cn("object-cover", image.zoom && "scale-[1.8]")} style={{ objectPosition: image.position, transformOrigin: image.position }} />
+                </span>
+              )}
+              {cards && Icon && !image && <Icon className="size-9 rounded-[10px] bg-bright-snow p-2 text-muted-foreground" aria-hidden="true" />}
               <span className={cn(cards && "font-semibold")}>{option.label}</span>
               {cards && option.description && <span className="text-xs text-muted-foreground">{option.description}</span>}
             </label>

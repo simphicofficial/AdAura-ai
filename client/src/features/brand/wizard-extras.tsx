@@ -10,7 +10,12 @@ const captions: Record<string, string[]> = {
   roman_urdu: ["Aap ke roz ke andaaz ke liye kuch naya.", "Nayi collection, apna andaaz dikhaayein.", "Naya andaaz. Har din."],
   urdu: ["آپ کے روزمرہ انداز کے لیے کچھ نیا۔", "نئی کلیکشن سے اپنا انداز دکھائیں۔", "نیا انداز۔ ہر دن۔"],
 };
-const htmlLang: Record<string, string> = { english: "en", roman_urdu: "ur-Latn", urdu: "ur" };
+export const htmlLang: Record<string, string> = { english: "en", roman_urdu: "ur-Latn", urdu: "ur" };
+
+/** The sample line for a language and voice, if both are ones we have an example of. */
+export function captionFor(language: string, voice: string): string | undefined {
+  return captions[language]?.[voices.indexOf(voice)];
+}
 
 /** A sample line in the chosen language and voice. A fixed example, not generated for the business. */
 export function CaptionExample({ language, voice }: { language: string; voice: string }) {
@@ -28,7 +33,7 @@ export function CaptionExample({ language, voice }: { language: string; voice: s
     return () => form.removeEventListener("change", read);
   }, []);
 
-  const example = captions[picked.language]?.[voices.indexOf(picked.voice)];
+  const example = captionFor(picked.language, picked.voice);
   return (
     <div ref={ref} className="col-span-full rounded-[14px] bg-bright-snow p-5" hidden={!example}>
       <p className="text-xs text-muted-foreground">Example of this language and voice</p>

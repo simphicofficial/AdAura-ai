@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
-import { choose } from "./support/select";
 
 // FR-016 to FR-019 screens against the stub API on port 3109, which keeps one brand profile in
 // memory and applies the API's save rules. The real API rules are covered by the API tests.
@@ -70,15 +69,18 @@ test("a completed profile is edited on Brand profile and saves with confirmation
   await expect(page).toHaveURL(/\/desk\?brand=complete/);
 
   await page.getByRole("link", { name: "Brand profile" }).first().click();
-  await expect(page.getByRole("heading", { level: 1, name: "Noor Threads" })).toBeVisible();
-  await page.getByRole("tab", { name: "Creative" }).click();
-  await expect(page.getByRole("tab", { name: "Creative" })).toHaveAttribute("aria-selected", "true");
-  await choose(page.getByLabel("Brand voice"), "Minimal & understated");
-  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Brand profile." })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Sample advertisement" }).getByText("Noor Threads")).toBeVisible();
+  await page.getByRole("tab", { name: "Ad style" }).click();
+  await expect(page.getByRole("tab", { name: "Ad style" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("radio", { name: /^Minimal & understated/ }).check();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Brand profile saved" })).toBeVisible();
 
   // A second save must not be reported as stale: the page took the new revision.
-  await choose(page.getByLabel("Brand voice"), "Elegant & warm");
-  await page.getByRole("button", { name: "Save profile" }).click();
+  await page.getByRole("radio", { name: /^Elegant & warm/ }).check();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Brand profile saved" })).toBeVisible();
+  // The choice stays selected after saving.
+  await expect(page.getByRole("radio", { name: /^Elegant & warm/ })).toBeChecked();
 });
