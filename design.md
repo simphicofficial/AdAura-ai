@@ -75,6 +75,15 @@ Use these instead of new markup. Measurements come from the prototype's `pages/d
 
 Buttons on workspace pages are pills, as in the prototype; dialogs and account forms keep the 12 px radius.
 
+## Feedback states (frontend Phase 4)
+
+| Need | Use | File |
+| --- | --- | --- |
+| Nothing else to show: loading, success, empty, warning, error, offline, permission, session, read-only, credits | `StatePanel` (`kind`, a title with `<em>` accent, one sentence, actions). Pass `live` when it replaces content after load | `components/app/state-panel.tsx` |
+| A small outcome beside a form | `FormMessage` (`success`, `info`, `warning`, `error`) | `components/app/page.tsx` |
+| Content still loading | The shaped skeletons inside `LoadingRegion` | `components/app/skeletons.tsx` |
+| Connection lost | `OfflineNotice`, shown only while the browser is offline | `components/app/offline-notice.tsx` |
+
 ## Components and interactions
 
 - **Navigation.** The shadcn `Sidebar` with `collapsible="icon"`, styled as the design system's AppShell: frosted white (72%, 12 px blur) with 18/14 px padding, a 32 px conic violet-to-sun mark beside the word AdAura, 11 px uppercase group labels, 40 px items with 12 px radius, and a violet-soft active item in violet ink. Notifications carries a rose unread count. Three groups: Workspace (desk, occasions, brand), Results (Performance, Notifications) and Settings (Accounts & team, Billing). A lilac-to-sun card in the footer links to the ad accounts. The top bar is 64 px, white at 60% with a blur; the bell is a 38 px icon button with a rose dot, and the business switcher is a 38 px pill with an ink mark carrying sun initials and the business name on one line; below 640 px it drops the breadcrumb so the bell and business switcher fit. Below 768 px the sidebar opens as a sheet.

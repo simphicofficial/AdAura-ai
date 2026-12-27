@@ -122,3 +122,4 @@ From client/ run `pnpm install --frozen-lockfile` only when needed after task 0.
 | 3.2 | Approved (owner, 28 Dec) | `components/app/nav` | Samples only; the live shell is unchanged until 6.1 | |
 | 3.3 | Approved (owner, 28 Dec) | `components/app/{stepper,sunny}`, `creative-steps`, `campaign-header`, `dev/components` | Sample checked. States come from the API guide (done, current, upcoming); later steps are not links. Model and fitting stay skipped for product only | Campaign screens not seen signed in |
 | 3.4 | Approved (owner, 28 Dec) | `components/app/{data,chart-card,surface}`, `ds/{card,stat,table}` | Samples; zero, estimated, unavailable and empty states. Lint, `tsc`, `api:check`, build pass | Next: 4.1 |
+| 4.1 | Built, awaiting design review at 4.3 | `components/app/{state-panel,offline-notice,page}`, `brand/twin-loader` | Samples at 390 and 1440; offline banner shows and clears; lint and `tsc` pass | Screens adopt them in phases 5–9 |

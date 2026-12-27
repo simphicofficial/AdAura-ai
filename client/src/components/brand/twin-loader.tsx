@@ -2,9 +2,9 @@ import { PEAKS } from "@/components/brand/twin-a";
 import { cn } from "@/lib/utils";
 
 /** The branded loader: the two peaks draw themselves inside widening rings. Static under reduced motion. */
-export function TwinLoader({ label, className }: { label: string; className?: string }) {
+export function TwinLoader({ label, className }: { /** Omit when the text beside the loader already says what is loading. */ label?: string; className?: string }) {
   return (
-    <div role="status" className={cn("flex flex-col items-center gap-6 text-sm font-medium", className)}>
+    <div role={label ? "status" : undefined} className={cn("flex flex-col items-center gap-6 text-sm font-medium", className)}>
       <span className="twin-loader grid h-[108px] w-[108px] place-items-center">
         <svg viewBox="-50 -40 100 80" aria-hidden="true" className="w-[90px]" fill="none" stroke="currentColor" strokeWidth={9} strokeLinecap="round" strokeLinejoin="round">
           {PEAKS.map((d, i) => (

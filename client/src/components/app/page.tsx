@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Info } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info, TriangleAlert } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -45,13 +45,14 @@ export function SectionTitle({ className, ...props }: ComponentProps<"h2">) {
   return <h2 className={cn("text-xl font-semibold tracking-[-0.04em]", className)} {...props} />;
 }
 
-type Tone = "error" | "success" | "info";
+type Tone = "error" | "success" | "warning" | "info";
 const toneStyles: Record<Tone, string> = {
   error: "bg-danger-soft text-danger",
   success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
   info: "bg-muted text-muted-foreground",
 };
-const toneIcons = { error: AlertCircle, success: CheckCircle2, info: Info };
+const toneIcons = { error: AlertCircle, success: CheckCircle2, warning: TriangleAlert, info: Info };
 
 /** An inline outcome message. Pass `role` for live announcements (alert, status or note). */
 export function FormMessage({
