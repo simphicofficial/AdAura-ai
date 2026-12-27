@@ -18,6 +18,7 @@ import { saveBusinessSettings } from "@/features/occasions/actions";
 import { regionNames } from "@/features/occasions/month";
 import type { components } from "@/server/api-schema";
 import { BusinessMark } from "./business-switcher";
+import { useBusinessChange } from "./use-business-change";
 import { whileOnline } from "./while-online";
 
 export type BusinessSettings = components["schemas"]["BusinessSettingsOut"];
@@ -43,14 +44,12 @@ export function BusinessProfile({ settings, canManage, owners }: { settings: Bus
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Edits belong to the business they were typed for: switching business drops them.
-  const [editing, setEditing] = useState(organization?.id);
-  if (organization && organization.id !== editing) {
-    setEditing(organization.id);
+  useBusinessChange(() => {
     setDraft({ name: null, region: null, timezone: null });
     setMessage(null);
     setTimezoneError(undefined);
     setLeaving(false);
-  }
+  });
 
   if (!isLoaded || !organization) {
     return (

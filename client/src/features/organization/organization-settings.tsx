@@ -10,6 +10,7 @@ import { BusinessProfile, type BusinessSettings } from "./business-profile";
 import { InviteMember } from "./team-dialogs";
 import { TeamDirectory } from "./team-directory";
 import { teamOf, type Invitation, type Member } from "./team-person";
+import { useBusinessChange } from "./use-business-change";
 
 const sections = [["general", "Business"], ["team", "Team"]] as const;
 /** The Team tab used to be two tabs; old links still open it. */
@@ -41,6 +42,7 @@ export function OrganizationSettings({
   const tab = oldTabs[requested] ?? requested;
   const canManage = role === "owner";
   const [message, setMessage] = useState<string | null>(null);
+  useBusinessChange(() => setMessage(null));
   const [title, accent] = tab === "team" ? ["Team", "management."] : ["Business", "settings."];
   return (
     <Tabs
@@ -58,7 +60,7 @@ export function OrganizationSettings({
             {title} <em className="display-accent">{accent}</em>
           </PageTitle>
         </div>
-        {tab === "team" && canManage && <InviteMember key={businessId} onInvited={setMessage} />}
+        {tab === "team" && <InviteMember key={businessId} canManage={canManage} onInvited={setMessage} />}
       </header>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border">
         <TabsList variant="line" aria-label="Business settings sections" className="border-0">

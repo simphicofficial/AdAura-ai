@@ -69,14 +69,17 @@ function ErrorLine({ error }: { error: string | null }) {
   ) : null;
 }
 
-/** The "Invite member" button and its form. */
-export function InviteMember({ onInvited }: { onInvited: (message: string) => void }) {
+/** The "Invite member" button and its form, for an Owner. */
+export function InviteMember({ canManage, onInvited }: { canManage: boolean; onInvited: (message: string) => void }) {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<RoleName>("editor");
   // One key per invitation, so a double click sends one. A refused key is spent.
   const [key, setKey] = useState(() => crypto.randomUUID() as string);
   const { pending, error, run, clear } = useTeamChange();
+
+  // An open form stays when the role is lost, so the refusal is seen.
+  if (!canManage && !open) return null;
 
   return (
     <Dialog

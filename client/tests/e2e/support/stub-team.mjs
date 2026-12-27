@@ -5,6 +5,7 @@
 export function createTeam(user) {
   let members;
   let invitations;
+  let failing = null;
   let next = 1;
 
   const member = (id, userId, email, name, role, state = "active") => ({
@@ -17,6 +18,7 @@ export function createTeam(user) {
   function reset(colleagues) {
     members = [member("mem_stub", user.id, user.email, user.display_name, "owner")];
     invitations = [];
+    failing = null;
     if (!colleagues) return;
     members.push(
       member("mem_hina", "usr_hina", "hina@example.com", "Hina Malik", "editor"),
@@ -38,6 +40,7 @@ export function createTeam(user) {
   function route(method, path, query, body, role) {
     const [, resource, id] = path.match(/^\/v1\/(members|invitations)(?:\/([^/]+))?$/) ?? [];
     if (!resource) return null;
+    if (method === "GET" && resource === failing) return refuse(503, "identity_unavailable", "Sign-in is not configured for this service.");
     if (resource === "members" && method === "GET") return { status: 200, body: { members } };
     if (role !== "owner") return refuse(403, "forbidden", "Only an Owner can manage the team.");
 
@@ -75,5 +78,10 @@ export function createTeam(user) {
     if (target) target.revision += 1;
   }
 
-  return { reset, route, touch };
+  /** Makes reading "members" or "invitations" fail until the next reset. */
+  function fail(list) {
+    failing = list;
+  }
+
+  return { reset, route, touch, fail };
 }

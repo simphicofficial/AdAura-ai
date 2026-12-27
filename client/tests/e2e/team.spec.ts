@@ -135,6 +135,47 @@ test("creating a business while offline is reported as not created", async ({ pa
   await context.setOffline(false);
 });
 
+test("a message about one business is gone after switching to another", async ({ page }) => {
+  const { businessB } = loadFixtures();
+  const dialog = await open(page, "new.hire@example.com");
+  await dialog.getByRole("button", { name: "Cancel invitation" }).click();
+  await dialog.getByRole("button", { name: "Cancel invitation" }).click();
+  await expect(page.getByText("Invitation cancelled.")).toBeVisible();
+  await page.evaluate((organization) => window.Clerk!.setActive({ organization }), businessB.id);
+  await expect(page.getByText("Invitation cancelled.")).toHaveCount(0);
+});
+
+test("unsaved business details are dropped on switching business", async ({ page }) => {
+  const { businessB } = loadFixtures();
+  await page.getByRole("tab", { name: "Business" }).click();
+  const zone = page.getByLabel("Time zone");
+  const saved = await zone.inputValue();
+  await zone.fill("Asia/Dubai");
+  await page.evaluate((organization) => window.Clerk!.setActive({ organization }), businessB.id);
+  await expect(zone).toHaveValue(saved);
+});
+
+test("an Owner who loses the role while inviting is told, and keeps the address", async ({ page, request }) => {
+  await page.getByRole("button", { name: "Invite member" }).click();
+  const dialog = page.getByRole("dialog", { name: "Invite a member" });
+  await dialog.getByLabel("Email address").fill("late@example.com");
+  await request.post(`${stubApi}/__stub/p2-reset`, { data: { role: "viewer" } });
+  await dialog.getByRole("button", { name: "Send invitation" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Only an Owner can manage the team.");
+  await expect(dialog.getByLabel("Email address")).toHaveValue("late@example.com");
+});
+
+test("a list that cannot be read is reported, not shown as empty", async ({ page, request }) => {
+  await request.post(`${stubApi}/__stub/team-fail?list=invitations`);
+  await page.reload();
+  await expect(page.getByRole("alert").filter({ hasText: "Pending invitations could not be loaded." })).toBeVisible();
+  await expect(rows(page)).toHaveCount(3);
+  await request.post(`${stubApi}/__stub/team-fail?list=members`);
+  await page.reload();
+  await expect(page.getByRole("alert").filter({ hasText: "The team could not be loaded." })).toBeVisible();
+  await expect(list(page)).toHaveCount(0);
+});
+
 test("an Editor sees the team but cannot change it", async ({ page, request }) => {
   await request.post(`${stubApi}/__stub/p2-reset`, { data: { role: "editor" } });
   await page.reload();

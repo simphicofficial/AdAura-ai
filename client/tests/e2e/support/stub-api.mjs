@@ -237,6 +237,10 @@ createServer((request, response) => {
     team.reset(true);
     return send(response, 200, { ok: true });
   }
+  if (request.method === "POST" && path === "/__stub/team-fail") {
+    team.fail(url.searchParams.get("list"));
+    return send(response, 200, { ok: true });
+  }
   if (request.method === "POST" && path === "/__stub/team-touch") {
     team.touch(url.searchParams.get("id"));
     return send(response, 200, { ok: true });
