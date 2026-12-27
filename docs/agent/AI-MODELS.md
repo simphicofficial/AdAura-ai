@@ -11,7 +11,7 @@ Read on 27 December 2026 from the providers' own pages and tested with the proje
 | Fitting, ad picture, edit | Cloudflare Workers AI, `flux-2-klein-4b` (free plan) | None: try again later | `gemini-nano-banana-3` |
 | Automatic tests | Fixtures, always | none | Fixtures, always |
 
-[Schnell](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/) takes words only (at most 2,048 characters), so it cannot make a picture that contains the garment. Its page lists no width or height, so do not count on a 4:5 picture.
+[Schnell](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/) takes words only (at most 2,048 characters), so it cannot make a picture that contains the garment. Its pictures are always square.
 
 Text needs no purchase: the Gemini key we already have works on the free tier. Only Gemini **pictures** need billing.
 
@@ -38,7 +38,8 @@ What this shows:
 - **After step 1, through our own workers' code** (saved live tests, 27 December 2026, `gemini-3.5-flash-lite`): 8 of 8 passed. Ad text gave 3 usable variants of 3 in English, Roman Urdu and Urdu in one call each; one valid plan; garment match 6 for the right drawing and 1 for the wrong one. **It gave an ordinary text 10 of 10 on every point**, so its text scores may be too generous: check this with the test set.
 - **Cloudflare, called directly with made-up inputs (27 December 2026).** The owner's token works; it is a *user* token, so it is checked at `/user/tokens/verify`.
   - **Klein 4B works.** A drawn red kurta with white buttons came back on a person in a courtyard, right colour and buttons, 896 x 1120, in 2.3 seconds for 108 neurons. A fashion model from words only took 5.4 seconds and 104 neurons. Pictures come as JPEG in `result.image` (base64). The person got a bindi nobody asked for, so the prompt must describe such details for this market.
-  - **Schnell did not work.** It refused `seed` (400, code 5006), although its page lists it. Without `seed`, five requests, one of them only "a red apple on a table", gave no answer in 45 to 90 seconds, while Klein answered in the same minutes and Cloudflare's status page showed no problem.
+  - **Schnell works, but not always.** On 27 December five requests got no answer in 45 to 90 seconds, for a reason we do not know. On 28 December a request identical to one of those was answered, and 5 of 5 valid requests came back in 2.4 to 3.2 seconds (the owner asked for the second try). It takes JSON with `prompt` and `steps` (at most 8) only: its [schema](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/schema-input.json) allows nothing else, so `seed`, `width` and `height` are refused with 400, code 5006, although the page's examples send `seed`.
+  - **Schnell's pictures are 1024 x 1024 and cost more than Klein's:** 96 neurons with 2 steps, 173 with 4 and 326 with 8, against 104 for Klein at 896 x 1120. A square passes for a fashion model: our code checks the shape of ad pictures and edits only.
 - **Not tested:** the quality of the Urdu, and real garment photos.
 
 ## 3. Free services compared
@@ -61,6 +62,7 @@ Our estimate from its price list, for one 1-megapixel picture made from two inpu
 | Model | Neurons per picture | Pictures a day | Licence of the model |
 | --- | --- | --- | --- |
 | `flux-2-klein-4b` | about 115 | **about 85** | [Apache 2.0](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B), commercial use allowed |
+| `flux-1-schnell`, words only, 4 steps | 173 (measured) | about 57 | [Apache 2.0](https://huggingface.co/black-forest-labs/FLUX.1-schnell), commercial use allowed |
 | `flux-2-klein-9b` | about 1,455 | about 6 | [Non-commercial](https://huggingface.co/black-forest-labs/FLUX.2-klein-9B) weights |
 
 ### Rules to respect
