@@ -1,6 +1,6 @@
 "use client";
 
-import { useOrganization } from "@clerk/nextjs";
+import { useOrganization, useUser } from "@clerk/nextjs";
 import { Copy, ImageUp, LogOut, Trash2, UserRoundX } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,6 +18,7 @@ import { saveBusinessSettings } from "@/features/occasions/actions";
 import { regionNames } from "@/features/occasions/month";
 import type { components } from "@/server/api-schema";
 import { BusinessMark } from "./business-switcher";
+import { whileOnline } from "./while-online";
 
 export type BusinessSettings = components["schemas"]["BusinessSettingsOut"];
 type Message = { tone: "success" | "error"; text: string };
@@ -30,6 +31,7 @@ const timezones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedV
  */
 export function BusinessProfile({ settings, canManage, owners }: { settings: BusinessSettings | null; canManage: boolean; owners: string[] }) {
   const { organization, membership, isLoaded } = useOrganization();
+  const { user } = useUser();
   const router = useRouter();
   // null means "not edited": the field follows what is saved.
   const [draft, setDraft] = useState<{ name: string | null; region: string | null; timezone: string | null }>({ name: null, region: null, timezone: null });
@@ -79,7 +81,7 @@ export function BusinessProfile({ settings, canManage, owners }: { settings: Bus
     setMessage(null);
     setTimezoneError(undefined);
     try {
-      if (nameChanged) await organization.update({ name: name.trim() });
+      if (nameChanged) await whileOnline(() => organization.update({ name: name.trim() }));
       if (settingsChanged) {
         const form = new FormData();
         form.set("region", region);
@@ -106,7 +108,7 @@ export function BusinessProfile({ settings, canManage, owners }: { settings: Bus
     setBusy("logo");
     setMessage(null);
     try {
-      await organization.setLogo({ file });
+      await whileOnline(() => organization.setLogo({ file }));
       setMessage({ tone: "success", text: file ? "Logo updated." : "Logo removed." });
       router.refresh();
     } catch {
@@ -290,7 +292,8 @@ export function BusinessProfile({ settings, canManage, owners }: { settings: Bus
               onClick={async () => {
                 setBusy("leave");
                 try {
-                  await membership?.destroy();
+                  // Leaving is the member's own action; removing someone else needs an Owner.
+                  await whileOnline(async () => user?.leaveOrganization(organization.id));
                   router.push("/select-business");
                 } catch {
                   setMessage({ tone: "error", text: "You could not leave this business right now." });
