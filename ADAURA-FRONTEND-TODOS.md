@@ -64,7 +64,7 @@ All prototype page filenames below are relative to AdAura-Prototype-Reference/pa
 
 - [x] 6.1 Connect the shared workspace shell in the existing workspace layout. Verify business switching, read-only banners, profile navigation and deep links.
 - [x] 6.2 Marketing dashboard – overview.html. Reuse /desk loaders. Check getting started, completed setup and empty workspace.
-- [ ] 6.3 Brand profile – brand.html. Verify all tabs, brand preview, competitor references, saved versions and stale edits.
+- [x] 6.3 Brand profile – brand.html. Verify all tabs, brand preview, competitor references, saved versions and stale edits.
 - [ ] 6.4 Business settings – business.html. Preserve tenant boundaries, persistence and permissions.
 - [ ] 6.5 Team – team.html. Verify roles, pending invitations and removed members with test fixtures.
 
@@ -139,7 +139,8 @@ From client/ run `pnpm install --frozen-lockfile` only when needed after task 0.
 | 6.1 pass I | Done, except the real-API checks | `app/(workspace)/layout` | Stub API: every sidebar link and its current mark; Viewer sees no role controls or Create campaign; unreachable API shows "credits unavailable"; phone menu closes on Escape and on following a link. Fixed: Ctrl+B could hide the sidebar. FR-004, FR-005 and `status` not run: no `api/.env` in this checkout | Next: 6.2 |
 | 6.2 pass V | Approved (owner, 28 Dec) | `app/(workspace)/desk`, `features/overview/` | New, set-up and empty states at 1440 and 390; Viewer sees no create links. Full suite against the stub API: 62 passed, 2 failed (need the real API), 4 behind them not run; `identity` keyboard and pending rerun and pass. Lint, `tsc`, build. Stat tiles, next-step card and stage board removed (not in the prototype); campaign table, team and access kept until 6.5 and 7.1 | Pass I |
 | 6.2 pass I | Done | `app/(workspace)/desk` | Stub API: signed out goes to sign-in; Drafts view survives reload with the same hero; 9 page links resolve; API unreachable shows the retry panel. Fixed: a failed campaign list made the page look like a new business | Next: 6.3 |
-| 6.3 pass V | Built, awaiting visual approval | `app/(workspace)/brand`, `features/brand/` | Screenshots of the three tabs and phone; `brand`, `references` and `p2-journey` specs 12/12; stale save refused with the typed choice kept, reload shows the other save; Viewer cannot save; preview follows the form; lint, `tsc`, build. Snapshot panel replaced by the ad preview | Owner approval, then pass I |
+| 6.3 pass V | Approved (owner, 28 Dec) | `app/(workspace)/brand`, `features/brand/` | Screenshots of the three tabs and phone; `brand`, `references` and `p2-journey` specs 12/12; stale save refused with the typed choice kept, reload shows the other save; Viewer cannot save; preview follows the form; lint, `tsc`, build. Snapshot panel replaced by the ad preview | Pass I |
+| 6.3 pass I | Done | `app/(workspace)/brand` | Stub API: signed out goes to sign-in; unsaved edits survive tab switches; saved values and tab survive reload; a refused field opens its tab; a role removed mid-edit refuses the save and keeps typing; API unreachable shows the retry panel. No code change needed | Next: 6.4 |
 
 ## Component list for design approval (4.3)
 
