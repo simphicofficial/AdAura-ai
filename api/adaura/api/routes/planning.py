@@ -129,8 +129,6 @@ class PlanSummary(BaseModel):
     version: int
     source: str
     fingerprint: str
-    model: str | None
-    prompt_version: str | None
     created_by: UUID | None
     created_at: datetime
 
@@ -187,8 +185,7 @@ async def _current_version(store: PlanStore, member: Member, campaign_id: UUID) 
 
 def _summary(plan: PlanVersion) -> PlanSummary:
     return PlanSummary(id=plan.id, version=plan.version, source=plan.source,
-                       fingerprint=plan.fingerprint, model=plan.model,
-                       prompt_version=plan.prompt_version, created_by=plan.created_by,
+                       fingerprint=plan.fingerprint, created_by=plan.created_by,
                        created_at=plan.created_at)
 
 

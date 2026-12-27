@@ -694,6 +694,8 @@ A refused value is never repeated in the message, because it may be a key pasted
 
 An ad picture is made from up to 5 product photos, or from the fitting and those 5, so up to 6 pictures, main one first. Cloudflare Klein takes 4. Its connection (step 4) must send the first 4 only.
 
+**Customers never see the model (D59).** The API has no field for the model, the provider or the prompt version of a result; the database keeps them. Do not add one, and do not put a provider's name in a message. `test_api_contract.py` checks the published contract, but not the free-form fields (`input_refs`, a review's `criteria` and findings), so keep them clean by hand.
+
 ## Email service (D53)
 
 `api/adaura/adapters/email/` hands one email to an email service. [Occasion emails](#occasion-emails-d56) are the only ones AdAura sends.

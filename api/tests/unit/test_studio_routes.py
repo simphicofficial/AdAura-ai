@@ -355,7 +355,7 @@ def test_a_second_overlay_is_added_and_a_late_request_is_stale(studio: Studio) -
     version = studio.item(VISUAL)["version"]
     assert version["overlays"] == [{"kind": "discount", "text": "20% OFF"},
                                    {"kind": "cta", "text": "Shop Now"}]
-    assert (version["origin"], version["model"]) == ("overlay", None)
+    assert version["origin"] == "overlay" and "model" not in version
     # Both were drawn from the picture the model made, so nothing is drawn twice.
     assert version["parent_version_id"] == studio.history(VISUAL).json()["versions"][-1][
         "version"]["id"]

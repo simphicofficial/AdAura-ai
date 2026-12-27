@@ -4468,28 +4468,6 @@
             "title": "Id",
             "type": "string"
           },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
-          },
-          "prompt_version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Prompt Version"
-          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -4504,8 +4482,6 @@
           "version",
           "source",
           "fingerprint",
-          "model",
-          "prompt_version",
           "created_by",
           "created_at"
         ],
@@ -6896,17 +6872,6 @@
             "title": "Id",
             "type": "string"
           },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
-          },
           "number": {
             "title": "Number",
             "type": "integer"
@@ -6938,17 +6903,6 @@
             ],
             "title": "Parent Version Id"
           },
-          "prompt_version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Prompt Version"
-          },
           "width": {
             "anyOf": [
               {
@@ -6975,8 +6929,6 @@
           "crop",
           "derivative",
           "overlay_coverage_high",
-          "model",
-          "prompt_version",
           "format_check",
           "created_by",
           "created_at"
@@ -7150,28 +7102,6 @@
             "title": "Input Refs",
             "type": "object"
           },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
-          },
-          "prompt_version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Prompt Version"
-          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -7186,8 +7116,6 @@
           "version",
           "source",
           "fingerprint",
-          "model",
-          "prompt_version",
           "created_by",
           "created_at",
           "brief",

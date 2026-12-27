@@ -73,8 +73,6 @@ class VersionOut(BaseModel):
     derivative: bool
     # Advice only: the overlays cover more than a fifth of the picture.
     overlay_coverage_high: bool
-    model: str | None
-    prompt_version: str | None
     format_check: FormatCheckOut | None
     # The member whose request made it.
     created_by: UUID | None
@@ -110,9 +108,8 @@ def version_out(version: Version) -> VersionOut:
         copy_text=CopyOut(**version.copy) if version.copy is not None else None,
         overlays=[OverlayOut(kind=o.kind.value, text=o.text) for o in version.overlays],
         crop=CropOut(aspect=crop.aspect, focus_x=crop.x, focus_y=crop.y) if crop else None,
-        derivative=is_derivative(version), overlay_coverage_high=high, model=version.model,
-        prompt_version=version.prompt_version, format_check=check,
-        created_by=version.created_by, created_at=version.created_at)
+        derivative=is_derivative(version), overlay_coverage_high=high,
+        format_check=check, created_by=version.created_by, created_at=version.created_at)
 
 
 def operation_out(operation: Operation) -> OperationOut:

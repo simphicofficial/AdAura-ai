@@ -2935,10 +2935,6 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Model */
-            model: string | null;
-            /** Prompt Version */
-            prompt_version: string | null;
             /** Source */
             source: string;
             /** Version */
@@ -3775,8 +3771,6 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Model */
-            model: string | null;
             /** Number */
             number: number;
             /** Origin */
@@ -3787,8 +3781,6 @@ export interface components {
             overlays: components["schemas"]["OverlayOut"][];
             /** Parent Version Id */
             parent_version_id: string | null;
-            /** Prompt Version */
-            prompt_version: string | null;
             /** Width */
             width: number | null;
         };
@@ -3870,10 +3862,6 @@ export interface components {
             input_refs: {
                 [key: string]: unknown;
             };
-            /** Model */
-            model: string | null;
-            /** Prompt Version */
-            prompt_version: string | null;
             /** Source */
             source: string;
             /** Version */
