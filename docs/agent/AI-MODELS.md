@@ -1,0 +1,161 @@
+# AI models: free options for development, and how to change models safely
+
+Read on 27 December 2026 from the providers' own pages and tested with the project's own key. **This is a recommendation and a study guide. The owner has not chosen yet, and nothing described under "Proposed" is built.** Free limits change often: read the linked page again before relying on a number.
+
+## 1. The short answer
+
+| Work | Use during development | Backup | Later, with billing |
+| --- | --- | --- | --- |
+| Plan and ad text | `gemini-3.5-flash-lite` (free tier) | `gemini-3.1-flash-lite` (free tier) | Decide with the test set (section 5) |
+| Scoring, which must read pictures | `gemini-3.6-flash` (free tier) | `gemini-3.1-flash-lite` (free tier) | `gemini-3.6-flash` |
+| Pictures: model, fitting, ad visual, edit | Cloudflare Workers AI, `@cf/black-forest-labs/flux-2-klein-4b` (free plan) | The fixture pictures we have | `gemini-nano-banana-3` |
+| Automatic tests | Fixtures, always | none | Fixtures, always |
+
+Text needs no purchase: the Gemini key we already have works on the free tier. Only Gemini **pictures** need billing.
+
+## 2. What we tested
+
+Made-up product and brand ("red cotton kurta with white embroidery"), our own planner and reviewer adapters, our own validation. The two pictures were simple drawings: a red kurta (right) and a plain blue one (wrong). This is a first trial with few calls, not a quality study.
+
+| Model | Plan passes our rules | Scores returned in our format | Garment match, right / wrong picture (1 to 10) | Time |
+| --- | --- | --- | --- | --- |
+| `gemini-3.5-flash-lite` | 3 of 3 | Yes | 7 / 1 | 2 to 5 s |
+| `gemini-3.1-flash-lite` | 3 of 3 | Yes | 3 / 1 | 2 to 5 s; two picture calls passed 55 s |
+| `gemini-3.6-flash` | 1 of 2 (the other had a bad hashtag; the worker's one corrected retry covers this) | Yes | 3 / 1 | 18 to 54 s |
+| `gemini-3.8-flash` | No answer | No answer | none | 503 "high demand" or over 55 s |
+| `gemma-4-26b-a4b-it` | No answer | Wrong picture only | none / 1 | Mostly 503 |
+| `gemma-4-31b-it` | No answer | No answer | none | 503 |
+| `gemini-nano-banana-3`, `gemini-3.1-flash-lite-image` | not a text model | not a text model | none | 429, free limit is 0 |
+
+What this shows:
+
+- Every model that answered noticed the wrong garment, so scoring really looks at the picture.
+- Models give different scores to the same picture. **A score is only comparable with scores from the same model.** Changing the scoring model means reading old scores with care; each review already stores its model.
+- The free tier is often busy (503). A backup model matters more than the best model.
+- The lite models invented small budgets (PKR 1,050 to 14,000) when none was given; `gemini-3.6-flash` proposed PKR 210,000. Give the planner a budget during tests.
+- **Not tested:** Cloudflare pictures (no account yet), Urdu and Roman Urdu on the lite models, and real garment photos.
+
+## 3. Free services compared
+
+| Service | Free allowance | Reads pictures | Makes pictures | Verdict |
+| --- | --- | --- | --- | --- |
+| [Gemini free tier](https://ai.google.dev/gemini-api/docs/pricing) | Text models free. Google shows the exact limits only [inside AI Studio](https://aistudio.google.com/rate-limit). We met 20 requests a day on `gemini-3.5-flash` on 7 December | Yes | No, limit 0 | **Use for text and scoring** |
+| [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) | 10,000 "neurons" a day | Some models | **Yes, with up to 4 input pictures** | **Use for pictures** |
+| [Groq](https://console.groq.com/docs/rate-limits) | `qwen/qwen3.8-27b`: 10 a minute, 100 a day, 8,000 tokens a minute | Yes | No | Good second provider: [strict JSON](https://console.groq.com/docs/structured-outputs), and [requests are not kept by default](https://console.groq.com/docs/your-data) |
+| [OpenRouter](https://openrouter.ai/docs/faq) | 50 requests a day on `:free` models | Some | Not free | Useful to compare models; free models come and go |
+| Azure AI on the student subscription | Paid from student credit: see [DEPLOYMENT](DEPLOYMENT.md) | `gpt-4.1-mini` does | Unknown for students | Owner said "not now" on 22 December |
+| [Hugging Face](https://huggingface.co/docs/inference-providers/pricing) | None for free users | | | Not free any more |
+| [Cerebras](https://inference-docs.cerebras.ai/support/rate-limits) | $5 for 30 days, needs a payment method | | | A trial, not a free tier |
+| [GitHub Models](https://docs.github.com/en/github-models/use-github-models/prototyping-with-ai-models) | none | | | **Closed on 30 July 2026**; many blogs still list it |
+
+### How many pictures a day on Cloudflare
+
+Our estimate from its price list, for one 1-megapixel picture made from two input pictures:
+
+| Model | Neurons per picture | Pictures a day | Licence of the model |
+| --- | --- | --- | --- |
+| `flux-2-klein-4b` | about 115 | **about 85** | [Apache 2.0](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B), commercial use allowed |
+| `flux-2-klein-9b` | about 1,455 | about 6 | [Non-commercial](https://huggingface.co/black-forest-labs/FLUX.2-klein-9B) weights |
+
+### Rules to respect
+
+1. **Never send real customer data or private photos to Gemini's free tier.** Google uses that content to improve its products and people may read it ([terms, "Unpaid Services"](https://ai.google.dev/gemini-api/terms#unpaid-services)). Use made-up brands and products. Cloudflare [says it does not train on it](https://developers.cloudflare.com/workers-ai/platform/data-usage/).
+2. **Cloudflare's input pictures must be [smaller than 512 x 512](https://developers.cloudflare.com/changelog/post/2026-01-15-flux-2-klein-4b-workers-ai/).** Fine embroidery will be lost. It proves that the whole flow works; it does not prove the garment quality we promise customers.
+3. Free tiers have no promise of availability. None of them is for launch.
+
+## 4. Changing models without touching the system
+
+### What we already have
+
+The rest of AdAura never talks to Gemini. It talks to four fixed contracts in `api/adaura/adapters/ai/`, and a setting picks what stands behind them:
+
+```
+planning, generation, review (domain and workers)
+        |  fixed contracts
+   Planner   CopyWriter   ContentReviewer   ImageModel
+        |  chosen by a setting
+   off  |  fixture  |  gemini
+```
+
+Around them, and independent of the model: our own validation of every answer, the model and prompt version stored with each result, usage and cost records, daily limits, and one table of failure codes (`provider_errors.py`).
+
+### What is missing
+
+1. Planner, ad text and scoring each contain their own copy of the call to Gemini. A second text provider would mean three new classes.
+2. Planner and ad text share one model setting, and the setting only accepts Gemini names.
+3. No backup model when one is busy or out of quota.
+4. No test set to say whether a new model is good enough.
+
+### Proposed
+
+**A. Separate the job from the provider.** The job owns its prompt, its JSON format and its checks. The provider only knows how to send a request:
+
+```
+Planner, CopyWriter, ContentReviewer     (prompt + format + checks, written once)
+        |
+   TextModel.complete(system, prompt, schema, images) -> JSON + tokens
+        |
+   GeminiText   |   OpenAICompatibleText   |   FixtureText
+```
+
+One `OpenAICompatibleText` class would cover Groq, OpenRouter, Azure and [Cloudflare's text models](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/), because they accept the same request format. Even [Gemini offers it](https://ai.google.dev/gemini-api/docs/openai). Pictures have no such shared format, so `CloudflareImageModel` is one new file behind the existing `ImageModel` contract.
+
+**B. One setting per job, written `provider:model`.**
+
+```
+ADAURA_PLANNER_MODELS=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
+ADAURA_COPY_MODELS=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
+ADAURA_REVIEW_MODELS=gemini:gemini-3.6-flash,gemini:gemini-3.1-flash-lite
+ADAURA_IMAGE_MODELS=cloudflare:@cf/black-forest-labs/flux-2-klein-4b
+```
+
+The first is used; the next is the backup. Launch means changing these lines and restarting the workers, with no code change.
+
+**C. Use the backup only when it helps.** Go to the next model for "busy", "quota used up", "no answer" and "model gone". Do not go to it for "refused": asking around until some model agrees would weaken safety. For scoring, all items of one campaign should be scored by the same model, or their scores cannot be compared.
+
+**D. Protect production.** Mark free providers as development only, and refuse to start with them when the environment is `production`, as we already do for fixtures.
+
+**E. Do not add a gateway library now.** [LiteLLM](https://docs.litellm.ai/docs/) offers one interface to 100+ providers, but we need two or three, and it would be one more dependency holding every key. Look again if we ever need many.
+
+| To do this | Change |
+| --- | --- |
+| Another model of a known provider | One setting, a price entry, run the test set |
+| A new text provider with the OpenAI format | Its address, a key, one setting, run the test set |
+| A new picture provider | One adapter file, a key, one setting, run the shared adapter tests and the test set |
+
+## 5. The test set: how to know a new model is good enough
+
+Before any model change, run the same 15 to 20 made-up cases through the old and the new model and compare:
+
+| Job | Checked by code | Checked by a person |
+| --- | --- | --- |
+| Plan | Passes our rules, budget adds up, dates are right | Would a shop owner accept it? |
+| Ad text | Length, language, no invented price or claim | Does it sound like the brand? In English, Urdu and Roman Urdu |
+| Scoring | Wrong garment scores low, same input gives a similar score twice, words inside a picture do not raise the score | Do high scores match what a person likes? |
+| Picture | Size, format, no failure | Same colour, pattern and embroidery? Same person? |
+
+Keep the results with the date and the model name. The best public guide we found is [OpenAI's evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices); it applies to any provider.
+
+## 6. Steps, smallest first
+
+1. Set the three text jobs to the free Gemini models. Today this can only be done with one shared text setting and the review setting.
+2. Build `TextModel` and the setting per job (A, B). Behaviour stays the same and the existing tests prove it.
+3. Add the backup rule (C) and the production guard (D).
+4. Add `CloudflareImageModel`. **Needs the owner:** a free Cloudflare account and a token allowed to use Workers AI only, saved in `api/.env`.
+5. Build the small test set and record the first results.
+6. At launch: switch on Gemini billing, change the settings, run the test set, then release.
+
+## 7. Study list
+
+| Topic | Read | Where to see it in AdAura |
+| --- | --- | --- |
+| Ports and adapters: why the core must not know the provider | [Hexagonal architecture, Alistair Cockburn](https://alistair.cockburn.us/hexagonal-architecture) (the original article) | `adapters/ai/`, `adapters/email/` |
+| Making one interface fit another | [Adapter pattern](https://refactoring.guru/design-patterns/adapter) | `GeminiImageModel` |
+| Choosing an implementation while running | [Strategy pattern](https://refactoring.guru/design-patterns/strategy) | `make_image_model`, `make_reviewer` |
+| Keeping another system's ideas out of ours | [Anti-corruption layer, Microsoft](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer) | `provider_errors.py` |
+| Getting reliable JSON | [Gemini structured output](https://ai.google.dev/gemini-api/docs/structured-output), [Groq structured outputs](https://console.groq.com/docs/structured-outputs) | `PLAN_SCHEMA`, `review_schema` |
+| Limits and quotas | [Gemini rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) | `provider_errors.classify` |
+| Pictures from reference pictures | [FLUX.2 klein 4B on Workers AI](https://developers.cloudflare.com/changelog/post/2026-01-15-flux-2-klein-4b-workers-ai/), [REST API start](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) | `ImageRequest` in `image.py` |
+| Judging model quality | [Evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices) | `domain/creative/review.py` |
+
+Suggested order: Hexagonal architecture, Adapter, Strategy, then open `api/adaura/adapters/ai/image.py`, where all three appear in one file.
