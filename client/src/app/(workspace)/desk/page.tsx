@@ -21,6 +21,7 @@ import { OverviewTools } from "@/features/overview/tools";
 import { RoleBadge, capabilityLabels } from "@/features/identity/role-badge";
 import { routeFailure } from "@/features/identity/route-failure";
 import { TeamPanel } from "@/features/identity/team-panel";
+import { cn } from "@/lib/utils";
 import { getAuthorizedApiClient, getMe, toFailure } from "@/server/api";
 
 export const dynamic = "force-dynamic";
@@ -222,9 +223,10 @@ async function Overview({
     (o) => (o.status === "upcoming" || o.status === "today") && o.days_remaining >= 0 && o.days_remaining <= REMINDER_DAYS,
   );
   // The overview describes every campaign, whichever table tab is open.
-  const everything = tab === "draft" || cursor ? ((await getCampaigns("all")).data?.campaigns ?? []) : all;
+  // Unknown when the list cannot be read: the overview must not then describe a new business.
+  const everything = (tab === "draft" || cursor ? await getCampaigns("all") : campaigns).data?.campaigns;
   // The one to pick up: a plan waiting for approval first, then a brief waiting for a plan, then the newest.
-  const current = everything.find((c) => c.stage === "plan_review") ?? everything.find((c) => c.stage === "brief") ?? everything[0] ?? null;
+  const current = everything?.find((c) => c.stage === "plan_review") ?? everything?.find((c) => c.stage === "brief") ?? everything?.[0] ?? null;
   const category = categoryFor(brand.data?.fields.fashion_category);
   const reviewCount = all.filter((c) => c.stage === "plan_review").length;
   const byStage = Object.fromEntries(stageOrder.map((family) => [family, all.filter((c) => stageFamily(c.stage) === family).length])) as Record<StageFamily, number>;
@@ -235,10 +237,10 @@ async function Overview({
       {/* A brand profile that cannot be read is left out: it must not block the rest of the desk. */}
       {brand.data && !brand.data.is_complete && <SetupCard brand={brand.data} />}
 
-      <OverviewHero current={current} category={category} canCreate={canCreate} />
+      {everything && <OverviewHero current={current} category={category} canCreate={canCreate} />}
       <OverviewTools studioHref={!canCreate ? undefined : current?.stage === "creative_input" ? `/campaigns/${current.id}/products` : "/campaigns/new"} upcoming={upcoming} />
-      <div className="grid gap-4 @4xl:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]">
-        <GettingStarted brandComplete={Boolean(brand.data?.is_complete)} campaigns={everything} canCreate={canCreate} />
+      <div className={cn("grid gap-4", everything && "@4xl:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]")}>
+        {everything && <GettingStarted brandComplete={Boolean(brand.data?.is_complete)} campaigns={everything} canCreate={canCreate} />}
         <div className="@container grid min-w-0">
           <Inspiration initial={category} canCreate={canCreate} />
         </div>
