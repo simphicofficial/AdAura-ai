@@ -24,11 +24,11 @@ Work on one checkbox per request. Inspect the current Git diff first and preserv
 
 ## Phase 2 – Primitive components
 
-- [ ] 2.1 Implement Twin A from pages/twin.css and twin.js. Default to the icon, reveal the wordmark on hover or keyboard focus. Include the loading animation, accessible name and reduced-motion version.
-- [ ] 2.2 Standardize buttons, links and icon buttons. Show primary, secondary, ghost, destructive, busy, disabled and focus variants.
-- [ ] 2.3 Standardize fields, labels, help, inline errors, textareas, password controls, search, URL, numeric, currency and date inputs.
-- [ ] 2.4 Standardize selects, comboboxes, checkboxes, radio groups, selectable cards, switches and tabs. Check keyboard and disabled states.
-- [ ] 2.5 Standardize badges, avatars, tooltips, menus, dialogs, sheets and confirmations. Check Escape, initial focus and focus restoration.
+- [x] 2.1 Implement Twin A from pages/twin.css and twin.js. Default to the icon, reveal the wordmark on hover or keyboard focus. Include the loading animation, accessible name and reduced-motion version.
+- [x] 2.2 Standardize buttons, links and icon buttons. Show primary, secondary, ghost, destructive, busy, disabled and focus variants.
+- [x] 2.3 Standardize fields, labels, help, inline errors, textareas, password controls, search, URL, numeric, currency and date inputs.
+- [x] 2.4 Standardize selects, comboboxes, checkboxes, radio groups, selectable cards, switches and tabs. Check keyboard and disabled states.
+- [x] 2.5 Standardize badges, avatars, tooltips, menus, dialogs, sheets and confirmations. Check Escape, initial focus and focus restoration.
 
 ## Phase 3 – Layout and data components
 
@@ -113,3 +113,8 @@ From client/ run `pnpm install --frozen-lockfile` only when needed after task 0.
 | 1.2 | Approved (owner, 28 Dec) | `globals.css`, `ui/{button,badge,card,input,select,textarea}`, `ds/table`, `app/sunny`, `auth-shell` | Contrast measured (values in `design.md`) | |
 | 1.3 | Approved (owner, 28 Dec) | `layout.tsx`, `globals.css` | Fonts load at 1024, 1366, 1440 and 390 px with no sideways scroll; reduced motion holds | |
 | 1.4 | Approved (owner, 28 Dec) | `client/src/app/dev/components/page.tsx` (no new dependency) | 200 in development, 404 in production. `client/test-results/frontend/1.4/` | Next: 2.1 |
+| 2.1 | Approved (owner, 28 Dec) | `components/brand/{twin-a,twin-paths,twin-loader,twin-logo}`, `globals.css` | Morph, accessible name checked in Chrome. Not yet placed in the app header (6.1) | |
+| 2.2 | Approved (owner, 28 Dec) | `ui/button` | Samples at 390, 1024, 1440 | |
+| 2.3 | Approved (owner, 28 Dec) | `field-control` in `globals.css`, `ui/{input,textarea,select,input-group,label}`, `app/{form,inputs}` | Password toggle; error state; aligned rows | |
+| 2.4 | Approved (owner, 28 Dec) | `ui/{checkbox,radio-group,switch,tabs,select}`, `app/form` ChoiceGroup | Tab arrow keys, choice card selection, disabled states | |
+| 2.5 | Approved (owner, 28 Dec) | `ui/{badge,avatar,dialog,dropdown-menu,sheet}`, `app/confirm-dialog` | Escape, initial focus and focus restoration for dialog, sheet, confirmation and menu | Lint, `tsc`, `api:check`, full build pass. Signed-in browser tests not run. Next: 3.1 |

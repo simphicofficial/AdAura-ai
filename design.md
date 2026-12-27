@@ -2,7 +2,7 @@
 
 AdAura is a campaign workspace for fashion businesses. The **current visual reference is [AdAura-Prototype-Reference/](AdAura-Prototype-Reference/)** (read-only), approved by the owner on 28 December 2026. It replaces the Agent OS theme (D50). The page is bright snow with white cards, onyx text and primary actions, rusty spice links, crimson carrot for selection and focus, and seashell selected surfaces. Headings may set one or two words in italic Instrument Serif.
 
-**Migration status:** the shared tokens and fonts use the new theme (frontend tasks 1.1–1.4, [ADAURA-FRONTEND-TODOS.md](ADAURA-FRONTEND-TODOS.md), approved). Component shapes and screen layouts are still the Agent OS ones until phases 2–9; where a description below says violet, sun or pastel, the token of that name now holds the new colour. Behaviour and business rules still follow the server contracts and the [UI contract](docs/agent/UI-CONTRACT.md). The older `Adaura-Design-Prototype/` is historical.
+**Migration status:** the shared tokens and fonts use the new theme (frontend tasks 1.1–1.4, [ADAURA-FRONTEND-TODOS.md](ADAURA-FRONTEND-TODOS.md), approved). The shared controls follow the prototype (tasks 2.1–2.5, approved); screen layouts are still the Agent OS ones until phases 3–9; where a description below says violet, sun or pastel, the token of that name now holds the new colour. Behaviour and business rules still follow the server contracts and the [UI contract](docs/agent/UI-CONTRACT.md). The older `Adaura-Design-Prototype/` is historical.
 
 The web client uses **[shadcn/ui](https://ui.shadcn.com)** (Radix primitives) on **Tailwind CSS v4** (D47). AdAura has its own icon set; the shadcn primitives still use Lucide inside.
 
@@ -47,6 +47,20 @@ The old names (`--violet*`, `--sun*`, `--stage-*`) are aliases for unmigrated sc
 **Geist** for text and controls, **Instrument Serif** italic for heading accents (`<em className="display-accent">`), **Noto Nastaliq Urdu** for Urdu (mark it `lang="ur"`), all through `next/font`. Sizes from the prototype: page title 40/46 (30–33 on smaller screens), figures 28/32, section title 19/26, body 14/21, labels never below 12. Headings track −0.02 em (−0.035 em for `h1`).
 
 Radii: `rounded-xs` 6 px, `-sm` 9 (tabs), `-md` 11 (fields), `-lg` 12 (buttons), `-xl` 16, `-2xl` 22 (cards), `rounded-pill` 40. Elevation is `shadow-card` or `shadow-pop`. `max-w-page` is 1180 px and `px-gutter` is `clamp(24px, 3vw, 44px)` (16 px on phones). Animations are off under `prefers-reduced-motion`.
+
+## Shared controls (frontend Phase 2)
+
+Use these instead of new markup. Measurements come from the prototype's `pages/design.css`.
+
+| Control | Rule | File |
+| --- | --- | --- |
+| Logo | Two peaks that morph into the wordmark on hover or focus, instantly under reduced motion. A browser without CSS `d` shows the wordmark. `TwinLoader` draws the peaks inside widening rings | `components/brand/` |
+| Buttons | 40 px (32 small, 46 large), 550 weight, slight press. `default` onyx (rusty on hover), `outline`/`secondary` white with a hairline, `ghost`, `destructive` white with rusty text, `soft` seashell, `link`. Icon-only buttons need an `aria-label` | `components/ui/button.tsx` |
+| Fields | 42 px, 11 px radius, one `field-control` utility for inputs, textareas, selects and input groups. Errors are rusty text with an icon | `globals.css`, `components/app/form.tsx`, `components/app/inputs.tsx` (password, search, prefix) |
+| Choices | Cards turn seashell with a crimson ring and tick. Checkbox, radio and switch fill crimson | `ChoiceGroup`, `components/ui/` |
+| Tabs | Segmented (raised white chip) or `variant="line"` (rusty text, crimson underline) | `components/ui/tabs.tsx` |
+| Badges | Pill with an optional status `dot`; the words always state the status | `components/ui/badge.tsx` |
+| Overlays | 22 px dialog over a blurred onyx veil. Ask before a consequential action with `ConfirmDialog` | `components/ui/dialog.tsx`, `components/app/confirm-dialog.tsx` |
 
 ## Components and interactions
 

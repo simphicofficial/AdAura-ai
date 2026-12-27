@@ -2,11 +2,9 @@
 // All text here is sample content; nothing calls the API.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Primitives } from "./primitives";
 
 export const metadata: Metadata = { title: "Design system", robots: { index: false } };
 
@@ -116,30 +114,9 @@ export default function DesignSystemPage() {
         </ul>
       </Section>
 
-      <Section title="Current controls in the new tokens (standardised in Phase 2)">
-        <Card className="gap-4 px-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <Button>Approve plan</Button>
-            <Button variant="outline">Edit plan</Button>
-            <Button variant="ghost">Cancel</Button>
-            <Button variant="destructive">Disconnect</Button>
-            <Button disabled>Disabled</Button>
-            <Button loading loadingText="Saving">
-              Save
-            </Button>
-          </div>
-          <div className="flex max-w-sm flex-col gap-1.5">
-            <Label htmlFor="sample-name">Campaign name</Label>
-            <Input id="sample-name" defaultValue="Winter wedding edit" />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Badge variant="muted">Live</Badge>
-            <Badge variant="secondary">Needs approval</Badge>
-            <Badge variant="danger">Failed</Badge>
-            <Badge variant="success">Approved</Badge>
-            <Badge variant="warning">Expiring</Badge>
-          </div>
-        </Card>
+      <Primitives />
+
+      <Section title="Dark panels">
         <div className="bg-aura aura-glow rounded-2xl p-6">
           <p className="text-lg font-semibold">A hero panel</p>
           <p className="text-sm text-panel-muted">Onyx into rusty spice, with a soft crimson glow.</p>

@@ -51,8 +51,7 @@ Everything that was left for later, in one place. **Update this list at every ha
 
 | Item | What is needed |
 | --- | --- |
-| Typecheck and production build fail | Since before this work: the untracked `client/src/components/brand/twin-logo.tsx` imports a missing `twin-a`. Task 2.1, or remove the file with the owner's yes |
-| Browser tests | Of three focused specs one passed. The health spec needs a running API; the signed-out spec needs `NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in` in `client/.env.local` (as in `.env.example`). The signed-in specs and `tests/visual/capture.mjs` were not run |
+| Browser tests | Of three focused specs one passed. The health spec needs a running API; the signed-out spec needs `NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in` in `client/.env.local` (as in `.env.example`). The signed-in specs and `tests/visual/capture.mjs` were not run: their setup creates test users in the Clerk development instance, so it needs the owner's yes. Phase 2 changed controls those specs use |
 | Signed-in screens in the new colours | Not looked at yet |
 | Merge `main` before rebuilding screens it changed | The branch is behind (products, notifications, occasions). Owner said not now on 28 December |
 | Two frontend plans | `ADAURA-FRONTEND-TODOS.md` sets the order now; `docs/agent/FRONTEND-REDESIGN.md` phases differ |
@@ -321,3 +320,5 @@ The P1b evidence row above continues here.
 For each implementation update, add **date, milestone + FR IDs, owner, code or change reference, environment, command/test or redacted receipt, observed result, open issue and next action**. Label evidence as fixture, local integration, provider sandbox or authorized live observation. A provider access blocker may keep an FR open even when its local recovery tests pass.
 
 **2026-12-28 · Frontend redesign, tasks 1.1–1.4 (shared theme; no FR behaviour changed).** New palette, fonts and radii in the shared tokens, and a development-only showcase. Local evidence: lint and `api:check` pass; the only type error is the earlier `twin-logo.tsx` one; a compile-only build passes; showcase, sign-in and sign-up checked in Chrome. Not verified: signed-in screens. Next: owner approval, then task 2.1.
+
+**2026-12-28 · Frontend redesign, tasks 2.1–2.5 (shared controls; no FR behaviour changed).** Twin A logo and loader, buttons, fields, choices, tabs, badges and overlays restyled to the prototype. Local evidence: lint, type check, `api:check` and the full production build pass; samples checked in Chrome for width, keyboard focus and Escape. Not verified: signed-in screens and their browser tests. Next: owner approval, then task 3.1.

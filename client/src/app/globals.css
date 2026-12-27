@@ -318,3 +318,47 @@
     letter-spacing: -0.025em; color: var(--rusty-spice);
   }
 }
+
+/* The one look for every text control (prototype `.f`). The 1px edge is darker than the prototype's
+   so it reaches 3:1; focus is a crimson 1.5px ring with a soft halo. */
+@utility field-control {
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 0 0 1px var(--control-border), 0 1px 2px rgb(22 22 26 / 4%);
+  outline: none;
+  transition: box-shadow 0.15s;
+  &::placeholder { color: var(--muted-foreground); }
+  &:hover { box-shadow: 0 0 0 1px var(--accent-line); }
+  &:focus-visible, &[data-state="open"], &:has([data-slot="input-group-control"]:focus-visible) {
+    outline: none;
+    box-shadow: 0 0 0 1.5px var(--crimson-carrot), 0 0 0 5px rgb(242 80 15 / 14%);
+  }
+  &[aria-invalid="true"], &:has([data-slot][aria-invalid="true"]) {
+    box-shadow: 0 0 0 1.5px var(--destructive), 0 0 0 5px rgb(184 61 18 / 12%);
+  }
+  &:disabled, &:has(> input:disabled) { cursor: not-allowed; opacity: 0.5; }
+}
+
+/* Twin A logo morph and loader (prototype pages/twin.css). */
+@layer components {
+  .twin-morph { overflow: visible; stroke-width: 5; }
+  @supports (d: path("M0 0L1 1")) {
+    .twin-morph path { d: var(--monogram); stroke-width: 12; }
+    .twin-link:is(:hover, :focus-visible) .twin-morph path { d: var(--letter); stroke-width: 5; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .twin-morph path { transition: d 0.48s cubic-bezier(0.65, 0, 0.28, 1), stroke-width 0.48s; }
+    .twin-loader { position: relative; isolation: isolate; }
+    .twin-loader::before, .twin-loader::after {
+      content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 9999px;
+      border: 1px solid var(--crimson-carrot); animation: twin-wave 1.8s 0.16s ease-out infinite both;
+    }
+    .twin-loader::after { animation-delay: 1.06s; }
+    .twin-loader .twin-draw { stroke-dasharray: 100 102; animation: twin-trace 1.6s cubic-bezier(0.48, 0, 0.24, 1) infinite both; }
+    .twin-loader .twin-draw + .twin-draw { animation-delay: 0.16s; }
+  }
+}
+@keyframes twin-trace { 0% { stroke-dashoffset: 102; } 45%, 100% { stroke-dashoffset: 0; } }
+@keyframes twin-wave { 0% { transform: scale(0.64); opacity: 0; } 24% { opacity: 0.26; } 100% { transform: scale(1.21); opacity: 0; } }

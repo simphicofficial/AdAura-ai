@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { Check, CircleAlert } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +31,7 @@ export function FormField({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("grid gap-1.5", className)} data-invalid={error ? true : undefined}>
+    <div className={cn("grid content-start gap-1.5", className)} data-invalid={error ? true : undefined}>
       <Label htmlFor={htmlFor} className="text-sm font-medium">
         {label}
         {optional && <span className="font-normal text-muted-foreground"> (optional)</span>}
@@ -43,7 +44,8 @@ export function FormField({
         </p>
       )}
       {error && (
-        <p className="text-sm font-medium text-danger" id={errorId}>
+        <p className="flex items-center gap-1.5 text-sm font-medium text-danger" id={errorId}>
+          <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
           {error}
         </p>
       )}
@@ -85,19 +87,26 @@ export function ChoiceGroup({
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex cursor-pointer items-start gap-3 rounded-lg border bg-card p-3 text-sm shadow-xs transition-colors hover:bg-muted/60 has-checked:border-primary has-checked:bg-accent/60 has-checked:ring-1 has-checked:ring-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/40"
+            className="group/choice relative flex cursor-pointer items-start gap-3 rounded-[14px] bg-card p-3.5 text-sm shadow-[0_0_0_1px_var(--border)] transition-[background-color,box-shadow] hover:bg-accent-tint hover:shadow-[0_0_0_1px_var(--input)] has-checked:bg-seashell has-checked:shadow-[0_0_0_1.75px_var(--crimson-carrot)] has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-foreground"
           >
+            {/* Invisible but covering the card, so it stays a real, clickable radio. */}
             <input
               type="radio"
               name={name}
               value={option.value}
               required={required}
               defaultChecked={defaultValue === option.value}
-              className="mt-0.5 size-4 accent-(--primary) focus-visible:outline-none"
+              className="absolute inset-0 cursor-pointer appearance-none rounded-[14px] opacity-0"
             />
-            <span className="grid gap-0.5">
-              <span className="font-medium">{option.label}</span>
-              {option.description && <span className="text-xs text-muted-foreground">{option.description}</span>}
+            <span className="grid flex-1 gap-0.5">
+              <span className="font-semibold">{option.label}</span>
+              {option.description && <span className="text-muted-foreground">{option.description}</span>}
+            </span>
+            <span
+              aria-hidden="true"
+              className="grid size-[18px] shrink-0 place-items-center rounded-full text-white shadow-[inset_0_0_0_1.5px_var(--control-border)] group-has-checked/choice:bg-crimson-carrot group-has-checked/choice:shadow-none"
+            >
+              <Check className="size-3 opacity-0 group-has-checked/choice:opacity-100" strokeWidth={3.5} />
             </span>
           </label>
         ))}
