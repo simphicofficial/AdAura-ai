@@ -58,7 +58,7 @@ All prototype page filenames below are relative to AdAura-Prototype-Reference/pa
 - [x] 5.2 Full-page sign-in – sign-in.html. Restyle Clerk, retain real redirects and pending session handling.
 - [x] 5.3 Sign-up and recovery – verify configured Clerk flows, errors and return URLs.
 - [x] 5.4 Business selection – preserve organization and membership handling.
-- [ ] 5.5 Onboarding – onboarding.html. Map each field, test resume and completion, and show the branded workspace loader. Keep marketing role choices separate from access permissions.
+- [x] 5.5 Onboarding – onboarding.html. Map each field, test resume and completion, and show the branded workspace loader. Keep marketing role choices separate from access permissions.
 
 ## Phase 6 – Workspace and business
 
@@ -133,7 +133,8 @@ From client/ run `pnpm install --frozen-lockfile` only when needed after task 0.
 | 5.3 pass I | Done | `app/sign-up` | `identity.spec` FR-001 and `sign-in.spec` pass; keyboard focus marks on every control; a refresh during email verification stays on that step; the pass V flow checks stand. Google sign-up not tested | Next: 5.4 |
 | 5.4 pass V | Approved (owner, 28 Dec) | `app/select-business`, `features/identity/`, `app/layout.tsx` (wording) | Chrome with a temporary account and business, since deleted: a new user sees business creation, an invited member sees their business, creating one lands on `/desk`; phone width; lint, `tsc`, build, `identity.spec` FR-001 pass | Pass I |
 | 5.4 pass I | Done | `app/select-business`, `app/page.tsx` | Signed out goes to sign-in; with no business, `/desk` and `/` go to business selection; opening an invited business lands on `/desk` and survives a reload; with a business chosen, the screen goes to `/desk`. Fixed: since 5.1, `/` showed the landing page to someone with no business | Next: 5.5 |
-| 5.5 pass V | Built, awaiting visual approval | `app/onboarding`, `features/brand/{brand-form,choice-field,wizard-extras}` | `brand.spec` and `references.spec` pass against the stub API (save and finish later, resume, required gaps, completion); 1440 and 390; lint, `tsc`, build. Role, team size and campaign goal are left out: the API cannot save them | Owner approval, then pass I |
+| 5.5 pass V | Approved (owner, 28 Dec) | `app/onboarding`, `features/brand/{brand-form,choice-field,wizard-extras}` | `brand.spec` and `references.spec` pass against the stub API (save and finish later, resume, required gaps, completion); 1440 and 390; lint, `tsc`, build. Role, team size and campaign goal are left out: the API cannot save them | Pass I |
+| 5.5 pass I | Done | `app/onboarding`, `features/brand/actions.ts` | Against the stub API: signed out goes to sign-in; answers survive a reload; a stale edit is refused with a message; a role lowered to Viewer cannot save and cannot reopen the screen; a completed profile goes to `/brand`. Added the missing read-only billing message (not exercised) | Next: 6.1 |
 
 ## Component list for design approval (4.3)
 
