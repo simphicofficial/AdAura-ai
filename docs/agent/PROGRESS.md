@@ -51,7 +51,8 @@ Everything that was left for later, in one place. **Update this list at every ha
 
 | Item | What is needed |
 | --- | --- |
-| Browser tests | Of three focused specs one passed. The health spec needs a running API; the signed-out spec needs `NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in` in `client/.env.local` (as in `.env.example`). The signed-in specs and `tests/visual/capture.mjs` were not run: their setup creates test users in the Clerk development instance, so it needs the owner's yes. Phases 2 and 3 changed controls and step bars those specs use |
+| Browser tests | The signed-out sign-in spec passes (28 December); its setup reads the existing test users and businesses in the Clerk development instance and creates any that are missing. The health spec needs a running API. The signed-in specs and `tests/visual/capture.mjs` have not been run on the new design |
+| Sign-in page (task 5.2) visual approval | Owner compares `/sign-in` (signed out) with the prototype. Not built from it: the language picker (the app has no translation), and "Remember me" (Clerk manages sessions). Password and "Forgot password" appear on Clerk's second step. Clerk's "Development mode" label goes with production keys. A completed sign-in is checked in pass I |
 | Landing page wording and pictures | The four product-tour pictures are prototype screenshots that show Instagram and sample data, though AdAura publishes to Facebook Feed only; replace them once those screens are rebuilt. Sample claims (AI review score 92, smart calendar) need the owner's decision |
 | Landing page prices | Shows the active sandbox catalogue (Starter USD 19, Growth USD 49), not the prototype's three PKR plans. Owner: real prices, and whether Pro exists. `features/landing/pricing.tsx` must change with the catalogue |
 | Signed-in visit to `/` | Still redirects to `/desk`; not exercised with a signed-in test user |

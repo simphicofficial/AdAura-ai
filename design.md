@@ -89,6 +89,10 @@ Buttons on workspace pages are pills, as in the prototype; dialogs and account f
 
 `/` follows the prototype's landing page. Its styles are in `client/src/features/landing/landing.css`, all scoped under `.landing`, and use the shared colour and font tokens. The workspace's heading colour and page tint are reset there.
 
+## Account screens (task 5.2)
+
+`AccountShell` (`client/src/features/identity/`) places the campaign showcase beside one Clerk form; its styles, including the Clerk control sizes, are in `account.css`. `/sign-in` uses it. Sign-up and business setup still use `AuthShell`.
+
 ## Components and interactions
 
 - **Navigation.** The shadcn `Sidebar` with `collapsible="icon"`, styled as the design system's AppShell: frosted white (72%, 12 px blur) with 18/14 px padding, a 32 px conic violet-to-sun mark beside the word AdAura, 11 px uppercase group labels, 40 px items with 12 px radius, and a violet-soft active item in violet ink. Notifications carries a rose unread count. Three groups: Workspace (desk, occasions, brand), Results (Performance, Notifications) and Settings (Accounts & team, Billing). A lilac-to-sun card in the footer links to the ad accounts. The top bar is 64 px, white at 60% with a blur; the bell is a 38 px icon button with a rose dot, and the business switcher is a 38 px pill with an ink mark carrying sun initials and the business name on one line; below 640 px it drops the breadcrumb so the bell and business switcher fit. Below 768 px the sidebar opens as a sheet.

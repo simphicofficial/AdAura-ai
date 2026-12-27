@@ -127,6 +127,7 @@ From client/ run `pnpm install --frozen-lockfile` only when needed after task 0.
 | 4.3 | Approved (owner, 28 Dec) | `dev/components`, `ui/tabs` | 138 tab stops with a name and focus mark (one missing mark fixed), no low-contrast text on light surfaces, nothing animating under reduced motion, lint, `tsc`, `api:check`, build | Stop: no page migration before approval |
 | 5.1 pass V | Approved (owner, 28 Dec) | `features/landing/`, `app/page.tsx`, `public/landing/` | Side by side with the prototype at 1440 and 390; menus, tabs, panels, canvas, viewer, FAQ, links and keyboard checked in Chrome; lint, `tsc`, build pass | Pass I |
 | 5.1 pass I | Done (public page, no API calls of its own) | `features/landing/` | Production build in Chrome: all 10 visible sign-in and sign-up links land on their page (5 more sit in closed panels), in-page links resolve, menus, tabs (arrows, Home, End), panels, canvas, viewer, FAQ and phone menu work, `/desk` redirects signed out | Next: 5.2 |
+| 5.2 pass V | Built, awaiting visual approval | `features/identity/{account-shell,campaign-showcase}`, `app/sign-in`, `proxy.ts` | Side by side with the prototype at 1440 and 390; slides, email validation, focus marks, sign-up link and signed-out `/desk` redirect checked in Chrome; `sign-in.spec` passes; lint, `tsc`, build pass | Owner approval, then pass I |
 
 ## Component list for design approval (4.3)
 
