@@ -44,7 +44,7 @@ test.describe("FR-001 sign-up", () => {
     await continueWithCode(page);
 
     await expect(page).toHaveURL(/\/select-business/);
-    await expect(page.getByRole("heading", { level: 1, name: "Choose your business." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Choose your business" })).toBeVisible();
   });
 });
 

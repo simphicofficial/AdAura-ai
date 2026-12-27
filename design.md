@@ -91,7 +91,7 @@ Buttons on workspace pages are pills, as in the prototype; dialogs and account f
 
 ## Account screens (task 5.2)
 
-`AccountShell` (`client/src/features/identity/`) places the campaign showcase beside one Clerk form; its styles, including the Clerk control sizes, are in `account.css`. `/sign-in` and `/sign-up` use it (sign-up adds the setup tracker). Business setup still uses `AuthShell`.
+`AccountShell` (`client/src/features/identity/`) places the campaign showcase beside one Clerk form; its styles, including the Clerk control sizes, are in `account.css`. `/sign-in` and `/sign-up` use it (sign-up adds the setup tracker). `/select-business` uses it with `BusinessShowcase` in place of the campaign slideshow. Clerk's word "organization" is replaced with "business" on that screen (`app/layout.tsx`).
 
 ## Components and interactions
 
@@ -130,7 +130,7 @@ Sign-in, sign-up and business setup use a split layout:
 - **Left half:** the editorial photograph under a deep violet gradient (`bg-panel` behind it), the light wordmark, an extrabold headline and short points with sun checks. It is hidden below 1024 px, where the dark wordmark moves into the header.
 - **Right half:** the heading and the Clerk form on the lilac page, in a 25 rem column. Clerk inputs and buttons are 44 px and `rounded-xl`, with a sun focus ring.
 
-New accounts see a three-step tracker: violet beads for done steps and a sun bead for the current one. Brand onboarding has a deep violet step list (`bg-panel`; violet beads for done steps, the current step a white pill with a sun bead) beside a card with a sun progress bar. See the [auth shell](client/src/features/identity/auth-shell.tsx).
+New accounts see a three-step tracker: violet beads for done steps and a sun bead for the current one. Brand onboarding has a deep violet step list (`bg-panel`; violet beads for done steps, the current step a white pill with a sun bead) beside a card with a sun progress bar. See the [account shell](client/src/features/identity/account-shell.tsx).
 
 ## Reviewing the theme
 

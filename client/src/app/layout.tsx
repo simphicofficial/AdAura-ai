@@ -12,6 +12,18 @@ const geist = Geist({ subsets: ["latin"], variable: "--font-geist", adjustFontFa
 const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: "italic", variable: "--font-serif" });
 const urdu = Noto_Nastaliq_Urdu({ subsets: ["arabic"], weight: ["400", "600"], variable: "--font-urdu", preload: false });
 
+// AdAura's customers have businesses, not "organizations" (Clerk's word).
+const clerkWording = {
+  taskChooseOrganization: {
+    chooseOrganization: { action__createOrganization: "Create a new business" },
+    createOrganization: {
+      formButtonSubmit: "Create business",
+      formFieldLabel__name: "Business name",
+      formFieldInputPlaceholder__name: "e.g. Noor Threads",
+    },
+  },
+};
+
 export const metadata: Metadata = {
   title: { default: "AdAura", template: "%s · AdAura" },
   description: "Campaign workspace for fashion businesses.",
@@ -44,6 +56,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           <ClerkProvider
             appearance={appearance}
             taskUrls={{ "choose-organization": "/select-business" }}
+            localization={clerkWording}
           >
             <TooltipProvider>{children}</TooltipProvider>
           </ClerkProvider>
