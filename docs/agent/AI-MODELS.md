@@ -7,7 +7,7 @@ Read on 27 December 2026 from the providers' own pages and tested with the proje
 | Work | Use during development | Backup | Later, with billing |
 | --- | --- | --- | --- |
 | Plan, ad text and scoring | `gemini-3.5-flash-lite` (free tier) | `gemini-3.1-flash-lite` (free tier) | Decide with the test set (section 5) |
-| A new fashion model, from words | Cloudflare Workers AI, `flux-1-schnell` (free plan) | `flux-2-klein-4b` | `gemini-nano-banana-3` |
+| A new fashion model, from words | Cloudflare Workers AI, `flux-2-klein-4b` (free plan) | `flux-1-schnell`, same account and daily amount | `gemini-nano-banana-3` |
 | Fitting, ad picture, edit | Cloudflare Workers AI, `flux-2-klein-4b` (free plan) | None: try again later | `gemini-nano-banana-3` |
 | Automatic tests | Fixtures, always | none | Fixtures, always |
 
@@ -116,7 +116,7 @@ One `OpenAICompatibleText` class would cover Groq, OpenRouter, Azure and [Cloudf
 ADAURA_PLANNER_MODELS=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
 ADAURA_COPY_MODELS=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
 ADAURA_REVIEW_MODELS=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
-ADAURA_FASHION_MODEL_MODELS=cloudflare:flux-1-schnell,cloudflare:flux-2-klein-4b
+ADAURA_FASHION_MODEL_MODELS=cloudflare:flux-2-klein-4b,cloudflare:flux-1-schnell
 ADAURA_FITTING_MODELS=cloudflare:flux-2-klein-4b
 ```
 
