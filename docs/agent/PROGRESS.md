@@ -56,7 +56,6 @@ Everything that was left for later, in one place. **Update this list at every ha
 | Landing page wording and pictures | The four product-tour pictures are prototype screenshots that show Instagram and sample data, though AdAura publishes to Facebook Feed only; replace them once those screens are rebuilt. Sample claims (AI review score 92, smart calendar) need the owner's decision |
 | Landing page prices | Shows the active sandbox catalogue (Starter USD 19, Growth USD 49), not the prototype's three PKR plans. Owner: real prices, and whether Pro exists. `features/landing/pricing.tsx` must change with the catalogue |
 | Signed-in visit to `/` | Still redirects to `/desk`; not exercised with a signed-in test user |
-| `/sign-in` and `/sign-up` return 500 on the long-running dev server | Both load on a production build; restart `pnpm dev` |
 | No browser tab icon | `/favicon.ico` answers 404; add `client/src/app/icon.svg` when the owner wants one |
 | Live progress watcher | Restyled and now shows queued and retrying; not run against the API |
 | Signed-in screens in the new colours | Not looked at yet. Phase 3 also restyled the live page titles, cards, tables and campaign step bars |
