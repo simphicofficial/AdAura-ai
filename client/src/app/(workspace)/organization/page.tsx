@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PageHeader, PageTitle } from "@/components/app/page";
+import { PageTitle } from "@/components/app/page";
 import { CardSkeleton } from "@/components/app/skeletons";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
@@ -14,10 +14,10 @@ type SearchParams = Promise<{ team_error?: string; team_saved?: string }>;
 
 export default async function OrganizationPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  let me, team;
+  let me, team, settings;
   try {
     const client = await getAuthorizedApiClient();
-    [me, team] = await Promise.all([getMe(), client.GET("/v1/members")]);
+    [me, team, settings] = await Promise.all([getMe(), client.GET("/v1/members"), client.GET("/v1/business")]);
   } catch {
     return (
       <>
@@ -36,11 +36,15 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
   }
   return (
     <>
-      <PageHeader
-        title="Business settings"
-      />
+      <header className="mb-6 grid gap-1.5">
+        <p className="text-[11px] font-semibold tracking-[0.14em] text-rusty-spice uppercase">Workspace settings</p>
+        <PageTitle>
+          Business <em className="display-accent">settings.</em>
+        </PageTitle>
+      </header>
       <Suspense fallback={<CardSkeleton lines={6} />}>
         <OrganizationSettings
+          settings={settings.data ?? null}
           members={team.data?.members ?? []}
           canManage={me.data.capabilities.includes("manage_team_accounts_billing")}
           error={params.team_error}
