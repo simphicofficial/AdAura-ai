@@ -45,6 +45,7 @@ from adaura.domain.creative.studio import Action, operation_key
 from adaura.settings import WorkerSettings
 from adaura.workers.review import reconcile_reviews
 from tests.fixtures.tenants import Tenants
+from tests.integration.fixture_ai import FIXTURE_AI
 from tests.integration.review_desk import (
     TEXT,
     VISUAL,
@@ -326,8 +327,7 @@ def test_the_queue_delivers_reviews_to_the_batch_worker(
     interactive worker closes the set and queues its reviews, the scheduler relays them to
     Redis, and the batch worker reviews them. Without a batch worker nothing here finishes."""
     prefix = f"adaura-test-{uuid4()}"
-    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix, "ADAURA_AI_PROVIDER": "fixture",
-           "ADAURA_IMAGE_PROVIDER": "fixture", "ADAURA_TEXT_PROVIDER": "fixture"}
+    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix, **FIXTURE_AI}
 
     async def scenario(api: AsyncConnectionPool, wk: AsyncConnectionPool,
                        storage: SupabaseStorage, t: Tenants) -> None:

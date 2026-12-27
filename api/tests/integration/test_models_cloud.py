@@ -79,6 +79,7 @@ from adaura.workers.assets import validate_upload
 from adaura.workers.creative import CreativeRuntime, reconcile_reservations
 from adaura.workers.runtime import TaskContext, run_durable
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
+from tests.integration.fixture_ai import FIXTURE_AI
 
 pytestmark = pytest.mark.integration
 
@@ -243,7 +244,8 @@ async def usage(worker: AsyncConnectionPool, business_id: UUID,
 
 def creative(worker: AsyncConnectionPool, storage: SupabaseStorage,
              image_model: Any = None) -> CreativeRuntime:
-    return CreativeRuntime(worker, image_model or FixtureImageModel(), storage, ImageChecker(1),
+    model = image_model or FixtureImageModel()
+    return CreativeRuntime(worker, model, model, storage, ImageChecker(1),
                            OPEN, PostgresUsageMeter(worker))
 
 
@@ -799,8 +801,7 @@ def test_the_queue_delivers_a_model_and_a_fitting_to_the_interactive_worker(
     job with its outbox row and credit hold, the scheduler relays it to Redis, and the
     interactive worker generates, stores and charges."""
     prefix = f"adaura-test-{uuid4()}"
-    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix, "ADAURA_AI_PROVIDER": "fixture",
-           "ADAURA_IMAGE_PROVIDER": "fixture", "ADAURA_TEXT_PROVIDER": "fixture"}
+    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix, **FIXTURE_AI}
     processes = [
         subprocess.Popen([sys.executable, "-m", "adaura.workers.run", "interactive"], env=env),
         subprocess.Popen([sys.executable, "-m", "adaura.workers.scheduler"], env=env),

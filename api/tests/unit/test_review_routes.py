@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from adaura.api.content import REFUSALS
+from adaura.domain.ai_models import AiJob
 from adaura.domain.creative.review import (
     POLICY_LABEL,
 )
@@ -175,7 +176,7 @@ def test_a_changed_rate_is_refused_before_anything_is_held(reviewed: Desk) -> No
 
 
 def test_a_text_recommendation_needs_the_text_provider(reviewed: Desk) -> None:
-    reviewed.app.state.text_generation_on = False
+    reviewed.app.state.ai_jobs_on = frozenset(AiJob) - {AiJob.COPY}
     assert reviewed.recommend(TEXT, "accepted").status_code == 503
     assert reviewed.recommend(VISUAL, "accepted").status_code == 202
 

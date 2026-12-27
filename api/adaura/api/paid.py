@@ -5,7 +5,7 @@ answer:
 
 - 429 ``ai_budget_reached`` with ``Retry-After`` and ``resets_at``: this business's daily cap.
 - 503 ``ai_paused`` with ``Retry-After``: the platform's daily cap.
-- 503 ``generation_unavailable``: the AI provider is switched off.
+- 503 ``generation_unavailable``: the model of this work is switched off.
 - 409 ``quote_changed`` with the current ``quote``: the rate moved since the price was shown.
 - 402 ``insufficient_credits`` with ``required`` and ``available``. For a set of visuals it
   also carries ``max_affordable_target``, so a smaller set can be offered.
@@ -18,6 +18,7 @@ from pydantic import BaseModel
 
 from adaura.adapters.quotes import PaidGate, PaidRefused, Quote, SetGate, SetQuote
 from adaura.api.errors import ApiError
+from adaura.domain.ai_models import AiJob
 
 UNAVAILABLE = "Generation is not available right now."
 
@@ -66,25 +67,26 @@ def set_quote_out(quote: SetQuote) -> SetQuoteOut:
         max_affordable_target=quote.max_affordable_target, quote_token=quote.token)
 
 
+def _on(request: Request, *jobs: AiJob) -> bool:
+    on: frozenset[AiJob] = getattr(request.app.state, "ai_jobs_on", frozenset())
+    return on.issuperset(jobs)
+
+
 def set_gate(request: Request, quote_token: str | None) -> SetGate:
-    """A set needs both models: pictures from the image provider and text from the other."""
+    """A set needs both of its models: one makes the ad pictures, one writes the ad text."""
     caps = getattr(request.app.state, "ai_caps", None)
     if caps is None:
         raise ApiError(503, "generation_unavailable", UNAVAILABLE)
-    state = request.app.state
-    on = (bool(getattr(state, "image_generation_on", False))
-          and bool(getattr(state, "text_generation_on", False)))
-    return SetGate(caps, on, quote_token)
+    return SetGate(caps, _on(request, AiJob.VISUAL, AiJob.COPY), quote_token)
 
 
-def paid_gate(request: Request, rate_version: int | None, *, text: bool = False) -> PaidGate:
-    """The caps and the provider switch come from the server's settings, never the request.
-    ``text`` is for work the text model does; a picture needs the image provider."""
+def paid_gate(request: Request, rate_version: int | None, job: AiJob) -> PaidGate:
+    """The caps and whether the model of this work is on come from the server's settings, never
+    the request."""
     caps = getattr(request.app.state, "ai_caps", None)
     if caps is None:
         raise ApiError(503, "generation_unavailable", UNAVAILABLE)
-    switch = "text_generation_on" if text else "image_generation_on"
-    return PaidGate(caps, bool(getattr(request.app.state, switch, False)), rate_version)
+    return PaidGate(caps, _on(request, job), rate_version)
 
 
 def paid_refused(refusal: PaidRefused) -> ApiError:

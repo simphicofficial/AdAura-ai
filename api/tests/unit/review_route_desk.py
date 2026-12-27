@@ -17,6 +17,7 @@ from adaura.api.routes.generations import router as generations_router
 from adaura.api.routes.planning import router as planning_router
 from adaura.api.routes.reviews import router
 from adaura.api.routes.studio import router as studio_router
+from adaura.domain.ai_models import AiJob
 from adaura.domain.identity.roles import MemberRole
 from tests.unit.creative_fakes import CAPS
 from tests.unit.generation_fakes import FakeGenerations
@@ -47,7 +48,7 @@ class Desk:
         state.reviews, state.selections = self.reviews, self.selections
         state.idempotency = FakeKeys()
         state.ai_caps = CAPS
-        state.image_generation_on = state.text_generation_on = True
+        state.ai_jobs_on = frozenset(AiJob)
         self.app = app
         self.member = Member(uuid4(), BUSINESS, uuid4(), role, "user_actor", "org_A")
         app.dependency_overrides[current_member] = lambda: self.member

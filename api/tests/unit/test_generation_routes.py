@@ -15,6 +15,7 @@ from adaura.adapters.tenancy import Member
 from adaura.api.dependencies.auth import current_member
 from adaura.api.errors import install_error_handlers
 from adaura.api.routes.generations import router
+from adaura.domain.ai_models import AiJob
 from adaura.domain.billing.spend_guard import Spend
 from adaura.domain.creative.generation import STAGE_GENERATING, STAGE_INPUT, STAGE_REVIEW
 from adaura.domain.identity.roles import MemberRole
@@ -28,7 +29,7 @@ TOKEN = "creative.visual@1+creative.copy_set@1"
 
 
 def build(role: MemberRole = MemberRole.EDITOR, store: FakeGenerations | None = None, *,
-          image_on: bool = True, text_on: bool = True) -> tuple[TestClient, FakeGenerations]:
+          off: frozenset[AiJob] = frozenset()) -> tuple[TestClient, FakeGenerations]:
     generations = store or FakeGenerations(CAMPAIGN)
     app = FastAPI()
     install_error_handlers(app)
@@ -36,8 +37,7 @@ def build(role: MemberRole = MemberRole.EDITOR, store: FakeGenerations | None = 
     app.state.generations = generations
     app.state.idempotency = FakeKeys()
     app.state.ai_caps = CAPS
-    app.state.image_generation_on = image_on
-    app.state.text_generation_on = text_on
+    app.state.ai_jobs_on = frozenset(AiJob) - off
     actor = Member(uuid4(), BUSINESS, uuid4(), role, "user_actor", "org_A")
     app.dependency_overrides[current_member] = lambda: actor
     return TestClient(app), generations
@@ -218,9 +218,9 @@ def test_the_caps_and_the_provider_switch_come_before_any_hold() -> None:
     assert store.credits == 20 and store.sets == {}
 
 
-@pytest.mark.parametrize("switches", [{"image_on": False}, {"text_on": False}])
-def test_a_set_needs_both_the_image_and_the_text_provider(switches: dict[str, bool]) -> None:
-    client, store = build(**switches)
+@pytest.mark.parametrize("job", [AiJob.VISUAL, AiJob.COPY])
+def test_a_set_needs_the_models_of_both_its_works(job: AiJob) -> None:
+    client, store = build(off=frozenset({job}))
     off = ask(client)
     assert off.status_code == 503 and off.json()["code"] == "generation_unavailable"
     assert store.credits == 20 and store.sets == {}

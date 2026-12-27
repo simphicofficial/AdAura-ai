@@ -237,7 +237,7 @@ class FixtureCopyWriter:
 
 
 class UnavailableCopyWriter:
-    """Text generation is switched off (``ADAURA_AI_PROVIDER=off`` or no key)."""
+    """Text generation is switched off (``off``)."""
 
     provider = "off"
     model = "unavailable"

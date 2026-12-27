@@ -68,7 +68,7 @@ class FixturePlanner:
 
 
 class UnavailablePlanner:
-    """Planning is switched off (``ADAURA_AI_PROVIDER=off``)."""
+    """Planning is switched off (``off``)."""
 
     provider = "off"
     model = "unavailable"

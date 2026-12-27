@@ -5,7 +5,7 @@ Runs only with ``ADAURA_RUN_LIVE_TESTS=1`` and ``ADAURA_GEMINI_API_KEY``. Each t
 or two small text calls, and waits and asks again while the provider answers that it is busy; a
 provider that stays busy skips the test, because nothing was checked.
 ``ADAURA_LIVE_TEXT_MODEL`` picks another model than the configured
-``ADAURA_GEMINI_TEXT_MODEL``. The inputs are made-up test data; nothing of a real business is
+``ADAURA_LIVE_TEXT_MODEL``. The inputs are made-up test data; nothing of a real business is
 sent. The key is never printed.
 """
 

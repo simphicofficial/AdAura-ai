@@ -29,6 +29,7 @@ from PIL import Image, ImageDraw
 
 from adaura.adapters.ai import provider_errors
 from adaura.adapters.ai.prompting import data_section
+from adaura.domain.ai_models import GEMINI, Choice
 from adaura.domain.campaigns.jobs import FailureClass
 
 PROMPT_VERSION = "image.v1"
@@ -37,7 +38,6 @@ EDIT_PROMPT_VERSION = "image.edit.v1"
 EDIT_REQUEST = "edit_request"
 FIXTURE_MODEL = "fixture-image-v1"
 FIXTURE_PROVIDER = "fixture"
-GEMINI_PROVIDER = "gemini"
 # One model call may take this long (milliseconds, the unit the SDK expects).
 TIMEOUT_MS = 60_000
 MAX_IMAGES = 3
@@ -250,7 +250,7 @@ class FixtureImageModel:
 
 
 class UnavailableImageModel:
-    """Image generation is switched off (``ADAURA_AI_PROVIDER=off`` or no key)."""
+    """Image generation is switched off (``off``)."""
 
     provider = "off"
     model = "unavailable"
@@ -321,7 +321,7 @@ def classify(code: int | None) -> ImageModelError:
 
 
 class GeminiImageModel:
-    provider = GEMINI_PROVIDER
+    provider = GEMINI
 
     def __init__(self, api_key: str, model: str, client: Any = None) -> None:
         self.model = model
@@ -367,9 +367,13 @@ class GeminiImageModel:
             raise classify(error.code) from error
 
 
-def make_image_model(provider: str, api_key: str | None, model: str) -> ImageModel:
-    if provider == "fixture":
+def make_image_model(choice: Choice, gemini_key: str) -> ImageModel:
+    """The chosen image model. A provider without a connection here is a wrong setup, so it
+    raises."""
+    if choice.provider == FIXTURE_PROVIDER:
         return FixtureImageModel()
-    if provider == "gemini" and api_key:
-        return GeminiImageModel(api_key, model)
-    return UnavailableImageModel()
+    if choice.model is None:
+        return UnavailableImageModel()
+    if choice.provider == GEMINI:
+        return GeminiImageModel(gemini_key, choice.model.name)
+    raise ValueError(f"AdAura has no picture connection to {choice.provider} yet.")

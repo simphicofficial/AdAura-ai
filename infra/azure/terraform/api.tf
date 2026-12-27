@@ -26,16 +26,14 @@ locals {
     ADAURA_PADDLE_WEBHOOK_SECRET = "paddle-webhook-secret"
     ADAURA_RESEND_WEBHOOK_SECRET = "resend-webhook-secret"
   }
-  api_settings = {
+  api_settings = merge(local.ai_settings, {
     ADAURA_ENVIRONMENT              = var.environment
     ADAURA_QUEUE_PREFIX             = "adaura"
     ADAURA_SUPABASE_URL             = var.supabase_url
     ADAURA_CLERK_ISSUER             = var.clerk_issuer
     ADAURA_CLERK_AUTHORIZED_PARTIES = jsonencode(var.clerk_authorized_parties)
-    ADAURA_AI_PROVIDER              = var.ai_provider
-    ADAURA_TEXT_PROVIDER            = var.text_provider
     ADAURA_EMAIL_PROVIDER           = var.email_provider
-  }
+  })
 }
 
 # Created once an image exists: the first apply leaves api_image empty, the first pipeline run

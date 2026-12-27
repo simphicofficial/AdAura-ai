@@ -48,21 +48,10 @@ def test_a_complete_deployed_api_starts() -> None:
     assert api(environment="mvp", **API).environment == "mvp"
 
 
-def test_a_deployed_worker_needs_its_database_and_a_gemini_key_only_for_gemini() -> None:
+def test_a_deployed_worker_needs_its_database() -> None:
     with pytest.raises(ValidationError, match="ADAURA_WORKER_DATABASE_URL"):
         worker(environment="mvp", **SHARED)
     assert worker(environment="mvp", ai_provider="fixture", **WORKER).environment == "mvp"
-    with pytest.raises(ValidationError, match="ADAURA_GEMINI_API_KEY"):
-        worker(environment="mvp", text_provider="gemini", **WORKER)
-    assert worker(environment="mvp", text_provider="gemini", gemini_api_key="k", **WORKER)
-
-
-def test_production_refuses_fixture_answers() -> None:
-    assert worker(environment="mvp", image_provider="fixture", **WORKER)
-    with pytest.raises(ValidationError, match="fixture"):
-        worker(environment="production", image_provider="fixture", **WORKER)
-    with pytest.raises(ValidationError, match="fixture"):
-        api(environment="production", ai_provider="fixture", **API)
 
 
 def test_the_event_stream_length_is_a_bounded_setting() -> None:

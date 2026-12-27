@@ -119,7 +119,7 @@ class SetQuote:
 
 @dataclass(frozen=True)
 class SetGate:
-    """As ``PaidGate``, for a set: both the image and the text provider must be on."""
+    """As ``PaidGate``, for a set: the models of its pictures and of its texts must both be on."""
 
     caps: Caps
     provider_on: bool

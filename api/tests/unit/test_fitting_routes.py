@@ -14,6 +14,7 @@ from adaura.adapters.tenancy import Member
 from adaura.api.dependencies.auth import current_member
 from adaura.api.errors import install_error_handlers
 from adaura.api.routes.fittings import router
+from adaura.domain.ai_models import AiJob
 from adaura.domain.billing.spend_guard import Spend
 from adaura.domain.creative.fitting import PRODUCT_ONLY
 from adaura.domain.creative.models import ModelStatus
@@ -34,7 +35,8 @@ def build(role: MemberRole = MemberRole.EDITOR, store: FakeFittings | None = Non
     app.state.fittings = fittings
     app.state.idempotency = FakeKeys()
     app.state.ai_caps = CAPS
-    app.state.image_generation_on = provider_on
+    # Only its own model matters: the others being on does not help.
+    app.state.ai_jobs_on = frozenset(AiJob) - (frozenset() if provider_on else {AiJob.FITTING})
     actor = Member(uuid4(), BUSINESS, uuid4(), role, "user_actor", "org_A")
     app.dependency_overrides[current_member] = lambda: actor
     return TestClient(app), fittings

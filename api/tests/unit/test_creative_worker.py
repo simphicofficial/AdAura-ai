@@ -147,6 +147,8 @@ class State:
         self.storage.files[PHOTO_KEY] = picture("navy")
         self.storage.files[GARMENT_KEY] = picture("maroon")
         self.image_model: Any = FixtureImageModel()
+        # Set only when a test needs a fitting to use another model than a fashion model.
+        self.fitting_model: Any = None
 
     @property
     def model(self) -> FashionModel:
@@ -317,8 +319,8 @@ def state(monkeypatch: pytest.MonkeyPatch) -> State:
 
 
 def creative(s: State) -> worker.CreativeRuntime:
-    return worker.CreativeRuntime(None, s.image_model, s.storage, ImageChecker(1), CAPS, s,  # type: ignore[arg-type]
-                                  clock=lambda: NOW)
+    return worker.CreativeRuntime(None, s.image_model, s.fitting_model or s.image_model, s.storage,  # type: ignore[arg-type]
+                                  ImageChecker(1), CAPS, s, clock=lambda: NOW)
 
 
 async def make_model(s: State, *script: Any) -> str:
@@ -417,6 +419,14 @@ async def test_a_fitting_is_made_from_the_model_and_the_garment(state: State) ->
     # The campaign row is locked when the result is delivered, not while the model works.
     assert state.locked == [False, True]
     assert state.usage[0].operation_key == f"fitting.generate:{state.job_id}"
+
+
+async def test_a_fitting_uses_its_own_model_and_is_metered_under_it(state: State) -> None:
+    state.fitting_model = FixtureImageModel()
+    state.fitting_model.model = "fixture-fitting"
+    assert await make_fitting(state) == "succeeded"
+    assert len(state.fitting_model.calls) == 1 and state.image_model.calls == []
+    assert [row.model for row in state.usage] == ["fixture-fitting"]
 
 
 async def test_a_fitting_for_a_campaign_without_product_text_sends_no_data(state: State) -> None:

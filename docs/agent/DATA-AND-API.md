@@ -354,7 +354,7 @@ A campaign in the on-model presentation mode needs three things before content c
 | 1 | The request's own rules | 422 or 409, see below |
 | 2 | The business's daily AI caps | 429 `ai_budget_reached` with `Retry-After` and `resets_at` |
 | 3 | The platform's daily cap | 503 `ai_paused` with `Retry-After` |
-| 4 | The image provider is switched on | 503 `generation_unavailable` |
+| 4 | The model of that work is switched on (`ADAURA_AI_FASHION_MODEL`, `ADAURA_AI_FITTING`) | 503 `generation_unavailable` |
 | 5 | The optional `rate_version` matches the active rate | 409 `quote_changed` with the current `quote` |
 | 6 | Credits for the hold | 402 `insufficient_credits` with `required` and `available` |
 
@@ -498,7 +498,7 @@ The price of a paid action is `GET /v1/billing/quote?operation=creative.item_reg
 2. The action fits the kind of item (422 `not_a_visual`, `not_a_text`). This is reported before anything about the body.
 3. The item: the set delivered something (409 `set_not_delivered`), the item is ready (409 `item_not_ready`), it shows `expected_version` (409 `stale_version`), no other action is running on it (409 `item_in_progress`), it has fewer than 50 versions (409 `too_many_versions`).
 4. The action's own values: 422 `invalid_instruction`, `invalid_overlay` (with `fields`), `invalid_edit` (with `findings`, one per Facebook Feed rule broken), `invalid_request` (with `fields`); 409 `nothing_to_change`, `crop_not_possible`, `already_current`; 404 for a version of another item.
-5. For a paid action, the same gate as every paid request (D40): daily caps (429 `ai_budget_reached`, 503 `ai_paused`), the provider for that work (503 `generation_unavailable`; a text needs the text provider, a picture the image provider), the quoted rate (409 `quote_changed`), then the balance when the hold is taken (402 `insufficient_credits`).
+5. For a paid action, the same gate as every paid request (D40): daily caps (429 `ai_budget_reached`, 503 `ai_paused`), the model for that work (503 `generation_unavailable`; a new picture needs `ADAURA_AI_VISUAL`, a change to one `ADAURA_AI_EDIT`, a text `ADAURA_AI_COPY`), the quoted rate (409 `quote_changed`), then the balance when the hold is taken (402 `insufficient_credits`).
 6. Then: the job with its outbox row, the hold under `creative.item:{job}`, the operation row and an audit row `content.{action}_requested`.
 
 The database repeats the important part as a backstop (`guard_item_operation_insert`): an acting Owner or Editor (`AD007`), an editable campaign and a delivered set (`AD006`), a ready item that shows `base_version_id` and a job that member queued (`23514`), one running operation per item (unique index, `23505`). The route maps these to `forbidden`, `content_locked`, `stale_version` and `item_in_progress`.
@@ -666,6 +666,33 @@ ModelPlanner   ModelCopyWriter   ModelReviewer      prompt, schema and checks
 A failed call keeps the tokens the provider counted, so it is metered too. All text that AdAura did not write goes through `prompting.data_section`, which a closing tag inside the text cannot end.
 
 **To add a text provider:** write its class in one new file with `provider`, `model` and `complete`, translate its failures with `provider_errors.classify`, and add it to `make_text_model`. Check that its models read pictures if it will review. No job changes. **To add a text job:** write its prompt, schema, messages and checks, and call `ask_json`. Add its module to the import rule in `pyproject.toml`.
+
+## Model list and settings (D58)
+
+`api/adaura/domain/ai_models.py` is the only place that knows a model or a provider. Each entry has the provider, the name, what it makes (`text` or `picture`), the most input pictures it takes, and its price. `ai_prices.py` prices usage from it.
+
+| Setting (`ADAURA_...`) | Job | The model must |
+| --- | --- | --- |
+| `AI_PLAN`, `AI_COPY` | Plan, ad text | Make text |
+| `AI_REVIEW` | Scoring | Make text and take 1 picture |
+| `AI_FASHION_MODEL` | A fashion model from words | Make pictures |
+| `AI_FITTING` | A fitting | Make pictures and take 2 |
+| `AI_VISUAL`, `AI_EDIT` | An ad picture, a change to one | Make pictures and take 1 |
+| `AI_PROVIDER` | Every job without its own setting | `off` (default) or `fixture` |
+
+A value is `off`, `fixture` or `provider:model`. The API and the workers read the same settings: the API to refuse a paid request before it holds credits, the workers to call the model. **Give both the same values.** Jobs that name the same model share one connection.
+
+AdAura stops at start, and names the setting, when:
+
+- the model is not in the list, or cannot do the job (both apps);
+- the provider's key is missing, or AdAura has no connection to that provider (workers);
+- the environment is `production` and the choice is `fixture`, a provider marked `development_only`, or a provider whose paid service the owner has not confirmed (`ADAURA_GEMINI_BILLING_CONFIRMED`) (both apps). The `mvp` environment has no such guard.
+
+A refused value is never repeated in the message, because it may be a key pasted into the wrong line.
+
+**To add a model:** one entry, with its price read from the provider's page, and today's date in `PRICES_READ_ON`. **To retire one:** delete the entry; stored results and usage rows keep its name. **To add or remove a provider:** its line in `PROVIDERS`, its models, and its connection in `make_text_model` or `make_image_model`. **To add a job:** a value in `AiJob`, its line in `NEEDS` and a field in `Settings`; a test fails if the field is missing.
+
+An ad picture is made from up to 5 product photos, or from the fitting and those 5, so up to 6 pictures, main one first. Cloudflare Klein takes 4. Its connection (step 4) must send the first 4 only.
 
 ## Email service (D53)
 

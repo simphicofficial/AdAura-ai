@@ -18,15 +18,15 @@ from adaura.settings import WorkerSettings
 
 
 def live_text(model: str | None = None) -> GeminiText:
-    """The configured text model, or ``ADAURA_LIVE_TEXT_MODEL``. Skips the test unless live
-    calls are switched on and a key is set."""
+    """``model``, or ``ADAURA_LIVE_TEXT_MODEL``, or the development model (D58). Skips
+    the test unless live calls are switched on and a key is set."""
     if os.getenv("ADAURA_RUN_LIVE_TESTS") != "1":
         pytest.skip("Set ADAURA_RUN_LIVE_TESTS=1 to call the Gemini API.")
     settings = WorkerSettings()
     if settings.gemini_api_key is None:
         pytest.skip("Set ADAURA_GEMINI_API_KEY for live checks.")
     return GeminiText(settings.gemini_api_key.get_secret_value(),
-                      model or os.getenv("ADAURA_LIVE_TEXT_MODEL") or settings.gemini_text_model)
+                      model or os.getenv("ADAURA_LIVE_TEXT_MODEL") or "gemini-3.5-flash-lite")
 
 
 async def patiently[R](call: Callable[[], Awaitable[R]]) -> R:

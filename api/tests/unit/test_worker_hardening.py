@@ -102,8 +102,7 @@ def test_the_image_model_is_checked_at_start_without_stopping_the_worker(
     sys.modules.pop("adaura.workers.resources", None)
     try:
         resources = importlib.import_module("adaura.workers.resources")
-        monkeypatch.setattr(resources, "image_model", Probe())
-        usable = asyncio.run(resources.check_image_model())
+        usable = asyncio.run(resources.check_image_model(Probe()))
     finally:
         sys.modules.pop("adaura.workers.resources", None)
     assert usable is (error is None)

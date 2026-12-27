@@ -115,7 +115,7 @@ Maker = Callable[["Makers", ItemJob, Facts, int, Miss | None], Awaitable[Made]]
 
 class Makers:
     """The models a maker may call. ``edit_model`` may be a different model from the one
-    that makes new pictures (``ADAURA_GEMINI_IMAGE_EDIT_MODEL``)."""
+    that makes new pictures (``ADAURA_AI_EDIT``)."""
 
     def __init__(self, calls: Calls, image_model: ImageModel, edit_model: ImageModel,
                  copy_writer: CopyWriter) -> None:

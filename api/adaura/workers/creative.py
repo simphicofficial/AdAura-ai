@@ -119,7 +119,6 @@ def _later(code: str) -> JobFailure:
 class _Brief:
     """What the image model is asked for: fixed text, the business's text, the input assets."""
 
-    purpose: ImagePurpose
     detail: str
     data: dict[str, str]
     # (label, asset ID) in the order the prompt refers to them.
@@ -130,6 +129,7 @@ class _Subject:
     """The row a job generates for. Each method runs inside the caller's transaction."""
 
     business_id: UUID
+    purpose: ImagePurpose
     operation: str
     credit_key: str
 
@@ -151,6 +151,7 @@ class _Subject:
 
 
 class _ModelSubject(_Subject):
+    purpose = ImagePurpose.MODEL
     operation = MODEL_OPERATION
 
     def __init__(self, business_id: UUID, job_id: UUID, model_id: UUID) -> None:
@@ -170,7 +171,7 @@ class _ModelSubject(_Subject):
         data = {"direction": described.direction}
         if described.appearance:
             data["appearance"] = described.appearance
-        return _Brief(ImagePurpose.MODEL, POSE_TEXT[described.pose], data, ())
+        return _Brief(POSE_TEXT[described.pose], data, ())
 
     async def finish(self, conn: AsyncConnection, asset_id: UUID, model: str,
                      prompt_version: str) -> str | None:
@@ -183,6 +184,7 @@ class _ModelSubject(_Subject):
 
 
 class _FittingSubject(_Subject):
+    purpose = ImagePurpose.FITTING
     operation = FITTING_OPERATION
 
     def __init__(self, business_id: UUID, job_id: UUID, fitting_id: UUID) -> None:
@@ -219,8 +221,7 @@ class _FittingSubject(_Subject):
         data = {"product_name": row[0]} if row and row[0] else {}
         if row and row[1]:
             data["product_description"] = row[1]
-        return _Brief(ImagePurpose.FITTING, "", data,
-                      (("model", model.asset_id), ("garment", fitting.product_asset_id)))
+        return _Brief("", data, (("model", model.asset_id), ("garment", fitting.product_asset_id)))
 
     async def finish(self, conn: AsyncConnection, asset_id: UUID, model: str,
                      prompt_version: str) -> str | None:
@@ -241,11 +242,13 @@ class _FittingSubject(_Subject):
 
 
 class CreativeRuntime:
-    def __init__(self, pool: AsyncConnectionPool, image_model: ImageModel, storage: ObjectStore,
-                 checker: ImageChecker, caps: Caps, meter: UsageMeter,
+    def __init__(self, pool: AsyncConnectionPool, fashion_model: ImageModel,
+                 fitting_model: ImageModel, storage: ObjectStore, checker: ImageChecker,
+                 caps: Caps, meter: UsageMeter,
                  clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
         self.pool = pool
-        self.image_model = image_model
+        self.image_models = {ImagePurpose.MODEL: fashion_model,
+                             ImagePurpose.FITTING: fitting_model}
         self.storage = storage
         self.checker = checker
         self.caps = caps
@@ -318,10 +321,10 @@ class CreativeRuntime:
             asset_id = await generated_asset(conn, business_id, job_id)
             brief = None if asset_id is not None else await self._admit(conn, subject)
 
-        model, prompt_version = self.image_model.model, PROMPT_VERSION
+        model, prompt_version = self.image_models[subject.purpose].model, PROMPT_VERSION
         if asset_id is None:
             assert brief is not None
-            request = ImageRequest(brief.purpose, brief.detail, brief.data,
+            request = ImageRequest(subject.purpose, brief.detail, brief.data,
                                    await self._download(business_id, brief), seed_of(job_id))
             image, model, prompt_version = await self._generate(ctx, subject, request)
             asset_id = await self._store(ctx, image)
@@ -384,18 +387,19 @@ class CreativeRuntime:
         """One model call and one usage row. Returns the first image that passes the same
         check as an upload; the rest are dropped and never stored."""
         watch = Stopwatch()
+        image_model = self.image_models[request.purpose]
 
         async def meter(code: str | None, images: int = 0, tokens: tuple[int, int] = (0, 0),
                         model: str | None = None) -> None:
             await self.meter.record(ctx.business_id, UsageRecord(
                 job_id=ctx.claim.job_id, operation_key=subject.credit_key, capability="image",
-                provider=self.image_model.provider, model=model or self.image_model.model,
+                provider=image_model.provider, model=model or image_model.model,
                 outcome=outcome_of(code), latency_ms=watch.elapsed_ms(),
                 input_tokens=tokens[0], output_tokens=tokens[1], image_count=images,
                 attempt=ctx.claim.attempt))
 
         try:
-            result = await self.image_model.generate(request)
+            result = await image_model.generate(request)
         except ImageModelError as error:
             if error.code != "generation_unavailable":  # switched off: no call was made
                 await meter(error.code, tokens=(error.input_tokens, error.output_tokens))

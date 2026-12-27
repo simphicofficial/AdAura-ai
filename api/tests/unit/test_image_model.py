@@ -35,10 +35,11 @@ from adaura.adapters.ai.image import (
     read_response,
 )
 from adaura.adapters.image_processing import Processed, perceptual_hash, process_upload
+from adaura.domain.ai_models import FIXTURE, OFF, read_choice
 from adaura.domain.billing.spend_guard import Caps
 from adaura.domain.campaigns.jobs import FailureClass
 from adaura.domain.creative.generation import MIN_DISTANCE, hamming
-from adaura.settings import ApiSettings, WorkerSettings
+from adaura.settings import ApiSettings
 
 pytestmark = pytest.mark.anyio
 
@@ -117,12 +118,17 @@ async def test_generation_switched_off_fails_with_a_clear_code() -> None:
             "generation_unavailable", FailureClass.INVALID_INPUT)
 
 
-def test_make_image_model_needs_a_key_for_gemini() -> None:
-    assert isinstance(make_image_model("fixture", None, "m"), FixtureImageModel)
-    assert isinstance(make_image_model("gemini", None, "m"), UnavailableImageModel)
-    assert isinstance(make_image_model("off", "key", "m"), UnavailableImageModel)
-    assert isinstance(make_image_model("gemini", "key", "gemini-2.5-flash-image"),
-                      GeminiImageModel)
+def test_the_choice_decides_which_image_model_runs() -> None:
+    assert isinstance(make_image_model(FIXTURE, ""), FixtureImageModel)
+    assert isinstance(make_image_model(OFF, "key"), UnavailableImageModel)
+    gemini_model = make_image_model(read_choice("gemini:gemini-3.1-flash-image"), "key")
+    assert isinstance(gemini_model, GeminiImageModel)
+    assert gemini_model.model == "gemini-3.1-flash-image"
+
+
+def test_a_picture_provider_without_a_connection_is_a_wrong_setup() -> None:
+    with pytest.raises(ValueError, match="no picture connection to cloudflare"):
+        make_image_model(read_choice("cloudflare:flux-2-klein-4b"), "key")
 
 
 # Prompt ----------------------------------------------------------------------------------
@@ -313,17 +319,6 @@ async def test_the_startup_check_asks_whether_the_model_exists() -> None:
 
 
 # Settings --------------------------------------------------------------------------------
-
-
-def test_the_image_provider_follows_the_default_unless_overridden() -> None:
-    plain = WorkerSettings(_env_file=None, ai_provider="fixture")  # type: ignore[call-arg]
-    assert (plain.image_generation, plain.text_generation) == ("fixture", "fixture")
-    split = WorkerSettings(_env_file=None, ai_provider="gemini",  # type: ignore[call-arg]
-                           image_provider="fixture", text_provider="off")
-    assert (split.image_generation, split.text_generation) == ("fixture", "off")
-    off = ApiSettings(_env_file=None)  # type: ignore[call-arg]
-    assert (off.image_generation, off.text_generation) == ("off", "off")
-    assert plain.gemini_image_model == "gemini-2.5-flash-image"
 
 
 def test_the_daily_caps_default_to_the_recorded_placeholders() -> None:

@@ -3,9 +3,17 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Literal, Self
 from urllib.parse import parse_qs, urlsplit
 
-from pydantic import AfterValidator, Field, SecretStr, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import AfterValidator, BeforeValidator, Field, SecretStr, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from adaura.domain.ai_models import (
+    PROVIDERS,
+    AiJob,
+    Choice,
+    problem,
+    production_problem,
+    read_choice,
+)
 from adaura.domain.billing.spend_guard import Caps
 
 
@@ -38,7 +46,10 @@ def validate_supabase_url(value: str) -> str:
 
 SupabaseUrl = Annotated[str, AfterValidator(validate_supabase_url)]
 
-AiProvider = Literal["off", "fixture", "gemini"]
+# "off", "fixture" or "provider:model", one of ``ai_models.MODELS``. Empty: ADAURA_AI_PROVIDER.
+AiChoice = Annotated[
+    Choice | None, NoDecode,
+    BeforeValidator(lambda value: read_choice(value) if isinstance(value, str) else value)]
 EmailProvider = Literal["off", "fixture", "resend"]
 # "address@domain" or "Name <address@domain>", on one line.
 EMAIL_FROM = r"^([^\s@<>]+@[^\s@<>]+\.[^\s@<>]+|[^<>@\r\n]+ <[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>)$"
@@ -78,13 +89,21 @@ class Settings(BaseSettings):
     supabase_url: SupabaseUrl | None = None
     supabase_secret_key: SecretStr | None = None
     storage_bucket: str = Field(default="adaura-private", pattern=r"^[a-z0-9-]{3,63}$")
-    # AI provider (D17). "off" refuses AI work with a clear message; "fixture" answers
-    # deterministically for local runs and tests; "gemini" calls the Gemini API with the
-    # worker's key. The API reads it too, to refuse a paid request before holding credits.
-    ai_provider: AiProvider = "off"
-    # Optional overrides per capability, for example a tuned image model later (D41).
-    image_provider: AiProvider | None = None
-    text_provider: AiProvider | None = None
+    # What an AI job without its own setting does (D17). "off" refuses the work with a clear
+    # message; "fixture" answers deterministically for local runs and tests.
+    ai_provider: Literal["off", "fixture"] = "off"
+    # The model of each AI job (D58), one field per ``AiJob``. Both apps read them: the workers
+    # call the model, and the API refuses a paid request before holding credits when it is off.
+    ai_plan: AiChoice = None
+    ai_copy: AiChoice = None
+    ai_review: AiChoice = None
+    ai_fashion_model: AiChoice = None
+    ai_fitting: AiChoice = None
+    ai_visual: AiChoice = None
+    ai_edit: AiChoice = None
+    # The owner's word that Gemini's paid service is on. Production refuses Gemini without it,
+    # because Google may use what the free tier is sent.
+    gemini_billing_confirmed: bool = False
     # Daily AI spend caps (D40), per UTC day. Placeholders until real cost is measured.
     ai_daily_calls_per_business: int = Field(default=200, ge=0, le=1_000_000)
     ai_daily_usd_per_business: UsdPerDay = Decimal("5.00")
@@ -126,18 +145,33 @@ class Settings(BaseSettings):
                    if name not in self.model_fields_set or getattr(self, name) is None]
         if missing:
             raise ValueError(f"ADAURA_ENVIRONMENT={self.environment} needs {', '.join(missing)}.")
-        if self.environment == "production" and "fixture" in (self.image_generation,
-                                                               self.text_generation):
-            raise ValueError("Production refuses fixture AI answers; choose gemini or off.")
         return self
 
-    @property
-    def image_generation(self) -> AiProvider:
-        return self.image_provider or self.ai_provider
+    @model_validator(mode="after")
+    def check_ai_models(self) -> Self:
+        """A wrong pair stops the process at start, not a customer's work later."""
+        for job in AiJob:
+            choice = self.ai_choice(job)
+            wrong = problem(job, choice)
+            if wrong is None and self.environment == "production":
+                wrong = production_problem(choice, self._billing_confirmed(choice))
+            if wrong is not None:
+                raise ValueError(f"ADAURA_{job.setting.upper()}: {wrong}.")
+        return self
+
+    def _billing_confirmed(self, choice: Choice) -> bool:
+        provider = PROVIDERS.get(choice.provider)
+        return bool(provider and provider.billing_setting
+                    and getattr(self, provider.billing_setting))
+
+    def ai_choice(self, job: AiJob) -> Choice:
+        """What this kind of work uses: its own setting, or else ``ai_provider``."""
+        own: Choice | None = getattr(self, job.setting)
+        return own or read_choice(self.ai_provider)
 
     @property
-    def text_generation(self) -> AiProvider:
-        return self.text_provider or self.ai_provider
+    def ai_jobs_on(self) -> frozenset[AiJob]:
+        return frozenset(job for job in AiJob if self.ai_choice(job).on)
 
     @property
     def ai_caps(self) -> Caps:
@@ -175,16 +209,8 @@ class ApiSettings(Settings):
 
 class WorkerSettings(Settings):
     worker_database_url: CloudDatabaseUrl | None = None
-    # The Gemini key is read only by workers. Model IDs are placeholders until the models are
-    # selected against the fashion test set (D41).
+    # Read only by workers.
     gemini_api_key: SecretStr | None = None
-    gemini_text_model: str = Field(default="gemini-3.5-flash", pattern=r"^[a-z0-9.\-]{1,80}$")
-    gemini_image_model: str = Field(default="gemini-2.5-flash-image",
-                                    pattern=r"^[a-z0-9.\-]{1,80}$")
-    # The model that changes an existing picture by instruction. Unset, it is the image model.
-    gemini_image_edit_model: str | None = Field(default=None, pattern=r"^[a-z0-9.\-]{1,80}$")
-    # The model that reviews content. Unset: the text model.
-    gemini_review_model: str | None = Field(default=None, pattern=r"^[a-z0-9.\-]{1,80}$")
     # The sender and key of the email service (D53), read only by workers. The key is Resend's
     # "Sending access" type, which cannot read anything back.
     email_from: str | None = Field(default=None, pattern=EMAIL_FROM, max_length=320)
@@ -208,13 +234,20 @@ class WorkerSettings(Settings):
 
     def required_when_deployed(self) -> list[str]:
         needed = [*super().required_when_deployed(), "worker_database_url"]
-        if "gemini" in (self.image_generation, self.text_generation):
-            needed.append("gemini_api_key")
         if self.email_provider == "resend":
             needed += ["resend_api_key", "email_from", "web_url"]
             if self.environment == "production":
                 needed.append("email_postal_address")
         return needed
+
+    @model_validator(mode="after")
+    def check_ai_credentials(self) -> Self:
+        used = {self.ai_choice(job).provider for job in AiJob} & PROVIDERS.keys()
+        missing = [f"ADAURA_{name.upper()}" for provider in sorted(used)
+                   for name in PROVIDERS[provider].credentials if getattr(self, name) is None]
+        if missing:
+            raise ValueError(f"The chosen AI models need {', '.join(missing)}.")
+        return self
 
     @model_validator(mode="after")
     def check_production_email(self) -> Self:

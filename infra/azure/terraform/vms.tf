@@ -34,16 +34,21 @@ locals {
       config   = {}
     }
   }
+  # Which model does each AI job. The API and the workers must agree, so both read this one.
+  ai_settings = merge(
+    { for job, model in var.ai_models : "ADAURA_AI_${upper(job)}" => model },
+    {
+      ADAURA_AI_PROVIDER              = var.ai_provider
+      ADAURA_GEMINI_BILLING_CONFIRMED = tostring(var.gemini_billing_confirmed)
+  })
   # Settings that are not secret, shared by every worker process (ADAURA_*).
-  worker_config = {
+  worker_config = merge(local.ai_settings, {
     ADAURA_ENVIRONMENT               = var.environment
     ADAURA_QUEUE_PREFIX              = "adaura"
     ADAURA_SUPABASE_URL              = var.supabase_url
-    ADAURA_AI_PROVIDER               = var.ai_provider
-    ADAURA_TEXT_PROVIDER             = var.text_provider
     ADAURA_IMAGE_CONCURRENCY         = "1"
     ADAURA_CREATIVE_SLOT_CONCURRENCY = "1"
-  }
+  })
 }
 
 resource "azurerm_network_interface" "vm" {

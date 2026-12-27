@@ -1,6 +1,6 @@
 # AI models: free options for development, and how to change models safely
 
-Read on 27 December 2026 from the providers' own pages and tested with the project's own key. **The owner approved the plan on 27 December 2026 ([D58](ALIGNMENT.md)). Step 1 of section 6, the shared text connection, is built; the other steps are not.** Free limits change often: read the linked page again before relying on a number.
+Read on 27 December 2026 from the providers' own pages and tested with the project's own key. **The owner approved the plan on 27 December 2026 ([D58](ALIGNMENT.md)). Steps 1 and 2 of section 6, the shared text connection and the model list, are built; the other steps are not.** Free limits change often: read the linked page again before relying on a number.
 
 ## 1. The short answer
 
@@ -75,7 +75,7 @@ Our estimate from its price list, for one 1-megapixel picture made from two inpu
 
 ### What we already have
 
-The rest of AdAura never talks to Gemini. It talks to four fixed contracts in `api/adaura/adapters/ai/`, and a setting picks what stands behind them:
+The rest of AdAura never talks to Gemini. It talks to four fixed contracts in `api/adaura/adapters/ai/`, and a setting for each job picks what stands behind them:
 
 ```
 planning, generation, review (domain and workers)
@@ -91,10 +91,9 @@ Around them, and independent of the model: our own validation of every answer, t
 
 ### What is missing
 
-1. Planner and ad text share one model setting, and the setting only accepts Gemini names.
-2. No backup model when one is busy or out of quota.
-3. No free picture provider.
-4. No test set to say whether a new model is good enough.
+1. No backup model when one is busy or out of quota.
+2. No free picture provider.
+3. No test set to say whether a new model is good enough.
 
 ### The design (D58)
 
@@ -110,29 +109,31 @@ Planner, CopyWriter, ContentReviewer     (prompt + format + checks, written once
 
 One `OpenAICompatibleText` class would cover Groq, OpenRouter, Azure and [Cloudflare's text models](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/), because they accept the same request format. Even [Gemini offers it](https://ai.google.dev/gemini-api/docs/openai). Pictures have no such shared format, so `CloudflareImageModel` is one new file behind the existing `ImageModel` contract.
 
-**B. One setting per job, written `provider:model` (step 2; names may still change).**
+**B. One setting per job, written `provider:model` (built).** The contract is in [DATA-AND-API](DATA-AND-API.md#model-list-and-settings-d58). These are the development lines once steps 3 and 4 are built; today each line takes one model, and the four picture lines take `fixture`.
 
 ```
-ADAURA_PLANNER_MODELS=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
-ADAURA_COPY_MODELS=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
-ADAURA_REVIEW_MODELS=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
-ADAURA_FASHION_MODEL_MODELS=cloudflare:flux-2-klein-4b,cloudflare:flux-1-schnell
-ADAURA_FITTING_MODELS=cloudflare:flux-2-klein-4b
+ADAURA_AI_PLAN=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
+ADAURA_AI_COPY=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
+ADAURA_AI_REVIEW=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
+ADAURA_AI_FASHION_MODEL=cloudflare:flux-2-klein-4b,cloudflare:flux-1-schnell
+ADAURA_AI_FITTING=cloudflare:flux-2-klein-4b
+ADAURA_AI_VISUAL=cloudflare:flux-2-klein-4b
+ADAURA_AI_EDIT=cloudflare:flux-2-klein-4b
 ```
 
-The first is used; the next is the backup. Launch means changing these lines and restarting the workers, with no code change.
+The first is used; the next is the backup. Launch means changing these lines and restarting the API and the workers, with no code change.
 
 **C. Use the backup only when it helps (step 3).** Amazon warns that [a rarely used backup often fails when it is needed](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/), so the tests must run it regularly. Go to the next model for "busy", "quota used up", "no answer" and "model gone". Do not go to it for "refused": asking around until some model agrees would weaken safety. For scoring, all items of one campaign should be scored by the same model, or their scores cannot be compared.
 
-**D. Protect production (step 2).** Mark free providers as development only, and refuse to start with them when the environment is `production`, as we already do for fixtures.
+**D. Protect production (built).** With `ADAURA_ENVIRONMENT=production` AdAura refuses to start on fixtures, on Cloudflare, and on Gemini until `ADAURA_GEMINI_BILLING_CONFIRMED=true`. **The live MVP runs as `mvp`, so this does not protect it:** it is a test site, and nothing but our own setting keeps free models off it.
 
 **E. Do not add a gateway library now.** [LiteLLM](https://docs.litellm.ai/docs/) offers one interface to 100+ providers, but we need two or three, and it would be one more dependency holding every key. Look again if we ever need many.
 
 | To do this | Change |
 | --- | --- |
-| Another model of a known provider | One setting, a price entry, run the test set |
-| A new text provider with the OpenAI format | Its address, a key, one setting, run the test set |
-| A new picture provider | One adapter file, a key, one setting, run the shared adapter tests and the test set |
+| Another model of a known provider | One entry in `domain/ai_models.py` (abilities and price), one setting, run the test set |
+| A new text provider with the OpenAI format | Its class, a provider and its models in `domain/ai_models.py`, a key, one setting, run the test set |
+| A new picture provider | One adapter file, a provider and its models in `domain/ai_models.py`, a key, one setting, run the shared adapter tests and the test set |
 
 ## 5. The test set: how to know a new model is good enough
 
@@ -150,12 +151,27 @@ Keep the results with the date and the model name. The best public guide we foun
 ## 6. Steps
 
 1. **Done, 27 December 2026.** One shared text connection for plans, ad text and scoring.
-2. A model list with each model's abilities and price, one setting per job, and the production guard. A wrong pair, such as Schnell for fitting, stops the start.
+2. **Done, 28 December 2026.** A model list with each model's abilities and price, one setting per job, and the production guard. A wrong pair, such as Schnell for fitting, stops the start.
 3. The backup rule.
 4. Cloudflare pictures, in one folder that can be deleted without changing anything else. The owner's free account and token are ready (`ADAURA_CLOUDFLARE_ACCOUNT_ID` and `ADAURA_CLOUDFLARE_API_TOKEN` in `api/.env`; no code reads them yet).
 5. The small test set, and one complete campaign from plan to scored ad.
 
 At launch: switch on Gemini billing, change the settings, run the test set, release, then delete the Cloudflare folder.
+
+### Gemini models and prices, read on 28 December 2026
+
+From Google's [pricing](https://aistudio.google.com/docs/pricing), [models](https://aistudio.google.com/docs/models) and [deprecations](https://aistudio.google.com/docs/deprecations) pages, in US dollars per million tokens. The prices of the two lite models were read through a summary of the page: check them again before launch.
+
+| Model | In / out | Per 1K picture | Free tier | Note |
+| --- | --- | --- | --- | --- |
+| `gemini-3.6-flash` | 1.50 / 7.50 | | Yes | Half this price until 31 December 2026; our list has the new one |
+| `gemini-3.5-flash-lite` | 0.30 / 2.50 | | Yes | |
+| `gemini-3.1-flash-lite` | 0.25 / 1.50 | | Yes | **Shuts down on 7 May 2027** |
+| `gemini-nano-banana-3` | 1.50 in | 0.0336 | No | |
+| `gemini-3.1-flash-image` | 0.50 in | 0.067 | No | |
+| `gemini-3-pro-image` | 2.00 in | 0.134 | No | |
+
+Left out of our list on purpose: `gemini-3.5-flash` (Google now answers it with `gemini-3.6-flash`), `gemini-2.5-flash` (shut down on 1 December 2026), the two `-preview` picture models (shut down on 25 June 2026) and `gemini-2.5-flash-image` (shuts down on 15 March 2027).
 
 ## 7. Study list
 

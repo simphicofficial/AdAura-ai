@@ -14,6 +14,7 @@ from adaura.api.dependencies.auth import current_member
 from adaura.api.errors import install_error_handlers
 from adaura.api.routes.billing import router as billing_router
 from adaura.api.routes.models import router
+from adaura.domain.ai_models import AiJob
 from adaura.domain.billing.spend_guard import Spend
 from adaura.domain.creative.assets import AssetKind, AssetStatus
 from adaura.domain.creative.models import CONSENT_TEXT, CONSENT_VERSION, ModelStatus
@@ -37,7 +38,9 @@ def build(role: MemberRole = MemberRole.EDITOR, *, provider_on: bool = True,
     app.state.quotes = FakeQuotes(store.ledger)
     app.state.idempotency = FakeKeys()
     app.state.ai_caps = caps
-    app.state.image_generation_on = provider_on
+    # Only its own model matters: the others being on does not help.
+    app.state.ai_jobs_on = frozenset(AiJob) - (
+        frozenset() if provider_on else {AiJob.FASHION_MODEL})
     actor = Member(uuid4(), BUSINESS, uuid4(), role, "user_actor", "org_A")
     app.state.actor = actor
     app.dependency_overrides[current_member] = lambda: actor

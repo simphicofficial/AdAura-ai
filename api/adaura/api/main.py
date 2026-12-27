@@ -98,10 +98,9 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
         app.state.emails = None
         app.state.email_on = settings.email_provider != "off"
         # A paid generation is refused before any credit is held when the daily caps are
-        # reached or the image provider is off. Both come from settings, never the request.
+        # reached or the model of that work is off. Both come from settings, never the request.
         app.state.ai_caps = settings.ai_caps
-        app.state.image_generation_on = settings.image_generation != "off"
-        app.state.text_generation_on = settings.text_generation != "off"
+        app.state.ai_jobs_on = settings.ai_jobs_on
         if settings.database_url:
             pool = database_pool(settings.database_url.get_secret_value(),
                                  settings.database_pool_size)

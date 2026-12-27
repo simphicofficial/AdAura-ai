@@ -1,39 +1,20 @@
 """What an AI call is estimated to cost AdAura (D37). Pure: no I/O.
 
-A dated copy of the provider's published prices, in millionths of a US dollar. Every usage row
-records the version of this list it was priced with, so a later price change never rewrites
-history. The numbers feed the daily spend caps and, later, the credit rates; they are
-estimates, not the provider's invoice.
+The published prices stand in the model list (``domain/ai_models.py``), in millionths of a US
+dollar. Every usage row records the version of the list it was priced with, so a later price
+change never rewrites history. The numbers feed the daily spend caps and, later, the credit
+rates; they are estimates, not the provider's invoice.
 """
 
-from dataclasses import dataclass
+from adaura.domain.ai_models import MODELS, PRICES_READ_ON, ModelPrice
 
-# The day the prices below were read from the provider's pricing page.
-PRICE_TABLE_VERSION = "2026-12-06"
+PRICE_TABLE_VERSION = PRICES_READ_ON
+PRICES: dict[str, ModelPrice] = {model.name: model.price for model in MODELS}
 
 _MILLION = 1_000_000
 
-
-@dataclass(frozen=True)
-class ModelPrice:
-    """USD micros per million input tokens, per million output tokens and per returned image.
-    An image model is priced per image, so its output-token price is zero."""
-
-    input_per_million: int
-    output_per_million: int
-    per_image: int = 0
-
-
-PRICES: dict[str, ModelPrice] = {
-    "gemini-2.5-flash": ModelPrice(300_000, 2_500_000),
-    "gemini-2.5-flash-lite": ModelPrice(100_000, 400_000),
-    "gemini-2.5-flash-image": ModelPrice(300_000, 0, 39_000),
-    "gemini-3.1-flash-image-preview": ModelPrice(500_000, 0, 67_000),
-    "gemini-3-pro-image-preview": ModelPrice(2_000_000, 0, 134_000),
-}
-
-# A model missing from the list is priced at the dearest known rate for each part, so an
-# unlisted model can never slip under the caps.
+# Only a listed model can be configured. Any other name is still priced at the dearest known
+# rate for each part, so it can never slip under the caps.
 DEAREST = ModelPrice(
     max(price.input_per_million for price in PRICES.values()),
     max(price.output_per_million for price in PRICES.values()),

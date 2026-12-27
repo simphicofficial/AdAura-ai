@@ -29,6 +29,7 @@ from adaura.api.dependencies.guards import (
 )
 from adaura.api.errors import ApiError
 from adaura.api.paid import paid_gate, paid_refused
+from adaura.domain.ai_models import AiJob
 from adaura.domain.creative.models import (
     CONSENT_TEXT,
     CONSENT_VERSION,
@@ -201,7 +202,7 @@ async def generate_model(request: Request, wanted: GenerateModelRequest,
     store = _store(request)
 
     async def handler() -> tuple[int, GenerateModelOut]:
-        gate = paid_gate(request, wanted.rate_version)
+        gate = paid_gate(request, wanted.rate_version, AiJob.FASHION_MODEL)
         try:
             model, job_id = await store.generate(member, wanted.display_name, wanted.appearance,
                                                  wanted.pose, wanted.direction, gate)

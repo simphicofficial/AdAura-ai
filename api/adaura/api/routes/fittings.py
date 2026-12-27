@@ -32,6 +32,7 @@ from adaura.api.dependencies.guards import (
 from adaura.api.errors import ApiError
 from adaura.api.paid import paid_gate, paid_refused
 from adaura.api.routes.models import ModelOut, model_out, model_refused
+from adaura.domain.ai_models import AiJob
 from adaura.domain.creative.fitting import Decision, Fitting, FittingRefused, FittingStatus
 from adaura.domain.creative.models import ModelRefused, failure_message
 from adaura.domain.identity.roles import Capability, can
@@ -219,7 +220,7 @@ async def request_fitting(request: Request, campaign_id: UUID, wanted: RequestFi
     store = _store(request)
 
     async def handler() -> tuple[int, RequestFittingOut]:
-        gate = paid_gate(request, wanted.rate_version)
+        gate = paid_gate(request, wanted.rate_version, AiJob.FITTING)
         try:
             fitting, job_id = await store.request(member, campaign_id, gate)
         except FittingRefused as refusal:

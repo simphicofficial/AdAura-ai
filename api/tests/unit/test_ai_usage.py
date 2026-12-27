@@ -32,7 +32,7 @@ BUSINESS, JOB = uuid4(), uuid4()
 
 def record(**changes: Any) -> UsageRecord:
     base = UsageRecord(job_id=JOB, operation_key="fitting.generate:x", capability="image",
-                       provider="gemini", model="gemini-2.5-flash-image", outcome="ok",
+                       provider="gemini", model="gemini-3.1-flash-image", outcome="ok",
                        latency_ms=1200)
     return replace(base, **changes)
 
@@ -48,12 +48,12 @@ def test_a_failure_code_reads_as_an_outcome() -> None:
 
 
 def test_a_usage_row_is_priced_from_the_dated_list() -> None:
-    assert record(image_count=1, input_tokens=1_000_000).estimated_usd_micros == 339_000
+    assert record(image_count=1, input_tokens=1_000_000).estimated_usd_micros == 567_000
     assert record().estimated_usd_micros == 0
     assert record(model="fixture-image-v1", provider="fixture",
                   image_count=3).estimated_usd_micros == 0
     # A refused call that produced nothing still costs its prompt tokens.
-    assert record(outcome="refused", input_tokens=2_000).estimated_usd_micros == 600
+    assert record(outcome="refused", input_tokens=2_000).estimated_usd_micros == 1_000
 
 
 def test_the_stopwatch_reports_whole_milliseconds_within_the_column_limit(
@@ -96,7 +96,7 @@ class Meter:
 
 class ScriptedPlanner:
     provider = "gemini"
-    model = "gemini-2.5-flash"
+    model = "gemini-3.5-flash-lite"
 
     def __init__(self, *steps: dict[str, Any] | Exception) -> None:
         self.steps = list(steps)
@@ -121,7 +121,7 @@ async def test_one_planner_call_writes_one_usage_row() -> None:
     [(business, row)] = meter.rows
     assert business == BUSINESS
     assert (row.job_id, row.operation_key, row.capability) == (JOB, credit_key(JOB), "plan")
-    assert (row.provider, row.model, row.outcome) == ("gemini", "gemini-2.5-flash", "ok")
+    assert (row.provider, row.model, row.outcome) == ("gemini", "gemini-3.5-flash-lite", "ok")
     assert (row.input_tokens, row.output_tokens, row.image_count) == (900, 400, 0)
     assert row.attempt is None and row.latency_ms >= 0
     assert row.estimated_usd_micros == 270 + 1000
@@ -148,7 +148,7 @@ async def test_a_failed_planner_call_is_metered_too(error: Exception, outcome: s
     with pytest.raises(type(error)):
         await runtime(ScriptedPlanner(error), meter)._draft(INPUTS, BUSINESS, JOB)
     [(_, row)] = meter.rows
-    assert (row.outcome, row.model, row.input_tokens) == (outcome, "gemini-2.5-flash", 0)
+    assert (row.outcome, row.model, row.input_tokens) == (outcome, "gemini-3.5-flash-lite", 0)
 
 
 async def test_an_unusable_answer_still_costs_its_tokens() -> None:

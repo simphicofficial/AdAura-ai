@@ -109,7 +109,7 @@ def item_asset_id(job_id: UUID, attempt: int) -> UUID:
 
 class StudioRuntime:
     """Process-wide dependencies of the two item tasks. ``edit_model`` may be a different
-    model from the one that makes new pictures (``ADAURA_GEMINI_IMAGE_EDIT_MODEL``)."""
+    model from the one that makes new pictures (``ADAURA_AI_EDIT``)."""
 
     def __init__(self, calls: Calls, image_model: ImageModel, edit_model: ImageModel,
                  copy_writer: CopyWriter, attempt_timeout: float = ATTEMPT_TIMEOUT) -> None:

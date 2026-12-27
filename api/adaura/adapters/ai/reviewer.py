@@ -166,7 +166,7 @@ class FixtureReviewer:
 
 
 class UnavailableReviewer:
-    """Reviewing is switched off (``ADAURA_AI_PROVIDER=off`` or no key)."""
+    """Reviewing is switched off (``off``)."""
 
     provider = "off"
     model = "unavailable"

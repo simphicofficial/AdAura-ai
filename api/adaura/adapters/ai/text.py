@@ -2,7 +2,8 @@
 
 A text job (the planner, the copy writer, the reviewer) owns its prompt, its schema and its
 checks. A ``TextModel`` only knows how to send a request to one provider and how that
-provider's failures read. So a new provider is one new class here, and no job changes.
+provider's failures read. So a new provider is one new class, named in ``make_text_model``,
+and no job changes.
 
 What must stay true:
 
@@ -21,6 +22,7 @@ from typing import Any, Protocol
 
 from adaura.adapters.ai import provider_errors
 from adaura.adapters.ai.provider_errors import ModelCallError
+from adaura.domain.ai_models import GEMINI, Choice
 from adaura.domain.campaigns.jobs import FailureClass
 
 
@@ -92,11 +94,13 @@ async def ask_json[E: ModelCallError](model: TextModel, request: TextRequest, er
     return JsonAnswer(document, *tokens)
 
 
-def make_text_model(provider: str, api_key: str | None, model: str) -> TextModel | None:
-    """The configured text model, or None when no provider is called: AI is off, its key is
-    missing, or the jobs answer from fixtures."""
-    if provider == "gemini" and api_key:
+def make_text_model(choice: Choice, gemini_key: str) -> TextModel | None:
+    """The chosen text model, or None when no provider is called: the work is off or answers
+    from fixtures. A provider without a connection here is a wrong setup, so it raises."""
+    if choice.model is None:
+        return None
+    if choice.provider == GEMINI:
         from adaura.adapters.ai.gemini_text import GeminiText
 
-        return GeminiText(api_key, model)
-    return None
+        return GeminiText(gemini_key, choice.model.name)
+    raise ValueError(f"AdAura has no text connection to {choice.provider}.")

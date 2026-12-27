@@ -17,11 +17,12 @@ from adaura.adapters.studio import Started, StudioStore
 from adaura.api.content import refused
 from adaura.api.errors import ApiError
 from adaura.api.paid import paid_gate, paid_refused
+from adaura.domain.ai_models import AiJob
 from adaura.domain.creative.generation import GenerationRefusal, GenerationRefused
 from adaura.domain.creative.studio import Action, Work
 
-# A picture comes from the image provider, a text from the other one.
-TEXT_WORKS = frozenset({Work.WRITE_COPY})
+# The model each paid work needs. The other works make no model call and never ask for a gate.
+AI_JOBS = {Work.NEW_VISUAL: AiJob.VISUAL, Work.EDIT_VISUAL: AiJob.EDIT, Work.WRITE_COPY: AiJob.COPY}
 Gate = Callable[[Work], PaidGate]
 
 
@@ -61,8 +62,7 @@ async def begin_action(request: Request, action: Action, rate_version: int | Non
     """Run a start and answer it. ``begin`` gets the price gate to pass on: it is built for
     the work the action turns out to mean, and only a paid work uses it."""
     try:
-        started = await begin(
-            lambda work: paid_gate(request, rate_version, text=work in TEXT_WORKS))
+        started = await begin(lambda work: paid_gate(request, rate_version, AI_JOBS[work]))
     except GenerationRefused as refusal:
         raise refused(refusal) from refusal
     except PaidRefused as refusal:

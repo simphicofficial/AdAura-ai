@@ -13,6 +13,7 @@ from adaura.adapters.ai.gemini_text import TIMEOUT_MS, GeminiText
 from adaura.adapters.ai.prompting import data_section
 from adaura.adapters.ai.provider_errors import ModelCallError
 from adaura.adapters.ai.text import Picture, TextRequest, ask_json, make_text_model
+from adaura.domain.ai_models import FIXTURE, OFF, read_choice
 from adaura.domain.campaigns.jobs import FailureClass
 from tests.unit.text_model_fakes import TOKENS, ScriptedTextModel
 
@@ -177,10 +178,12 @@ async def test_a_failed_call_keeps_its_reason_and_gets_the_jobs_words(
 # Choosing the provider, and data sections -----------------------------------------------------
 
 
-def test_only_a_provider_with_a_key_gives_a_text_model() -> None:
-    assert isinstance(make_text_model("gemini", "key", "m"), GeminiText)
-    for provider, key in (("gemini", None), ("fixture", "key"), ("off", "key")):
-        assert make_text_model(provider, key, "m") is None
+def test_only_a_chosen_model_gives_a_text_connection() -> None:
+    text = make_text_model(read_choice("gemini:gemini-3.5-flash-lite"), "key")
+    assert isinstance(text, GeminiText) and text.model == "gemini-3.5-flash-lite"
+    assert make_text_model(FIXTURE, "key") is None and make_text_model(OFF, "key") is None
+    with pytest.raises(ValueError, match="no text connection to cloudflare"):
+        make_text_model(read_choice("cloudflare:flux-2-klein-4b"), "key")
 
 
 def test_a_data_section_cannot_be_closed_from_inside() -> None:

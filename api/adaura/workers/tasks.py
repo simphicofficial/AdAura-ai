@@ -12,6 +12,7 @@ from adaura.adapters.generations import SET_TASK
 from adaura.adapters.models import MODEL_TASK
 from adaura.adapters.planning import ADVANCE_TASK
 from adaura.adapters.studio import GENERATE_TASK, RENDER_TASK
+from adaura.domain.ai_models import AiJob
 from adaura.workers import assets
 from adaura.workers.brokers import interactive, settings
 from adaura.workers.creative import CreativeRuntime
@@ -21,9 +22,8 @@ from adaura.workers.resources import (
     calls,
     checkpoints,
     copy_writer,
-    edit_model,
     image_checker,
-    image_model,
+    image_models,
     planner,
     pool,
     require_pool,
@@ -40,17 +40,19 @@ planning = (
     if pool is not None and checkpoints is not None else None
 )
 creative = (
-    CreativeRuntime(pool, image_model, storage, image_checker, settings.ai_caps,
-                    PostgresUsageMeter(pool))
+    CreativeRuntime(pool, image_models[AiJob.FASHION_MODEL], image_models[AiJob.FITTING],
+                    storage, image_checker, settings.ai_caps, PostgresUsageMeter(pool))
     if pool is not None else None
 )
 generation = (
-    GenerationRuntime(calls, image_model, copy_writer, postgres_checkpointer(checkpoints),
+    GenerationRuntime(calls, image_models[AiJob.VISUAL], copy_writer,
+                      postgres_checkpointer(checkpoints),
                       slot_concurrency=settings.creative_slot_concurrency)
     if calls is not None and checkpoints is not None else None
 )
 studio = (
-    StudioRuntime(calls, image_model, edit_model, copy_writer) if calls is not None else None
+    StudioRuntime(calls, image_models[AiJob.VISUAL], image_models[AiJob.EDIT], copy_writer)
+    if calls is not None else None
 )
 
 

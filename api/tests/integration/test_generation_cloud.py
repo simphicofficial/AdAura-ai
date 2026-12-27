@@ -81,6 +81,7 @@ from adaura.workers.planning import PlanningRuntime
 from adaura.workers.runtime import TaskContext, run_durable
 from adaura.workers.studio import StudioRuntime
 from tests.fixtures.tenants import Tenants
+from tests.integration.fixture_ai import FIXTURE_AI
 from tests.integration.test_models_cloud import (  # noqa: F401 -- urls and tenants are fixtures
     BRAND,
     OPEN,
@@ -678,8 +679,7 @@ def test_a_worker_killed_inside_a_model_call_is_resumed_once_its_lease_ends(
     test moves the end of the lease into the past, which is the only step that is not real.
     """
     prefix = f"adaura-test-{uuid4()}"
-    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix, "ADAURA_AI_PROVIDER": "fixture",
-           "ADAURA_IMAGE_PROVIDER": "fixture", "ADAURA_TEXT_PROVIDER": "fixture"}
+    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix, **FIXTURE_AI}
     processes: list[Any] = []
 
     async def claim(wk: AsyncConnectionPool, business: UUID, job_id: UUID) -> tuple[Any, ...]:
@@ -832,8 +832,7 @@ def test_the_queue_delivers_a_set_to_the_interactive_worker(
     generates, stores and charges. Both item tasks take the same road: a free overlay
     (``item_render``) and a paid new picture (``item_generate``)."""
     prefix = f"adaura-test-{uuid4()}"
-    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix, "ADAURA_AI_PROVIDER": "fixture",
-           "ADAURA_IMAGE_PROVIDER": "fixture", "ADAURA_TEXT_PROVIDER": "fixture"}
+    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix, **FIXTURE_AI}
 
     async def scenario(api: AsyncConnectionPool, wk: AsyncConnectionPool,
                        storage: SupabaseStorage, t: Tenants) -> None:

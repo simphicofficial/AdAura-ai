@@ -55,15 +55,26 @@ variable "clerk_authorized_parties" {
 }
 
 variable "ai_provider" {
-  description = "off, fixture or gemini (D17). Images stay on fixture without Gemini billing."
+  description = "off or fixture (D17): what an AI job without its own entry in ai_models does."
   type        = string
   default     = "fixture"
 }
 
-variable "text_provider" {
-  description = "Optional override for text; empty means ai_provider."
-  type        = string
-  default     = ""
+variable "ai_models" {
+  description = "The model of each AI job (D58), as job = \"provider:model\", for example plan = \"gemini:gemini-3.5-flash-lite\". The jobs and models are listed in api/adaura/domain/ai_models.py. Store the provider's key first: without it the workers refuse to start."
+  type        = map(string)
+  default     = {}
+  validation {
+    condition = length(setsubtract(keys(var.ai_models),
+    ["plan", "copy", "review", "fashion_model", "fitting", "visual", "edit"])) == 0
+    error_message = "ai_models names a job that does not exist."
+  }
+}
+
+variable "gemini_billing_confirmed" {
+  description = "true once Gemini's paid service is on. Production refuses Gemini without it (D58)."
+  type        = bool
+  default     = false
 }
 
 variable "email_provider" {

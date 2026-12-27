@@ -20,6 +20,7 @@ from adaura.api.errors import install_error_handlers
 from adaura.api.routes.billing import QuotableOperation
 from adaura.api.routes.generations import router as generations_router
 from adaura.api.routes.studio import router
+from adaura.domain.ai_models import AiJob
 from adaura.domain.billing.spend_guard import Spend
 from adaura.domain.creative.generation import GenerationRefusal
 from adaura.domain.creative.studio import MAX_VERSIONS, PAID_OPERATIONS, Action, Work
@@ -51,7 +52,7 @@ class Studio:
     """A delivered set, the two stores behind it, and a client for one member."""
 
     def __init__(self, role: MemberRole = MemberRole.EDITOR, shared: "Studio | None" = None,
-                 *, image_on: bool = True, text_on: bool = True) -> None:
+                 *, off: frozenset[AiJob] = frozenset()) -> None:
         self.sets = shared.sets if shared else FakeGenerations(CAMPAIGN)
         self.store = shared.store if shared else FakeStudio(self.sets)
         app = FastAPI()
@@ -61,7 +62,7 @@ class Studio:
         app.state.generations, app.state.studio = self.sets, self.store
         app.state.idempotency = FakeKeys()
         app.state.ai_caps = CAPS
-        app.state.image_generation_on = app.state.text_generation_on = True
+        app.state.ai_jobs_on = frozenset(AiJob)
         self.member = Member(uuid4(), BUSINESS, uuid4(), role, "user_actor", "org_A")
         app.dependency_overrides[current_member] = lambda: self.member
         self.client = TestClient(app)
@@ -73,7 +74,7 @@ class Studio:
         self.set_id = UUID(made.json()["set"]["id"])
         self.sets.deliver(self.set_id, 4, 3)
         # A set needs both providers; what is switched off is switched off after it.
-        app.state.image_generation_on, app.state.text_generation_on = image_on, text_on
+        app.state.ai_jobs_on = frozenset(AiJob) - off
 
     def items(self) -> list[dict[str, Any]]:
         return list(self.client.get(f"{BASE}/{self.set_id}").json()["items"])
@@ -241,19 +242,23 @@ def test_a_paid_action_is_refused_before_anything_is_held(studio: Studio) -> Non
     assert len(studio.sets.operations) == 1 and studio.sets.credits == 0
 
 
-def test_a_picture_and_a_text_need_their_own_provider() -> None:
-    no_text = Studio(text_on=False)
+def test_each_action_needs_only_the_model_of_its_own_work() -> None:
+    no_text = Studio(off=frozenset({AiJob.COPY}))
     refused = no_text.post("regenerate", TEXT)
     assert refused.status_code == 503 and refused.json()["code"] == "generation_unavailable"
     assert no_text.post("regenerate", VISUAL).status_code == 202
-    no_image = Studio(image_on=False)
+    no_image = Studio(off=frozenset({AiJob.VISUAL}))
     assert no_image.post("regenerate", VISUAL).status_code == 503
-    assert no_image.post("instruct", VISUAL, instruction="Brighter light").status_code == 503
     assert no_image.post("regenerate", TEXT).status_code == 202
     # A free action calls no model, so it never asks for a provider.
     assert no_image.post("overlays", 1, kind="cta").status_code == 202
-    assert [work for work, _ in no_image.store.gates] == [
-        Work.NEW_VISUAL, Work.EDIT_VISUAL, Work.WRITE_COPY]
+    assert [work for work, _ in no_image.store.gates] == [Work.NEW_VISUAL, Work.WRITE_COPY]
+
+
+@pytest.mark.parametrize(("off", "status"), [(AiJob.VISUAL, 202), (AiJob.EDIT, 503)])
+def test_changing_a_picture_by_instruction_has_its_own_model(off: AiJob, status: int) -> None:
+    studio = Studio(off=frozenset({off}))
+    assert studio.post("instruct", VISUAL, instruction="Brighter light").status_code == status
 
 
 def test_a_rate_of_zero_holds_nothing(studio: Studio) -> None:
