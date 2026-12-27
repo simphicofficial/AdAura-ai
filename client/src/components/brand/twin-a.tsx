@@ -20,7 +20,10 @@ export function TwinA({ className }: { className?: string }) {
   );
 }
 
-/** Monogram that morphs into the AdAura wordmark when the `.twin-link` around it is hovered or focused. */
+/**
+ * Monogram that morphs into the AdAura wordmark when the `.twin-link` around it is hovered or focused.
+ * The mark has one crimson peak; the wordmark is one colour, the text colour (colours in globals.css).
+ */
 export function TwinMorph({ className }: { className?: string }) {
   return (
     <svg viewBox="-5 -10 366 90" aria-hidden="true" className={cn("twin-morph block", className)} {...stroke}>
@@ -30,7 +33,7 @@ export function TwinMorph({ className }: { className?: string }) {
           <path
             key={letter}
             d={letter}
-            className={side ? "stroke-crimson-carrot" : undefined}
+            data-peak={side + 1}
             style={{ "--monogram": `path("${MONOGRAM[side]}")`, "--letter": `path("${letter}")` } as CSSProperties}
           />
         );

@@ -347,10 +347,11 @@
   .twin-morph { overflow: visible; stroke-width: 5; }
   @supports (d: path("M0 0L1 1")) {
     .twin-morph path { d: var(--monogram); stroke-width: 12; }
-    .twin-link:is(:hover, :focus-visible) .twin-morph path { d: var(--letter); stroke-width: 5; }
+    .twin-morph path[data-peak="2"] { stroke: var(--crimson-carrot); }
+    .twin-link:is(:hover, :focus-visible) .twin-morph path { d: var(--letter); stroke-width: 5; stroke: currentColor; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .twin-morph path { transition: d 0.48s cubic-bezier(0.65, 0, 0.28, 1), stroke-width 0.48s; }
+    .twin-morph path { transition: d 0.48s cubic-bezier(0.65, 0, 0.28, 1), stroke-width 0.48s, stroke 0.48s; }
     .twin-loader { position: relative; isolation: isolate; }
     .twin-loader::before, .twin-loader::after {
       content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 9999px;

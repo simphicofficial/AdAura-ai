@@ -54,7 +54,7 @@ Use these instead of new markup. Measurements come from the prototype's `pages/d
 
 | Control | Rule | File |
 | --- | --- | --- |
-| Logo | Two peaks that morph into the wordmark on hover or focus, instantly under reduced motion. A browser without CSS `d` shows the wordmark. `TwinLoader` draws the peaks inside widening rings | `components/brand/` |
+| Logo | Two peaks (onyx and crimson) that morph into an all-onyx wordmark on hover or focus, instantly under reduced motion. A browser without CSS `d` shows the wordmark. `TwinLoader` draws the peaks inside widening rings | `components/brand/` |
 | Buttons | 40 px (32 small, 46 large), 550 weight, slight press. `default` onyx (rusty on hover), `outline`/`secondary` white with a hairline, `ghost`, `destructive` white with rusty text, `soft` seashell, `link`. Icon-only buttons need an `aria-label` | `components/ui/button.tsx` |
 | Fields | 42 px, 11 px radius, one `field-control` utility for inputs, textareas, selects and input groups. Errors are rusty text with an icon | `globals.css`, `components/app/form.tsx`, `components/app/inputs.tsx` (password, search, prefix) |
 | Choices | Cards turn seashell with a crimson ring and tick. Checkbox, radio and switch fill crimson | `ChoiceGroup`, `components/ui/` |
