@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Layouts } from "./layouts";
 import { Primitives } from "./primitives";
 import { States } from "./states";
+import { Tasks } from "./tasks";
 
 export const metadata: Metadata = { title: "Design system", robots: { index: false } };
 
@@ -124,6 +125,10 @@ export default function DesignSystemPage() {
 
       <Section title="Feedback states">
         <States />
+      </Section>
+
+      <Section title="Task progress">
+        <Tasks />
       </Section>
 
       <Section title="Dark panels">

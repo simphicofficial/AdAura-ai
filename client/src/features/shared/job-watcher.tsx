@@ -1,8 +1,8 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { TaskProgress } from "@/components/app/task-progress";
 import { readJob } from "./job-actions";
 
 const ACTIVE = new Set(["queued", "running", "retrying"]);
@@ -16,6 +16,7 @@ const GIVE_UP_MS = 90_000;
 export function JobWatcher({ jobId, label }: { jobId: string; label: string }) {
   const router = useRouter();
   const [slow, setSlow] = useState(false);
+  const [state, setState] = useState<"queued" | "running" | "retrying">("running");
 
   useEffect(() => {
     let stopped = false;
@@ -29,6 +30,9 @@ export function JobWatcher({ jobId, label }: { jobId: string; label: string }) {
         return;
       }
       const job = await readJob(jobId);
+      if (job && ACTIVE.has(job.status) && !stopped) {
+        setState(job.status as "queued" | "running" | "retrying");
+      }
       if (job && !ACTIVE.has(job.status) && !stopped) {
         stopped = true;
         clearInterval(timer);
@@ -41,17 +45,5 @@ export function JobWatcher({ jobId, label }: { jobId: string; label: string }) {
     };
   }, [jobId, router]);
 
-  return (
-    <div role="status" aria-live="polite" className="grid gap-2 rounded-lg border border-info/15 bg-info-soft px-3.5 py-3 text-sm text-info">
-      <p className="flex items-center gap-2 font-medium">
-        {!slow && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-        {slow ? "This is taking longer than usual. Reload to check again." : `${label}…`}
-      </p>
-      {!slow && (
-        <span className="h-1 overflow-hidden rounded-full bg-info/15" aria-hidden="true">
-          <span className="block h-full w-1/3 animate-[progress-slide_1.4s_ease-in-out_infinite] rounded-full bg-info" />
-        </span>
-      )}
-    </div>
-  );
+  return <TaskProgress state={slow ? "slow" : state} title={`${label}…`} />;
 }
