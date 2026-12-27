@@ -9,11 +9,12 @@ import { SubmitButton } from "@/components/app/submit-button";
 import { IconTile } from "@/components/app/sunny";
 import { ArrowIcon, BackIcon, BudgetIcon, BusinessIcon, SwatchIcon, TeamIcon } from "@/components/icons";
 import { FormField } from "@/components/app/form";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { AccentField, BudgetField, MarketField } from "./brand-inputs";
+import { ChoiceField } from "./choice-field";
+import { CaptionExample, FinishingOverlay } from "./wizard-extras";
 import { saveBrand, type BrandActionState } from "./actions";
 import { defaultAccent, labelOf, type BrandField, type BrandStep } from "./fields";
 
@@ -30,6 +31,9 @@ export const requiredFields = new Set<string>([
   "visual_treatment",
   "monthly_budget",
 ]);
+
+/** The onboarding form's id, so its header can hold the "Save and finish later" button. */
+export const wizardFormId = "brand-setup";
 
 type Props = {
   mode: "wizard" | "editor";
@@ -56,7 +60,7 @@ export function BrandForm({ mode, steps, values, revision, canEdit, highlightMis
   const wizard = mode === "wizard";
 
   return (
-    <form action={formAction} className="grid gap-6">
+    <form id={wizard ? wizardFormId : undefined} action={formAction} className={cn("gap-6", wizard ? "flex flex-1 flex-col" : "grid")}>
       <input type="hidden" name="mode" value={mode} />
       <input type="hidden" name="expected_revision" value={revision} />
       {step !== undefined && <input type="hidden" name="step" value={step} />}
@@ -89,6 +93,24 @@ export function BrandForm({ mode, steps, values, revision, canEdit, highlightMis
                 const message =
                   state.fieldErrors?.[field.name] ??
                   (highlightMissing.includes(field.name) ? "This field is required." : undefined);
+                if (wizard && field.kind === "select") {
+                  return (
+                    <ChoiceField
+                      key={field.name}
+                      id={`brand-${field.name}`}
+                      name={field.name}
+                      label={field.label}
+                      options={field.options ?? []}
+                      defaultValue={values[field.name] ?? ""}
+                      required={requiredFields.has(field.name)}
+                      requireInBrowser={requiredFields.has(field.name)}
+                      error={message}
+                      cards={field.name === "visual_treatment"}
+                      otherLabel={field.otherLabel}
+                      otherPlaceholder={field.otherPlaceholder}
+                    />
+                  );
+                }
                 return (
                   <Field
                     key={field.name}
@@ -100,6 +122,7 @@ export function BrandForm({ mode, steps, values, revision, canEdit, highlightMis
                   />
                 );
               })}
+              {wizard && section.id === 3 && <CaptionExample language={values.copy_language ?? ""} voice={values.brand_voice ?? ""} />}
             </div>
           );
           if (wizard) return <section key={section.id} aria-label={section.title}>{fields}</section>;
@@ -127,7 +150,8 @@ export function BrandForm({ mode, steps, values, revision, canEdit, highlightMis
       </fieldset>
 
       {canEdit && wizard && (
-        <div className="flex items-center justify-between gap-3 border-t pt-5">
+        // Stays in view at the bottom, edge to edge.
+        <div className="sticky bottom-0 z-10 mt-auto mx-[calc(50%-50vw)] flex min-h-20 items-center justify-between gap-3 border-t border-border bg-white px-[calc(50vw-50%)]">
           {step && step > 1 ? (
             <SubmitButton name="intent" value="back" variant="outline" formNoValidate>
               <BackIcon />
@@ -142,14 +166,7 @@ export function BrandForm({ mode, steps, values, revision, canEdit, highlightMis
           </SubmitButton>
         </div>
       )}
-      {canEdit && wizard && (
-        <p className="text-sm text-muted-foreground">
-          <Button type="submit" name="intent" value="skip" variant="link" className="h-auto px-0" formNoValidate>
-            Skip for now
-          </Button>{" "}
-          <span>Your answers so far are saved and you can resume from the desk.</span>
-        </p>
-      )}
+      {canEdit && wizard && <FinishingOverlay />}
       {canEdit && !wizard && (
         <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-panel px-5 py-3.5 text-panel-foreground shadow-pop">
           <p className="text-sm text-panel-muted">Changes apply to campaigns you create after saving.</p>

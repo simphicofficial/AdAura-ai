@@ -21,21 +21,21 @@ test.beforeEach(async ({ page, request }) => {
 test("skip saves the draft and the desk offers Resume at the recorded step", async ({ page }) => {
   await page.goto(`${origin}/desk`);
   await page.getByRole("link", { name: "Start brand setup" }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Brand essentials" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Tell us about your brand." })).toBeVisible();
 
   await page.getByLabel("Brand name").fill("Noor Threads");
-  await choose(page.getByLabel("Fashion category"), "Ready-to-wear");
+  await page.getByRole("radio", { name: "Ready-to-wear" }).check();
   await page.getByLabel("Product description").fill("Lawn suits");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Audience" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Who should your ads reach?" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.getByRole("button", { name: "Save and finish later" }).click();
   await expect(page).toHaveURL(/\/desk\?brand=deferred/);
   await expect(page.getByText("Still needed:")).toBeVisible();
 
   await page.getByRole("link", { name: "Resume brand setup" }).click();
   await expect(page).toHaveURL(/\/onboarding\?step=2/);
-  await page.getByRole("link", { name: "Brand essentials" }).click();
+  await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByLabel("Brand name")).toHaveValue("Noor Threads");
 });
 
@@ -55,15 +55,15 @@ test("required fields block Continue and finishing with gaps returns to the firs
 test("a completed profile is edited on Brand profile and saves with confirmation", async ({ page }) => {
   await page.goto(`${origin}/onboarding?step=1`);
   await page.getByLabel("Brand name").fill("Noor Threads");
-  await choose(page.getByLabel("Fashion category"), "Ready-to-wear");
+  await page.getByRole("radio", { name: "Ready-to-wear" }).check();
   await page.getByLabel("Product description").fill("Lawn suits");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Target audience").fill("Women 22-45");
   await page.getByLabel("Primary market").fill("Lahore");
   await page.getByRole("button", { name: "Continue" }).click();
-  await choose(page.getByLabel("Copy language"), "English");
-  await choose(page.getByLabel("Brand voice"), "Elegant & warm");
-  await choose(page.getByLabel("Visual treatment"), "Studio");
+  await page.getByRole("radio", { name: "English", exact: true }).check();
+  await page.getByRole("radio", { name: "Elegant & warm" }).check();
+  await page.getByRole("radio", { name: /^Studio/ }).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Approximate monthly advertising budget").fill("150000");
   await page.getByRole("button", { name: "Finish setup" }).click();

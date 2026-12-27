@@ -130,7 +130,7 @@ Sign-in, sign-up and business setup use a split layout:
 - **Left half:** the editorial photograph under a deep violet gradient (`bg-panel` behind it), the light wordmark, an extrabold headline and short points with sun checks. It is hidden below 1024 px, where the dark wordmark moves into the header.
 - **Right half:** the heading and the Clerk form on the lilac page, in a 25 rem column. Clerk inputs and buttons are 44 px and `rounded-xl`, with a sun focus ring.
 
-New accounts see a three-step tracker: violet beads for done steps and a sun bead for the current one. Brand onboarding has a deep violet step list (`bg-panel`; violet beads for done steps, the current step a white pill with a sun bead) beside a card with a sun progress bar. See the [account shell](client/src/features/identity/account-shell.tsx).
+New accounts see a three-step tracker: violet beads for done steps and a sun bead for the current one. Brand onboarding is a single column under a header with the wordmark, **Save and finish later**, "Step N of 4" and an orange progress line; short answer lists are chips (`ChoiceField`), visual treatments are cards, and Back and Continue stay on a bar at the bottom. See the [account shell](client/src/features/identity/account-shell.tsx).
 
 ## Reviewing the theme
 

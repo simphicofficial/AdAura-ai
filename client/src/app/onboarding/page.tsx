@@ -1,24 +1,26 @@
 import { auth } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
-import { Eyebrow, PageTitle, SectionTitle } from "@/components/app/page";
+import { TwinLogo } from "@/components/brand/twin-logo";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { cn } from "@/lib/utils";
 import { redirect } from "next/navigation";
-import { BrandForm } from "@/features/brand/brand-form";
+import { BrandForm, wizardFormId } from "@/features/brand/brand-form";
 import { ReferencesPanel } from "@/features/brand/references-panel";
 import { brandSteps, clampStep } from "@/features/brand/fields";
 import { clerkConfigured } from "@/features/identity/clerk-config";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { getAuthorizedApiClient, toFailure } from "@/server/api";
-import { BackIcon, CheckIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Brand setup" };
+
+const headings = {
+  1: ["Tell us about your", "brand."],
+  2: ["Who should your ads", "reach?"],
+  3: ["How should it look and", "sound?"],
+  4: ["Plan your", "budget."],
+} as const;
 
 type SearchParams = Promise<{ step?: string; check?: string }>;
 
@@ -60,81 +62,49 @@ export default async function OnboardingPage({ searchParams }: { searchParams: S
       references = undefined;
     }
   }
+  const [lead, accent] = headings[stepId];
   return (
-    <div className="grid min-h-svh lg:grid-cols-[18rem_minmax(0,1fr)]">
-      <aside className="flex flex-col gap-8 bg-panel p-5 text-panel-muted lg:sticky lg:top-0 lg:h-svh lg:p-7" aria-label="Brand setup steps">
-        <Image src="/brand/adaura.svg" alt="AdAura" width={104} height={32} />
-        <div className="hidden space-y-1 lg:block">
-          <p className="text-base font-extrabold text-white">Set up your brand</p>
-          <p className="text-xs text-panel-muted">A few details so every campaign sounds and looks like you.</p>
-        </div>
-        <ol className="flex gap-1 overflow-x-auto lg:grid lg:gap-1">
-          {brandSteps.map((item) => {
-            const state = item.id === stepId ? "current" : item.id < stepId ? "done" : "next";
-            return (
-              <li key={item.id} aria-current={state === "current" ? "step" : undefined}>
-                <Link
-                  href={`/onboarding?step=${item.id}`}
-                  className={cn(
-                    "flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold whitespace-nowrap transition-colors hover:bg-white/10",
-                    state === "current" && "bg-white text-foreground",
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ring-1",
-                      state === "done" && "bg-violet text-white ring-violet-2",
-                      state === "current" && "bg-sun text-foreground ring-violet/20",
-                      state === "next" && "ring-panel-border",
-                    )}
-                  >
-                    {state === "done" ? <CheckIcon className="size-3.5" /> : item.id}
-                  </span>
-                  {item.title}
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
-      </aside>
-      <main className="mx-auto grid w-full max-w-3xl content-start gap-6 px-5 py-8 md:px-10 md:py-12">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <PageTitle>Brand setup</PageTitle>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/desk">
-              <BackIcon aria-hidden="true" />
-              Back to desk
-            </Link>
+    <div className="flex min-h-svh flex-col overflow-x-clip bg-[linear-gradient(180deg,var(--accent-tint),white_320px)] bg-no-repeat">
+      <header className="sticky top-0 z-20 flex min-h-19 items-center justify-between gap-3 bg-white px-5 md:px-[5vw]">
+        <TwinLogo href="/desk" />
+        <div className="flex items-center gap-3 text-[0.8125rem] sm:gap-6">
+          <Button type="submit" form={wizardFormId} name="intent" value="skip" variant="link" className="h-auto px-0 text-muted-foreground" formNoValidate>
+            Save and finish later
           </Button>
-        </header>
-        <Card>
-          <CardHeader className="gap-3 border-b">
-            <div className="flex items-center justify-between gap-3">
-              <Eyebrow>
-                Step {stepId} of {brandSteps.length}
-              </Eyebrow>
-              <Progress value={(stepId / brandSteps.length) * 100} className="h-2 w-32 bg-muted [&>*]:bg-sun" aria-hidden="true" />
-            </div>
-            <SectionTitle className="text-[1.375rem]">{section.title}</SectionTitle>
-            <p className="text-sm text-muted-foreground">{section.description}</p>
-          </CardHeader>
-          <CardContent className="grid gap-4">
-            <BrandForm
-              key={`${stepId}-${profile.revision}`}
-              mode="wizard"
-              steps={[section]}
-              values={profile.fields}
-              revision={profile.revision}
-              canEdit
-              step={stepId}
-              lastStep={stepId === brandSteps.length}
-              highlightMissing={check ? profile.missing_fields : []}
-            />
-            <p className="text-xs text-muted-foreground">Saved to your business. Edit these details later in Brand profile.</p>
-          </CardContent>
-        </Card>
-        {references?.data && <ReferencesPanel data={references.data} />}
+          <span className="font-semibold whitespace-nowrap sm:border-l sm:border-border sm:pl-6">
+            Step {stepId} of {brandSteps.length}
+          </span>
+        </div>
+        <Progress
+          value={(stepId / brandSteps.length) * 100}
+          aria-label="Brand setup progress"
+          className="absolute inset-x-0 bottom-0 h-[3px] rounded-none bg-bright-snow [&>*]:bg-crimson-carrot"
+        />
+      </header>
+      <main className="mx-auto flex w-full max-w-180 flex-1 flex-col gap-8 px-5 pt-10 md:pt-14">
+        <div>
+          <p className="text-sm font-semibold text-muted-foreground">{section.title}</p>
+          <h1 className="mt-1 text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-semibold tracking-tight">
+            {lead} <em className="display-accent">{accent}</em>
+          </h1>
+          <p className="mt-2 text-[0.9375rem] text-muted-foreground">{section.description} Your answers are saved to your business.</p>
+        </div>
+        <BrandForm
+          key={`${stepId}-${profile.revision}`}
+          mode="wizard"
+          steps={[section]}
+          values={profile.fields}
+          revision={profile.revision}
+          canEdit
+          step={stepId}
+          lastStep={stepId === brandSteps.length}
+          highlightMissing={check ? profile.missing_fields : []}
+        />
+        {references?.data && (
+          <div className="pb-10">
+            <ReferencesPanel data={references.data} />
+          </div>
+        )}
       </main>
     </div>
   );
