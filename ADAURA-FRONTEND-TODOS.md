@@ -39,9 +39,9 @@ Work on one checkbox per request. Inspect the current Git diff first and preserv
 
 ## Phase 4 – Feedback and component approval
 
-- [ ] 4.1 Match pages/states.html. Add skeleton, empty, success, warning, error, retry, offline, permission, session, read-only and insufficient-credit states. Use small inline feedback where appropriate.
-- [ ] 4.2 Prepare job UI for queued, running, slow, partial, failed, retrying and completed states. Show determinate progress only when actual progress is provided. Test transitions with fixtures.
-- [ ] 4.3 Present the component showcase. Verify spacing, keyboard navigation, loading, long content, contrast and reduced motion. List components reused, customized and created. Stop for design approval before any page migration.
+- [x] 4.1 Match pages/states.html. Add skeleton, empty, success, warning, error, retry, offline, permission, session, read-only and insufficient-credit states. Use small inline feedback where appropriate.
+- [x] 4.2 Prepare job UI for queued, running, slow, partial, failed, retrying and completed states. Show determinate progress only when actual progress is provided. Test transitions with fixtures.
+- [x] 4.3 Present the component showcase. Verify spacing, keyboard navigation, loading, long content, contrast and reduced motion. List components reused, customized and created. Stop for design approval before any page migration.
 
 ## Screen delivery rule for phases 5–9
 
@@ -122,9 +122,10 @@ From client/ run `pnpm install --frozen-lockfile` only when needed after task 0.
 | 3.2 | Approved (owner, 28 Dec) | `components/app/nav` | Samples only; the live shell is unchanged until 6.1 | |
 | 3.3 | Approved (owner, 28 Dec) | `components/app/{stepper,sunny}`, `creative-steps`, `campaign-header`, `dev/components` | Sample checked. States come from the API guide (done, current, upcoming); later steps are not links. Model and fitting stay skipped for product only | Campaign screens not seen signed in |
 | 3.4 | Approved (owner, 28 Dec) | `components/app/{data,chart-card,surface}`, `ds/{card,stat,table}` | Samples; zero, estimated, unavailable and empty states. Lint, `tsc`, `api:check`, build pass | Next: 4.1 |
-| 4.1 | Built, awaiting design review at 4.3 | `components/app/{state-panel,offline-notice,page}`, `brand/twin-loader` | Samples at 390 and 1440; offline banner shows and clears; lint and `tsc` pass | Screens adopt them in phases 5–9 |
-| 4.2 | Built, awaiting design review at 4.3 | `components/app/task-progress`, `features/shared/job-watcher` | Fixtures step through all eight states; lint and `tsc` pass. The live watcher also shows queued and retrying now | Watcher not run against the API |
-| 4.3 | Awaiting design approval | `dev/components`, `ui/tabs` | 138 tab stops with a name and focus mark (one missing mark fixed), no low-contrast text on light surfaces, nothing animating under reduced motion, lint, `tsc`, `api:check`, build | Stop: no page migration before approval |
+| 4.1 | Approved (owner, 28 Dec) | `components/app/{state-panel,offline-notice,page}`, `brand/twin-loader` | Samples at 390 and 1440; offline banner shows and clears; lint and `tsc` pass | Screens adopt them in phases 5–9 |
+| 4.2 | Approved (owner, 28 Dec) | `components/app/task-progress`, `features/shared/job-watcher` | Fixtures step through all eight states; lint and `tsc` pass. The live watcher also shows queued and retrying now | Watcher not run against the API |
+| 4.3 | Approved (owner, 28 Dec) | `dev/components`, `ui/tabs` | 138 tab stops with a name and focus mark (one missing mark fixed), no low-contrast text on light surfaces, nothing animating under reduced motion, lint, `tsc`, `api:check`, build | Stop: no page migration before approval |
+| 5.1 pass V | Built, awaiting visual approval | `features/landing/`, `app/page.tsx`, `public/landing/` | Side by side with the prototype at 1440 and 390; menus, tabs, panels, canvas, viewer, FAQ, links and keyboard checked in Chrome; lint, `tsc`, build pass | Owner approval, then pass I |
 
 ## Component list for design approval (4.3)
 
