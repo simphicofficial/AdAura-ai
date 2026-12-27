@@ -234,6 +234,7 @@ The first release is specified around the following workflow.
 | Data ownership, endpoints and state transitions | [Data and API contract](docs/agent/DATA-AND-API.md) |
 | Product colors, typography, layouts and component states | [Design theme](design.md) |
 | Screen behavior, approvals and failure recovery | [UI contract](docs/agent/UI-CONTRACT.md) and [agent workflow](docs/agent/AGENT-WORKFLOW.md) |
+| The frontend redesign: phases, decisions and backend conflicts (branch `frontend-redesign`, in progress) | [Frontend redesign plan](docs/agent/FRONTEND-REDESIGN.md) |
 | Current milestone and evidence of completed work | [Progress tracker](docs/agent/PROGRESS.md) |
 | Trust boundaries, threats and the tests that prove each control | [Threat model](docs/agent/THREAT-MODEL.md) |
 | Task-by-task plan for the identity and tenancy slice (P1a, implemented) | [P1a implementation plan](docs/superpowers/plans/2026-12-04-p1a-identity-and-tenancy.md) |
