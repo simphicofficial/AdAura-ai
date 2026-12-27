@@ -74,7 +74,7 @@ export function AuthShell({ eyebrow, title, lead, aside, step, visual = "campaig
   );
 }
 
-function OnboardingProgress({ current }: { current: OnboardingStep }) {
+export function OnboardingProgress({ current }: { current: OnboardingStep }) {
   const currentIndex = steps.findIndex((item) => item.id === current);
   return (
     <nav className="mb-8" aria-label="Setup progress">

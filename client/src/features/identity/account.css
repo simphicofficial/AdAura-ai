@@ -35,11 +35,17 @@
 .account .auth-form .clerk-card { width: 100%; }
 .account .auth-form .cl-dividerLine { background: var(--border); }
 .account .auth-form .clerk-footer { background: none; }
-.account .auth-form .clerk-input { min-height: 49px; border-radius: 12px; padding-inline: 14px; font-size: 14px; }
+.account .auth-form .clerk-input:not([type="checkbox"]) { min-height: 49px; border-radius: 12px; padding-inline: 14px; font-size: 14px; }
 .account .auth-form .clerk-primary, .account .auth-form .clerk-social { height: 49px; border-radius: 32px; font-size: 15px; font-weight: 600; }
 .account .auth-form .clerk-social span { font-weight: 600; }
 .account .auth-form .clerk-primary { background: var(--onyx); }
 .account .auth-form .clerk-primary:hover { background: var(--rusty-spice); }
+/* Later steps (password recovery, codes) use Clerk parts the appearance map does not name. */
+.account .auth-form input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; accent-color: var(--crimson-carrot); }
+.account .auth-form .cl-otpCodeFieldInput { box-shadow: inset 0 0 0 1px var(--input); border-radius: 12px; }
+.account .auth-form .cl-otpCodeFieldInput[data-focus-within="true"], .account .auth-form .cl-otpCodeFieldInput:focus { box-shadow: inset 0 0 0 1.5px var(--crimson-carrot); }
+.account .auth-form .cl-button[data-variant="solid"] { height: 49px; border-radius: 32px; background: var(--onyx); font-size: 15px; font-weight: 600; }
+.account .auth-form .cl-button[data-variant="solid"]:hover { background: var(--rusty-spice); }
 .account .auth-form .clerk-social { box-shadow: inset 0 0 0 1px var(--input); color: var(--onyx); }
 .account .auth-form .clerk-social:focus-visible { outline: 2px solid var(--rusty-spice); outline-offset: 3px; }
 .account .auth-form .clerk-social:hover { background: var(--seashell); }
@@ -55,7 +61,7 @@
   .account aside { min-height: clamp(420px, 110vw, 640px); padding: 6%; }
   .account-story h2 { font-size: 36px; }
   .account-story p { font-size: 13px; }
-  .account .auth-form .clerk-input { font-size: 16px; }
+  .account .auth-form .clerk-input:not([type="checkbox"]) { font-size: 16px; }
 }
 @media (max-height: 780px) {
   .account > section { padding-block: 18px; gap: 18px; }

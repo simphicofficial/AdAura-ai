@@ -91,7 +91,7 @@ Buttons on workspace pages are pills, as in the prototype; dialogs and account f
 
 ## Account screens (task 5.2)
 
-`AccountShell` (`client/src/features/identity/`) places the campaign showcase beside one Clerk form; its styles, including the Clerk control sizes, are in `account.css`. `/sign-in` uses it. Sign-up and business setup still use `AuthShell`.
+`AccountShell` (`client/src/features/identity/`) places the campaign showcase beside one Clerk form; its styles, including the Clerk control sizes, are in `account.css`. `/sign-in` and `/sign-up` use it (sign-up adds the setup tracker). Business setup still uses `AuthShell`.
 
 ## Components and interactions
 

@@ -51,6 +51,7 @@ Everything that was left for later, in one place. **Update this list at every ha
 
 | Item | What is needed |
 | --- | --- |
+| Sign-up and recovery (task 5.3) visual approval | Owner compares `/sign-up` and the password steps with `/sign-in`; the prototype has no sign-up page. Google sign-up is not tested (it needs a real Google account). Clerk asks for 15 or more password characters: the owner decides whether to keep that |
 | Browser tests | The signed-out sign-in spec passes (28 December); its setup reads the existing test users and businesses in the Clerk development instance and creates any that are missing. The health spec needs a running API. The signed-in specs and `tests/visual/capture.mjs` have not been run on the new design |
 | Landing page wording and pictures | The four product-tour pictures are prototype screenshots that show Instagram and sample data, though AdAura publishes to Facebook Feed only; replace them once those screens are rebuilt. Sample claims (AI review score 92, smart calendar) need the owner's decision |
 | Landing page prices | Shows the active sandbox catalogue (Starter USD 19, Growth USD 49), not the prototype's three PKR plans. Owner: real prices, and whether Pro exists. `features/landing/pricing.tsx` must change with the catalogue |
