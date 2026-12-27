@@ -4,7 +4,8 @@
   labeled with the model ``fixture-copy-v1`` so fixture evidence is never mistaken for model
   evidence. It can be scripted to return overlong text, the wrong script, duplicates, invalid
   output or an error, which makes every branch of the worker testable.
-- ``GeminiCopyWriter`` asks Gemini for JSON that follows ``COPY_SCHEMA``.
+- ``ModelCopyWriter`` asks a text model, of whichever provider is configured (``text.py``),
+  for JSON that follows ``COPY_SCHEMA``.
 - ``UnavailableCopyWriter`` is what runs when text generation is switched off.
 
 A result is only raw variants: the worker repairs and checks each one against the Feed profile
@@ -16,13 +17,14 @@ a fresh set. It uses the prompt ``copy.revise.v1``; a request without it builds 
 ``copy.v1`` prompt it always did, so stored versions keep their meaning.
 """
 
-import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 from adaura.adapters.ai import provider_errors
+from adaura.adapters.ai.prompting import data_section
+from adaura.adapters.ai.text import TextModel, TextRequest, ask_json
 from adaura.domain.campaigns.campaigns import Objective
 from adaura.domain.campaigns.jobs import FailureClass
 from adaura.domain.creative.format_rules import (
@@ -37,13 +39,16 @@ PROMPT_VERSION = "copy.v1"
 REVISE_PROMPT_VERSION = "copy.revise.v1"
 FIXTURE_MODEL = "fixture-copy-v1"
 FIXTURE_PROVIDER = "fixture"
-GEMINI_PROVIDER = "gemini"
-TIMEOUT_MS = 60_000
+TEMPERATURE = 0.8
 
-REFUSED = "The copy model declined this request."
-BUSY = "The copy model is busy. We will try again."
-SILENT = "The copy model did not respond. We will try again."
 UNREADABLE = "The copy model returned unreadable text."
+MESSAGES = {
+    provider_errors.RATE_LIMITED: "The copy model is busy. We will try again.",
+    provider_errors.QUOTA_EXHAUSTED: "The copy model's daily limit is used up.",
+    provider_errors.UNAVAILABLE: "The copy model did not respond. We will try again.",
+    provider_errors.REFUSED: "The copy model declined this request.",
+    provider_errors.OUTPUT_INVALID: UNREADABLE,
+}
 OFF = "Copy generation is not available yet. Try again later."
 
 
@@ -241,7 +246,7 @@ class UnavailableCopyWriter:
         raise CopyWriterError(FailureClass.INVALID_INPUT, "generation_unavailable", OFF)
 
 
-# Gemini ----------------------------------------------------------------------------------
+# A real text model -------------------------------------------------------------------------
 
 COPY_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -283,13 +288,6 @@ _LANGUAGE = {
 }
 
 
-def _data(name: str, value: Any) -> str:
-    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False,
-                                                          default=str)
-    # A closing tag typed by the business cannot end the section early.
-    return f'<data name="{name}">\n{text.replace("</data", "< /data")}\n</data>'
-
-
 def build_prompt(request: CopyRequest) -> str:
     """The fixed task first, then everything the business or a website wrote, each in its own
     data section."""
@@ -303,15 +301,15 @@ def build_prompt(request: CopyRequest) -> str:
         f"description {MAX_DESCRIPTION}, at most {MAX_HASHTAGS} hashtags, each starting "
         "with #. Hashtags come from the product, the brand and the objective"
         + (", plus the occasion's own tag." if request.occasion else "."),
-        _data("campaign", {"product": request.product_name,
-                           "product_description": request.product_description,
-                           "audience": request.audience, "key_message": request.key_message,
-                           "plan_hashtags": list(request.hashtags),
-                           "occasion": request.occasion}),
-        _data("brand", dict(request.brand)),
+        data_section("campaign", {"product": request.product_name,
+                                  "product_description": request.product_description,
+                                  "audience": request.audience, "key_message": request.key_message,
+                                  "plan_hashtags": list(request.hashtags),
+                                  "occasion": request.occasion}),
+        data_section("brand", dict(request.brand)),
     ]
     for index, text in enumerate(request.references):
-        parts.append(_data(f"competitor_{index + 1}", text[:4000]))
+        parts.append(data_section(f"competitor_{index + 1}", text[:4000]))
     if request.references:
         parts.append("The competitor sections show what others say. Differ from them; never "
                      "copy or name them.")
@@ -320,89 +318,42 @@ def build_prompt(request: CopyRequest) -> str:
             "This is a rewrite. The current_text section holds one variant as it stands. "
             "Write its replacement: the same facts and language, in clearly different words "
             "and from a different angle.")
-        parts.append(_data("current_text", dict(request.revise)))
+        parts.append(data_section("current_text", dict(request.revise)))
         if request.siblings:
             parts.append("The other_variants section holds texts already in use. Do not "
                          "repeat them.")
-            parts.append(_data("other_variants", list(request.siblings)))
+            parts.append(data_section("other_variants", list(request.siblings)))
         if request.guidance:
             parts.append("The guidance section says what a reviewer would improve. Use it "
                          "only as a description of the improvement.")
-            parts.append(_data("guidance", request.guidance))
+            parts.append(data_section("guidance", request.guidance))
     if request.feedback:
-        parts.append(_data("corrections", request.feedback))
+        parts.append(data_section("corrections", request.feedback))
     return "\n\n".join(parts)
 
 
-_MESSAGES = {provider_errors.RATE_LIMITED: BUSY, provider_errors.UNAVAILABLE: SILENT}
+class ModelCopyWriter:
+    """Writes with a text model."""
 
-
-def classify(code: int | None) -> CopyWriterError:
-    """An HTTP status from the provider as a failure the worker can act on."""
-    failure, name = provider_errors.classify(code)
-    return CopyWriterError(failure, name, _MESSAGES.get(name, REFUSED))
-
-
-def read_response(text: str | None, model: str, tokens: tuple[int, int],
-                  prompt_version: str = PROMPT_VERSION) -> CopyResult:
-    def unreadable() -> CopyWriterError:
-        return CopyWriterError(FailureClass.INVALID_INPUT, "model_output_invalid", UNREADABLE,
-                               input_tokens=tokens[0], output_tokens=tokens[1])
-
-    if not text:
-        raise CopyWriterError(FailureClass.INVALID_INPUT, "model_refused", REFUSED,
-                              input_tokens=tokens[0], output_tokens=tokens[1])
-    try:
-        document = json.loads(text)
-    except json.JSONDecodeError as error:
-        raise unreadable() from error
-    variants = document.get("variants") if isinstance(document, dict) else None
-    if not isinstance(variants, list) or not all(isinstance(item, dict) for item in variants):
-        raise unreadable()
-    return CopyResult(tuple(variants), model, prompt_version, tokens[0], tokens[1])
-
-
-class GeminiCopyWriter:
-    provider = GEMINI_PROVIDER
-
-    def __init__(self, api_key: str, model: str, client: Any = None) -> None:
-        self.model = model
-        if client is None:
-            from google import genai
-            from google.genai import types
-
-            client = genai.Client(api_key=api_key,
-                                  http_options=types.HttpOptions(timeout=TIMEOUT_MS))
-        self._client = client
+    def __init__(self, text: TextModel) -> None:
+        self._text = text
+        self.provider = text.provider
+        self.model = text.model
 
     async def write(self, request: CopyRequest) -> CopyResult:
-        from google.genai import errors, types
-
-        config = types.GenerateContentConfig(
-            system_instruction=SYSTEM,
-            response_mime_type="application/json",
-            response_json_schema=COPY_SCHEMA,
-            temperature=0.8,
-        )
-        try:
-            response = await self._client.aio.models.generate_content(
-                model=self.model, contents=build_prompt(request), config=config)
-        except errors.APIError as error:
-            raise classify(error.code) from error
-        except Exception as error:
-            if provider_errors.is_transport_error(error):
-                raise classify(None) from error
-            raise
-        usage = getattr(response, "usage_metadata", None)
-        tokens = (int(getattr(usage, "prompt_token_count", 0) or 0),
-                  int(getattr(usage, "candidates_token_count", 0) or 0))
-        return read_response(getattr(response, "text", None), self.model, tokens,
-                             request.prompt_version)
+        answer = await ask_json(
+            self._text, TextRequest(SYSTEM, build_prompt(request), COPY_SCHEMA, TEMPERATURE),
+            CopyWriterError, MESSAGES)
+        tokens = (answer.input_tokens, answer.output_tokens)
+        document = answer.document
+        variants = document.get("variants") if isinstance(document, dict) else None
+        if not isinstance(variants, list) or not all(isinstance(v, dict) for v in variants):
+            raise CopyWriterError(FailureClass.INVALID_INPUT, provider_errors.OUTPUT_INVALID,
+                                  UNREADABLE, input_tokens=tokens[0], output_tokens=tokens[1])
+        return CopyResult(tuple(variants), self.model, request.prompt_version, *tokens)
 
 
-def make_copy_writer(provider: str, api_key: str | None, model: str) -> CopyWriter:
-    if provider == "fixture":
+def make_copy_writer(provider: str, text: TextModel | None) -> CopyWriter:
+    if provider == FIXTURE_PROVIDER:
         return FixtureCopyWriter()
-    if provider == "gemini" and api_key:
-        return GeminiCopyWriter(api_key, model)
-    return UnavailableCopyWriter()
+    return ModelCopyWriter(text) if text is not None else UnavailableCopyWriter()

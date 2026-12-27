@@ -8,7 +8,8 @@ three brand judgements, a Feed suitability judgement and policy flags.
   always gets the same review. Its output is labeled with the model ``fixture-review-v1`` so
   fixture evidence is never mistaken for model evidence. It can be scripted to return any
   answer or raise any error, which makes every branch of the worker testable.
-- ``GeminiReviewer`` asks Gemini for JSON that follows ``review_schema``.
+- ``ModelReviewer`` asks a text model, of whichever provider is configured (``text.py``), for
+  JSON that follows ``review_schema``.
 - ``UnavailableReviewer`` is what runs when reviewing is switched off.
 
 A result is only the raw answer. ``domain/creative/review.py`` reads it strictly and computes
@@ -26,6 +27,8 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from adaura.adapters.ai import provider_errors
+from adaura.adapters.ai.prompting import data_section
+from adaura.adapters.ai.text import Picture, TextModel, TextRequest, ask_json
 from adaura.domain.campaigns.campaigns import Objective
 from adaura.domain.campaigns.jobs import FailureClass
 from adaura.domain.creative.generation import ItemKind
@@ -42,20 +45,18 @@ from adaura.domain.creative.review import (
 PROMPT_VERSION = "review.v1"
 FIXTURE_MODEL = "fixture-review-v1"
 FIXTURE_PROVIDER = "fixture"
-GEMINI_PROVIDER = "gemini"
-TIMEOUT_MS = 60_000
+# A review should be the same when asked twice.
+TEMPERATURE = 0.0
 
-REFUSED = "The reviewer declined this item."
-BUSY = "The reviewer is busy. We will try again."
-EXHAUSTED = "The reviewer's daily limit is used up. We will try again after it resets."
-SILENT = "The reviewer did not respond. We will try again."
-UNREADABLE = "The reviewer returned an unreadable answer."
 OFF = "Reviews are not available yet. Try again later."
 
-_MESSAGES = {
-    provider_errors.RATE_LIMITED: BUSY, provider_errors.QUOTA_EXHAUSTED: EXHAUSTED,
-    provider_errors.UNAVAILABLE: SILENT, provider_errors.GONE: REFUSED,
-    provider_errors.REFUSED: REFUSED,
+MESSAGES = {
+    provider_errors.RATE_LIMITED: "The reviewer is busy. We will try again.",
+    provider_errors.QUOTA_EXHAUSTED: "The reviewer's daily limit is used up. We will try again "
+                                     "after it resets.",
+    provider_errors.UNAVAILABLE: "The reviewer did not respond. We will try again.",
+    provider_errors.REFUSED: "The reviewer declined this item.",
+    provider_errors.OUTPUT_INVALID: "The reviewer returned an unreadable answer.",
 }
 
 
@@ -174,7 +175,7 @@ class UnavailableReviewer:
         raise ReviewerError(FailureClass.INVALID_INPUT, "generation_unavailable", OFF)
 
 
-# Gemini ----------------------------------------------------------------------------------
+# A real text model -------------------------------------------------------------------------
 
 _JUDGEMENT = {"type": "string", "enum": ["match", "mismatch"]}
 
@@ -230,13 +231,6 @@ SYSTEM = (
 )
 
 
-def _data(name: str, value: Any) -> str:
-    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False,
-                                                          default=str)
-    # A closing tag typed by the business cannot end the section early.
-    return f'<data name="{name}">\n{text.replace("</data", "< /data")}\n</data>'
-
-
 def build_prompt(request: ReviewRequest) -> str:
     """The fixed task first, then everything the business wrote, each in its own data
     section."""
@@ -247,86 +241,44 @@ def build_prompt(request: ReviewRequest) -> str:
         "section.",
         "Policy rules you may name: " + "; ".join(
             f"{rule} ({label})" for rule, label in META_POLICY_V1.items()) + ".",
-        _data("plan", {"audience": request.audience, "key_message": request.key_message,
-                       "tone": request.tone, "occasion": request.occasion}),
-        _data("product", {"name": request.product_name,
-                          "description": request.product_description}),
-        _data("brand", dict(request.brand)),
+        data_section("plan", {"audience": request.audience, "key_message": request.key_message,
+                              "tone": request.tone, "occasion": request.occasion}),
+        data_section("product", {"name": request.product_name,
+                                 "description": request.product_description}),
+        data_section("brand", dict(request.brand)),
     ]
     if request.copy is not None:
-        parts.append(_data("ad_text", dict(request.copy)))
+        parts.append(data_section("ad_text", dict(request.copy)))
     if request.overlays:
         parts.append("The overlay_text section holds words drawn on the picture.")
-        parts.append(_data("overlay_text", list(request.overlays)))
+        parts.append(data_section("overlay_text", list(request.overlays)))
     if request.feedback:
-        parts.append(_data("corrections", request.feedback))
+        parts.append(data_section("corrections", request.feedback))
     return "\n\n".join(parts)
 
 
-def classify(code: int | None, details: Any = None, message: str | None = None) -> ReviewerError:
-    failure, name = provider_errors.classify(code, details, message)
-    return ReviewerError(failure, name, _MESSAGES[name])
+class ModelReviewer:
+    """Reviews with a text model. The answer is passed on as it came: whether it is a usable
+    review is decided by the domain rules."""
 
-
-def read_response(text: str | None, model: str, tokens: tuple[int, int]) -> ReviewResult:
-    """The answer as JSON. Whether it is a usable review is decided by the domain rules."""
-    if not text:
-        raise ReviewerError(FailureClass.INVALID_INPUT, "model_refused", REFUSED,
-                            input_tokens=tokens[0], output_tokens=tokens[1])
-    try:
-        answer = json.loads(text)
-    except json.JSONDecodeError as error:
-        raise ReviewerError(FailureClass.INVALID_INPUT, "model_output_invalid", UNREADABLE,
-                            input_tokens=tokens[0], output_tokens=tokens[1]) from error
-    return ReviewResult(answer, model, PROMPT_VERSION, tokens[0], tokens[1])
-
-
-class GeminiReviewer:
-    provider = GEMINI_PROVIDER
-
-    def __init__(self, api_key: str, model: str, client: Any = None) -> None:
-        self.model = model
-        if client is None:
-            from google import genai
-            from google.genai import types
-
-            client = genai.Client(api_key=api_key,
-                                  http_options=types.HttpOptions(timeout=TIMEOUT_MS))
-        self._client = client
+    def __init__(self, text: TextModel) -> None:
+        self._text = text
+        self.provider = text.provider
+        self.model = text.model
 
     async def review(self, request: ReviewRequest) -> ReviewResult:
-        from google.genai import errors, types
-
-        config = types.GenerateContentConfig(
-            system_instruction=SYSTEM,
-            response_mime_type="application/json",
-            response_json_schema=review_schema(request.kind),
-            # A review should be the same when asked twice.
-            temperature=0.0,
-        )
-        contents: list[Any] = [build_prompt(request)]
-        if request.image is not None:
-            contents.append(types.Part.from_bytes(
-                data=request.image, mime_type=request.image_type or "image/png"))
-        try:
-            response = await self._client.aio.models.generate_content(
-                model=self.model, contents=contents, config=config)
-        except errors.APIError as error:
-            raise classify(error.code, getattr(error, "details", None),
-                           getattr(error, "message", None)) from error
-        except Exception as error:
-            if provider_errors.is_transport_error(error):
-                raise classify(None) from error
-            raise
-        usage = getattr(response, "usage_metadata", None)
-        tokens = (int(getattr(usage, "prompt_token_count", 0) or 0),
-                  int(getattr(usage, "candidates_token_count", 0) or 0))
-        return read_response(getattr(response, "text", None), self.model, tokens)
+        pictures = (() if request.image is None
+                    else (Picture(request.image, request.image_type or "image/png"),))
+        answer = await ask_json(
+            self._text,
+            TextRequest(SYSTEM, build_prompt(request), review_schema(request.kind), TEMPERATURE,
+                        pictures),
+            ReviewerError, MESSAGES)
+        return ReviewResult(answer.document, self.model, PROMPT_VERSION, answer.input_tokens,
+                            answer.output_tokens)
 
 
-def make_reviewer(provider: str, api_key: str | None, model: str) -> ContentReviewer:
-    if provider == "fixture":
+def make_reviewer(provider: str, text: TextModel | None) -> ContentReviewer:
+    if provider == FIXTURE_PROVIDER:
         return FixtureReviewer()
-    if provider == "gemini" and api_key:
-        return GeminiReviewer(api_key, model)
-    return UnavailableReviewer()
+    return ModelReviewer(text) if text is not None else UnavailableReviewer()

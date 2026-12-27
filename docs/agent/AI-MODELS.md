@@ -1,15 +1,17 @@
 # AI models: free options for development, and how to change models safely
 
-Read on 27 December 2026 from the providers' own pages and tested with the project's own key. **This is a recommendation and a study guide. The owner has not chosen yet, and nothing described under "Proposed" is built.** Free limits change often: read the linked page again before relying on a number.
+Read on 27 December 2026 from the providers' own pages and tested with the project's own key. **The owner approved the plan on 27 December 2026 ([D58](ALIGNMENT.md)). Step 1 of section 6, the shared text connection, is built; the other steps are not.** Free limits change often: read the linked page again before relying on a number.
 
 ## 1. The short answer
 
 | Work | Use during development | Backup | Later, with billing |
 | --- | --- | --- | --- |
-| Plan and ad text | `gemini-3.5-flash-lite` (free tier) | `gemini-3.1-flash-lite` (free tier) | Decide with the test set (section 5) |
-| Scoring, which must read pictures | `gemini-3.6-flash` (free tier) | `gemini-3.1-flash-lite` (free tier) | `gemini-3.6-flash` |
-| Pictures: model, fitting, ad visual, edit | Cloudflare Workers AI, `@cf/black-forest-labs/flux-2-klein-4b` (free plan) | The fixture pictures we have | `gemini-nano-banana-3` |
+| Plan, ad text and scoring | `gemini-3.5-flash-lite` (free tier) | `gemini-3.1-flash-lite` (free tier) | Decide with the test set (section 5) |
+| A new fashion model, from words | Cloudflare Workers AI, `flux-1-schnell` (free plan) | `flux-2-klein-4b` | `gemini-nano-banana-3` |
+| Fitting, ad picture, edit | Cloudflare Workers AI, `flux-2-klein-4b` (free plan) | None: try again later | `gemini-nano-banana-3` |
 | Automatic tests | Fixtures, always | none | Fixtures, always |
+
+[Schnell](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/) takes words only (at most 2,048 characters), so it cannot make a picture that contains the garment. Its page lists no width or height, so do not count on a 4:5 picture.
 
 Text needs no purchase: the Gemini key we already have works on the free tier. Only Gemini **pictures** need billing.
 
@@ -33,7 +35,8 @@ What this shows:
 - Models give different scores to the same picture. **A score is only comparable with scores from the same model.** Changing the scoring model means reading old scores with care; each review already stores its model.
 - The free tier is often busy (503). A backup model matters more than the best model.
 - The lite models invented small budgets (PKR 1,050 to 14,000) when none was given; `gemini-3.6-flash` proposed PKR 210,000. Give the planner a budget during tests.
-- **Not tested:** Cloudflare pictures (no account yet), Urdu and Roman Urdu on the lite models, and real garment photos.
+- **After step 1, through our own workers' code** (saved live tests, 27 December 2026, `gemini-3.5-flash-lite`): 8 of 8 passed. Ad text gave 3 usable variants of 3 in English, Roman Urdu and Urdu in one call each; one valid plan; garment match 6 for the right drawing and 1 for the wrong one. **It gave an ordinary text 10 of 10 on every point**, so its text scores may be too generous: check this with the test set.
+- **Not tested:** Cloudflare pictures (no account yet), the quality of the Urdu, and real garment photos.
 
 ## 3. Free services compared
 
@@ -72,23 +75,25 @@ The rest of AdAura never talks to Gemini. It talks to four fixed contracts in `a
 ```
 planning, generation, review (domain and workers)
         |  fixed contracts
-   Planner   CopyWriter   ContentReviewer   ImageModel
-        |  chosen by a setting
-   off  |  fixture  |  gemini
+   Planner   CopyWriter   ContentReviewer        ImageModel
+        |  prompt, format and checks, once each       |
+   TextModel (one shared connection)                  |
+        |  chosen by a setting                        |
+   off | fixture | gemini                 off | fixture | gemini
 ```
 
 Around them, and independent of the model: our own validation of every answer, the model and prompt version stored with each result, usage and cost records, daily limits, and one table of failure codes (`provider_errors.py`).
 
 ### What is missing
 
-1. Planner, ad text and scoring each contain their own copy of the call to Gemini. A second text provider would mean three new classes.
-2. Planner and ad text share one model setting, and the setting only accepts Gemini names.
-3. No backup model when one is busy or out of quota.
+1. Planner and ad text share one model setting, and the setting only accepts Gemini names.
+2. No backup model when one is busy or out of quota.
+3. No free picture provider.
 4. No test set to say whether a new model is good enough.
 
-### Proposed
+### The design (D58)
 
-**A. Separate the job from the provider.** The job owns its prompt, its JSON format and its checks. The provider only knows how to send a request:
+**A. Separate the job from the provider (built).** The contract is in [DATA-AND-API](DATA-AND-API.md#text-models-d58). The job owns its prompt, its JSON format and its checks. The provider only knows how to send a request:
 
 ```
 Planner, CopyWriter, ContentReviewer     (prompt + format + checks, written once)
@@ -100,20 +105,21 @@ Planner, CopyWriter, ContentReviewer     (prompt + format + checks, written once
 
 One `OpenAICompatibleText` class would cover Groq, OpenRouter, Azure and [Cloudflare's text models](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/), because they accept the same request format. Even [Gemini offers it](https://ai.google.dev/gemini-api/docs/openai). Pictures have no such shared format, so `CloudflareImageModel` is one new file behind the existing `ImageModel` contract.
 
-**B. One setting per job, written `provider:model`.**
+**B. One setting per job, written `provider:model` (step 2; names may still change).**
 
 ```
 ADAURA_PLANNER_MODELS=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
 ADAURA_COPY_MODELS=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
-ADAURA_REVIEW_MODELS=gemini:gemini-3.6-flash,gemini:gemini-3.1-flash-lite
-ADAURA_IMAGE_MODELS=cloudflare:@cf/black-forest-labs/flux-2-klein-4b
+ADAURA_REVIEW_MODELS=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
+ADAURA_FASHION_MODEL_MODELS=cloudflare:flux-1-schnell,cloudflare:flux-2-klein-4b
+ADAURA_FITTING_MODELS=cloudflare:flux-2-klein-4b
 ```
 
 The first is used; the next is the backup. Launch means changing these lines and restarting the workers, with no code change.
 
-**C. Use the backup only when it helps.** Go to the next model for "busy", "quota used up", "no answer" and "model gone". Do not go to it for "refused": asking around until some model agrees would weaken safety. For scoring, all items of one campaign should be scored by the same model, or their scores cannot be compared.
+**C. Use the backup only when it helps (step 3).** Amazon warns that [a rarely used backup often fails when it is needed](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/), so the tests must run it regularly. Go to the next model for "busy", "quota used up", "no answer" and "model gone". Do not go to it for "refused": asking around until some model agrees would weaken safety. For scoring, all items of one campaign should be scored by the same model, or their scores cannot be compared.
 
-**D. Protect production.** Mark free providers as development only, and refuse to start with them when the environment is `production`, as we already do for fixtures.
+**D. Protect production (step 2).** Mark free providers as development only, and refuse to start with them when the environment is `production`, as we already do for fixtures.
 
 **E. Do not add a gateway library now.** [LiteLLM](https://docs.litellm.ai/docs/) offers one interface to 100+ providers, but we need two or three, and it would be one more dependency holding every key. Look again if we ever need many.
 
@@ -136,21 +142,22 @@ Before any model change, run the same 15 to 20 made-up cases through the old and
 
 Keep the results with the date and the model name. The best public guide we found is [OpenAI's evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices); it applies to any provider.
 
-## 6. Steps, smallest first
+## 6. Steps
 
-1. Set the three text jobs to the free Gemini models. Today this can only be done with one shared text setting and the review setting.
-2. Build `TextModel` and the setting per job (A, B). Behaviour stays the same and the existing tests prove it.
-3. Add the backup rule (C) and the production guard (D).
-4. Add `CloudflareImageModel`. **Needs the owner:** a free Cloudflare account and a token allowed to use Workers AI only, saved in `api/.env`.
-5. Build the small test set and record the first results.
-6. At launch: switch on Gemini billing, change the settings, run the test set, then release.
+1. **Done, 27 December 2026.** One shared text connection for plans, ad text and scoring.
+2. A model list with each model's abilities and price, one setting per job, and the production guard. A wrong pair, such as Schnell for fitting, stops the start.
+3. The backup rule.
+4. Cloudflare pictures, in one folder that can be deleted without changing anything else. **Needs the owner:** a free Cloudflare account and a token allowed to use Workers AI only, saved in `api/.env`.
+5. The small test set, and one complete campaign from plan to scored ad.
+
+At launch: switch on Gemini billing, change the settings, run the test set, release, then delete the Cloudflare folder.
 
 ## 7. Study list
 
 | Topic | Read | Where to see it in AdAura |
 | --- | --- | --- |
 | Ports and adapters: why the core must not know the provider | [Hexagonal architecture, Alistair Cockburn](https://alistair.cockburn.us/hexagonal-architecture) (the original article) | `adapters/ai/`, `adapters/email/` |
-| Making one interface fit another | [Adapter pattern](https://refactoring.guru/design-patterns/adapter) | `GeminiImageModel` |
+| Making one interface fit another | [Adapter pattern](https://refactoring.guru/design-patterns/adapter) | `GeminiText`, `GeminiImageModel` |
 | Choosing an implementation while running | [Strategy pattern](https://refactoring.guru/design-patterns/strategy) | `make_image_model`, `make_reviewer` |
 | Keeping another system's ideas out of ours | [Anti-corruption layer, Microsoft](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer) | `provider_errors.py` |
 | Getting reliable JSON | [Gemini structured output](https://ai.google.dev/gemini-api/docs/structured-output), [Groq structured outputs](https://console.groq.com/docs/structured-outputs) | `PLAN_SCHEMA`, `review_schema` |

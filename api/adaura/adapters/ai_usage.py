@@ -28,6 +28,7 @@ Outcome = Literal["ok", "refused", "rate_limited", "error", "invalid_output"]
 _OUTCOMES: dict[str, Outcome] = {
     "model_refused": "refused",
     "model_rate_limited": "rate_limited",
+    "model_quota_exhausted": "rate_limited",
     "model_output_invalid": "invalid_output",
     "plan_invalid": "invalid_output",
 }

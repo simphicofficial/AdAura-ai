@@ -636,6 +636,37 @@ An acceptance that cannot be paid (402) or whose rate changed (409 `quote_change
 
 **Known limits.** The reviewer is proven with a fixture only: our reading, scoring and limits are proven, a real model's judgement is not (FR-070 especially). The weights, caps and the checklist `meta_policy.v1` are working values until model selection and the P4 check against Meta's current policy. Reviews are free for the customer and count against the same daily AI caps as paid work. The sweep does not retry a failed review of a campaign that is at `content_approved`; it does once the approval is withdrawn. `invalidate_content` clears a selection only while the campaign is editable; what a locked campaign's selection does when an input changes is a P4 decision. The planner still has its own provider error classification.
 
+## Text models (D58)
+
+`api/adaura/adapters/ai/text.py` is the one connection between the text jobs and a provider.
+
+```
+ModelPlanner   ModelCopyWriter   ModelReviewer      prompt, schema and checks
+          \           |            /
+            ask_json(TextModel, TextRequest)        answer read as JSON, failures in the job's words
+                      |
+                  GeminiText                        one request to one provider
+```
+
+| Type | Content |
+| --- | --- |
+| `TextRequest` | `system` (our fixed instructions), `prompt`, `schema` (JSON Schema of the answer), `temperature` and `pictures`, sent after the prompt in order |
+| `TextAnswer` | `text`, as the model wrote it, and the tokens the provider counted. Empty text means no answer |
+| `TextModel` | `provider`, `model` and `complete(request)`: one call, no retry, no second model |
+
+| Code (`provider_errors.py`) | Meaning | Failure class | What the workers do |
+| --- | --- | --- | --- |
+| `model_rate_limited` | 429, too many requests now | `rate_limited` | Retry with backoff |
+| `model_quota_exhausted` | 429 that names a per-day limit | `rate_limited` | Do not ask again today: a plan fails and releases its credits, ad text ends, a review waits for the reset |
+| `model_unavailable` | No answer in 60 seconds, a dropped connection, 408 or 5xx | `transient` | Retry with backoff |
+| `model_gone` | 404 | `invalid_input` | End |
+| `model_refused` | Any other 4xx, or an empty answer | `invalid_input` | End, or one more try where the job allows it |
+| `model_output_invalid` | The answer is not JSON, or not the shape the job needs | `invalid_input` | End, or one more try where the job allows it |
+
+A failed call keeps the tokens the provider counted, so it is metered too. All text that AdAura did not write goes through `prompting.data_section`, which a closing tag inside the text cannot end.
+
+**To add a text provider:** write its class in one new file with `provider`, `model` and `complete`, translate its failures with `provider_errors.classify`, and add it to `make_text_model`. Check that its models read pictures if it will review. No job changes. **To add a text job:** write its prompt, schema, messages and checks, and call `ask_json`. Add its module to the import rule in `pyproject.toml`.
+
 ## Email service (D53)
 
 `api/adaura/adapters/email/` hands one email to an email service. [Occasion emails](#occasion-emails-d56) are the only ones AdAura sends.

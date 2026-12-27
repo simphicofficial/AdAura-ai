@@ -39,7 +39,7 @@ from adaura.adapters.ai.image import (
     ImageRequest,
     InputImage,
 )
-from adaura.adapters.ai.provider_errors import QUOTA_EXHAUSTED, ModelCallError
+from adaura.adapters.ai.provider_errors import GONE, QUOTA_EXHAUSTED, ModelCallError
 from adaura.adapters.ai.reviewer import ContentReviewer, ReviewRequest, ReviewResult
 from adaura.adapters.ai_usage import Stopwatch, UsageMeter, UsageRecord, outcome_of, spend_today
 from adaura.adapters.assets import StoredFiles, stored_files
@@ -65,8 +65,8 @@ RETRY_MESSAGE = "The content could not be generated yet. We will try again."
 # Above the adapters' own 60 second limit, so their error is the one normally seen.
 CALL_TIMEOUT = 75.0
 TRANSIENT = (FailureClass.TRANSIENT, FailureClass.RATE_LIMITED)
-# Codes a second attempt at the same thing cannot change.
-FINAL = frozenset({"model_gone", "generation_unavailable"})
+# Codes a second attempt at the same thing cannot change today.
+FINAL = frozenset({GONE, QUOTA_EXHAUSTED, "generation_unavailable"})
 UNREADABLE_FEEDBACK = "The previous answer could not be read. Return valid JSON only."
 
 

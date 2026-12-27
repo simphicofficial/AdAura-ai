@@ -28,6 +28,7 @@ from typing import Any, Protocol
 from PIL import Image, ImageDraw
 
 from adaura.adapters.ai import provider_errors
+from adaura.adapters.ai.prompting import data_section
 from adaura.domain.campaigns.jobs import FailureClass
 
 PROMPT_VERSION = "image.v1"
@@ -170,17 +171,11 @@ VARIATION = (" Use a clearly different camera angle, composition and background 
              "usual first choice.")
 
 
-def _data(name: str, value: str) -> str:
-    # A closing tag typed by the business cannot end the section early.
-    safe = value.replace("</data", "< /data")
-    return f'<data name="{name}">\n{safe}\n</data>'
-
-
 def build_prompt(request: ImageRequest) -> str:
     """The whole text sent with the images. The fixed rules and task come first; the
     business's text follows, each value in its own data section."""
     parts = [RULES, TASKS[request.purpose].format(detail=request.detail)]
-    parts.extend(_data(name, value) for name, value in request.data.items() if value)
+    parts.extend(data_section(name, value) for name, value in request.data.items() if value)
     return "\n\n".join(parts)
 
 

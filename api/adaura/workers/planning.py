@@ -26,6 +26,7 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from adaura.adapters.ai.planner import Planner, PlannerError, PlannerResult
+from adaura.adapters.ai.provider_errors import QUOTA_EXHAUSTED
 from adaura.adapters.ai_usage import Stopwatch, UsageMeter, UsageRecord, outcome_of
 from adaura.adapters.brand_context import BrandContextReader
 from adaura.adapters.credits import Reservation, reserve_credits, settle_credits
@@ -81,6 +82,10 @@ def _failure(error: BaseException) -> JobFailure:
     if isinstance(error, JobFailure):
         return error
     if isinstance(error, PlannerError):
+        if error.code == QUOTA_EXHAUSTED:
+            # Nothing is answered until the provider's daily reset, hours away. Retrying would
+            # only keep the member waiting for the same failure.
+            return JobFailure(FailureClass.INVALID_INPUT, error.code, error.message)
         return JobFailure(error.failure, error.code, error.message)
     return JobFailure(FailureClass.TRANSIENT, "unexpected_error", UNEXPECTED)
 
@@ -225,10 +230,12 @@ class PlanningRuntime:
         watch = Stopwatch()
         result: PlannerResult | None = None
         code: str | None = None
+        tokens = (0, 0)
         try:
             result = await self.planner.plan(inputs)
+            tokens = (result.input_tokens, result.output_tokens)
         except PlannerError as error:
-            code = error.code
+            code, tokens = error.code, (error.input_tokens, error.output_tokens)
             raise
         except Exception:
             code = "unexpected_error"
@@ -241,8 +248,7 @@ class PlanningRuntime:
                     provider=self.planner.provider,
                     model=result.model if result else self.planner.model,
                     outcome=outcome_of(code), latency_ms=watch.elapsed_ms(),
-                    input_tokens=result.input_tokens if result else 0,
-                    output_tokens=result.output_tokens if result else 0))
+                    input_tokens=tokens[0], output_tokens=tokens[1]))
         return result
 
     async def _draft(self, inputs: PlanningInput, business_id: UUID | None = None,

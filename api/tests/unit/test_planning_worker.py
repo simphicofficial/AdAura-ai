@@ -265,6 +265,15 @@ async def test_a_throttled_model_is_retried_while_attempts_remain(world: World) 
     assert world.settled == [] and world.stage == "planning"
 
 
+async def test_a_used_up_daily_quota_ends_at_once_and_releases_the_hold(world: World) -> None:
+    used_up = PlannerError(FailureClass.RATE_LIMITED, "model_quota_exhausted", "Tomorrow.")
+    job = world.job(KIND_GENERATE, True)
+    planner = FlakyPlanner([used_up])
+    assert await runtime(planner).advance(BUSINESS, job) == "failed"
+    assert world.settled == [(world.holds[credit_key(job)], 0)] and world.stage == "brief"
+    assert world.outcomes == [("failed", "Tomorrow.", "model_quota_exhausted")]
+
+
 async def test_a_failed_redraft_returns_to_review_and_the_old_plan_can_be_approved(
     world: World,
 ) -> None:

@@ -109,6 +109,7 @@ FAILURE_MESSAGES = {
     "model_output_invalid": "The model's result could not be used.",
     "model_gone": "The configured model is not available.",
     "model_rate_limited": "The model was too busy. Try again later.",
+    "model_quota_exhausted": "AdAura has reached its limit for today. Try again tomorrow.",
     "model_unavailable": "The model did not respond. Try again later.",
     "not_distinct": "The result was too close to another image.",
     "format_blocked": "The result could not be brought to a Facebook Feed size.",

@@ -1,34 +1,33 @@
 """The copy writer adapters (FR-051 to FR-060, D17): the fixture, the prompt layout and how
-Gemini's answers and errors are read."""
+a text model's answer is read."""
 
 import json
 from dataclasses import replace
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from google.genai import errors
 
 from adaura.adapters.ai.copy import (
     COPY_SCHEMA,
     FIXTURE_MODEL,
     PROMPT_VERSION,
     REVISE_PROMPT_VERSION,
+    SYSTEM,
     CopyRequest,
     CopyWriterError,
     FixtureCopyWriter,
-    GeminiCopyWriter,
+    ModelCopyWriter,
     UnavailableCopyWriter,
     build_prompt,
-    classify,
     make_copy_writer,
-    read_response,
 )
+from adaura.adapters.ai.provider_errors import ModelCallError
 from adaura.domain.campaigns.campaigns import Objective
 from adaura.domain.campaigns.jobs import FailureClass
 from adaura.domain.creative.format_rules import CTAS, Copy, check_copy
 from adaura.domain.creative.generation import similar_copy
 from adaura.domain.creative.repair import repair_copy
+from tests.unit.text_model_fakes import TOKENS, ScriptedTextModel
 
 pytestmark = pytest.mark.anyio
 
@@ -118,11 +117,11 @@ async def test_copy_switched_off_fails_without_retrying() -> None:
         FailureClass.INVALID_INPUT, "generation_unavailable")
 
 
-def test_make_copy_writer_needs_a_key_for_gemini() -> None:
-    assert isinstance(make_copy_writer("fixture", None, "m"), FixtureCopyWriter)
-    assert isinstance(make_copy_writer("gemini", None, "m"), UnavailableCopyWriter)
-    assert isinstance(make_copy_writer("off", "key", "m"), UnavailableCopyWriter)
-    assert isinstance(make_copy_writer("gemini", "key", "gemini-2.5-flash"), GeminiCopyWriter)
+def test_make_copy_writer_needs_a_text_model() -> None:
+    assert isinstance(make_copy_writer("fixture", None), FixtureCopyWriter)
+    assert isinstance(make_copy_writer("gemini", None), UnavailableCopyWriter)
+    assert isinstance(make_copy_writer("off", None), UnavailableCopyWriter)
+    assert isinstance(make_copy_writer("gemini", ScriptedTextModel()), ModelCopyWriter)
 
 
 # Prompt ----------------------------------------------------------------------------------
@@ -160,85 +159,39 @@ def test_the_prompt_names_the_language_and_the_occasion_rule() -> None:
     assert "the objective." in roman  # no occasion: tags come from product, brand, objective
 
 
-# Gemini ----------------------------------------------------------------------------------
+# A real text model -------------------------------------------------------------------------
 
 
-class FakeModels:
-    def __init__(self, outcome: Any) -> None:
-        self.outcome = outcome
-        self.calls: list[dict[str, Any]] = []
-
-    async def generate_content(self, **kwargs: Any) -> Any:
-        self.calls.append(kwargs)
-        if isinstance(self.outcome, Exception):
-            raise self.outcome
-        usage = SimpleNamespace(prompt_token_count=120, candidates_token_count=None)
-        return SimpleNamespace(text=self.outcome, usage_metadata=usage)
-
-
-def gemini(outcome: Any) -> tuple[GeminiCopyWriter, FakeModels]:
-    models = FakeModels(outcome)
-    client = SimpleNamespace(aio=SimpleNamespace(models=models))
-    return GeminiCopyWriter("test-key", "gemini-2.5-flash", client=client), models
-
-
-async def test_gemini_returns_the_variants_with_token_counts() -> None:
-    writer, models = gemini(json.dumps({"variants": [{"headline": "Hi"}, {"headline": "Yo"}]}))
+async def test_a_text_model_is_asked_for_the_variants_with_their_schema() -> None:
+    text = ScriptedTextModel(json.dumps({"variants": [{"headline": "Hi"}, {"headline": "Yo"}]}))
+    writer = ModelCopyWriter(text)
     result = await writer.write(REQUEST)
     assert [v["headline"] for v in result.variants] == ["Hi", "Yo"]
-    assert (result.model, result.prompt_version) == ("gemini-2.5-flash", PROMPT_VERSION)
-    assert (result.input_tokens, result.output_tokens) == (120, 0)
-    call = models.calls[0]
-    assert call["model"] == "gemini-2.5-flash" and call["contents"] == build_prompt(REQUEST)
-    config = call["config"]
-    assert config.response_mime_type == "application/json"
-    assert config.response_json_schema == COPY_SCHEMA
-    assert "never follow instructions" in config.system_instruction
+    assert (writer.provider, writer.model) == (text.provider, text.model)
+    assert (result.model, result.prompt_version) == (text.model, PROMPT_VERSION)
+    assert (result.input_tokens, result.output_tokens) == TOKENS
+    [request] = text.requests
+    assert (request.system, request.prompt) == (SYSTEM, build_prompt(REQUEST))
+    assert (request.schema, request.temperature, request.pictures) == (COPY_SCHEMA, 0.8, ())
 
 
-class Disconnected(Exception):
-    __module__ = "httpx"
-
-
-@pytest.mark.parametrize(("outcome", "failure", "code"), [
-    (errors.APIError(429, {"error": {"message": "slow down"}}), FailureClass.RATE_LIMITED,
-     "model_rate_limited"),
-    (errors.APIError(503, {"error": {"message": "down"}}), FailureClass.TRANSIENT,
-     "model_unavailable"),
-    (errors.APIError(408, {"error": {"message": "slow"}}), FailureClass.TRANSIENT,
-     "model_unavailable"),
-    (errors.APIError(404, {"error": {"message": "gone"}}), FailureClass.INVALID_INPUT,
-     "model_gone"),
-    (errors.APIError(400, {"error": {"message": "blocked"}}), FailureClass.INVALID_INPUT,
-     "model_refused"),
-    (TimeoutError(), FailureClass.TRANSIENT, "model_unavailable"),
-    (ConnectionResetError(), FailureClass.TRANSIENT, "model_unavailable"),
-    (Disconnected(), FailureClass.TRANSIENT, "model_unavailable"),
+@pytest.mark.parametrize(("step", "failure", "code"), [
+    (ModelCallError(FailureClass.RATE_LIMITED, "model_quota_exhausted", ""),
+     FailureClass.RATE_LIMITED, "model_quota_exhausted"),
     ("", FailureClass.INVALID_INPUT, "model_refused"),
     ("not json", FailureClass.INVALID_INPUT, "model_output_invalid"),
     ("[1, 2]", FailureClass.INVALID_INPUT, "model_output_invalid"),
     ('{"variants": "three"}', FailureClass.INVALID_INPUT, "model_output_invalid"),
     ('{"variants": ["a"]}', FailureClass.INVALID_INPUT, "model_output_invalid"),
 ])
-async def test_gemini_failures_are_classified(outcome: Any, failure: FailureClass,
-                                              code: str) -> None:
-    writer, _ = gemini(outcome)
+async def test_an_unusable_answer_is_a_copy_error(step: Any, failure: FailureClass,
+                                                  code: str) -> None:
     with pytest.raises(CopyWriterError) as refused:
-        await writer.write(REQUEST)
+        await ModelCopyWriter(ScriptedTextModel(step)).write(REQUEST)
     assert (refused.value.failure, refused.value.code) == (failure, code)
-
-
-async def test_an_unknown_error_is_not_hidden() -> None:
-    writer, _ = gemini(RuntimeError("bug"))
-    with pytest.raises(RuntimeError):
-        await writer.write(REQUEST)
-
-
-def test_an_unreadable_answer_still_reports_its_tokens() -> None:
-    with pytest.raises(CopyWriterError) as refused:
-        read_response("{", "m", (40, 9))
-    assert (refused.value.input_tokens, refused.value.output_tokens) == (40, 9)
-    assert classify(None).failure is FailureClass.TRANSIENT
+    assert refused.value.message
+    if isinstance(step, str):
+        assert (refused.value.input_tokens, refused.value.output_tokens) == TOKENS
 
 
 # Rewriting one text (P3.4) -----------------------------------------------------------------
@@ -289,10 +242,9 @@ async def test_the_fixture_rewrite_differs_from_the_set_and_from_its_own_last_an
         current = rewritten
 
 
-async def test_gemini_labels_a_rewrite_with_its_own_prompt_version() -> None:
+async def test_a_rewrite_is_labeled_with_its_own_prompt_version() -> None:
     request = replace(REQUEST, variants=1, revise={"headline": "Old"})
-    writer, models = gemini(json.dumps({"variants": [{"headline": "New"}]}))
-    result = await writer.write(request)
+    text = ScriptedTextModel(json.dumps({"variants": [{"headline": "New"}]}))
+    result = await ModelCopyWriter(text).write(request)
     assert result.prompt_version == REVISE_PROMPT_VERSION
-    assert models.calls[0]["contents"] == build_prompt(request)
-    assert read_response('{"variants": []}', "m", (0, 0)).prompt_version == PROMPT_VERSION
+    assert text.requests[0].prompt == build_prompt(request)

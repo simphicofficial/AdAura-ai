@@ -1,30 +1,29 @@
 """The reviewer adapters (FR-069 to FR-075, D44, D17): the fixture, the prompt layout, the
-schema, and how Gemini's answers and errors are read, a daily quota among them."""
+schema and how a text model's answer is read."""
 
 import json
 from dataclasses import replace
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from google.genai import errors
 
-from adaura.adapters.ai import provider_errors
+from adaura.adapters.ai.provider_errors import ModelCallError
 from adaura.adapters.ai.reviewer import (
     FIXTURE_MODEL,
     PROMPT_VERSION,
     SYSTEM,
     FixtureReviewer,
-    GeminiReviewer,
+    ModelReviewer,
     ReviewerError,
     ReviewRequest,
+    ReviewResult,
     UnavailableReviewer,
     build_prompt,
     fixture_answer,
     make_reviewer,
-    read_response,
     review_schema,
 )
+from adaura.adapters.ai.text import Picture
 from adaura.domain.campaigns.campaigns import Objective
 from adaura.domain.campaigns.jobs import FailureClass
 from adaura.domain.creative.generation import ItemKind
@@ -37,6 +36,7 @@ from adaura.domain.creative.review import (
     assess,
     read_answer,
 )
+from tests.unit.text_model_fakes import TOKENS, ScriptedTextModel
 
 pytestmark = pytest.mark.anyio
 
@@ -108,10 +108,11 @@ async def test_reviews_switched_off_fail_without_retrying() -> None:
         FailureClass.INVALID_INPUT, "generation_unavailable")
 
 
-def test_make_reviewer_needs_a_key_for_gemini() -> None:
-    assert isinstance(make_reviewer("fixture", None, "m"), FixtureReviewer)
-    assert isinstance(make_reviewer("gemini", None, "m"), UnavailableReviewer)
-    assert isinstance(make_reviewer("off", "key", "m"), UnavailableReviewer)
+def test_make_reviewer_needs_a_text_model() -> None:
+    assert isinstance(make_reviewer("fixture", None), FixtureReviewer)
+    assert isinstance(make_reviewer("gemini", None), UnavailableReviewer)
+    assert isinstance(make_reviewer("off", None), UnavailableReviewer)
+    assert isinstance(make_reviewer("gemini", ScriptedTextModel()), ModelReviewer)
 
 
 # Prompt and schema -----------------------------------------------------------------------------
@@ -162,136 +163,43 @@ def test_the_schema_asks_for_exactly_what_the_rules_read(kind: ItemKind) -> None
     assert set(fixture_answer(request_)) == set(schema["required"])
 
 
-# Gemini ----------------------------------------------------------------------------------------
+# A real text model -------------------------------------------------------------------------------
 
 
-class FakeModels:
-    def __init__(self, outcome: Any) -> None:
-        self.outcome = outcome
-        self.calls: list[dict[str, Any]] = []
-
-    async def generate_content(self, **kwargs: Any) -> Any:
-        self.calls.append(kwargs)
-        if isinstance(self.outcome, Exception):
-            raise self.outcome
-        usage = SimpleNamespace(prompt_token_count=900, candidates_token_count=210)
-        return SimpleNamespace(text=self.outcome, usage_metadata=usage)
-
-
-def gemini(outcome: Any) -> tuple[GeminiReviewer, FakeModels]:
-    models = FakeModels(outcome)
-    client = SimpleNamespace(aio=SimpleNamespace(models=models))
-    return GeminiReviewer("test-key", "gemini-3.5-flash", client=client), models
-
-
-async def test_gemini_returns_the_answer_with_token_counts() -> None:
-    reviewer, models = gemini(json.dumps(fixture_answer(TEXT)))
+async def test_a_text_model_is_asked_for_the_review_with_its_schema() -> None:
+    text = ScriptedTextModel(json.dumps(fixture_answer(TEXT)))
+    reviewer = ModelReviewer(text)
     result = await reviewer.review(TEXT)
-    assert result.answer == fixture_answer(TEXT)
-    assert (result.model, result.prompt_version) == ("gemini-3.5-flash", PROMPT_VERSION)
-    assert (result.input_tokens, result.output_tokens) == (900, 210)
-    call = models.calls[0]
-    assert call["model"] == "gemini-3.5-flash" and call["contents"] == [build_prompt(TEXT)]
-    config = call["config"]
-    assert config.response_mime_type == "application/json"
-    assert config.response_json_schema == review_schema(COPY)
-    assert config.temperature == 0.0 and config.system_instruction == SYSTEM
+    assert (reviewer.provider, reviewer.model) == (text.provider, text.model)
+    assert result == ReviewResult(fixture_answer(TEXT), text.model, PROMPT_VERSION, *TOKENS)
+    [request] = text.requests
+    assert (request.system, request.prompt) == (SYSTEM, build_prompt(TEXT))
+    assert (request.schema, request.temperature, request.pictures) == (
+        review_schema(COPY), 0.0, ())
 
 
-async def test_gemini_is_sent_the_picture_as_an_image_part() -> None:
-    reviewer, models = gemini(json.dumps(fixture_answer(PICTURE)))
-    await reviewer.review(PICTURE)
-    prompt, part = models.calls[0]["contents"]
-    assert prompt == build_prompt(PICTURE)
-    assert part.inline_data.data == PICTURE.image and part.inline_data.mime_type == "image/png"
-    assert models.calls[0]["config"].response_json_schema == review_schema(VISUAL)
+async def test_the_picture_is_sent_with_the_request() -> None:
+    text = ScriptedTextModel(json.dumps(fixture_answer(PICTURE)))
+    await ModelReviewer(text).review(PICTURE)
+    [request] = text.requests
+    assert PICTURE.image is not None
+    assert request.pictures == (Picture(PICTURE.image, "image/png"),)
+    assert request.schema == review_schema(VISUAL)
 
 
-class Disconnected(Exception):
-    __module__ = "httpx"
-
-
-DAILY = {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "Quota exceeded.",
-                   "details": [{"@type": "type.googleapis.com/google.rpc.QuotaFailure",
-                                "violations": [{"quotaId":
-                                                "GenerateRequestsPerDayPerProjectPerModel"}]}]}}
-MINUTE = {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "Quota exceeded.",
-                    "details": [{"@type": "type.googleapis.com/google.rpc.QuotaFailure",
-                                 "violations": [{"quotaId":
-                                                 "GenerateRequestsPerMinutePerProjectPerModel"}]},
-                                {"@type": "type.googleapis.com/google.rpc.RetryInfo",
-                                 "retryDelay": "34s"}]}}
-
-
-@pytest.mark.parametrize(("outcome", "failure", "code"), [
-    (errors.APIError(429, {"error": {"message": "slow down"}}), FailureClass.RATE_LIMITED,
-     "model_rate_limited"),
-    (errors.APIError(429, MINUTE), FailureClass.RATE_LIMITED, "model_rate_limited"),
-    (errors.APIError(429, DAILY), FailureClass.RATE_LIMITED, "model_quota_exhausted"),
-    (errors.APIError(429, {"error": {"message": "Quota exceeded for metric 'Requests per day'"}}),
+@pytest.mark.parametrize(("step", "failure", "code"), [
+    (ModelCallError(FailureClass.RATE_LIMITED, "model_quota_exhausted", ""),
      FailureClass.RATE_LIMITED, "model_quota_exhausted"),
-    (errors.APIError(503, {"error": {"message": "down"}}), FailureClass.TRANSIENT,
-     "model_unavailable"),
-    (errors.APIError(408, {"error": {"message": "slow"}}), FailureClass.TRANSIENT,
-     "model_unavailable"),
-    (errors.APIError(404, {"error": {"message": "gone"}}), FailureClass.INVALID_INPUT,
-     "model_gone"),
-    (errors.APIError(400, {"error": {"message": "blocked"}}), FailureClass.INVALID_INPUT,
-     "model_refused"),
-    (TimeoutError(), FailureClass.TRANSIENT, "model_unavailable"),
-    (ConnectionResetError(), FailureClass.TRANSIENT, "model_unavailable"),
-    (Disconnected(), FailureClass.TRANSIENT, "model_unavailable"),
     ("", FailureClass.INVALID_INPUT, "model_refused"),
     ("not json", FailureClass.INVALID_INPUT, "model_output_invalid"),
 ])
-async def test_gemini_failures_are_classified(outcome: Any, failure: FailureClass,
-                                              code: str) -> None:
-    reviewer, _ = gemini(outcome)
+async def test_an_unusable_answer_is_a_reviewer_error(step: Any, failure: FailureClass,
+                                                      code: str) -> None:
     with pytest.raises(ReviewerError) as refused:
-        await reviewer.review(TEXT)
+        await ModelReviewer(ScriptedTextModel(step)).review(TEXT)
     assert (refused.value.failure, refused.value.code) == (failure, code)
     assert refused.value.message
 
 
-async def test_an_unknown_error_is_not_hidden() -> None:
-    reviewer, _ = gemini(RuntimeError("bug"))
-    with pytest.raises(RuntimeError):
-        await reviewer.review(TEXT)
-
-
-def test_an_unreadable_answer_still_reports_its_tokens() -> None:
-    with pytest.raises(ReviewerError) as refused:
-        read_response("{", "m", (300, 12))
-    assert (refused.value.input_tokens, refused.value.output_tokens) == (300, 12)
-    # Valid JSON of the wrong shape is passed on: the rules decide, not the adapter.
-    assert read_response("[1, 2]", "m", (1, 1)).answer == [1, 2]
-
-
-# One classification for every model adapter ------------------------------------------------------
-
-
-@pytest.mark.parametrize(("details", "message", "daily"), [
-    (DAILY, None, True),
-    (MINUTE, None, False),
-    (None, "You exceeded your current quota: requests per day", True),
-    (None, "Daily limit reached", True),
-    ({"error": {"details": [{"quotaMetric": "generate_requests_per_day"}]}}, None, True),
-    (None, "Resource has been exhausted (e.g. check quota).", False),
-    (None, None, False),
-    (object(), "too many requests", False),
-])
-def test_a_daily_quota_is_told_from_a_short_rate_limit(details: Any, message: str | None,
-                                                      daily: bool) -> None:
-    assert provider_errors.daily_quota(details, message) is daily
-    expected = (provider_errors.QUOTA_EXHAUSTED if daily else provider_errors.RATE_LIMITED)
-    assert provider_errors.classify(429, details, message) == (
-        FailureClass.RATE_LIMITED, expected)
-
-
-def test_only_a_429_is_ever_a_quota() -> None:
-    assert provider_errors.classify(503, DAILY) == (
-        FailureClass.TRANSIENT, provider_errors.UNAVAILABLE)
-    assert provider_errors.classify(None) == (FailureClass.TRANSIENT, provider_errors.UNAVAILABLE)
-    assert provider_errors.is_transport_error(TimeoutError())
-    assert provider_errors.is_transport_error(Disconnected())
-    assert not provider_errors.is_transport_error(RuntimeError("bug"))
+async def test_valid_json_of_the_wrong_shape_is_left_to_the_rules() -> None:
+    assert (await ModelReviewer(ScriptedTextModel("[1, 2]")).review(TEXT)).answer == [1, 2]

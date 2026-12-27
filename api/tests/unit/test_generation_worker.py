@@ -46,6 +46,7 @@ from adaura.domain.creative.generation import (
     SetStatus,
     copy_credit_key,
     copy_key,
+    failure_message,
     hamming,
     visual_key,
 )
@@ -437,6 +438,19 @@ async def test_a_busy_copy_writer_retries_without_repeating_the_visuals(state: S
     assert len(state.image_model.calls) == 4 and state.charged == 8
     assert [u.outcome for u in state.usage if u.capability == "copy"] == [
         "rate_limited", "ok"]
+
+
+async def test_a_used_up_daily_quota_ends_the_text_without_asking_again(state: State) -> None:
+    used_up = CopyWriterError(FailureClass.RATE_LIMITED, "model_quota_exhausted", "daily")
+    state.copy_writer = FixtureCopyWriter([used_up])
+    assert await run(state) == "succeeded"
+    assert len(state.copy_writer.calls) == 1 and state.retries == []
+    assert state.statuses() == ["ready"] * 4
+    texts = [state.item(ItemKind.COPY, slot) for slot in (1, 2, 3)]
+    assert {(i.status, i.failure_code) for i in texts} == {
+        (ItemStatus.FAILED, "model_quota_exhausted")}
+    assert failure_message("model_quota_exhausted") == (
+        "AdAura has reached its limit for today. Try again tomorrow.")
 
 
 async def test_a_storage_outage_gives_the_attempt_back(state: State) -> None:

@@ -27,6 +27,8 @@ QUOTA_EXHAUSTED = "model_quota_exhausted"
 UNAVAILABLE = "model_unavailable"
 GONE = "model_gone"
 REFUSED = "model_refused"
+# The model answered, but the answer could not be read.
+OUTPUT_INVALID = "model_output_invalid"
 
 # How a per-day limit shows in a 429 body: quota ids such as
 # "GenerateRequestsPerDayPerProjectPerModel-FreeTier", metrics such as

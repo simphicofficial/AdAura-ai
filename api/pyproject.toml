@@ -121,6 +121,17 @@ source_modules = ["adaura.domain", "adaura.api.routes", "adaura.workers", "adaur
 forbidden_modules = ["httpx", "clerk_backend_api", "svix", "google"]
 allow_indirect_imports = true
 
+[[tool.importlinter.contracts]]
+name = "Text jobs reach a provider only through the shared text connection (D58)"
+type = "forbidden"
+source_modules = [
+    "adaura.adapters.ai.planner",
+    "adaura.adapters.ai.copy",
+    "adaura.adapters.ai.reviewer",
+]
+forbidden_modules = ["google", "httpx", "adaura.adapters.ai.gemini_text"]
+allow_indirect_imports = true
+
 [tool.coverage.run]
 branch = true
 source = ["adaura"]

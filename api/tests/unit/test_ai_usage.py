@@ -137,6 +137,7 @@ async def test_a_corrected_draft_is_two_calls_and_two_rows() -> None:
 
 @pytest.mark.parametrize(("error", "outcome"), [
     (PlannerError(FailureClass.RATE_LIMITED, "model_rate_limited", "busy"), "rate_limited"),
+    (PlannerError(FailureClass.RATE_LIMITED, "model_quota_exhausted", "used"), "rate_limited"),
     (PlannerError(FailureClass.INVALID_INPUT, "model_refused", "no"), "refused"),
     (PlannerError(FailureClass.INVALID_INPUT, "model_output_invalid", "bad"), "invalid_output"),
     (PlannerError(FailureClass.TRANSIENT, "model_unavailable", "down"), "error"),
@@ -148,6 +149,16 @@ async def test_a_failed_planner_call_is_metered_too(error: Exception, outcome: s
         await runtime(ScriptedPlanner(error), meter)._draft(INPUTS, BUSINESS, JOB)
     [(_, row)] = meter.rows
     assert (row.outcome, row.model, row.input_tokens) == (outcome, "gemini-2.5-flash", 0)
+
+
+async def test_an_unusable_answer_still_costs_its_tokens() -> None:
+    meter = Meter()
+    unreadable = PlannerError(FailureClass.INVALID_INPUT, "model_output_invalid", "bad",
+                              input_tokens=900, output_tokens=40)
+    with pytest.raises(PlannerError):
+        await runtime(ScriptedPlanner(unreadable), meter)._draft(INPUTS, BUSINESS, JOB)
+    [(_, row)] = meter.rows
+    assert (row.input_tokens, row.output_tokens) == (900, 40)
 
 
 async def test_a_planner_that_is_switched_off_made_no_call_and_writes_no_row() -> None:

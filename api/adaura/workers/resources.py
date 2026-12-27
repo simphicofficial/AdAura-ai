@@ -19,6 +19,7 @@ from adaura.adapters.ai.copy import make_copy_writer
 from adaura.adapters.ai.image import ImageModelError, make_image_model
 from adaura.adapters.ai.planner import make_planner
 from adaura.adapters.ai.reviewer import make_reviewer
+from adaura.adapters.ai.text import make_text_model
 from adaura.adapters.ai_usage import PostgresUsageMeter
 from adaura.adapters.checkpointer import checkpoint_pool
 from adaura.adapters.email import make_email_sender
@@ -49,16 +50,21 @@ storage: ObjectStore = _storage or UnavailableStorage()
 image_checker = ImageChecker(settings.image_concurrency)
 _key = settings.gemini_api_key
 _secret = _key.get_secret_value() if _key else None
-planner = make_planner(settings.text_generation, _secret, settings.gemini_text_model)
+# One connection writes plans and ad text; reviews may use a different model.
+_writing = make_text_model(settings.text_generation, _secret, settings.gemini_text_model)
+_reviewing = (
+    make_text_model(settings.text_generation, _secret, settings.gemini_review_model)
+    if settings.gemini_review_model else _writing
+)
+planner = make_planner(settings.text_generation, _writing)
+copy_writer = make_copy_writer(settings.text_generation, _writing)
+reviewer = make_reviewer(settings.text_generation, _reviewing)
 image_model = make_image_model(settings.image_generation, _secret, settings.gemini_image_model)
 # Editing a picture by instruction may use a different model; by default it is the same one.
 edit_model = (
     make_image_model(settings.image_generation, _secret, settings.gemini_image_edit_model)
     if settings.gemini_image_edit_model else image_model
 )
-copy_writer = make_copy_writer(settings.text_generation, _secret, settings.gemini_text_model)
-reviewer = make_reviewer(settings.text_generation, _secret,
-                         settings.gemini_review_model or settings.gemini_text_model)
 calls = (
     Calls(pool, storage, image_checker, settings.ai_caps, PostgresUsageMeter(pool))
     if pool is not None else None
