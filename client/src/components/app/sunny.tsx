@@ -3,12 +3,12 @@ import {
   ApproveIcon,
   BriefIcon,
   CameraIcon,
-  CheckIcon,
   PlanIcon,
   PublishIcon,
   VisualsIcon,
   type AppIcon,
 } from "@/components/icons";
+import { Stepper } from "@/components/app/stepper";
 import { cn } from "@/lib/utils";
 
 /**
@@ -77,64 +77,17 @@ export function IconTile({
 
 const threadIcons: AppIcon[] = [BriefIcon, PlanIcon, CameraIcon, VisualsIcon, ApproveIcon, PublishIcon];
 
-/**
- * The step thread: beads joined by stitching. Done beads are violet with a tick,
- * the current bead is sun yellow with a halo, upcoming beads are outlined and the stitching dashed.
- * Each step's state is also given as text for screen readers.
- */
+/** The campaign's server-guided steps, drawn with the shared step bar. */
 export function StepThread({
   steps,
   label = "Campaign steps",
   className,
 }: {
-  steps: { key: string; title: string; state: "done" | "current" | "upcoming" | string; explanation?: string }[];
+  steps: { key: string; title: string; state: string; explanation?: string }[];
   label?: string;
   className?: string;
 }) {
-  return (
-    <ol className={cn("flex items-start", className)} aria-label={label}>
-      {steps.map((step, index) => {
-        const Icon = threadIcons[index % threadIcons.length];
-        const done = step.state === "done";
-        const current = step.state === "current";
-        return (
-          <li
-            key={step.key}
-            className="relative flex min-w-0 flex-1 flex-col items-center gap-2 text-center"
-            aria-current={current ? "step" : undefined}
-          >
-            {index > 0 && (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "absolute top-[17px] right-1/2 w-full border-t-2",
-                  done || current ? "border-solid border-violet" : "border-dashed border-input",
-                )}
-              />
-            )}
-            <span
-              aria-hidden="true"
-              className={cn(
-                "relative z-[1] grid size-9 place-items-center rounded-full",
-                done && "bg-violet text-white",
-                current && "bg-sun text-foreground shadow-[0_0_0_4px_rgb(242_80_15/0.16)]",
-                !done && !current && "bg-card text-muted-foreground shadow-[inset_0_0_0_2px_var(--input)]",
-              )}
-            >
-              {done ? <CheckIcon className="size-4" strokeWidth={2.4} /> : <Icon className="size-[1.05rem]" />}
-            </span>
-            <span className={cn("px-1 text-xs leading-tight sm:text-[0.8125rem]", current ? "font-extrabold text-foreground" : "font-semibold text-muted-foreground")}>
-              {step.title}
-            </span>
-            <span className="sr-only">
-              {done ? " (done)" : current ? " (current step)" : " (upcoming)"}
-              {step.explanation ? `. ${step.explanation}` : ""}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
+  return <Stepper label={label} className={className} steps={steps.map((step, i) => ({ ...step, icon: threadIcons[i % threadIcons.length] }))} />;
 }
 
 /** A calendar date tile: month over day on a pastel square. */

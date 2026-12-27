@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowIcon, BackIcon, CameraIcon, CheckIcon, HangerIcon, TeamIcon, VisualsIcon } from "@/components/icons";
+import { ArrowIcon, BackIcon, CameraIcon, HangerIcon, TeamIcon, VisualsIcon } from "@/components/icons";
+import { Stepper } from "@/components/app/stepper";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 export type CreativeStep = "products" | "model" | "fitting" | "studio";
 
@@ -22,39 +22,17 @@ export function CreativeSteps({ campaignId, onModel, current }: { campaignId: st
   const index = steps.findIndex((step) => step.id === current);
   return (
     <nav aria-label="Photos and ads steps" className="mb-6">
-      <ol className="flex flex-wrap gap-2">
-        {steps.map((step, i) => {
-          const state = i < index ? "done" : i === index ? "current" : "next";
-          const Icon = step.icon;
-          return (
-            <li key={step.id}>
-              <Link
-                href={step.href}
-                aria-current={state === "current" ? "step" : undefined}
-                className={cn(
-                  "flex h-10 items-center gap-2 rounded-full pr-4 pl-1.5 text-sm font-bold transition-colors",
-                  state === "current" && "bg-foreground text-background",
-                  state === "done" && "bg-card text-foreground hover:bg-white",
-                  state === "next" && "bg-card/60 text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "grid size-7 place-items-center rounded-full",
-                    state === "current" ? "bg-sun text-foreground" : state === "done" ? "bg-foreground text-background" : "bg-muted",
-                  )}
-                >
-                  {state === "done" ? <CheckIcon className="size-3.5" strokeWidth={2.4} /> : <Icon className="size-3.5" />}
-                </span>
-                <span className="sr-only">{`Step ${i + 1}: `}</span>
-                {step.label}
-                {!onModel && step.id === "studio" && <span className="sr-only"> (model steps skipped: product only)</span>}
-              </Link>
-            </li>
-          );
-        })}
-      </ol>
+      <Stepper
+        label="Photos and ads"
+        steps={steps.map((step, i) => ({
+          key: step.id,
+          title: step.label,
+          icon: step.icon,
+          href: step.href,
+          state: i < index ? "done" : i === index ? "current" : "upcoming",
+          explanation: !onModel && step.id === "studio" ? "Model steps skipped: product only" : undefined,
+        }))}
+      />
     </nav>
   );
 }
