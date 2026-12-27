@@ -9,6 +9,7 @@ import { FormMessage } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { whileOnline } from "./while-online";
 
 /** Create a business (a Clerk organization) and switch to it. */
 export function CreateBusinessDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -24,7 +25,7 @@ export function CreateBusinessDialog({ open, onOpenChange }: { open: boolean; on
     setBusy(true);
     setError(null);
     try {
-      const org = await createOrganization({ name: name.trim() });
+      const org = await whileOnline(() => createOrganization({ name: name.trim() }));
       await setActive({ organization: org.id });
       onOpenChange(false);
       setName("");

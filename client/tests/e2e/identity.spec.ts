@@ -96,14 +96,15 @@ test("FR-005 viewer does not see team management actions", async ({ page }) => {
   const { owner, businessA, businessB } = loadFixtures();
 
   await signInTo(page, owner.email, businessA.id);
-  await expect(page.getByRole("button", { name: "Save role" }).first()).toBeVisible();
+  await page.goto("/organization?tab=team");
+  await expect(page.getByRole("button", { name: "Invite member" })).toBeVisible();
 
   await page.evaluate((organization) => window.Clerk!.setActive({ organization }), businessB.id);
-  await page.goto("/desk");
-  await expect(page.getByRole("heading", { level: 1, name: businessB.name })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Team" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save role" })).toHaveCount(0);
-  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await page.goto("/organization?tab=team");
+  await expect(page.getByText("You have Viewer access. An Owner manages who is on the team.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Invite member" })).toHaveCount(0);
+  await page.getByRole("list", { name: "Team members" }).getByRole("button").first().click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: /Change role|Remove member/ })).toHaveCount(0);
 });
 
 test("keyboard reaches the sign-in form and opens the business switcher", async ({ page }) => {

@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cache, Suspense, type ComponentProps, type ReactNode } from "react";
+import { cache, Suspense, type ComponentProps } from "react";
 import { DecisionPanel, PageTitle } from "@/components/app/page";
 import { CardSkeleton, TableSkeleton } from "@/components/app/skeletons";
 import { stageFamily, type StageFamily } from "@/components/app/sunny";
-import { DsCard, DsCardBody, DsCardHead } from "@/components/ds/card";
-import { CheckIcon, PlusIcon, ShieldIcon, SparkleIcon } from "@/components/icons";
+import { PlusIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BrandChip, SetupCard, SetupOutcome } from "@/features/brand/setup-card";
@@ -18,9 +17,8 @@ import { GettingStarted } from "@/features/overview/getting-started";
 import { OverviewHero } from "@/features/overview/hero";
 import { Inspiration } from "@/features/overview/inspiration";
 import { OverviewTools } from "@/features/overview/tools";
-import { RoleBadge, capabilityLabels } from "@/features/identity/role-badge";
+import { RoleBadge } from "@/features/identity/role-badge";
 import { routeFailure } from "@/features/identity/route-failure";
-import { TeamPanel } from "@/features/identity/team-panel";
 import { cn } from "@/lib/utils";
 import { getAuthorizedApiClient, getMe, toFailure } from "@/server/api";
 
@@ -28,8 +26,6 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Overview" };
 
 type SearchParams = Promise<{
-  team_error?: string;
-  team_saved?: string;
   brand?: string;
   tab?: string;
   q?: string;
@@ -42,7 +38,7 @@ const REMINDER_DAYS = 14;
 
 /**
  * The desk renders its header from /v1/me, then streams each block behind its own skeleton:
- * the campaign overview, the selected campaign's details and the team. A slow block never holds up the rest.
+ * the campaign overview and the selected campaign's details. A slow block never holds up the rest.
  */
 export default async function DeskPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
@@ -78,27 +74,6 @@ export default async function DeskPage({ searchParams }: { searchParams: SearchP
 
   const { business, role, capabilities } = me.data;
   const canCreate = capabilities.includes("edit_brand_and_drafts");
-
-  const access = (
-    <DsCard role="region" aria-labelledby="access-title">
-      <DsCardHead icon={ShieldIcon} tone="sun" title="Your access" titleId="access-title" actions={<RoleBadge role={role} />} />
-      <DsCardBody className="pt-3 pb-4">
-        <ul>
-          {capabilities.map((capability) => {
-            const text = capabilityLabels[capability] ?? capability;
-            return (
-              <li key={capability} className="flex min-h-10 min-w-0 items-center gap-2.5 border-t border-line-soft text-[0.84rem] font-semibold first:border-t-0" title={text}>
-                <span className="grid size-[1.125rem] shrink-0 place-items-center rounded-full bg-success-soft text-success" aria-hidden="true">
-                  <CheckIcon className="size-3" strokeWidth={2.6} />
-                </span>
-                <span className="min-w-0 truncate">{text}</span>
-              </li>
-            );
-          })}
-        </ul>
-      </DsCardBody>
-    </DsCard>
-  );
 
   return (
     <div className="@container grid gap-6 *:min-w-0">
@@ -136,14 +111,6 @@ export default async function DeskPage({ searchParams }: { searchParams: SearchP
           stage={stage}
           canCreate={canCreate}
           brandOutcome={params.brand}
-          rail={
-            <>
-              <Suspense fallback={<CardSkeleton lines={4} />}>
-                <Team canManage={capabilities.includes("manage_team_accounts_billing")} error={params.team_error} saved={params.team_saved === "1"} />
-              </Suspense>
-              {access}
-            </>
-          }
         />
       </Suspense>
     </div>
@@ -191,9 +158,7 @@ async function Overview({
   stage,
   canCreate,
   brandOutcome,
-  rail,
 }: {
-  rail: ReactNode;
   stage?: StageFamily;
   tab: DeskTab;
   query: string;
@@ -264,26 +229,13 @@ async function Overview({
       )}
       </div>
 
-      <aside aria-label="Details" className="grid min-w-0 items-start gap-6 @2xl:grid-cols-2 @5xl:grid-cols-3">
-          {selectedId ? (
-            <Suspense key={selectedId} fallback={<CardSkeleton lines={7} className="bg-panel" />}>
-              <Inspector id={selectedId} />
-            </Suspense>
-          ) : (
-            all.length > 0 && (
-              <DecisionPanel aria-labelledby="inspector-empty">
-                <span className="grid size-10 place-items-center rounded-xl bg-sun text-foreground" aria-hidden="true">
-                  <SparkleIcon className="size-5" />
-                </span>
-                <h2 id="inspector-empty" className="text-lg font-extrabold">
-                  Campaign details
-                </h2>
-                <p className="text-sm text-panel-muted">Select a campaign.</p>
-              </DecisionPanel>
-            )
-          )}
-          {rail}
-      </aside>
+      {selectedId && (
+        <aside aria-label="Details" className="grid min-w-0 @3xl:max-w-xl">
+          <Suspense key={selectedId} fallback={<CardSkeleton lines={7} className="bg-panel" />}>
+            <Inspector id={selectedId} />
+          </Suspense>
+        </aside>
+      )}
     </>
   );
 }
@@ -313,16 +265,4 @@ async function Inspector({ id }: { id: string }) {
       <p className="text-sm text-panel-muted">It may belong to another business or have been removed.</p>
     </DecisionPanel>
   );
-}
-
-async function Team({ canManage, error, saved }: { canManage: boolean; error?: string; saved: boolean }) {
-  let team;
-  try {
-    const client = await getAuthorizedApiClient();
-    team = await client.GET("/v1/members");
-  } catch {
-    return <WorkspaceProblem code="api_unavailable" />;
-  }
-  if (!team.data) return <WorkspaceProblem code={toFailure(team.response.status, team.error).code} />;
-  return <TeamPanel members={team.data.members} canManage={canManage} error={error} saved={saved} />;
 }
