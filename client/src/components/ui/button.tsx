@@ -9,13 +9,13 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary bg-violet-gradient text-primary-foreground shadow-primary hover:brightness-106",
+        default: "bg-primary text-primary-foreground shadow-primary hover:bg-rusty-spice",
         /** Quiet violet action (design system "soft"). */
-        soft: "bg-violet-soft text-violet-ink hover:bg-[#e7e0ff]",
+        soft: "bg-violet-soft text-violet-ink hover:bg-[color-mix(in_srgb,var(--crimson-carrot)_14%,var(--white))]",
         outline:
-          "bg-card text-foreground shadow-[inset_0_0_0_1px_var(--border),0_1px_2px_rgb(27_24_48/0.06)] hover:bg-surface-sunken hover:shadow-[inset_0_0_0_1px_#d8d3e8,0_1px_2px_rgb(27_24_48/0.06)] aria-expanded:bg-surface-sunken",
+          "bg-card text-foreground shadow-[inset_0_0_0_1px_var(--border),0_1px_2px_rgb(22_22_26/0.05)] hover:bg-surface-sunken hover:shadow-[inset_0_0_0_1px_var(--input),0_1px_2px_rgb(22_22_26/0.05)] aria-expanded:bg-surface-sunken",
         secondary:
-          "bg-violet-soft text-violet-ink hover:bg-[#e7e0ff] aria-expanded:bg-[#e7e0ff]",
+          "bg-violet-soft text-violet-ink hover:bg-[color-mix(in_srgb,var(--crimson-carrot)_14%,var(--white))] aria-expanded:bg-[color-mix(in_srgb,var(--crimson-carrot)_14%,var(--white))]",
         ghost:
           "text-ink-2 hover:bg-surface-muted hover:text-foreground aria-expanded:bg-surface-muted aria-expanded:text-foreground",
         destructive:

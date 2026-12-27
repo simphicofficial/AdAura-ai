@@ -117,7 +117,7 @@ export function StepThread({
               className={cn(
                 "relative z-[1] grid size-9 place-items-center rounded-full",
                 done && "bg-violet text-white",
-                current && "bg-sun text-foreground shadow-[0_0_0_4px_rgb(109_74_255/0.16)]",
+                current && "bg-sun text-foreground shadow-[0_0_0_4px_rgb(242_80_15/0.16)]",
                 !done && !current && "bg-card text-muted-foreground shadow-[inset_0_0_0_2px_var(--input)]",
               )}
             >

@@ -6,6 +6,8 @@ Every phase below ends with a record in the [progress tracker](PROGRESS.md) (wha
 
 ## 1. Decisions to confirm before Phase 1 ships
 
+**28 December 2026:** the owner approved `AdAura-Prototype-Reference/` as the visual reference, which settles F1 and F2. Task order now follows [ADAURA-FRONTEND-TODOS.md](../../ADAURA-FRONTEND-TODOS.md).
+
 The owner's latest direction replaces the Agent OS theme (D50, 13 December 2026). These items are open. Phase 1 uses the proposed answer; change it here if it is wrong.
 
 | # | Question | Proposed answer | Why it matters |

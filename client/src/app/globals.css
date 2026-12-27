@@ -5,6 +5,19 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+    /* Brand palette from the approved prototype (AdAura-Prototype-Reference/pages/palette.css). */
+    --color-onyx: var(--onyx);
+    --color-rusty-spice: var(--rusty-spice);
+    --color-crimson-carrot: var(--crimson-carrot);
+    --color-seashell: var(--seashell);
+    --color-bright-snow: var(--bright-snow);
+    --color-accent-line: var(--accent-line);
+    --color-accent-tint: var(--accent-tint);
+    --font-display: var(--font-serif), Georgia, serif;
+    --container-page: 73.75rem;
+    --radius-pill: 40px;
+    --spacing-gutter: clamp(24px, 3vw, 44px);
+    /* Old Agent OS names, kept until each screen is migrated. */
     --color-violet: var(--violet);
     --color-violet-soft: var(--violet-soft);
     --color-violet-2: var(--violet-2);
@@ -46,7 +59,7 @@
     --color-panel-muted: var(--panel-muted);
     --color-panel-border: var(--panel-border);
     --color-panel-accent: var(--panel-accent);
-    --font-sans: var(--font-sans);
+    --font-sans: var(--font-geist), var(--font-urdu), ui-sans-serif, system-ui, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -78,13 +91,13 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    /* Design-system radius scale (tokens.css): xs 6, sm 8, md 10, lg 12, xl 16, 2xl 20. */
+    /* Prototype radius scale: xs 6, sm 9 (tabs), md 11 (fields), lg 12 (buttons), xl 16, 2xl 22 (cards). */
     --radius-xs: 6px;
-    --radius-sm: 8px;
-    --radius-md: 10px;
+    --radius-sm: 9px;
+    --radius-md: 11px;
     --radius-lg: 12px;
     --radius-xl: 16px;
-    --radius-2xl: 20px;
+    --radius-2xl: 22px;
     --radius-3xl: 24px;
     --radius-4xl: 28px;
     --shadow-primary: var(--shadow-primary);
@@ -92,101 +105,109 @@
 }
 
 :root {
-    /* AdAura "Agent OS" theme (design.md, D50). Lilac page with soft violet glows, ink text,
-       violet for actions, one pastel per campaign stage, sun yellow for "you are here". */
+    /* AdAura theme from the approved prototype (design.md): onyx text and primary actions,
+       rusty spice links, crimson carrot selection, seashell selected surfaces, bright snow page. */
+    --onyx: #16161a;
+    --rusty-spice: #b83d12;
+    --crimson-carrot: #f2500f;
+    --seashell: #fff2eb;
+    --bright-snow: #f6f6f7;
+    --white: #ffffff;
+    --accent-line: color-mix(in srgb, var(--crimson-carrot) 60%, var(--seashell));
+    --accent-tint: color-mix(in srgb, var(--seashell) 55%, var(--white));
+
     --radius: 12px;
-    --background: #f7f6fb;
-    --foreground: #1b1830;
-    --card: #ffffff;
-    --card-foreground: #1b1830;
-    --popover: #ffffff;
-    --popover-foreground: #1b1830;
-    --primary: #6d4aff;
-    --primary-foreground: #ffffff;
-    --secondary: #f1eef9;
-    --secondary-foreground: #1b1830;
-    --muted: #f4f2fa;
-    --muted-foreground: #5f5a75;
-    --accent: #f1edff;
-    --accent-foreground: #4b2fd1;
-    --destructive: #b4233f;
-    --border: #e6e3f0;
-    --input: #d3cee4;
-    --ring: #6d4aff;
-    --chart-1: #6d4aff;
-    --chart-2: #e0a800;
-    --chart-3: #0e8fbf;
-    --chart-4: #d04a68;
-    --chart-5: #7a5c00;
+    --background: var(--bright-snow);
+    --foreground: var(--onyx);
+    --card: var(--white);
+    --card-foreground: var(--onyx);
+    --popover: var(--white);
+    --popover-foreground: var(--onyx);
+    --primary: var(--onyx);
+    --primary-foreground: var(--white);
+    --secondary: var(--seashell);
+    --secondary-foreground: var(--onyx);
+    --muted: var(--bright-snow);
+    --muted-foreground: color-mix(in srgb, var(--onyx) 70%, var(--white));
+    --accent: var(--seashell);
+    --accent-foreground: var(--rusty-spice);
+    --destructive: var(--rusty-spice);
+    --border: color-mix(in srgb, var(--onyx) 12%, var(--white));
+    --input: color-mix(in srgb, var(--onyx) 26%, var(--white));
+    /* Focus outline: 3.4:1 on white, 5.2:1 on onyx. Crimson is never used for small text. */
+    --ring: var(--crimson-carrot);
+    --chart-1: var(--crimson-carrot);
+    --chart-2: var(--onyx);
+    --chart-3: color-mix(in srgb, var(--onyx) 55%, var(--white));
+    --chart-4: var(--rusty-spice);
+    --chart-5: var(--accent-line);
 
-    /* Sun: the current step, highlights and the focus halo. */
-    --sun: #ffd76a;
-    --sun-soft: #fff6da;
-    --sun-deep: #b07d00;
+    /* "You are here" highlight: a flat crimson fill with onyx text (5.2:1). */
+    --sun: var(--crimson-carrot);
+    --sun-soft: var(--seashell);
+    --sun-deep: var(--rusty-spice);
 
-    /* Violet: actions, selection and the glow behind the hero cards. */
-    --violet: #6d4aff;
-    --violet-soft: #f1edff;
-    --violet-2: #9b7bff;
-    /* Design system (AdAura Agent OS): violet text, selected rows, recessed bands, row dividers. */
-    --violet-ink: #5a35f0;
-    --violet-tint: #f4f0ff;
-    --surface-sunken: #faf9fd;
-    --surface-hover: #faf8ff;
-    --line-soft: #efedf5;
-    --control-border: #8a85a0;
-    --ink-2: #4a4660;
+    /* Old violet names now point at the new palette. */
+    --violet: var(--rusty-spice);
+    --violet-soft: var(--seashell);
+    --violet-2: var(--crimson-carrot);
+    --violet-ink: var(--rusty-spice);
+    --violet-tint: var(--accent-tint);
+    --surface-sunken: var(--bright-snow);
+    --surface-hover: var(--accent-tint);
+    --surface-muted: var(--bright-snow);
+    --line-soft: color-mix(in srgb, var(--onyx) 7%, var(--white));
+    /* Darker than the prototype's field line, so a control's edge stays visible (3:1). */
+    --control-border: color-mix(in srgb, var(--onyx) 52%, var(--white));
+    --ink-2: color-mix(in srgb, var(--onyx) 80%, var(--white));
+    --subtle: color-mix(in srgb, var(--onyx) 63%, var(--white));
     --mint: #1f9d7a;
-    --rose: #d04a68;
+    --rose: var(--rusty-spice);
 
-    /* One pastel per campaign stage, each with a strong ink that passes AA on it. */
-    --stage-brief: #efeaff;
-    --stage-brief-ink: #4b2fd1;
-    --stage-approval: #fff3cc;
-    --stage-approval-ink: #6e4c00;
-    --stage-creative: #ffe9f0;
-    --stage-creative-ink: #9c2b4d;
-    --stage-live: #e2f5ee;
-    --stage-live-ink: #14664f;
+    /* Stage chips. Every chip carries its label, so colour is never the only cue. */
+    --stage-brief: var(--seashell);
+    --stage-brief-ink: var(--rusty-spice);
+    --stage-approval: var(--seashell);
+    --stage-approval-ink: var(--rusty-spice);
+    --stage-creative: var(--seashell);
+    --stage-creative-ink: var(--rusty-spice);
+    --stage-live: var(--bright-snow);
+    --stage-live-ink: var(--onyx);
 
     /* Status colours, always paired with a text label. */
     --success: #14664f;
     --success-soft: #e2f5ee;
     --warning: #6e4c00;
     --warning-soft: #fff3cc;
-    --danger: #9c1f3a;
-    --danger-soft: #ffe9f0;
-    --info: #4b2fd1;
-    --info-soft: #efeaff;
+    --danger: var(--rusty-spice);
+    --danger-soft: var(--seashell);
+    --info: var(--onyx);
+    --info-soft: var(--bright-snow);
 
-    /* Deep violet "decision" panels: the thing being decided. .bg-panel adds the glow below. */
-    --panel: #1f1745;
-    --panel-foreground: #ffffff;
-    --panel-muted: #d2cdea;
+    /* Dark decision panels and the hero. */
+    --panel: var(--onyx);
+    --panel-foreground: var(--white);
+    --panel-muted: color-mix(in srgb, var(--white) 76%, var(--onyx));
     --panel-border: rgb(255 255 255 / 14%);
-    --panel-accent: #ffd76a;
-    --panel-gradient: radial-gradient(130% 120% at 100% 0%, #3a2a8a 0%, #22184f 45%, #1b1830 100%);
-    /* The bright violet hero: the next step, the plan and the Meta connection. */
-    --aura-gradient: radial-gradient(120% 140% at 0% 0%, #8a6bff 0%, #5a35f0 38%, #2a1b6e 75%, #1b1830 100%);
+    --panel-accent: var(--crimson-carrot);
+    --panel-gradient: radial-gradient(120% 100% at 100% 0%, rgb(242 80 15 / 32%) 0%, rgb(22 22 26 / 0%) 60%);
+    --aura-gradient: linear-gradient(135deg, var(--onyx), var(--rusty-spice));
 
-    /* Navigation: a frosted white sidebar; the current page is a violet-tinted pill. */
+    /* Navigation: white sidebar, the current page is a seashell pill in rusty spice. */
     --sidebar: rgb(255 255 255 / 72%);
-    --sidebar-foreground: #4a4660;
-    --sidebar-primary: #6d4aff;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #f4f2fa;
-    --sidebar-accent-foreground: #1b1830;
-    --sidebar-border: #e6e3f0;
-    --sidebar-ring: #6d4aff;
+    --sidebar-foreground: var(--muted-foreground);
+    --sidebar-primary: var(--onyx);
+    --sidebar-primary-foreground: var(--white);
+    --sidebar-accent: var(--seashell);
+    --sidebar-accent-foreground: var(--rusty-spice);
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--crimson-carrot);
 
-    /* Elevation: cards sit on lilac with a hairline border and a soft ink-tinted lift. */
-    /* Design-system elevation: a hairline ring plus a soft lift, so cards need no border. */
-    --shadow-card: 0 0 0 1px #ebe8f3, 0 10px 30px -20px rgb(27 24 48 / 0.35);
-    --shadow-pop: 0 0 0 1px #e6e3f0, 0 24px 48px -18px rgb(27 24 48 / 0.35);
-    --shadow-primary: 0 10px 22px -12px #6d4aff;
-    --shadow-hero: 0 24px 48px -28px rgb(90 53 240 / 0.7);
-    --surface-muted: #f4f2fa;
-    --subtle: #8e8aa3;
+    /* Elevation: a hairline ring plus a soft onyx lift. */
+    --shadow-card: 0 0 0 1px var(--border), 0 1px 3px rgb(22 22 26 / 3%), 0 14px 36px -22px rgb(22 22 26 / 14%);
+    --shadow-pop: 0 0 0 1px var(--border), 0 4px 12px rgb(22 22 26 / 8%), 0 20px 44px -18px rgb(22 22 26 / 22%);
+    --shadow-primary: 0 1px 2px rgb(22 22 26 / 18%);
+    --shadow-hero: 0 24px 48px -28px rgb(22 22 26 / 45%);
 }
 
 @layer base {
@@ -195,8 +216,6 @@
     }
   body {
     @apply bg-background text-foreground;
-    background-image: radial-gradient(70% 50% at 75% 0%, #ece6ff, transparent 70%), radial-gradient(50% 40% at 100% 35%, #f1ecff, transparent 70%);
-    background-attachment: fixed;
     }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;
@@ -208,10 +227,19 @@
 @layer base {
   h1, h2, h3, h4 {
     @apply font-heading text-foreground;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
     text-wrap: balance;
   }
-  /* Violet outline with a white gap: visible on lilac, white, the pastels and the violet panels. Yellow is never a glow. */
+  h1 {
+    letter-spacing: -0.035em;
+  }
+  /* Urdu in Nastaliq needs its own face and a much taller line. */
+  :lang(ur) {
+    font-family: var(--font-urdu), serif;
+    line-height: 2.2;
+    letter-spacing: normal;
+  }
+  /* Crimson outline with a gap: visible on white, bright snow, seashell and onyx. */
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;
   }
@@ -246,16 +274,16 @@
   @apply h-10 rounded-lg bg-card px-3 text-[13.5px];
   box-shadow: inset 0 0 0 1px var(--control-border);
 }
-.auth-form .clerk-input:focus { box-shadow: inset 0 0 0 1.5px var(--violet), 0 0 0 4px rgb(109 74 255 / 0.16); }
+.auth-form .clerk-input:focus { box-shadow: inset 0 0 0 1.5px var(--crimson-carrot), 0 0 0 4px rgb(242 80 15 / 14%); }
 .auth-form .clerk-primary {
   @apply h-10 rounded-lg text-[13.5px] font-bold text-primary-foreground;
-  background-image: linear-gradient(135deg, #5a35f0, #6d4aff 55%, #7c55ff);
   box-shadow: var(--shadow-primary);
 }
-.auth-form .clerk-primary:hover { @apply bg-primary/90; }
+.auth-form .clerk-primary { @apply bg-primary; }
+.auth-form .clerk-primary:hover { @apply bg-rusty-spice; }
 .auth-form .clerk-social {
   @apply h-10 rounded-lg bg-card;
-  box-shadow: inset 0 0 0 1px var(--border), 0 1px 2px rgb(27 24 48 / 0.06);
+  box-shadow: inset 0 0 0 1px var(--border), 0 1px 2px rgb(22 22 26 / 5%);
 }
 .auth-form .clerk-social:hover { @apply bg-muted; }
 
@@ -271,18 +299,22 @@
   100% { transform: translateX(100%); }
 }
 
-/* Agent OS panels: deep violet with a glow. Every dark decision panel uses bg-panel. */
+/* Dark panels, the hero and the italic serif accent. */
 @layer utilities {
   .bg-panel { background-image: var(--panel-gradient); }
-  .bg-aura { background-color: #5a35f0; background-image: var(--aura-gradient); color: #fff; }
-  /* A soft lilac glow in the corner of an aura or panel card (decorative). */
+  .bg-aura { background-color: var(--onyx); background-image: var(--aura-gradient); color: var(--white); }
+  /* A soft crimson glow in the corner of a hero or panel card (decorative). */
   .aura-glow { position: relative; isolation: isolate; overflow: hidden; }
   .aura-glow::before {
     content: ""; position: absolute; z-index: -1; right: -60px; top: -90px; width: 300px; height: 300px;
-    border-radius: 9999px; background: radial-gradient(closest-side, rgb(155 123 255 / 0.45), transparent);
+    border-radius: 9999px; background: radial-gradient(closest-side, rgb(242 80 15 / 30%), transparent);
     pointer-events: none;
   }
-  .bg-violet-gradient { background-image: linear-gradient(135deg, #5a35f0, #6d4aff 55%, #7c55ff); }
   /* Design-system card surface: white with a hairline ring and a soft lift (no border, so sizes stay exact). */
   .ds-surface { background-color: var(--card); box-shadow: var(--shadow-card); }
+  /* One or two words of a heading in italic Instrument Serif: <em className="display-accent">. */
+  .display-accent {
+    font-family: var(--font-display); font-style: italic; font-weight: 400; font-size: 1.13em;
+    letter-spacing: -0.025em; color: var(--rusty-spice);
+  }
 }

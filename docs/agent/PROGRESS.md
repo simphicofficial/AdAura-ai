@@ -47,6 +47,16 @@ Use **Planned**, **In progress**, **Blocked**, **Implemented** or **Verified**. 
 
 Everything that was left for later, in one place. **Update this list at every handoff:** add what a slice left open, and remove an item only when its evidence is in the log below. Last updated 25 December 2026 (plan switching released and checked live).
 
+### Frontend redesign (28 December 2026, branch `frontend-redesign`)
+
+| Item | What is needed |
+| --- | --- |
+| Typecheck and production build fail | Since before this work: the untracked `client/src/components/brand/twin-logo.tsx` imports a missing `twin-a`. Task 2.1, or remove the file with the owner's yes |
+| Browser tests | Of three focused specs one passed. The health spec needs a running API; the signed-out spec needs `NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in` in `client/.env.local` (as in `.env.example`). The signed-in specs and `tests/visual/capture.mjs` were not run |
+| Signed-in screens in the new colours | Not looked at yet |
+| Merge `main` before rebuilding screens it changed | The branch is behind (products, notifications, occasions). Owner said not now on 28 December |
+| Two frontend plans | `ADAURA-FRONTEND-TODOS.md` sets the order now; `docs/agent/FRONTEND-REDESIGN.md` phases differ |
+
 ### Paddle sandbox billing (16 December 2026, D52)
 
 | Item | What is needed |
@@ -309,3 +319,5 @@ The P1b evidence row above continues here.
 **Bugs found and fixed by these tests:** a repeated `outbox_send_failed` wrote a second dead letter (fixed by the new migration); idempotency `abandon` used DELETE, which the API role is not granted; the entitlement source is `test_override`. The billing fixture `org_fixture_billing_v1` holds an operator-granted `sandbox_starter` test entitlement. The security advisor shows only the 2 intentional INFO notices. **Not run locally:** gitleaks, the ZAP scan, CodeQL and the Docker build (no Docker on this machine). They run in CI. | Open P2. Run an authenticated ZAP scan against seeded data in P7. |
 
 For each implementation update, add **date, milestone + FR IDs, owner, code or change reference, environment, command/test or redacted receipt, observed result, open issue and next action**. Label evidence as fixture, local integration, provider sandbox or authorized live observation. A provider access blocker may keep an FR open even when its local recovery tests pass.
+
+**2026-12-28 · Frontend redesign, tasks 1.1–1.4 (shared theme; no FR behaviour changed).** New palette, fonts and radii in the shared tokens, and a development-only showcase. Local evidence: lint and `api:check` pass; the only type error is the earlier `twin-logo.tsx` one; a compile-only build passes; showcase, sign-in and sign-up checked in Chrome. Not verified: signed-in screens. Next: owner approval, then task 2.1.

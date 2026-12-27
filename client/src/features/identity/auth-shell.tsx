@@ -38,7 +38,7 @@ export function AuthShell({ eyebrow, title, lead, aside, step, visual = "campaig
         <Image src="/brand/auth-editorial.png" alt="" fill priority sizes="(max-width: 1024px) 0px, 50vw" className="object-cover object-[center_18%]" />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(180deg,rgb(27_24_48/0.6)_0%,transparent_25%),linear-gradient(180deg,transparent_35%,rgb(34_24_79/0.88)_72%,rgb(27_24_48)_100%)]"
+          className="absolute inset-0 bg-[linear-gradient(180deg,rgb(22_22_26/0.6)_0%,transparent_25%),linear-gradient(180deg,transparent_35%,rgb(22_22_26/0.88)_72%,rgb(22_22_26)_100%)]"
         />
         <Image src="/brand/adaura.svg" alt="AdAura" width={124} height={38} className="relative z-10" />
         <div className="relative z-10 max-w-md">{visual === "business" ? <BusinessStory /> : <CampaignStory />}</div>

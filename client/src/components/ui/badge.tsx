@@ -10,7 +10,7 @@ const badgeVariants = cva(
       variant: {
         default: "bg-violet text-white [a]:hover:bg-violet/90",
         secondary:
-          "bg-violet-soft text-violet-ink [a]:hover:bg-[#e7e0ff]",
+          "bg-violet-soft text-violet-ink [a]:hover:bg-[color-mix(in_srgb,var(--crimson-carrot)_14%,var(--white))]",
         destructive:
           "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
         outline:

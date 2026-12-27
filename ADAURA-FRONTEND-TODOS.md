@@ -1,0 +1,115 @@
+# AdAura frontend migration
+
+Place this checklist in the repository root beside client/, api/ and AdAura-Prototype-Reference/. Use this order in place of the earlier frontend handoff. The prototype is read-only. Task IDs are for this checklist only.
+
+## Instructions for Claude Code
+
+Work on one checkbox per request. Inspect the current Git diff first and preserve unrelated work. Read the applicable repository instructions, README.md, design.md and relevant docs/agent files, including UI-CONTRACT.md, ALIGNMENT.md and REQUIREMENTS-TRACEABILITY.md. Check the current code before relying on this plan. Keep existing backend milestones separate.
+
+- Use AdAura-Prototype-Reference/ for visuals. Use the actual server contracts and approved business rules for behavior. Flag conflicts with the older Adaura-Design-Prototype/ or design.md. Never silently drop unsupported inputs.
+- Keep the existing Next.js client, TypeScript, Tailwind, shadcn/Radix, Clerk, typed API client and server actions. Audit components/ui, components/ds and features before creating components. Prefer composition over duplicate variants. Do not copy prototype scripts, local storage, fake auth or demo data into production.
+- Preserve connected behavior while restyling. Keep fixtures isolated in tests or the component showcase. Do not modify api/, generated types, infrastructure, the prototype or AGENTS.md in this track. Report required contract changes separately. No real invitations, commercial transactions, paid generation, ads, commits, pushes or deployment.
+- For implementation tasks update the relevant root README and frontend progress notes per repo rules. Keep shared design decisions in design.md. Record the task ID, files changed, tests passed/failed/skipped, evidence paths, blockers and next ID in the log below. Do not mark an item accepted until I approve it. Stop after one item.
+
+## Phase 0 – Read-only audit
+
+- [x] 0.1 Compare the reference with the actual routes, existing components and tests. Produce a reuse / restyle / build inventory. Map each screen to its feature directory, API operations, FRs and connected / mixed / preview status. Identify hardcoded demo data, stale theme values, missing controls and conflicts. Check runtime versions and test prerequisites. Return findings in chat only. No changes or installations.
+
+## Phase 1 – Foundations and preview environment
+
+- [x] 1.1 Record the approved audit and baseline. Use the current manifests and lockfile. Run safe baseline checks and save pre-change screenshots. Record existing failures separately. Document which reference is current in design.md.
+- [x] 1.2 Map pages/palette.css and pages/theme.html to semantic variables in client/src/app/globals.css. Use Onyx #16161A, Rusty Spice #B83D12, Crimson Carrot #F2500F, Seashell #FFF2EB, Bright Snow #F6F6F7 and White #FFFFFF. Preserve compatibility for unmigrated screens. Verify focus and text contrast.
+- [x] 1.3 Define Geist text, Instrument Serif italic accents, Urdu fallback, spacing, radii, borders, elevation, content widths and reduced motion. Match prototype measurements. Test long labels and headings.
+- [x] 1.4 Set up an isolated component showcase before building the library. Reuse existing tooling if available. Prefer Storybook if compatible with the installed stack, otherwise use a development-only preview. Keep test fixtures outside production. Show color, typography and spacing samples first.
+
+## Phase 2 – Primitive components
+
+- [ ] 2.1 Implement Twin A from pages/twin.css and twin.js. Default to the icon, reveal the wordmark on hover or keyboard focus. Include the loading animation, accessible name and reduced-motion version.
+- [ ] 2.2 Standardize buttons, links and icon buttons. Show primary, secondary, ghost, destructive, busy, disabled and focus variants.
+- [ ] 2.3 Standardize fields, labels, help, inline errors, textareas, password controls, search, URL, numeric, currency and date inputs.
+- [ ] 2.4 Standardize selects, comboboxes, checkboxes, radio groups, selectable cards, switches and tabs. Check keyboard and disabled states.
+- [ ] 2.5 Standardize badges, avatars, tooltips, menus, dialogs, sheets and confirmations. Check Escape, initial focus and focus restoration.
+
+## Phase 3 – Layout and data components
+
+- [ ] 3.1 Create reusable container, header, breadcrumbs, section heading, two- and three-column layouts and sticky action panel. Test edge alignment at 1024, 1366 and 1440 px.
+- [ ] 3.2 Prepare navigation components for sidebar, organization switcher, user menu and credit display. Keep real Clerk and organization logic intact.
+- [ ] 3.3 Build the shared campaign stepper and stage header. Derive active, completed and locked states from existing workflow helpers. Handle skipped model and fitting stages.
+- [ ] 3.4 Standardize cards, metrics, tables, filter bars, pagination and chart wrappers using existing primitives and Recharts. Distinguish unavailable, estimated and zero values.
+
+## Phase 4 – Feedback and component approval
+
+- [ ] 4.1 Match pages/states.html. Add skeleton, empty, success, warning, error, retry, offline, permission, session, read-only and insufficient-credit states. Use small inline feedback where appropriate.
+- [ ] 4.2 Prepare job UI for queued, running, slow, partial, failed, retrying and completed states. Show determinate progress only when actual progress is provided. Test transitions with fixtures.
+- [ ] 4.3 Present the component showcase. Verify spacing, keyboard navigation, loading, long content, contrast and reduced motion. List components reused, customized and created. Stop for design approval before any page migration.
+
+## Screen delivery rule for phases 5–9
+
+Work on one screen at a time. For each item first complete pass V, then stop for visual approval. After approval complete pass I, verify and stop. Record both passes separately. A screen is complete after both passes are accepted.
+
+- V — Compare the reference and existing app at the same viewport and state. Build with approved components. Keep existing live calls working. Create specialized components only when a real screen requires them. Provide side-by-side screenshots, a preview URL and outstanding differences.
+- I — Check the current OpenAPI schema, actual handlers, permissions and server actions. Wire supported missing behavior. For already connected screens verify persistence and regression behavior. For public pages verify navigation and interactions. Test refresh, validation, loading, errors and authorization where applicable. Preserve version checks and idempotency. Report missing contracts without faking success.
+
+All prototype page filenames below are relative to AdAura-Prototype-Reference/pages/ unless stated otherwise.
+
+## Phase 5 – Public site and account entry
+
+- [ ] 5.1 Landing page – ../index.html, ../landing.css and ../landing.js. Preserve the hero, navigation, selected feature layout, gallery, interactive canvas and pricing. Verify all links and keep /desk protected. Do not expose design switchers.
+- [ ] 5.2 Full-page sign-in – sign-in.html. Restyle Clerk, retain real redirects and pending session handling.
+- [ ] 5.3 Sign-up and recovery – verify configured Clerk flows, errors and return URLs.
+- [ ] 5.4 Business selection – preserve organization and membership handling.
+- [ ] 5.5 Onboarding – onboarding.html. Map each field, test resume and completion, and show the branded workspace loader. Keep marketing role choices separate from access permissions.
+
+## Phase 6 – Workspace and business
+
+- [ ] 6.1 Connect the shared workspace shell in the existing workspace layout. Verify business switching, read-only banners, profile navigation and deep links.
+- [ ] 6.2 Marketing dashboard – overview.html. Reuse /desk loaders. Check getting started, completed setup and empty workspace.
+- [ ] 6.3 Brand profile – brand.html. Verify all tabs, brand preview, competitor references, saved versions and stale edits.
+- [ ] 6.4 Business settings – business.html. Preserve tenant boundaries, persistence and permissions.
+- [ ] 6.5 Team – team.html. Verify roles, pending invitations and removed members with test fixtures.
+
+## Phase 7 – Campaign management and plan approval
+
+- [ ] 7.1 Campaign list – campaigns.html. Reuse existing desk table and next-step helpers. Verify filtering, empty results, prefill and resume.
+- [ ] 7.2 New campaign – new-campaign.html. Build one reusable brief form with a live summary. Distinguish campaign creation fields from planning hints. Confirm Lifestyle support before saving it.
+- [ ] 7.3 Existing campaign – brief.html. Reuse the same form. Respect editable fields and revision checks. Retry a failed plan request without creating another draft.
+- [ ] 7.4 Job integration – inspect job-watcher.tsx and /v1/events. Keep polling fallback. Verify authenticated progress, reconnect, cleanup, timeouts, business switching and duplicate events. Retain polling if secure streaming is blocked.
+- [ ] 7.5 Strategic plan – plan.html. Verify phase dates, budget totals, versions, edits, change requests and explicit G1 approval. Test stale approval and locked deep links.
+
+## Phase 8 – Studio and content approval
+
+- [ ] 8.1 Product images – product.html. Implement upload intent, transfer, completion, primary image and persisted selection. Test invalid uploads and retries.
+- [ ] 8.2 Models – model.html. Verify selection, consent, creation and the product-only bypass.
+- [ ] 8.3 Fitting – fitting.html. Verify requests, progress, rejection, retry and approval.
+- [ ] 8.4 Image studio – product.html and ads.html. Implement supported backgrounds, quote, generation, partial results, retry and selection. Omit camera angles and Meta size controls.
+- [ ] 8.5 Editor – verify crop, overlays, regeneration, restore and version history. Check that stale approval is handled after editing.
+- [ ] 8.6 Ad copy – ads.html. Keep manual and generated text separate from image generation. Confirm support for intent, variants, hashtags, CTA and link fields. Test RTL and saved selection. Never regenerate images implicitly.
+- [ ] 8.7 Review – review.html. Verify three-column layout, score scale, recommendations, selected content and explicit G2 approval. Query parameters must never authorize approval. Check that approval does not publish.
+
+## Phase 9 – Supported calendar and billing features
+
+- [ ] 9.1 Calendar – calendar.html. Implement only supported occasions, estimated dates, custom entries and overrides. Test month boundaries and plan handoff.
+- [ ] 9.2 Billing – billing.html. Verify API-backed plans, credits, usage, restricted access and Paddle sandbox states. Resolve Pro versus Scale from current product data.
+- [ ] 9.3 Inventory deferred work. Leave incomplete notifications, Meta connections, publication, social post scheduling, optimization and performance untouched. Record contract gaps and current preview status.
+
+## Phase 10 – Final verification
+
+- [ ] 10.1 Run the on-model and product-only journeys from login through content approval. Verify tenant switching, role restrictions, read-only billing, stale revisions, locked stages and interrupted jobs.
+- [ ] 10.2 Compare final layouts at 1024, 1366, 1440 and 1920 px. Check public screens at 390 px. Verify keyboard operation, focus, long text and motion preferences.
+- [ ] 10.3 Run the full safe test suite and production build. Summarize working, simulated, blocked and deferred features, remaining defects and evidence. Do not deploy.
+
+## Verification commands
+
+Start the reference from AdAura-Prototype-Reference/ with `node preview.cjs` and use http://127.0.0.1:8766/. Start the real app separately from client/ with `pnpm dev`. Verify the current manifests first. The reviewed archive specified Node 24 and pnpm 11.25.0.
+
+From client/ run `pnpm install --frozen-lockfile` only when needed after task 0.1. Use `pnpm api:check`, `pnpm lint`, `pnpm typecheck` and focused Playwright specs for affected behavior. Run `pnpm build` at phase boundaries and `pnpm test:e2e` for final regression. Inspect Playwright configuration first. Use designated test services only. Separate fixture results, integration evidence and skipped tests. Do not print secrets or store sensitive screenshots.
+
+## Session log
+
+| Task / pass | Status | Files and FRs | Checks and evidence | Blocker or next action |
+|---|---|---|---|---|
+| 0.1 | Done (owner, 28 Dec) | | Not run in this log | |
+| 1.1 | Approved (owner, 28 Dec) | `design.md` names the current reference. Baseline screenshots only | `api:check` and lint pass; `typecheck` and `build` already failed before any change (`components/brand/twin-logo.tsx` imports a missing `./twin-a`). `client/test-results/frontend/1.1/` | Task 2.1 supplies `twin-a` or the file is removed |
+| 1.2 | Approved (owner, 28 Dec) | `globals.css`, `ui/{button,badge,card,input,select,textarea}`, `ds/table`, `app/sunny`, `auth-shell` | Contrast measured (values in `design.md`) | |
+| 1.3 | Approved (owner, 28 Dec) | `layout.tsx`, `globals.css` | Fonts load at 1024, 1366, 1440 and 390 px with no sideways scroll; reduced motion holds | |
+| 1.4 | Approved (owner, 28 Dec) | `client/src/app/dev/components/page.tsx` (no new dependency) | 200 in development, 404 in production. `client/test-results/frontend/1.4/` | Next: 2.1 |

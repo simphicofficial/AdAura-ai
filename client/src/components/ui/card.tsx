@@ -9,7 +9,7 @@ const cardVariants = {
   /** Deep violet with a glow: the thing being decided. */
   panel: "bg-panel text-panel-foreground [&_h2]:text-panel-foreground [&_h3]:text-panel-foreground",
   /** Dashed outline for empty slots and "add" targets. */
-  dashed: "border-2 border-dashed border-[#d6d1e6] bg-transparent text-foreground",
+  dashed: "border-2 border-dashed border-[var(--input)] bg-transparent text-foreground",
 } as const
 
 function Card({

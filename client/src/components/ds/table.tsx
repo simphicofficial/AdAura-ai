@@ -40,7 +40,7 @@ export function ViewTabs({ label, items }: { label: string; items: { key: string
           aria-current={item.current ? "page" : undefined}
           className={cn(
             "inline-flex h-7 items-center gap-2 rounded-md px-2.5 text-[12.5px] font-bold whitespace-nowrap transition-colors",
-            item.current ? "bg-card text-foreground shadow-[0_1px_3px_rgb(27_24_48/0.12),0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground",
+            item.current ? "bg-card text-foreground shadow-[0_1px_3px_rgb(22_22_26/0.12),0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {item.label}
@@ -92,7 +92,7 @@ export function ToolbarSearch({
         name={name}
         defaultValue={defaultValue}
         placeholder={placeholder}
-        className="h-8 w-full rounded-md bg-card pr-2.5 pl-[33px] text-[13px] shadow-[inset_0_0_0_1px_var(--control-border)] transition-shadow outline-none placeholder:text-muted-foreground focus-visible:shadow-[inset_0_0_0_1.5px_var(--violet),0_0_0_4px_rgb(109_74_255/0.16)] focus-visible:outline-none"
+        className="h-8 w-full rounded-md bg-card pr-2.5 pl-[33px] text-[13px] shadow-[inset_0_0_0_1px_var(--control-border)] transition-shadow outline-none placeholder:text-muted-foreground focus-visible:shadow-[inset_0_0_0_1.5px_var(--crimson-carrot),0_0_0_4px_rgb(242_80_15/0.14)] focus-visible:outline-none"
       />
     </form>
   );
@@ -100,7 +100,7 @@ export function ToolbarSearch({
 
 /** A filter that is not set yet (ao-chip): a dashed pill. Pass it as the trigger of a filter menu. */
 export const chipClass =
-  "inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full border border-dashed border-[#bdb7d0] bg-transparent px-2.5 text-[12.5px] font-bold whitespace-nowrap text-ink-2 hover:border-solid hover:bg-surface-sunken data-[state=open]:border-solid data-[state=open]:bg-surface-sunken [&_svg]:text-muted-foreground";
+  "inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full border border-dashed border-[var(--input)] bg-transparent px-2.5 text-[12.5px] font-bold whitespace-nowrap text-ink-2 hover:border-solid hover:bg-surface-sunken data-[state=open]:border-solid data-[state=open]:bg-surface-sunken [&_svg]:text-muted-foreground";
 
 /** An applied filter (ao-chip--on): violet pill with a round clear button. */
 export function ActiveFilter({ label, value, removeHref }: { label: string; value: string; removeHref: string }) {
@@ -113,7 +113,7 @@ export function ActiveFilter({ label, value, removeHref }: { label: string; valu
         href={removeHref}
         scroll={false}
         aria-label={`Remove ${label.toLowerCase()} filter`}
-        className="grid size-[18px] shrink-0 place-items-center rounded-full hover:bg-[#e2d9ff]"
+        className="grid size-[18px] shrink-0 place-items-center rounded-full hover:bg-[var(--accent-line)]"
       >
         <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" aria-hidden="true">
           <path d="M6 6l12 12M18 6L6 18" />

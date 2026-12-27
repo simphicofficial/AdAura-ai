@@ -1,14 +1,18 @@
-# AdAura design theme: Agent OS
+# AdAura design theme
 
-AdAura is a campaign workspace for fashion businesses. Its theme is **Agent OS**, chosen by the owner on 13 December 2026 (D50 in the [alignment register](docs/agent/ALIGNMENT.md)); it replaces Sunny studio (D48) and keeps every screen's structure. The page is pale lilac with soft violet and sun glows behind white cards. A frosted white sidebar frames it. Violet marks actions and selection, deep violet panels hold the thing being decided, and a bright violet hero card shows the next step. Four soft pastels still show which step each campaign is at, and sun yellow still marks the one thing to do next. The concept boards are on the design canvas page "AdAura · our screens in the Agent OS theme".
+AdAura is a campaign workspace for fashion businesses. The **current visual reference is [AdAura-Prototype-Reference/](AdAura-Prototype-Reference/)** (read-only), approved by the owner on 28 December 2026. It replaces the Agent OS theme (D50). The page is bright snow with white cards, onyx text and primary actions, rusty spice links, crimson carrot for selection and focus, and seashell selected surfaces. Headings may set one or two words in italic Instrument Serif.
 
-The web client uses **[shadcn/ui](https://ui.shadcn.com)** (Radix primitives) on **Tailwind CSS v4** (D47). AdAura has its own icon set; the shadcn primitives still use Lucide inside. The [prototype](Adaura-Design-Prototype/index.html) is historical reference only. The shipped look follows this file.
+**Migration status:** the shared tokens and fonts use the new theme (frontend tasks 1.1–1.4, [ADAURA-FRONTEND-TODOS.md](ADAURA-FRONTEND-TODOS.md), approved). Component shapes and screen layouts are still the Agent OS ones until phases 2–9; where a description below says violet, sun or pastel, the token of that name now holds the new colour. Behaviour and business rules still follow the server contracts and the [UI contract](docs/agent/UI-CONTRACT.md). The older `Adaura-Design-Prototype/` is historical.
+
+The web client uses **[shadcn/ui](https://ui.shadcn.com)** (Radix primitives) on **Tailwind CSS v4** (D47). AdAura has its own icon set; the shadcn primitives still use Lucide inside.
+
+In development, `http://localhost:3000/dev/components` shows the colour, type, radius and spacing samples. It answers 404 in a production build, and deleting `client/src/app/dev/` removes it with no other effect.
 
 ## Where the theme lives
 
 | What | File |
 | --- | --- |
-| Color tokens, font, radius, focus halo, Clerk overrides | [client/src/app/globals.css](client/src/app/globals.css) |
+| Color tokens, font names, radius, focus outline, Clerk overrides | [client/src/app/globals.css](client/src/app/globals.css) |
 | shadcn components, customized in place | [client/src/components/ui/](client/src/components/ui) |
 | Page header, status badge, decision panel, facts list, form message | [client/src/components/app/page.tsx](client/src/components/app/page.tsx) |
 | AdAura elements: stage chip, icon tile, step thread, date tile, hanger illustration, stitch | [client/src/components/app/sunny.tsx](client/src/components/app/sunny.tsx) |
@@ -25,33 +29,24 @@ To add a component, run `pnpm dlx shadcn@latest add <name>` from `client/` and a
 
 The tokens are CSS variables. Tailwind exposes them as `bg-<name>`, `text-<name>` and so on.
 
-| Role | Token | Value | Where to use it |
+| Colour | Token | Value | Where to use it |
 | --- | --- | --- | --- |
-| Page | `--background` | `#F7F6FB` lilac, with violet and sun radial glows on `body` | Page background |
-| Surface | `--card` | white | Cards, inputs, tables, popovers |
-| Text | `--foreground` / `--muted-foreground` | `#1B1830` ink / `#5F5A75` slate | Headings and values / labels and helper text |
-| Lines | `--border` / `--input` | `#E6E3F0` / `#D3CEE4` | Card and table borders / control borders. Every card has a visible border. |
-| Elevation | `--shadow-card` / `--shadow-pop` | two soft ink shadows | Cards (`shadow-card`) / menus, dialogs, the featured plan (`shadow-pop`) |
-| Primary | `--primary`, `--violet` / `--violet-soft` / `--violet-2` | `#6D4AFF` / `#F1EDFF` / `#9B7BFF` | The one filled action per area (a violet gradient), done step beads, the selected row's leading edge, the active sidebar item (`violet-soft`) |
-| Sun | `--sun` / `--sun-soft` / `--sun-deep` | `#FFD76A` / `#FFF6DA` / `#B07D00` | The current step, the next-action row, the button on violet panels (`inverse` or `sun` variants). A flat fill only: never a glow, halo, shadow, ring or border (D51) |
-| Kit surfaces | `--surface-sunken` / `--surface-hover` / `--line-soft` / `--violet-tint` / `--violet-ink` | `#FAF9FD` / `#FAF8FF` / `#EFEDF5` / `#F4F0FF` / `#5A35F0` | Table header bands and card footers / row hover / dividers inside cards / selected row / quiet row actions and links |
-| Stage: brief and plan | `--stage-brief` / `-ink` | `#EFEAFF` / `#4B2FD1` lilac | Campaigns being briefed or planned; also the info tone |
-| Stage: approval | `--stage-approval` / `-ink` | `#FFF3CC` / `#6E4C00` butter | Waiting for an Owner or Editor to approve; also the warning tone |
-| Stage: photos and ads | `--stage-creative` / `-ink` | `#FFE9F0` / `#9C2B4D` rose | Creative inputs and content |
-| Stage: live | `--stage-live` / `-ink` | `#E2F5EE` / `#14664F` mint | Publishing and running ads; also the success tone |
-| Destructive | `--destructive` | `#B4233F` | Delete and remove actions |
-| Decision panel | `--panel*`, `.bg-panel` | deep violet `#1F1745` with a radial glow (`--panel-gradient`) | Campaign inspector, the plan idea, budget, timing plan, the decision bars |
-| Hero | `.bg-aura`, `.aura-glow` | bright violet radial gradient (`--aura-gradient`) with a sun glow in the corner | The desk's next-step card; one per screen at most |
-| Sidebar | `--sidebar*` | frosted white (72% white, blurred) | Navigation; the active item is a violet-tinted pill |
-| Charts | `--chart-1` … `--chart-5` | `#6D4AFF` violet, `#E0A800` amber, `#0E8FBF` blue, `#D04A68` rose, `#7A5C00` deep amber | Series in fixed order (validated with the dataviz palette check: colour-blind separation passes; amber is below 3:1 on white, so series always have a legend, labels or a table view) |
+| Onyx | `--onyx` (`--foreground`, `--primary`, `--panel`) | `#16161A` | Text, primary buttons, decision panels |
+| Rusty spice | `--rusty-spice` (`--destructive`, `--accent-foreground`) | `#B83D12` | Links, alerts, selected text, primary button hover |
+| Crimson carrot | `--crimson-carrot` (`--ring`, `--sun`, `--chart-1`) | `#F2500F` | Selection, focus outline, current step, charts. Not for small text |
+| Seashell | `--seashell` (`--accent`, `--secondary`) | `#FFF2EB` | Selected surfaces |
+| Bright snow | `--bright-snow` (`--background`) | `#F6F6F7` | Page background |
+| White | `--white` (`--card`) | `#FFFFFF` | Cards and fields |
 
-`stageFamily(stage)` in `sunny.tsx` maps every campaign stage to one of the four families. Always pair a stage color with its label (`StageChip`). Color never carries meaning by itself. There is no dark mode yet.
+`--muted-foreground` (onyx 70%), `--border` (12%) and `--input` (26%) are mixes with white, as in the prototype's `pages/palette.css`. Two values are deliberately stronger than the prototype: `--control-border` (52%, so a field edge reaches 3:1) and `--subtle` (63%, so small grey text reaches 4.5:1). Success and warning stay green and amber and always carry a label. Measured contrast: onyx on the page 16.7:1, muted text 6.2:1, rusty spice on seashell 5.2:1, onyx on crimson 5.1:1, focus outline 3.3:1 on the page.
+
+The old names (`--violet*`, `--sun*`, `--stage-*`) are aliases for unmigrated screens; remove each when nothing uses it. `stageFamily(stage)` in `sunny.tsx` maps campaign stages to four families, which now share warm and neutral colours, so the stage label is what tells them apart. There is no dark mode yet.
 
 ## Typography and spacing
 
-**Manrope** (loaded with `next/font`) is the only font. The type scale follows the design system (D51): page titles 30/36 px extrabold with −0.03 em tracking (26 px on phones), the hero 28/34 px, figures 28/32 px, section titles 19/26 px, card titles 16/22 px, body and labels 13.5–14 px, supporting text 12–12.5 px, uppercase labels 11 px with 0.06–0.07 em tracking, badges 11.5 px. Eyebrows are 14 px semibold in sentence case. Use `tabular-nums` for amounts and counts.
+**Geist** for text and controls, **Instrument Serif** italic for heading accents (`<em className="display-accent">`), **Noto Nastaliq Urdu** for Urdu (mark it `lang="ur"`), all through `next/font`. Sizes from the prototype: page title 40/46 (30–33 on smaller screens), figures 28/32, section title 19/26, body 14/21, labels never below 12. Headings track −0.02 em (−0.035 em for `h1`).
 
-Radii come from the design system (D51): `rounded-xs` 6 px, `-sm` 8, `-md` 10, `-lg` 12, `-xl` 16, `-2xl` 20, and full for pills. Cards, panels and the hero are 20 px with `shadow-card` (a hairline ring plus a soft lift, no border); wells, menus, choices and callouts 16 px; buttons, inputs and selects 12 px; small buttons, search and segmented items 10 px; row actions and menu items 8 px; checkboxes 6 px. Controls are 40 px (32 px small, 46 px large); inputs have a 1 px `--control-border` inset ring that turns into a 1.5 px violet ring with a soft violet halo on focus. Table rows are 56 px. The top bar is 64 px and the sidebar 256 px. Main content has 28 px side padding on desktop and 16 px on mobile.
+Radii: `rounded-xs` 6 px, `-sm` 9 (tabs), `-md` 11 (fields), `-lg` 12 (buttons), `-xl` 16, `-2xl` 22 (cards), `rounded-pill` 40. Elevation is `shadow-card` or `shadow-pop`. `max-w-page` is 1180 px and `px-gutter` is `clamp(24px, 3vw, 44px)` (16 px on phones). Animations are off under `prefers-reduced-motion`.
 
 ## Components and interactions
 
@@ -81,7 +76,7 @@ Radii come from the design system (D51): `rounded-xs` 6 px, `-sm` 8, `-md` 10, `
 - **Business switcher and settings.** AdAura draws its own switcher menu and Business settings page (`features/organization/`) over Clerk's organization hooks (`useOrganization`, `useOrganizationList`, `setActive`); Clerk's prebuilt organization widgets are not used in the workspace.
 - **Icons.** Section headers use `IconTile`: a 36 px rounded square tinted with a stage pastel and holding an AdAura icon. Icons are decorative (`aria-hidden`) and always sit beside a word.
 - **Forms.** Dropdowns are the themed Radix `Select`: `NativeSelect` keeps the `<select>`-style API and posts through a hidden native select, and `SelectField` adds option descriptions and an "Other" choice that reveals a text input (used where the API stores free text: fashion category, brand voice). Inputs use the right type (`email`, `number`, `url`). The brand budget is a stepped slider with a typed amount and presets; the primary market is a combobox over a bundled list of places (no external service); the accent colour has a picker, a fashion palette and colours read from a logo in the browser. In tests use `choose()` from `tests/e2e/support/select.ts`, not `selectOption`. Errors sit under the field with `aria-describedby`. Form-level messages use `FormMessage`.
-- **Focus and motion.** Every interactive element gets a 2 px violet outline, with no halo. Inputs show a violet border and a soft violet ring. Animations are off under `prefers-reduced-motion`.
+- **Focus and motion.** Every interactive element gets a 2 px crimson outline, with no halo. Inputs show a crimson border and a soft crimson ring. Animations are off under `prefers-reduced-motion`.
 
 ## Authentication and setup
 
