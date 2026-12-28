@@ -149,7 +149,7 @@ Billing errors from the definer functions map as follows:
   - Anything else, or the last attempt, fails the job and notifies whoever started it.
   - When retries run out, the attempt also writes a `dead_letters` row with reason `attempts_exhausted`.
 - **Scheduler.** `python -m adaura.workers.scheduler` holds the `scheduler` lease (30 s TTL) and is the only process that runs the outbox relay and the periodic ticks: `reconcile_jobs` every 60 s (`stalled_jobs`: an expired lease, or not started within 10 minutes) and `purge_keys` hourly. The ticks run beside the relay and the lease renewal, never in front of them (D54). A new tick must be safe to repeat and to interrupt, and may use only one connection at a time.
-- **Outbox.** Each relay pass claims rows with a 30 s lock. A failed send backs off `2^attempts` seconds, capped at 5 minutes. A row is dead-lettered after `max_attempts` (default 10), or immediately for an unknown task, and only once.
+- **Outbox.** Each relay pass claims rows with a 30 s lock. A failed send backs off `2^attempts` seconds, capped at 5 minutes. A row is dead-lettered after `max_attempts` (default 10), or immediately for an unknown task, and only once. **A new task needs a line in `ROUTES` (`workers/relay.py`)**, or its work is thrown away as unknown; `test_worker_hardening.py` compares that list with every task the workers know.
 
 **Credits and slots.** Runtime roles cannot write `credit_ledger`, `credit_reservations` or `quota_usage` directly. Workers call:
 - `reserve_credits(op_key, operation, job, actor)`. It holds credits idempotently per key, monthly credits first, and returns null for a free operation.
@@ -722,7 +722,7 @@ A missing or malformed value stops the workers at start, by name, when a `cloudf
 | `flux-2-klein-4b` | A form: `prompt`, `width`, `height` (about 1 megapixel in the asked shape), `seed`, and the first 4 pictures as JPEG, at most 1,024 pixels on the long side | 60 s |
 | `flux-1-schnell` | JSON: `prompt` and `steps` (4), nothing else. Always 1024 x 1024 | 30 s |
 
-Cloudflare's own error number decides, because one HTTP status can mean two things ([its list](https://developers.cloudflare.com/workers-ai/platform/errors/)): 3036 is `model_quota_exhausted`; 3040 is `model_rate_limited`; 3042, 5007, 5028 and 7000 are `model_gone`. Any other number is judged by its HTTP status, like every provider. Only the number is logged, never the message.
+Cloudflare's own error number decides, because one HTTP status can mean two things ([its list](https://developers.cloudflare.com/workers-ai/platform/errors/)): 3036 and 4006 are `model_quota_exhausted` (4006 is what a used-up free day really answered on 28 December 2026, with HTTP 429; the list does not name it); 3040 is `model_rate_limited`; 3042, 5007, 5028 and 7000 are `model_gone`. Any other number is judged by its HTTP status, like every provider. Only the number is logged, never the message.
 
 **To remove it:** follow the four steps at the top of the folder's `__init__.py`. `test_removable.py` keeps that possible: it fails if any other module, test or migration names Cloudflare, or if the API or the workers cannot load without the folder. Tests outside the folder that need a free provider use the made-up one, `trial`, in `tests/unit/conftest.py`.
 
