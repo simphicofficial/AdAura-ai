@@ -1,6 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo, dropSession } from "./support/identity";
-import { choose } from "./support/select";
 
 // FR-092, FR-093 and FR-095 on the campaign list, against the stub API.
 test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
@@ -29,8 +28,8 @@ const idOf = async (request: APIRequestContext, name: string) => {
   return campaigns.find((c) => c.name === name)!.id;
 };
 const openDetails = async (page: Page, name: string) => {
-  await page.getByRole("button", { name: `More actions for ${name}` }).click();
-  await page.getByRole("menuitem", { name: "Show details" }).click();
+  await row(page, name).getByRole("button", { name: `Manage ${name}` }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Show details" }).click();
   return page.getByRole("dialog", { name: "Campaign details" });
 };
 
@@ -46,9 +45,9 @@ test("the sidebar opens the list, with each campaign's status and next step", as
   await expect(page.getByRole("heading", { level: 1, name: "Your campaigns." })).toBeVisible();
   await expect(rows(page)).toHaveCount(3);
   await expect(row(page, "Autumn edit")).toContainText("Needs approval");
-  await expect(row(page, "Autumn edit").getByRole("link", { name: "Review plan" })).toHaveAttribute("href", /\/campaigns\/[^/]+\/plan$/);
+  await expect(row(page, "Autumn edit").getByRole("link", { name: "View plan" })).toHaveAttribute("href", /\/campaigns\/[^/]+\/plan$/);
   await expect(row(page, "Everyday elegance")).toContainText("Draft");
-  await expect(row(page, "Winter textures").getByRole("link", { name: "Add product images" })).toHaveAttribute("href", /\/products$/);
+  await expect(row(page, "Winter textures").getByRole("link", { name: "Open studio" })).toHaveAttribute("href", /\/products$/);
   await expect(page.getByText("3 of 3 campaigns")).toBeVisible();
 });
 
@@ -63,7 +62,7 @@ test("counts, status and search filter the list, survive a reload and can be cle
   await metric(page, "Live").click();
   await expect(rows(page)).toHaveCount(1);
   await expect(row(page, "Summer lawn")).toContainText("Live");
-  await choose(page.getByRole("combobox", { name: "Filter by status" }), "Paused");
+  await page.getByRole("combobox", { name: "Filter by status" }).selectOption("Paused");
   await expect(row(page, "Eid formals")).toBeVisible();
   await page.reload();
   await expect(rows(page)).toHaveCount(1);
@@ -82,16 +81,13 @@ test("resume opens the campaign waiting for approval at its plan", async ({ page
   await page.goto(`${origin}/campaigns`);
   const focus = page.getByRole("region", { name: "Pick up where you left off" });
   await expect(focus).toContainText("Autumn edit · Emerald");
-  await focus.getByRole("link", { name: "Review plan" }).click();
+  await focus.getByRole("link", { name: "View plan" }).click();
   await expect(page).toHaveURL(/\/campaigns\/[^/]+\/plan$/);
 });
 
-test("the row menu shows details, and closing returns to the menu", async ({ page }) => {
+test("Manage shows the details, and closing returns to the list", async ({ page }) => {
   await page.goto(`${origin}/campaigns?status=approval`);
-  const menu = page.getByRole("button", { name: "More actions for Autumn edit · Emerald" });
-  await menu.click();
-  await page.getByRole("menuitem", { name: "Show details" }).click();
-  const details = page.getByRole("dialog", { name: "Campaign details" });
+  const details = await openDetails(page, "Autumn edit · Emerald");
   await expect(details.getByText("Traffic")).toBeVisible();
   // The panel names the status as the list does: a waiting plan is not called a draft there.
   await expect(details.getByText("Status", { exact: true }).locator("..")).toHaveText("StatusNeeds approval");
@@ -100,7 +96,6 @@ test("the row menu shows details, and closing returns to the menu", async ({ pag
   await page.keyboard.press("Escape");
   await expect(details).toBeHidden();
   await expect(page).toHaveURL(/\/campaigns\?status=approval$/);
-  await expect(menu).toBeFocused();
 });
 
 test("a business with no campaigns is asked to create the first one", async ({ page, request }) => {
@@ -191,7 +186,7 @@ test("a slow list shows a loading state", async ({ page, request }) => {
 test("an unknown status in the address shows everything, and the sidebar clears the filters", async ({ page }) => {
   await page.goto(`${origin}/campaigns?status=bogus`);
   await expect(rows(page)).toHaveCount(3);
-  await expect(page.getByRole("combobox", { name: "Filter by status" })).toHaveText("All campaigns");
+  await expect(page.getByRole("combobox", { name: "Filter by status" })).toHaveValue("all");
 
   const search = page.getByRole("searchbox", { name: "Search campaigns or products" });
   await search.fill("khaddar");

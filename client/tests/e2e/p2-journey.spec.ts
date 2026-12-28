@@ -19,14 +19,11 @@ test.beforeEach(async ({ page, request }) => {
 });
 
 async function draftAndApprove(page: Page) {
-  const panel = page.getByRole("region", { name: "Your proposed campaign" });
   await page.getByRole("button", { name: /^Draft plan/ }).click();
-  await expect(panel.getByLabel("Audience")).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("link", { name: "Review full plan" }).last().click();
-  await expect(page.getByRole("heading", { level: 1, name: "Campaign plan." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Campaign plan." })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "Approve plan" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Approve plan" }).click();
-  await expect(page.getByText("Plan approved.")).toBeVisible();
+  await expect(page).toHaveURL(/\/products$/);
 }
 
 test("a first-time member reaches G1 through the guided journey", async ({ page, request }) => {
@@ -44,7 +41,6 @@ test("a first-time member reaches G1 through the guided journey", async ({ page,
   await request.post(`${stubApi}/__stub/p2-reset`, { data: { campaigns: 0, brandComplete: true } });
   await page.reload();
   await page.getByRole("link", { name: "New campaign" }).first().click();
-  await expect(page.getByText("From your last campaign")).toHaveCount(0);
   await page.getByLabel("Campaign name").fill("Lawn launch");
   await page.getByRole("radio", { name: /^Traffic/ }).check();
   await page.getByLabel("Product or collection").fill("Printed lawn");
@@ -58,13 +54,13 @@ test("a returning member reaches G1 through fast launch from the calendar", asyn
   await page.goto(`${origin}/occasions`);
   await page.getByRole("link", { name: "Plan this campaign" }).click();
   await expect(page).toHaveURL(/\/campaigns\/new\?occasion=/);
-  await expect(page.getByLabel("Occasion", { exact: true })).toContainText("Autumn edit launch · 30 Oct 2026");
-  await expect(page.getByText("From your last campaign").first()).toBeVisible();
+  await expect(page.getByLabel("Occasion")).toHaveValue("Autumn edit launch");
+  await expect(page.getByLabel("Product or collection")).not.toHaveValue("");
   await page.getByLabel("Campaign name").fill("Autumn launch push");
   await page.getByRole("button", { name: "Save draft" }).last().click();
   // The occasion chosen on the calendar is preselected for the planner.
-  const occasion = page.getByLabel("Occasion", { exact: true });
-  await expect(occasion).toContainText("Autumn edit launch · 30 Oct 2026");
+  await expect(page.getByRole("heading", { level: 1, name: "Campaign brief." })).toBeVisible();
+  await expect(page.getByLabel("Occasion")).toHaveValue("Autumn edit launch");
   await draftAndApprove(page);
 });
 
@@ -104,9 +100,7 @@ test("keyboard only: create a campaign and approve its plan", async ({ page, req
   });
   expect(focus).toEqual({ color: focus.ring, ring: focus.ring, width: "2px", style: "solid" });
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("link", { name: "Review full plan" })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("link", { name: "Review full plan" }).focus();
-  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Approve plan" })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "Approve plan" }).focus();
   await page.keyboard.press("Enter");
   // The confirmation opens on Cancel, so a second Enter by mistake approves nothing.
@@ -114,5 +108,5 @@ test("keyboard only: create a campaign and approve its plan", async ({ page, req
   await page.keyboard.press("Tab");
   await expect(page.getByRole("dialog").getByRole("button", { name: "Approve plan" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Plan approved.")).toBeVisible();
+  await expect(page).toHaveURL(/\/products$/);
 });

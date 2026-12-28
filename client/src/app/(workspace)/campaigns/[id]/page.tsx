@@ -1,23 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { redirect } from "next/navigation";
 import { Facts, FormMessage, PageTitle } from "@/components/app/page";
-import { blankPlanning, offeredOccasion, planningFrom, storedBrief } from "@/features/campaigns/brief";
+import { planningFrom, startPlanning, storedBrief } from "@/features/campaigns/brief";
 import { BriefForm } from "@/features/campaigns/brief-form";
 import { BriefSection } from "@/features/campaigns/brief-sections";
 import { BriefSummary } from "@/features/campaigns/brief-summary";
 import { CampaignHeader } from "@/features/campaigns/campaign-header";
-import { Button } from "@/components/ui/button";
 import { NotFound } from "@/features/campaigns/not-found";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
+import { languageLabel } from "@/features/brand/language-label";
+import { planApproved } from "@/features/creative/load-campaign";
+import { loadProductImages } from "@/features/creative/load-product-images";
 import { categoryFor } from "@/features/overview/categories";
-import { BudgetHero } from "@/features/planning/budget-hero";
 import { DraftProgress } from "@/features/planning/draft-progress";
-import { ProposalForm } from "@/features/planning/proposal-form";
 import { ProposalSummary } from "@/features/planning/proposal-summary";
 import type { ApprovalOut } from "@/features/shared/api-types";
-import { objectiveLabels, PLACEMENT, presentationLabels } from "@/features/shared/format";
+import { objectiveLabels, presentationLabels, todayInPakistan } from "@/features/shared/format";
 import { newIdempotencyKey } from "@/server/actions";
 import { getAuthorizedApiClient, toFailure } from "@/server/api";
 
@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Campaign brief" };
 
 type Params = Promise<{ id: string }>;
-type SearchParams = Promise<{ job?: string; occasion?: string; approved?: string }>;
+type SearchParams = Promise<{ job?: string }>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -37,13 +37,9 @@ function approvalWithdrawn(decisions: ApprovalOut[]): boolean {
   return approvals.length > 0 && !approvals.some((a) => a.standing) && approvals[0].superseded_at !== null;
 }
 
-/** The proposed or approved plan, as the brief's last section. */
-function ProposalSection({ children }: { children: ReactNode }) {
-  return (
-    <BriefSection number={4} title="Your proposed campaign">
-      {children}
-    </BriefSection>
-  );
+async function mainPhoto(campaignId: string): Promise<string | null> {
+  const saved = await loadProductImages(campaignId);
+  return "failure" in saved ? null : (saved.images.find((image) => image.id === saved.mainId)?.src ?? null);
 }
 
 export default async function CampaignBriefPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
@@ -100,10 +96,14 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
   const withdrawn = c.stage === "brief" && approvalWithdrawn(plans.data?.decisions ?? []);
   const upcoming = occasions.data?.occasions ?? null;
   const category = categoryFor(brand.data?.fields.fashion_category);
-  const planning = latest ? planningFrom(latest.brief, upcoming, new Date().toISOString().slice(0, 10)) : blankPlanning;
-  const chosen = offeredOccasion(upcoming, query.occasion);
+  const profile = brand.data?.fields;
+  const planning = latest ? planningFrom(latest.brief) : startPlanning(todayInPakistan(), profile?.target_audience ?? "");
+  const currency = latest?.brief.budget.currency ?? "PKR";
   const reviewing = c.stage === "plan_review" && latest !== null;
   const settled = c.stage !== "brief" && c.stage !== "planning" && !reviewing && latest !== null;
+  // The draft this page was following is ready: show it, as the prototype does.
+  if (jobId && reviewing && !failed && c.can_edit) redirect(`/campaigns/${c.id}/plan`);
+  const photo = planApproved(c) ? await mainPhoto(c.id) : null;
 
   return (
     <>
@@ -112,17 +112,12 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
         active="brief"
         title={
           <>
-            Campaign <em className="display-accent">brief.</em>
+            Campaign <em>brief.</em>
           </>
         }
       />
       {c.stage === "planning" && <DraftProgress campaignId={c.id} jobId={jobId} />}
       <div aria-live="polite" className="empty:hidden mb-6 grid gap-3">
-        {query.approved === "1" && c.stage === "creative_input" && (
-          <FormMessage tone="success" role="status">
-            Plan approved. The next step is adding product images.
-          </FormMessage>
-        )}
         {withdrawn && !failed && (
           <FormMessage tone="info" role="status">
             The plan approval was withdrawn because the campaign changed. Draft the plan again to continue.
@@ -140,11 +135,6 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
             Your plan could not be loaded. The rest of the brief is up to date. <Link href={`/campaigns/${c.id}`}>Reload</Link> to try again.
           </FormMessage>
         )}
-        {reviewing && !failed && (
-          <FormMessage tone="success" role="status">
-            Your plan is ready. <a href="#brief-4">Check it below</a> and change anything you like, then review and approve it.
-          </FormMessage>
-        )}
       </div>
 
       {c.can_edit ? (
@@ -152,44 +142,19 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
           key={c.id}
           campaign={c}
           plan={latest}
-          planning={chosen ? { ...planning, occasion: chosen } : planning}
+          planning={planning}
+          currency={currency}
           occasions={upcoming}
           category={category}
+          brand={{ market: profile?.primary_market ?? "", voice: profile?.brand_voice ?? "", language: languageLabel(profile?.copy_language) }}
+          photo={photo}
           idempotencyKey={newIdempotencyKey()}
           failed={Boolean(failed)}
-        >
-          {reviewing && (
-            <ProposalSection>
-              <div className="grid gap-4">
-                <BudgetHero plan={latest} amountMinor={latest.brief.total_minor}>
-                  <p className="mt-1 text-xs text-panel-muted">
-                    {PLACEMENT} · {latest.brief.budget.kind === "daily" ? "daily budget" : "lifetime budget"} · version {latest.version}
-                  </p>
-                </BudgetHero>
-                <ProposalForm
-                  key={latest.version}
-                  campaignId={c.id}
-                  plan={latest}
-                  submitLabel="Save and review plan"
-                  secondary={
-                    <Button asChild variant="outline">
-                      <Link href={`/campaigns/${c.id}/plan`}>Review full plan</Link>
-                    </Button>
-                  }
-                />
-              </div>
-            </ProposalSection>
-          )}
-          {settled && (
-            <ProposalSection>
-              <ProposalSummary plan={latest} />
-            </ProposalSection>
-          )}
-        </BriefForm>
+        />
       ) : (
-        <div className="@container">
-          <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
-            <div className="grid min-w-0 content-start gap-5">
+        <div className="builder">
+          <div className="work">
+            <div className="editor">
               <BriefSection number={1} title="Campaign details">
                 <Facts
                   items={[
@@ -216,7 +181,7 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
                 )}
               </BriefSection>
             </div>
-            <BriefSummary brief={{ ...storedBrief(c).values, ...planning }} occasions={upcoming} category={category} plan={reviewing || settled ? latest.brief : undefined} />
+            <BriefSummary brief={{ ...storedBrief(c).values, ...planning }} category={category} currency={currency} photo={photo} note="Only an Owner or Editor can change this brief." />
           </div>
         </div>
       )}

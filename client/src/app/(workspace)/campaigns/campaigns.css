@@ -2,6 +2,8 @@
 .mx-auto:has(> .campaign-workspace) { max-width: calc(1142px + 2 * clamp(24px, 3vw, 44px)); padding-top: 30px; }
 .campaign-workspace { min-width: 0; overflow-wrap: anywhere; }
 .campaign-workspace :is([data-slot="button"], button[data-slot="button"]) { border-radius: 999px; }
+.campaign-workspace button[data-variant][data-size] { border-radius: 999px; }
+.campaign-panel:not(.wash) button[data-variant][data-size="default"] { min-height: 40px; padding-inline: 16px; }
 .campaign-workspace [data-slot="button"][data-size="default"] { min-height: 44px; padding-inline: 20px; }
 .campaign-workspace [data-slot="card"] { border-radius: 20px; box-shadow: var(--shadow-elevation); }
 .campaign-workspace :is([data-slot="card"], .campaign-panel) { min-width: 0; }
@@ -11,10 +13,11 @@
 .campaign-panel.wash { background: linear-gradient(155deg,var(--seashell),white 68%); }
 .campaign-panel h2 { font-size: 20px; line-height: 1.25; font-weight: 600; }
 .campaign-number { display:inline-grid;place-items:center;vertical-align:middle;width:36px;height:36px;margin-right:12px;font-size:13px;color:var(--rusty-spice);background:var(--seashell);border-radius:12px; }
-.creative-tabs { display:flex; margin-bottom:22px; background:transparent; border-radius:0; border-bottom:1px solid var(--border); padding:0; gap:24px; }
-.creative-tabs a { display:flex; align-items:center; gap:8px; min-height:40px; font-size:14px; font-weight:500; flex:none; padding:0 3px 12px; color:var(--muted-foreground); border-radius:0; }
+.creative-tabs { display:flex; margin-bottom:0; background:transparent; border-radius:0; border-bottom:1px solid var(--border); padding:0; gap:24px; }
+.creative-tabs a { display:flex; align-items:center; gap:8px; min-height:46px; font-size:14px; font-weight:500; flex:none; padding:5px 3px 13px; color:var(--muted-foreground); border-radius:0; }
 .creative-tabs a[aria-current] { background:none; color:var(--rusty-spice); box-shadow:0 2px var(--crimson-carrot); }
-.fitting-comparison { display:grid;grid-template-columns:minmax(0,2fr) minmax(130px,1fr);gap:16px;align-items:start; }
+.fitting-comparison h2 { font-size:14px;line-height:20px;letter-spacing:normal; }
+.fitting-comparison { display:grid;grid-template-columns:minmax(0,2.15fr) minmax(130px,1fr);gap:16px;align-items:start; }
 @media(max-width:740px){
  .mx-auto:has(> .campaign-workspace){padding-top:20px;}
  .campaign-panel{padding:16px}

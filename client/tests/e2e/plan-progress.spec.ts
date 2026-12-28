@@ -25,7 +25,8 @@ async function startElsewhere(request: APIRequestContext, id: string): Promise<s
 }
 
 const progress = (page: Page) => page.getByRole("region", { name: "Plan progress" });
-const proposal = (page: Page) => page.getByRole("region", { name: "Your proposed campaign" });
+/** The finished plan: opened by itself after drafting here, offered when someone else asked for it. */
+const finished = (page: Page) => page.getByRole("link", { name: "View current plan" }).or(page.getByRole("region", { name: "Plan decision" }));
 const connected = (request: APIRequestContext, count = 1) => expect.poll(async () => (await stream(request)).open).toBe(count);
 
 /** A plan held in progress, open on the campaign, with its stream connected. */
@@ -56,7 +57,7 @@ test("a finished plan appears at once, without waiting for the next check", asyn
   // Past the quick checks: with the stream open the page only looks again every 15 seconds.
   await page.waitForTimeout(3000);
   await job(request, { finish: true });
-  await expect(proposal(page).getByLabel("Audience")).toBeVisible({ timeout: 5000 });
+  await expect(finished(page)).toBeVisible({ timeout: 5000 });
   await expect(progress(page)).toHaveCount(0);
 });
 
@@ -73,7 +74,7 @@ test("a plan a teammate asked for is followed without its link", async ({ page, 
   await expect(progress(page)).toBeVisible();
   await connected(request);
   await job(request, { finish: true });
-  await expect(proposal(page).getByLabel("Audience")).toBeVisible({ timeout: 5000 });
+  await expect(finished(page)).toBeVisible({ timeout: 5000 });
 });
 
 test("the link of an earlier failed draft still follows the new one", async ({ page, request }) => {
@@ -86,7 +87,7 @@ test("the link of an earlier failed draft still follows the new one", async ({ p
   await expect(progress(page)).toBeVisible();
   await connected(request);
   await job(request, { finish: true });
-  await expect(proposal(page).getByLabel("Audience")).toBeVisible({ timeout: 5000 });
+  await expect(finished(page)).toBeVisible({ timeout: 5000 });
 });
 
 test("the plan screen follows the draft too", async ({ page, request }) => {
@@ -107,7 +108,7 @@ test("without live updates the page keeps checking by itself", async ({ page, re
   await page.goto(`${origin}/campaigns/${id}`);
   await expect(progress(page)).toBeVisible();
   await job(request, { finish: true });
-  await expect(proposal(page).getByLabel("Audience")).toBeVisible({ timeout: 10_000 });
+  await expect(finished(page)).toBeVisible({ timeout: 10_000 });
   expect((await stream(request)).connects).toHaveLength(0);
 });
 
@@ -119,7 +120,7 @@ test("a dropped connection picks up from the last update", async ({ page, reques
   await expect.poll(async () => (await stream(request)).connects.length, { timeout: 15_000 }).toBeGreaterThan(1);
   expect((await stream(request)).connects.at(-1)).toBe("1");
   await job(request, { finish: true });
-  await expect(proposal(page).getByLabel("Audience")).toBeVisible({ timeout: 5000 });
+  await expect(finished(page)).toBeVisible({ timeout: 5000 });
 });
 
 test("repeated updates do not cause repeated checks", async ({ page, request }) => {
@@ -184,7 +185,7 @@ test("a check that cannot get through says so, then recovers", async ({ page, re
   await expect(progress(page).getByText("AdAura could not be reached. Checking again…")).toBeVisible({ timeout: 15_000 });
   await post(request, "/__stub/campaign-trouble");
   await job(request, { finish: true });
-  await expect(proposal(page).getByLabel("Audience")).toBeVisible({ timeout: 15_000 });
+  await expect(finished(page)).toBeVisible({ timeout: 15_000 });
 });
 
 test("a slow draft is explained, and checking can be started again after a long wait", async ({ page, request }) => {
@@ -203,5 +204,5 @@ test("a slow draft is explained, and checking can be started again after a long 
   await expect(again).toBeVisible();
   await job(request, { finish: true });
   await again.click();
-  await expect(proposal(page).getByLabel("Audience")).toBeVisible();
+  await expect(finished(page)).toBeVisible();
 });

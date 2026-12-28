@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { planHints } from "@/features/planning/hints";
+import { planHints, planningWords } from "@/features/planning/hints";
 import { type ActionState, idempotencyKeyFrom, nextKeyAfter, refused, requireSession, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 import type { CampaignDetail, PlanOut } from "@/features/shared/api-types";
@@ -41,9 +41,32 @@ async function startPlan(campaignId: string, form: FormData, key: string): Promi
   const { code, message } = refused(error, "Try again.");
   const words: Record<string, string> = {
     idempotency_conflict: "You already asked for a plan with other details. Open your draft to see it.",
+    not_plannable: "This plan is already approved. Change the product, objective or photo style to draft a new one.",
     invalid_input: "Check the dates and budget and try again.",
   };
   return { refusal: { status: "error", code, message: words[code ?? ""] ?? message, nextKey: nextKeyAfter(key, response.status, code) } };
+}
+
+/**
+ * Asks again for a plan that waits for approval, with only its audience, dates or budget changed. The API
+ * drafts a new version when the present one is turned down with notes (FR-030), for one credit.
+ */
+async function redraftPlan(campaignId: string, form: FormData, key: string): Promise<{ jobId: string } | { refusal: ActionState }> {
+  const client = await getAuthorizedApiClient();
+  const { data, error, response } = await client.POST("/v1/campaigns/{campaign_id}/decisions", {
+    params: { path: { campaign_id: campaignId } },
+    headers: { "Idempotency-Key": key },
+    body: {
+      gate: "g1",
+      target_version: Number(form.get("plan_version")),
+      fingerprint: String(form.get("plan_fingerprint") ?? ""),
+      decision: "rejected",
+      feedback: planningWords(form),
+    },
+  });
+  if (data?.job_id && response.ok) return { jobId: data.job_id };
+  const refusal = refused(error, "The plan could not be requested.");
+  return { refusal: { ...refusal, nextKey: nextKeyAfter(key, response.status, refusal.code) } };
 }
 
 /**
@@ -94,10 +117,7 @@ export async function createCampaign(_previous: CreateState, form: FormData): Pr
   } catch {
     return { ...unavailable, campaignId: id ?? undefined, ...keys };
   }
-  // An occasion chosen but not yet planned for travels on to the brief, where the plan is requested.
-  const occasion = String(form.get("occasion") ?? "");
-  const query = jobId ? `?job=${jobId}` : occasion ? `?occasion=${encodeURIComponent(occasion)}` : "";
-  redirect(`/campaigns/${id}${query}`);
+  redirect(`/campaigns/${id}${jobId ? `?job=${jobId}` : ""}`);
 }
 
 /** Refusals that mean the page is out of date: it is read again so that it shows where the campaign is now. */
@@ -152,7 +172,8 @@ export async function saveBrief(_previous: BriefState, form: FormData): Promise<
       revalidatePath("/campaigns");
     }
     if (form.get("intent") !== "plan") return { status: "saved", saved, nextKey };
-    const plan = await startPlan(campaignId, form, nextKey);
+    // A changed detail withdraws the plan, so a new one is started. Otherwise the waiting plan is redrafted.
+    const plan = await (form.get("plan_stage") === "plan_review" && changed.every((name) => name === "name") ? redraftPlan : startPlan)(campaignId, form, nextKey);
     if ("refusal" in plan) {
       const { code } = plan.refusal;
       if (MOVED_ON.has(code ?? "")) revalidatePath(`/campaigns/${campaignId}`);

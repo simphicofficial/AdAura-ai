@@ -5,14 +5,14 @@ import { FormMessage, PageTitle } from "@/components/app/page";
 import { HangerIllustration } from "@/components/app/sunny";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { CampaignHeader } from "@/features/campaigns/campaign-header";
+import { CampaignHeader, whenWords } from "@/features/campaigns/campaign-header";
 import { NotFound } from "@/features/campaigns/not-found";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { DraftProgress } from "@/features/planning/draft-progress";
 import { PlanDecision } from "@/features/planning/plan-decision";
 import { PlanHistory, PlanView } from "@/features/planning/plan-view";
-import { formatDay } from "@/features/shared/format";
+import { languageLabel } from "@/features/brand/language-label";
 import { getAuthorizedApiClient, toFailure } from "@/server/api";
 
 export const dynamic = "force-dynamic";
@@ -53,16 +53,17 @@ export default async function PlanPage({ params, searchParams }: { params: Param
   try {
     const client = await getAuthorizedApiClient();
     const path = { campaign_id: id };
-    const [campaign, plans] = await Promise.all([
+    const [campaign, plans, brand] = await Promise.all([
       client.GET("/v1/campaigns/{campaign_id}", { params: { path } }),
       client.GET("/v1/campaigns/{campaign_id}/plans", { params: { path } }),
+      client.GET("/v1/brand"),
     ]);
     const newest = plans.data?.versions[0]?.version;
     const version = asked ?? newest;
     const plan = version
       ? await client.GET("/v1/campaigns/{campaign_id}/plans/{version}", { params: { path: { ...path, version } } })
       : null;
-    loaded = { campaign, plans, plan, newest };
+    loaded = { campaign, plans, plan, newest, profile: brand.data?.fields };
   } catch {
     return (
       <>
@@ -72,7 +73,7 @@ export default async function PlanPage({ params, searchParams }: { params: Param
     );
   }
 
-  const { campaign, plans, plan, newest } = loaded;
+  const { campaign, plans, plan, newest, profile } = loaded;
   if (campaign.response.status === 404) return <NotFound />;
   if (!campaign.data || !plans.data) {
     return (
@@ -94,13 +95,7 @@ export default async function PlanPage({ params, searchParams }: { params: Param
         campaign={c}
         active="plan"
         title={<>Campaign <em>plan.</em></>}
-        actions={
-          shown && (
-            <span className="text-[13px] text-muted-foreground max-sm:hidden">
-              Version {shown.version}, {shown.source === "edited" ? "edited" : "drafted"} {formatDay(shown.created_at)}
-            </span>
-          )
-        }
+        status={shown && `Version ${shown.version}, ${shown.source === "edited" ? "edited" : "drafted"} ${whenWords(shown.created_at)}`}
       />
 
       {c.stage === "planning" && <DraftProgress campaignId={c.id} />}
@@ -129,7 +124,7 @@ export default async function PlanPage({ params, searchParams }: { params: Param
               This is an earlier version. <Link href={`/campaigns/${c.id}/plan`}>See the latest plan</Link>.
             </FormMessage>
           )}
-          <PlanView key={`${shown.version}-${c.stage}`} campaign={c} plan={shown}>
+          <PlanView key={`${shown.version}-${c.stage}`} campaign={c} plan={shown} brand={{ name: profile?.brand_name ?? "", market: profile?.primary_market ?? "", language: languageLabel(profile?.copy_language) }}>
             {shown.version === newest && c.stage !== "planning" && <PlanDecision campaign={c} plans={plans.data} plan={shown} />}
             <PlanHistory campaignId={c.id} plans={plans.data} shown={shown.version} />
           </PlanView>

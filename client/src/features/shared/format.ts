@@ -48,3 +48,6 @@ export const presentationLabels: Record<string, string> = {
 };
 
 export const PLACEMENT = "Facebook Feed · single image";
+
+/** Today's date where the business sells, as YYYY-MM-DD, whatever the server's clock zone. */
+export const todayInPakistan = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());

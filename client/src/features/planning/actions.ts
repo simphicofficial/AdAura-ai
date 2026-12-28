@@ -129,7 +129,7 @@ export async function decidePlan(_previous: ActionState, form: FormData): Promis
   revalidatePath("/campaigns");
   redirect(
     decision === "approved"
-      ? `/campaigns/${campaignId}?approved=1`
+      ? `/campaigns/${campaignId}/products`
       : jobId
         ? `/campaigns/${campaignId}?job=${jobId}`
         : `/campaigns/${campaignId}`,

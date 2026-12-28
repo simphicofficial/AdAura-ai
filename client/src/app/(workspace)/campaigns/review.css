@@ -1,0 +1,107 @@
+/* Review ad: prototype pages/review-views.css. */
+.rv{
+  width:100%;max-width:1142px;margin-inline:auto;display:grid;
+  grid-template-columns:minmax(248px,1fr) minmax(328px,1.6fr) minmax(248px,1fr);
+  grid-template-areas:"context feed approval" "summary feed checks";
+  grid-template-rows:auto 1fr;gap:20px;font-size:14px;line-height:1.5;
+  overflow-wrap:anywhere;--pad:clamp(16px,1.4vw,21px)
+}
+.rv *{min-width:0;box-sizing:border-box}
+.rv h2,.rv p{margin:0}
+.rv h2{font-size:20px;letter-spacing:-.04em;font-weight:600;line-height:1.25}
+.rv p{color:var(--muted-foreground);font-size:13px}
+.rv small{color:var(--rusty-spice);text-transform:uppercase;letter-spacing:.09em;font-size:11px;font-weight:650}
+.rv-context{grid-area:context}
+.rv-summary{grid-area:summary}
+.rv-stage{grid-area:feed;display:flex;flex-direction:column}
+.rv-checks{grid-area:checks}
+.rv-approval{grid-area:approval}
+.rv-card,.rv-stage,.rv-feed{border:1px solid var(--border);padding:var(--pad);border-radius:20px;box-shadow:var(--elevation);background:white}
+.rv-card{display:flex;flex-direction:column;gap:16px}
+.rv-product,.rv-platforms,.rv-brand,.rv-foot,.rv-check,.rv-stage-head{display:flex;align-items:center;gap:12px}
+.rv-product{flex:1;flex-direction:column;align-items:start;justify-content:space-between}
+.rv-product img{width:100%;height:136px;flex:none;object-fit:cover;object-position:65% top;border:1px solid var(--border);border-radius:12px}
+.rv-product h2{margin:5px 0;overflow-wrap:anywhere}
+.rv-product>div{max-width:100%}
+.rv-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rv-toggle,.rv-edit{font:550 13px/1.45 var(--font-sans);cursor:pointer;background:none;border:0;text-decoration:none;color:var(--onyx)}
+.rv-tools .rv-edit{border:1px solid var(--border);border-radius:24px;display:grid;place-items:center;text-align:center;padding:9px 4px}
+.rv-edit:hover{color:var(--rusty-spice);background:var(--seashell)}
+.rv-row{display:grid;gap:4px;flex:1;align-content:center}
+.rv-check,.rv-row,.rv-checks>div:first-of-type{border-top:1px solid var(--border);padding-top:13px}
+.rv-checks>div>.rv-check{border:none;padding:0}
+.rv-row:last-child strong{color:var(--rusty-spice);font-size:18px;letter-spacing:-.035em}
+.rv-check{align-items:start;flex:1}
+.rv-check b,.rv-brand b{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:var(--bright-snow);color:var(--onyx)}
+.rv-notice b{background:var(--seashell);color:var(--rusty-spice)}
+.rv-check p{margin-top:3px}
+.rv-approval{background:var(--wash);gap:12px}
+.rv-approval .b{border-radius:28px!important;width:100%;min-height:44px}
+.rv-approval label{cursor:pointer}
+.rv-approval .rv-edit{align-self:center;color:var(--rusty-spice);padding:6px 12px;border-radius:18px;margin-top:auto}
+.rv-stage{padding:14px;background:var(--bright-snow);box-shadow:none}
+.rv-stage-head{justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+.rv-stage-head p{font-size:12px}
+.rv-platforms{background:white;border:1px solid var(--border);border-radius:28px;padding:3px;gap:2px}
+.rv-toggle{border-radius:28px;padding:8px 13px;font-size:12px}
+.rv-toggle:hover{background:var(--seashell)}
+.rv-toggle[aria-pressed=true]{background:var(--onyx);color:white}
+.rv-feed{padding:0;overflow:hidden;border-radius:15px;display:flex;flex-direction:column;flex:1}
+.rv-brand,.rv-caption,.rv-foot{padding:14px 16px}
+.rv-brand b{background:var(--onyx);color:white;width:36px;height:36px}
+.rv-brand p{font-size:12px}
+.rv-caption{white-space:pre-wrap;padding-top:0}
+.rv-copy:not(.rv-expanded){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.rv-caption .rv-edit{color:var(--rusty-spice);padding:5px 0 0}
+.rv-tags,.rv-caption p{margin-top:8px}
+.rv-tags{color:var(--rusty-spice)}
+.rv-ig .rv-caption{padding-top:14px}
+.rv-foot{justify-content:space-between;background:var(--bright-snow)}
+.rv-cta{flex:none;max-width:44%;font-weight:600;font-size:13px;color:var(--onyx);background:white;text-decoration:none;border-radius:10px;border:1px solid var(--border);padding:9px 13px}
+.rv-feed a:hover{color:var(--rusty-spice)}
+.rv-feed .demo-art{border-radius:0;display:grid;place-items:center;flex:1;background:var(--bright-snow)}
+.rv-feed .demo-art img{display:block;width:100%!important;height:auto!important;object-fit:contain!important}
+@media(min-width:1261px){
+ /* Each pair of details shares a row, including when one value wraps. */
+ .rv{
+   grid-template-areas:"context feed approval" "summary feed checks"
+     "summary feed checks" "summary feed checks" "summary feed checks" "summary feed checks";
+   grid-template-rows:repeat(6,auto);
+ }
+ .rv-summary,.rv-checks{display:grid;grid-template-rows:subgrid;row-gap:16px}
+ .rv-summary>div,.rv-checks>div{align-content:start;padding-top:15px}
+ .rv-checks>div:first-of-type{padding-top:15px}
+ .rv-product>div{order:-1}
+ .rv-product img{height:142px}
+ .rv-product h2,.rv-approval h2{font-size:20px!important;line-height:1.25!important;letter-spacing:-.04em!important}
+ .rv-product h2{margin:10px 0 6px}
+ .rv-tools .rv-edit{min-height:44px}
+}
+@media(max-width:1260px){
+ .rv{grid-template-columns:minmax(0,1.45fr) minmax(280px,1fr);grid-template-rows:auto auto auto;grid-template-areas:"context context" "feed approval" "feed checks";gap:14px}
+ .rv-context,.rv-product{flex-direction:row;align-items:center;justify-content:flex-start}
+ .rv-product img{width:62px;height:74px;flex:none}
+ .rv-tools{flex:0 0 226px}
+ .rv-summary{grid-area:auto;grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr)}
+ .rv-summary h2{grid-column:1/-1}
+ .rv-stage-head{justify-content:center}
+}
+@media(max-width:760px){
+ .rv{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"context" "feed" "summary" "checks" "approval";max-width:540px}
+ .rv-context{flex-direction:column;align-items:stretch}
+ .rv-tools{flex:auto}
+ .rv-summary{grid-area:summary;grid-template-columns:1fr 1fr}
+ .rv-stage{padding:10px}
+ .rv-stage-head{flex-direction:column;text-align:center}
+ .rv-platforms{width:100%}
+ .rv-toggle{flex:1}
+ .rv-foot{flex-wrap:wrap}
+ .rv-cta{max-width:100%}
+}
+.rv-feed .demo-art canvas{display:block;width:100%;height:auto}
+.rv-approval label{display:flex;align-items:flex-start;gap:10px}
+.rv-approval label input{width:18px;height:18px;flex:none;accent-color:var(--crimson-carrot)}
+.rv-approval [data-slot=button]{width:100%;min-height:44px}
+.rv-more{font-size:13px}
+.rv-more summary{cursor:pointer;font-weight:550;color:var(--rusty-spice)}
+.rv-more>*+*{margin-top:10px}

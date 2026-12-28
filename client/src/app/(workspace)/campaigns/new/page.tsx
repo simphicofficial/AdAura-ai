@@ -5,11 +5,11 @@ import type { ReactNode } from "react";
 import { FormMessage } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
 import { offeredOccasion } from "@/features/campaigns/brief";
-import { briefCard } from "@/features/campaigns/brief-sections";
 import { NewCampaignForm, NewCampaignHeading } from "@/features/campaigns/create-form";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { categoryFor } from "@/features/overview/categories";
+import { todayInPakistan } from "@/features/shared/format";
 import { newIdempotencyKey } from "@/server/actions";
 import { getAuthorizedApiClient, getMe, toFailure } from "@/server/api";
 
@@ -21,8 +21,10 @@ type SearchParams = Promise<{ occasion?: string }>;
 /** The heading with a message in place of the form. */
 function Blocked({ children }: { children: ReactNode }) {
   return (
-    <div className="grid gap-6">
-      <NewCampaignHeading />
+    <div className="builder">
+      <header>
+        <NewCampaignHeading />
+      </header>
       {children}
     </div>
   );
@@ -64,7 +66,7 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
   if (!prefill.data.brand_complete) {
     return (
       <Blocked>
-        <div className={`${briefCard} grid justify-items-start gap-4`}>
+        <div className="panel grid justify-items-start gap-4">
           <FormMessage tone="error" role="alert">
             Complete the brand profile before creating a campaign.
           </FormMessage>
@@ -88,6 +90,8 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
       occasions={upcoming}
       occasion={offeredOccasion(upcoming, occasion)}
       category={categoryFor(brand.data?.fields.fashion_category)}
+      today={todayInPakistan()}
+      audience={brand.data?.fields.target_audience ?? ""}
     />
   );
 }

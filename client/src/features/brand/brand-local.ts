@@ -17,6 +17,14 @@ export function useLocalValue(key: string) {
   }, () => null);
 }
 
+/** Several values of one scope at once, as a JSON list in the order of `ids`. */
+export function useLocalValues(scope: string | null, ids: string[]) {
+  return useSyncExternalStore(subscribe, () => {
+    if (!scope) return null;
+    try { return JSON.stringify(ids.map((id) => localStorage.getItem(`${scope}:${id}`))); } catch { return null; }
+  }, () => null);
+}
+
 export function remember(key: string, value: string | null) {
   try {
     if (value === null) localStorage.removeItem(key);

@@ -18,25 +18,27 @@ export function statusLabel(status: string): string {
   return statusLabels[status] ?? status.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 }
 
-/** The next thing to do for a campaign. `href` is null when that step has no screen. */
-export function nextStep(campaign: { id: string; stage: string }): { label: string; href: string | null } {
+const DELIVERED = new Set(["submitting", "submitted", "platform_review", "scheduled", "active", "paused", "completed", "rejected", "failed"]);
+
+/** The next thing to do for a campaign, in the prototype's words, and the screen it is on. */
+export function nextStep(campaign: { id: string; stage: string; status?: string }): { label: string; href: string } {
+  const at = (label: string, screen = "") => ({ label, href: `/campaigns/${campaign.id}${screen}` });
+  if (DELIVERED.has(campaign.status ?? "")) return at("View calendar", "/publish");
   switch (campaign.stage) {
     case "brief":
-      return { label: "Plan campaign", href: `/campaigns/${campaign.id}` };
     case "planning":
-      return { label: "Drafting plan", href: `/campaigns/${campaign.id}` };
+      return at("Edit brief");
     case "plan_review":
-      return { label: "Review plan", href: `/campaigns/${campaign.id}/plan` };
+      return at("View plan", "/plan");
     case "creative_input":
-      return { label: "Add product images", href: `/campaigns/${campaign.id}/products` };
     case "generating":
-      return { label: "Open Creative studio", href: `/campaigns/${campaign.id}/studio` };
+      return at("Open studio", "/products");
     case "content_review":
-      return { label: "Review selected content", href: `/campaigns/${campaign.id}/review` };
+      return at("Review ad", "/review");
     case "content_approved":
-      return { label: "Set up publishing", href: `/campaigns/${campaign.id}/publish` };
+      return at("Schedule", "/publish");
     default:
-      return { label: "Open campaign", href: `/campaigns/${campaign.id}` };
+      return at("Continue");
   }
 }
 

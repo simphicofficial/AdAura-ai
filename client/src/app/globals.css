@@ -102,6 +102,7 @@
     --radius-4xl: 28px;
     --shadow-primary: var(--shadow-primary);
     --shadow-hero: var(--shadow-hero);
+    --shadow-elevation: var(--elevation);
 }
 
 :root {
@@ -115,6 +116,10 @@
     --white: #ffffff;
     --accent-line: color-mix(in srgb, var(--crimson-carrot) 60%, var(--seashell));
     --accent-tint: color-mix(in srgb, var(--seashell) 55%, var(--white));
+
+    /* The prototype's card shadow and its warm fill for the panel that asks for a decision. */
+    --elevation: 0 1px 3px #16161a08, 0 14px 36px -22px #16161a24;
+    --wash: linear-gradient(110deg, var(--seashell), var(--white) 74%);
 
     --radius: 12px;
     --background: var(--bright-snow);

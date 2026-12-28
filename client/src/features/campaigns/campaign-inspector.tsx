@@ -39,13 +39,9 @@ export function CampaignInspector({ campaign, plan, planUnread = false }: { camp
         <SparkleIcon className="mt-0.5 size-4 shrink-0 text-sun" />
         {campaign.guide.next_action}
       </p>
-      {next.href ? (
-        <Button asChild variant="inverse" size="lg">
-          <Link href={next.href}>{next.label}</Link>
-        </Button>
-      ) : (
-        <p className="text-sm text-panel-muted">{next.label} opens in the next release.</p>
-      )}
+      <Button asChild variant="inverse" size="lg">
+        <Link href={next.href}>{next.label}</Link>
+      </Button>
       <div className="space-y-2">
         <h3 className="text-sm font-bold">Status history</h3>
         <ol className="grid gap-2.5 border-l-2 border-dashed border-panel-border pl-4 text-sm text-panel-muted">

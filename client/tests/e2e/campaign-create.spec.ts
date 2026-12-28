@@ -1,6 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo, dropSession } from "./support/identity";
-import { choose } from "./support/select";
 
 // FR-024, FR-025 and FR-032 (the new campaign brief) with the FR-017 gate, against the stub API.
 test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
@@ -44,22 +43,21 @@ test.beforeEach(async ({ page, request }) => {
   await signInTo(page, owner.email, businessA.id, origin);
 });
 
-test("fast launch prefills from the last campaign and says where each value came from", async ({ page }) => {
+test("fast launch starts from the last campaign", async ({ page }) => {
   await page.goto(`${origin}/campaigns/new`);
   await expect(page.getByRole("heading", { level: 1, name: "New campaign." })).toBeVisible();
   await expect(page.getByLabel("Product or collection")).toHaveValue("Embroidered chiffon · Emerald");
   await expect(radio(page, "Traffic")).toBeChecked();
-  await expect(page.getByText("From your last campaign").first()).toBeVisible();
-  await expect(summary(page)).toContainText("Facebook Feed · single image");
+  await expect(summary(page)).toContainText("Embroidered chiffon · Emerald");
 });
 
-test("with no history the form still opens with brand values", async ({ page, request }) => {
+test("with no history the form opens with the starting values", async ({ page, request }) => {
   await reset(request, { campaigns: 0 });
   await page.goto(`${origin}/campaigns/new`);
-  for (const goal of ["Sales", "Traffic", "Engagement", "Awareness"]) await expect(radio(page, goal)).not.toBeChecked();
+  await expect(radio(page, "Sales")).toBeChecked();
   await expect(radio(page, "On a model")).toBeChecked();
-  await expect(page.getByText("From your brand profile")).toBeVisible();
-  await expect(page.getByText("From your last campaign")).toHaveCount(0);
+  await expect(page.getByLabel("Duration in days")).toHaveValue("14");
+  await expect(page.getByLabel("Budget in PKR")).toHaveValue("4000");
   // The API has two presentations; Lifestyle is a brand picture style only, so it is not offered here.
   await expect(page.getByRole("radio", { name: /Lifestyle/ })).toHaveCount(0);
 });
@@ -71,9 +69,9 @@ test("the live summary follows what is typed", async ({ page, request }) => {
   await brief(page, "Festive edit");
   await radio(page, "Product only").check();
   await page.getByLabel("Start date").fill("2027-01-05");
-  await page.getByLabel("Budget amount").fill("24000");
-  await choose(page.getByLabel("Budget type"), "Daily");
-  for (const text of ["Festive edit", "Velvet shawls", "Sales", "Product only", "5 Jan 2027", "Daily budget", "PKR 24,000"]) {
+  await page.getByLabel("Budget in PKR").fill("24000");
+  await page.getByLabel("Budget type").selectOption("Lifetime");
+  for (const text of ["Festive edit", "Velvet shawls", "Sales", "Product only", "5 Jan 2027", "Lifetime budget", "PKR 24,000"]) {
     await expect(summary(page)).toContainText(text);
   }
 });
@@ -90,7 +88,7 @@ test("saving a draft twice at once creates one campaign and asks for no plan", a
   await reset(request, { campaigns: 0 });
   await page.goto(`${origin}/campaigns/new`);
   await brief(page, "Festive edit");
-  await page.getByLabel("Budget amount").fill("24000");
+  await page.getByLabel("Budget in PKR").fill("24000");
   await save(page).dblclick();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
   const state = await stubState(request);
@@ -103,16 +101,17 @@ test("drafting a plan creates the campaign and sends the planning fields once", 
   await reset(request, { campaigns: 0 });
   await page.goto(`${origin}/campaigns/new`);
   await brief(page, "Autumn push");
-  await choose(page.getByLabel("Occasion", { exact: true }), "Autumn edit launch · 30 Oct 2026");
+  await page.getByLabel("Occasion").fill("Autumn edit launch");
+  await page.getByLabel("Target audience").fill("Women in Lahore");
+  await page.getByLabel("Budget type").selectOption("Lifetime");
   await page.getByLabel("Start date").fill("2027-01-05");
-  await page.getByLabel("Budget amount").fill("24000");
-  await page.getByLabel("Notes for the planner").fill("Mention free delivery");
+  await page.getByLabel("Budget in PKR").fill("24000");
   await draftPlan(page).dblclick();
-  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\?job=/);
+  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}(\?job=|\/plan$)/);
   const state = await stubState(request);
   expect(state.count).toBe(1);
   expect(state.planStarts).toHaveLength(1);
-  expect(state.planStarts[0]).toMatchObject({ starts_on: "2027-01-05", budget_minor: 2_400_000, budget_kind: "lifetime", currency: "PKR", notes: "Mention free delivery" });
+  expect(state.planStarts[0]).toMatchObject({ starts_on: "2027-01-05", budget_minor: 2_400_000, budget_kind: "lifetime", currency: "PKR", notes: "Target audience: Women in Lahore. Run for 14 days." });
   expect(state.planStarts[0].occasion_id).toBeTruthy();
 });
 
@@ -121,7 +120,7 @@ test("a refused plan keeps one draft and can be tried again", async ({ page, req
   await nextWrite(request, { plan: "insufficient_credits" });
   await page.goto(`${origin}/campaigns/new`);
   await brief(page, "Festive edit");
-  await page.getByLabel("Budget amount").fill("24000");
+  await page.getByLabel("Budget in PKR").fill("24000");
   await draftPlan(page).click();
   const alert = page.getByRole("alert").filter({ hasText: "Your draft is saved" });
   await expect(alert).toContainText("There are not enough credits for this.");
@@ -130,9 +129,9 @@ test("a refused plan keeps one draft and can be tried again", async ({ page, req
   await expect(alert.getByRole("link", { name: "Open your draft" })).toHaveAttribute("href", /\/campaigns\/[0-9a-f-]{36}$/);
   // What is already saved is locked here; the planning fields stay as typed.
   await expect(page.getByLabel("Campaign name")).toBeDisabled();
-  await expect(page.getByLabel("Budget amount")).toHaveValue("24000");
+  await expect(page.getByLabel("Budget in PKR")).toHaveValue("24000");
   await page.getByRole("button", { name: /^Try the plan again/ }).click();
-  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\?job=/);
+  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}(\?job=|\/plan$)/);
   const state = await stubState(request);
   expect(state.count).toBe(1);
   expect(state.planStarts).toHaveLength(1);
@@ -142,7 +141,7 @@ test("a missing required field is reported under the field", async ({ page, requ
   await reset(request, { campaigns: 0 });
   await page.goto(`${origin}/campaigns/new`);
   await page.getByLabel("Campaign name").fill("Festive edit");
-  await radio(page, "Sales").check();
+  await page.getByLabel("Product or collection").fill("");
   // Bypass the browser's own check to prove the API's answer is shown.
   await save(page).evaluate((button) => button.closest("form")!.setAttribute("novalidate", ""));
   await save(page).click();
@@ -236,7 +235,7 @@ test("asking again after a lost plan answer opens the plan already being drafted
   await draftPlan(page).click();
   await expect(problem(page)).toContainText("Your draft is saved");
   await page.getByRole("button", { name: /^Try the plan again/ }).click();
-  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\?job=/);
+  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}(\?job=|\/plan$)/);
   expect((await stubState(request)).planStarts).toHaveLength(1);
 });
 
@@ -247,7 +246,7 @@ test("changing the budget after a lost plan answer explains that a plan was aske
   await nextWrite(request, { plan: "lost" });
   await draftPlan(page).click();
   await expect(problem(page)).toContainText("Your draft is saved");
-  await page.getByLabel("Budget amount").fill("9000");
+  await page.getByLabel("Budget in PKR").fill("9000");
   await page.getByRole("button", { name: /^Try the plan again/ }).click();
   await expect(problem(page)).toContainText("You already asked for a plan with other details.");
   const state = await stubState(request);
@@ -281,13 +280,12 @@ test("a brief typed for one business is dropped on switching to another", async 
 
 test("an occasion that is gone is not carried along", async ({ page }) => {
   await page.goto(`${origin}/campaigns/new?occasion=00000000-0000-4000-8000-000000000000%7C2026`);
-  await expect(page.getByLabel("Occasion", { exact: true })).toContainText("No occasion");
+  await expect(page.getByLabel("Occasion")).toHaveValue("");
 });
 
-test("when occasions cannot be read the form still works and says so", async ({ page, request }) => {
+test("when occasions cannot be read the form still works", async ({ page, request }) => {
   await request.post(`${stubApi}/__stub/campaign-trouble`, { data: { fail: "occasions" } });
   await page.goto(`${origin}/campaigns/new`);
-  await expect(page.getByText("Your occasions could not be loaded.")).toBeVisible();
   await page.getByLabel("Campaign name").fill("Festive edit");
   await save(page).click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
@@ -296,10 +294,10 @@ test("when occasions cannot be read the form still works and says so", async ({ 
 test("a budget above the limit is stopped in the form", async ({ page, request }) => {
   await page.goto(`${origin}/campaigns/new`);
   await page.getByLabel("Campaign name").fill("Festive edit");
-  const budget = page.getByLabel("Budget amount");
+  const budget = page.getByLabel("Budget in PKR");
   await budget.fill("99999999999");
   await draftPlan(page).click();
-  expect(await budget.evaluate((input: HTMLInputElement) => input.validity.rangeOverflow)).toBe(true);
+  await expect(budget).toBeFocused();
   expect((await stubState(request)).count).toBe(3);
 });
 

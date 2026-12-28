@@ -93,14 +93,14 @@ function Pipeline({ campaigns, category, canCreate }: Pick<Props, "campaigns" | 
           <div>
             <span className="kicker">{stage(first)}</span>
             <h2>{first.name}</h2><p>{first.product_name || category}</p>
-            <Link className="solid" href={nextStep(first).href ?? "/campaigns"}>
+            <Link className="solid" href={nextStep(first).href}>
               {!canCreate || first.status !== "draft" ? "View campaign" : bucket(first) === 0 ? "Resume draft" : nextStep(first).label} →
             </Link>
           </div>
           <Art category={category} />
         </div>
       ) : campaigns.slice(0, 4).map(c => (
-        <Link className="campaign-row" key={c.id} href={nextStep(c).href ?? "/campaigns"}>
+        <Link className="campaign-row" key={c.id} href={nextStep(c).href}>
           <Art category={category} /><strong>{c.name}</strong><span>{stage(c)}</span>↗
         </Link>
       ))}
@@ -190,7 +190,7 @@ export function MarketingOverview({ name, storageKey, canCreate, brand, campaign
               <Link className="todo" href="/performance"><span>01</span><div><strong>View performance</strong><small>Explore the demo report</small></div>→</Link>
               {canCreate && <Link className="todo" href="/campaigns/new"><span>02</span><div><strong>Plan your next campaign</strong><small>Start a new brief</small></div>→</Link>}
             </>}
-            {pending.map((c, i) => <Link className="todo" href={nextStep(c).href ?? "/campaigns"} key={c.id}>
+            {pending.map((c, i) => <Link className="todo" href={nextStep(c).href} key={c.id}>
               <span>0{i + 1}</span><div><strong>{nextStep(c).label}</strong><small>{c.name}</small></div>→
             </Link>)}
           </section>

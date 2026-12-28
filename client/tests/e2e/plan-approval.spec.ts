@@ -22,19 +22,18 @@ async function approve(page: Page) {
   await dialog(page).getByRole("button", { name: "Approve plan" }).click();
 }
 
-test("the plan shows its idea, schedule, budget, audience and the brand version it used", async ({ page }) => {
+test("the plan shows its idea, schedule, budget and audience", async ({ page }) => {
   await page.goto(`${origin}/campaigns/${id}/plan`);
   await expect(page.getByText("Version 1, drafted")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Introduce the autumn edit with quiet confidence." })).toBeVisible();
-  await expect(timeline(page).getByText("23 Oct – 6 Nov 2026")).toBeVisible();
+  await expect(timeline(page).getByText("23 Oct – 6 Nov", { exact: true })).toBeVisible();
   await expect(timeline(page).getByText("Phase 01 / 23 Oct – 26 Oct")).toBeVisible();
   await expect(timeline(page).getByText("3 ads per week · PKR 24,000")).toBeVisible();
   await expect(budget(page).getByText("PKR 60,000")).toBeVisible();
   await expect(budget(page).getByText("PKR 4,000 daily average")).toBeVisible();
-  const audience = page.getByRole("region", { name: "Audience and placement" });
-  await expect(audience.getByText("Facebook Feed · single image")).toBeVisible();
-  await expect(audience.getByText("Brand profile")).toBeVisible();
-  await expect(audience.getByText("Version 1", { exact: true })).toBeVisible();
+  const audience = page.getByRole("region", { name: "Audience & placement" });
+  await expect(audience.getByText("Facebook Feed, one picture")).toBeVisible();
+  await expect(audience.getByText("Women 22–45 · Pakistan")).toBeVisible();
 });
 
 test("choosing a phase shows it in the timeline and in the budget", async ({ page }) => {
@@ -58,8 +57,7 @@ test("approving asks first, records G1 and moves on", async ({ page, request }) 
   expect((await storedPlans(request, id)).decisions).toHaveLength(0);
 
   await approve(page);
-  await expect(page).toHaveURL(new RegExp(`/campaigns/${id}\\?approved=1$`));
-  await expect(page.getByText("Plan approved.")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${id}/products$`));
 
   await page.goto(`${origin}/campaigns/${id}/plan`);
   await expect(decision(page).getByRole("heading", { name: "Plan approved" })).toBeVisible();
@@ -83,9 +81,7 @@ test("asking for a new draft names its cost, drafts a version and lists the hist
   await expect(dialog(page).getByText("1 credit")).toHaveCount(2);
   await dialog(page).getByLabel("What should change?").fill("Use a bolder tone for the launch week.");
   await dialog(page).getByRole("button", { name: /^Draft again/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/campaigns/${id}\\?job=`));
-  await expect(page.getByLabel("Audience")).toBeVisible({ timeout: 20_000 });
-  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${id}(\\?job=|/plan$)`));
   await expect(page.getByText("Version 2, drafted")).toBeVisible();
   const history = page.getByRole("region", { name: "Versions" });
   await expect(history.getByRole("link", { name: "Version 1" })).toBeVisible();

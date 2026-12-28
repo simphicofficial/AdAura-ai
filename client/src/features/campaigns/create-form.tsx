@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
-import { FormMessage, PageTitle } from "@/components/app/page";
-import { ArrowIcon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { FormMessage } from "@/components/app/page";
+import { toast } from "@/components/app/toast";
+import { Spinner } from "@/components/ui/spinner";
 import type { Category } from "@/features/overview/categories";
 import type { OccurrenceOut, PrefillOut } from "@/features/shared/api-types";
 import { sending } from "@/features/shared/sending";
 import { createCampaign, type CreateState } from "./actions";
-import { blankPlanning, campaignFields, type Brief, type BriefField } from "./brief";
 import { BillingHint } from "./billing-hint";
+import { campaignFields, planProblem, planningFields, startPlanning, type Brief, type BriefField, type Planning } from "./brief";
 import { CampaignSections, PlanningSection } from "./brief-sections";
 import { BriefSummary } from "./brief-summary";
+import { useCampaignLocal } from "./campaign-local";
 
 type Props = {
   prefill: PrefillOut;
@@ -20,20 +21,25 @@ type Props = {
   planIdempotencyKey: string;
   /** Null when they could not be read. */
   occasions: OccurrenceOut[] | null;
-  /** `occasion_id|occurrence` chosen on the calendar. */
+  /** The name of the occasion chosen on the calendar. */
   occasion?: string;
   category: Category;
+  today: string;
+  audience: string;
 };
+
+/** Where the audience and budget of a brief being saved wait until its campaign has an id. */
+export const PENDING = "new";
 
 export function NewCampaignHeading() {
   return (
-    <div className="grid gap-1.5">
-      <Link href="/campaigns" className="text-[13px] text-muted-foreground hover:text-rusty-spice">
+    <div>
+      <Link href="/campaigns" className="return">
         ← Campaigns
       </Link>
-      <PageTitle>
-        New <em className="display-accent">campaign.</em>
-      </PageTitle>
+      <h1>
+        New <em>campaign.</em>
+      </h1>
     </div>
   );
 }
@@ -44,7 +50,7 @@ const sendBrief = sending(createCampaign, (previous, form) => ({
 }));
 
 /** The new campaign brief: fast-launch values to confirm, a live summary, then save or draft the plan (FR-032). */
-export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, occasions, occasion = "", category }: Props) {
+export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, occasions, occasion = "", category, today, audience }: Props) {
   const [state, formAction, pending] = useActionState<CreateState, FormData>(sendBrief, {
     status: "idle",
     // Held here: saving refreshes the page, and new keys from it would break a safe repeat.
@@ -52,13 +58,14 @@ export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, o
     nextPlanKey: planIdempotencyKey,
   });
   const [sent, setSent] = useState("");
+  const { change } = useCampaignLocal(PENDING);
   const [brief, setBrief] = useState<Brief>(() => ({
     name: prefill.name ?? "",
-    objective: prefill.objective ?? "",
+    objective: prefill.objective ?? "sales",
     product_name: prefill.product_name ?? "",
     product_description: prefill.product_description ?? "",
     presentation_mode: prefill.presentation_mode ?? "on_model",
-    ...blankPlanning,
+    ...startPlanning(today, audience),
     occasion,
   }));
   const set = (field: BriefField, value: string) => setBrief((now) => ({ ...now, [field]: value }));
@@ -73,30 +80,40 @@ export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, o
   // Sent by hand so that React does not reset the fields after the action.
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
-    const data = new FormData(event.currentTarget, submitter);
-    setSent(String(data.get("intent") ?? "save"));
+    const data = new FormData(form, submitter);
+    const intent = String(data.get("intent") ?? "save");
+    const problem = intent === "plan" ? planProblem(brief, "PKR") : null;
+    if (problem) {
+      toast(problem.message, "warning");
+      form.querySelector<HTMLElement>(`[name="${problem.field}"]`)?.focus();
+      return;
+    }
+    change({ brief: Object.fromEntries(planningFields.map((name) => [name, brief[name]])) as Planning });
+    setSent(intent);
     startTransition(() => formAction(data));
   }
 
-  const saveButton = (variant: "outline" | "ghost") => (
-    <Button type="submit" name="intent" value="save" variant={variant} className="rounded-full min-h-11 px-5" disabled={pending} loading={pending && sent === "save"} loadingText="Saving…">
-      Save draft
-    </Button>
+  const saving = pending && sent === "save";
+  const saveButton = (className: string) => (
+    <button type="submit" name="intent" value="save" className={className} disabled={pending} aria-busy={saving || undefined}>
+      {saving ? "Saving…" : "Save draft"}
+    </button>
   );
 
   return (
-    <form action={formAction} onSubmit={submit} className="@container grid gap-6">
+    <form action={formAction} onSubmit={submit} className="builder">
       <input type="hidden" name="idempotency_key" value={state.nextKey} />
       <input type="hidden" name="plan_idempotency_key" value={state.nextPlanKey} />
       {saved && <input type="hidden" name="campaign_id" value={saved} />}
 
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
+      <header>
         <NewCampaignHeading />
-        {!saved && saveButton("outline")}
+        {!saved && saveButton("save-draft")}
       </header>
 
-      <div ref={message} aria-live="polite" className="empty:hidden">
+      <div ref={message} aria-live="polite" className="mb-5 empty:hidden">
         {state.status === "error" && (
           <FormMessage tone="error" role="alert">
             {saved ? (
@@ -114,25 +131,30 @@ export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, o
         )}
       </div>
 
-      <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
-        <div className="grid min-w-0 content-start gap-5">
-          <CampaignSections brief={brief} set={set} errors={state.fieldErrors} locked={saved ? campaignFields : []} sources={prefill.sources} category={category} />
-          <PlanningSection brief={brief} set={set} occasions={occasions} note="Optional, and used only to draft the plan. Save draft does not keep these." />
+      <div className="work">
+        <div className="editor">
+          <CampaignSections brief={brief} set={set} errors={state.fieldErrors} locked={saved ? campaignFields : []} category={category} />
+          <PlanningSection brief={brief} set={set} occasions={occasions} currency="PKR" />
         </div>
-        <BriefSummary brief={brief} occasions={occasions} category={category} />
+        <BriefSummary brief={brief} category={category} currency="PKR" note="Your plan uses 1 credit. No ads will be published." />
       </div>
 
-      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">
-        <div>
-          <p className="text-sm font-semibold">Next up: Campaign plan</p>
-          <p className="text-sm text-muted-foreground">Review the suggested strategy before creating your ads.</p>
+      <footer className="campaign-footer">
+        <div className="footer-copy">
+          <strong>Next up: Campaign plan</strong>
+          <p>Review the suggested strategy before creating your ads.</p>
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-3">
-          {!saved && saveButton("ghost")}
-          <Button type="submit" name="intent" value="plan" disabled={pending} loading={pending && sent === "plan"} loadingText="Requesting…">
-            {saved ? "Try the plan again" : "Draft plan"} · 1 credit
-            <ArrowIcon />
-          </Button>
+        <div className="footer-buttons">
+          {!saved && saveButton("secondary")}
+          <button type="submit" name="intent" value="plan" className="primary" disabled={pending} aria-busy={(pending && sent === "plan") || undefined}>
+            {pending && sent === "plan" ? (
+              <>
+                <Spinner /> Requesting…
+              </>
+            ) : (
+              `${saved ? "Try the plan again" : "Draft plan"} · 1 credit →`
+            )}
+          </button>
         </div>
       </footer>
     </form>

@@ -3,11 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageTitle } from "@/components/app/page";
 import { TableSkeleton } from "@/components/app/skeletons";
-import { PlusIcon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
 import { CampaignDetailsSheet } from "@/features/campaigns/campaign-details-sheet";
 import { CampaignList } from "@/features/campaigns/campaign-list";
-import { loadAllCampaigns } from "@/features/campaigns/load";
+import { loadAllCampaigns, loadPlanDates } from "@/features/campaigns/load";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { categoryFor } from "@/features/overview/categories";
@@ -17,10 +15,12 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Campaigns" };
 
 export default async function CampaignsPage() {
-  let me, loaded, brand;
+  let me, loaded, brand, plans;
   try {
     const client = await getAuthorizedApiClient();
     [me, loaded, brand] = await Promise.all([getMe(), loadAllCampaigns(client), client.GET("/v1/brand")]);
+    // Not awaited: the rows show first and their dates and budget follow.
+    plans = loadPlanDates(client, loaded.campaigns ?? []);
   } catch {
     return (
       <>
@@ -40,28 +40,25 @@ export default async function CampaignsPage() {
   const canCreate = me.data.capabilities.includes("edit_brand_and_drafts");
 
   return (
-    <div className="grid gap-5 *:min-w-0">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="grid gap-1.5">
-          <p className="text-[11px] font-semibold tracking-[0.14em] text-rusty-spice uppercase">Marketing workspace</p>
-          <PageTitle>
-            Your <em className="display-accent">campaigns.</em>
-          </PageTitle>
+    <div className="cm">
+      <header>
+        <div>
+          <small>Marketing workspace</small>
+          <h1>
+            Your <em>campaigns.</em>
+          </h1>
         </div>
         {canCreate && (
-          <Button asChild className="rounded-full min-h-11 px-5">
-            <Link href="/campaigns/new">
-              <PlusIcon />
-              New campaign
-            </Link>
-          </Button>
+          <Link href="/campaigns/new" className="cm-primary">
+            <span aria-hidden="true">＋</span>New campaign
+          </Link>
         )}
       </header>
 
       {loaded.campaigns ? (
         <>
           <Suspense fallback={<TableSkeleton />}>
-            <CampaignList campaigns={loaded.campaigns} canCreate={canCreate} category={categoryFor(brand.data?.fields.fashion_category)} />
+            <CampaignList campaigns={loaded.campaigns} canCreate={canCreate} category={categoryFor(brand.data?.fields.fashion_category)} plans={plans} />
           </Suspense>
           {loaded.more && <p className="text-sm text-muted-foreground">Showing the newest {loaded.campaigns.length} campaigns.</p>}
         </>

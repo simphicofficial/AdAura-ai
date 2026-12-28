@@ -105,7 +105,7 @@ test("Plan this campaign carries the occasion into a new campaign", async ({ pag
   await page.goto(`${origin}/occasions`);
   await page.getByRole("link", { name: "Plan this campaign" }).click();
   await expect(page).toHaveURL(/\/campaigns\/new\?occasion=[0-9a-f-]{36}%7C2026$/);
-  await expect(page.getByLabel("Occasion", { exact: true })).toContainText("Autumn edit launch · 30 Oct 2026");
+  await expect(page.getByLabel("Occasion")).toHaveValue("Autumn edit launch");
 });
 
 test("occasions within 14 days carry a reminder note", async ({ page }) => {

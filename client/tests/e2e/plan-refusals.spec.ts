@@ -116,7 +116,7 @@ test("no credits for a new draft shows the way to more, and a lost answer after 
   await askForDraft(page, "Bolder launch week");
   await expect(dialog(page).getByRole("alert")).toContainText("AdAura could not be reached.");
   await askForDraft(page, "Bolder launch week");
-  await expect(page).toHaveURL(new RegExp(`/campaigns/${id}\\?job=`));
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${id}(\\?job=|/plan$)`));
   expect((await storedPlans(request, id)).decisions).toHaveLength(1);
 });
 
@@ -129,7 +129,7 @@ for (const [trouble, words] of [["idempotency_in_progress", "still being recorde
       await dialog(page).getByRole("button", { name: "Approve plan" }).click();
       if (i === 0) await expect(decision(page).getByRole("alert")).toContainText(words);
     }
-    await expect(page).toHaveURL(/\?approved=1$/);
+    await expect(page).toHaveURL(/\/products$/);
     const { decideKeys } = await stubState(request);
     expect(decideKeys).toHaveLength(2);
     expect(decideKeys[0]).toBe(decideKeys[1]);
@@ -191,7 +191,7 @@ test("a decision and an edit survive a reload", async ({ page }) => {
   await save(page).click();
   await expect(page.getByText("Version 2, edited")).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("region", { name: "Audience and placement" }).getByText("Calm and precise")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Audience & placement" }).getByText("Calm and precise")).toBeVisible();
 });
 
 test("the longest plan fits every width", async ({ page, request }) => {
