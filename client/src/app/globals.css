@@ -228,6 +228,10 @@
   html {
     @apply font-sans;
     }
+  /* The prototype draws Lucide a little finer than its default. An icon that sets another weight keeps it. */
+  .lucide[stroke-width="2"] {
+    stroke-width: 1.75;
+    }
 }
 @layer base {
   h1, h2, h3, h4 {
@@ -347,27 +351,44 @@
   &:disabled, &:has(> input:disabled) { cursor: not-allowed; opacity: 0.5; }
 }
 
+/* The credits ring draws itself once (prototype `.ring`). */
+@media (prefers-reduced-motion: no-preference) { .credits-ring { animation: credits-ring 0.8s cubic-bezier(0.23, 1, 0.32, 1); } }
+@keyframes credits-ring { from { stroke-dasharray: 0 100; } }
+
+/* Twin A logo sizes. Outside a layer so a page's own `svg` rules do not resize the mark. */
+a.twin-link .twin-morph.twin-morph { width: 124px; height: auto; flex: none; }
+a.twin-link.logo .twin-morph.twin-morph { width: 136px; }
+@media (max-width: 1050px) { a.twin-link.logo .twin-morph.twin-morph { width: 114px; } }
+@media (max-width: 600px) { a.twin-link .twin-morph.twin-morph, a.twin-link.logo .twin-morph.twin-morph { width: 100px; } }
+@media (max-width: 370px) { a.twin-link.logo .twin-morph.twin-morph, a.twin-link.brand .twin-morph.twin-morph { width: 84px; } }
+
 /* Twin A logo morph and loader (prototype pages/twin.css). */
 @layer components {
   .twin-morph { overflow: visible; stroke-width: 5; }
+  .twin-shine { opacity: 0; }
   @supports (d: path("M0 0L1 1")) {
     .twin-morph path { d: var(--monogram); stroke-width: 12; }
     .twin-morph path[data-peak="2"] { stroke: var(--crimson-carrot); }
     .twin-link:is(:hover, :focus-visible) .twin-morph path { d: var(--letter); stroke-width: 5; stroke: currentColor; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .twin-morph path { transition: d 0.48s cubic-bezier(0.65, 0, 0.28, 1), stroke-width 0.48s, stroke 0.48s; }
+    .twin-morph path { transition: d 0.48s cubic-bezier(0.65, 0, 0.28, 1), stroke-width 0.48s, stroke 0.4s; }
     .twin-loader { position: relative; isolation: isolate; }
     .twin-loader::before, .twin-loader::after {
       content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 9999px;
       border: 1px solid var(--crimson-carrot); animation: twin-wave 1.8s 0.16s ease-out infinite both;
     }
     .twin-loader::after { animation-delay: 1.06s; }
-    .twin-loader .twin-draw { stroke-dasharray: 100 102; animation: twin-trace 1.6s cubic-bezier(0.48, 0, 0.24, 1) infinite both; }
+    .twin-loader svg { animation: twin-lift 0.9s ease-in-out infinite; }
+    .twin-loader .twin-draw { stroke-dasharray: 100 102; animation: twin-trace 0.74s cubic-bezier(0.48, 0, 0.24, 1) both; }
     .twin-loader .twin-draw + .twin-draw { animation-delay: 0.16s; }
+    .twin-loader .twin-shine { stroke-width: 4; stroke-dasharray: 16 110; animation: twin-sweep 0.9s 0.9s ease-in-out infinite; }
+    .twin-loader .twin-shine + .twin-shine { animation-delay: 1.04s; }
   }
 }
-@keyframes twin-trace { 0% { stroke-dashoffset: 102; } 45%, 100% { stroke-dashoffset: 0; } }
+@keyframes twin-trace { from { stroke-dashoffset: 102; } to { stroke-dashoffset: 0; } }
+@keyframes twin-sweep { 0% { stroke-dashoffset: 18; opacity: 0; } 28%, 50% { opacity: 0.55; } 78%, 100% { stroke-dashoffset: -102; opacity: 0; } }
+@keyframes twin-lift { 50% { transform: translateY(-3px); } }
 @keyframes twin-wave { 0% { transform: scale(0.64); opacity: 0; } 24% { opacity: 0.26; } 100% { transform: scale(1.21); opacity: 0; } }
 
 /* Buttons on a workspace page are pills (prototype `.has .main .b`); dialogs and forms outside it are not. */

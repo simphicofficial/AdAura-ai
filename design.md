@@ -4,7 +4,7 @@ AdAura is a campaign workspace for fashion businesses. The **current visual refe
 
 **Migration status:** the shared tokens and fonts use the new theme (frontend tasks 1.1–1.4, [ADAURA-FRONTEND-TODOS.md](ADAURA-FRONTEND-TODOS.md), approved). The shared controls follow the prototype (tasks 2.1–2.5, approved); workspace layouts now follow the reference with a 220-262px desktop sidebar, a centered content area up to 1142px wide, light cards, onyx selected controls and rust italic heading accents. Screen verification continues in the progress tracker. Legacy descriptions remain for context and where a description below says violet, sun or pastel, the token of that name now holds the new colour. Behaviour and business rules still follow the server contracts and the [UI contract](docs/agent/UI-CONTRACT.md). The older `Adaura-Design-Prototype/` is historical.
 
-The web client uses **[shadcn/ui](https://ui.shadcn.com)** (Radix primitives) on **Tailwind CSS v4** (D47). AdAura has its own icon set; the shadcn primitives still use Lucide inside.
+The web client uses **[shadcn/ui](https://ui.shadcn.com)** (Radix primitives) on **Tailwind CSS v4** (D47). Icons are Lucide, as the prototype names them, plus the few the prototype draws itself.
 
 In development, `http://localhost:3000/dev/components` shows the colour, type, radius and spacing samples. It answers 404 in a production build, and deleting `client/src/app/dev/` removes it with no other effect.
 
@@ -16,14 +16,14 @@ In development, `http://localhost:3000/dev/components` shows the colour, type, r
 | shadcn components, customized in place | [client/src/components/ui/](client/src/components/ui) |
 | Page header, status badge, decision panel, facts list, form message | [client/src/components/app/page.tsx](client/src/components/app/page.tsx) |
 | AdAura elements: stage chip, icon tile, step thread, date tile, hanger illustration, stitch | [client/src/components/app/sunny.tsx](client/src/components/app/sunny.tsx) |
-| AdAura icon set (37 line icons, 24 px grid, 1.75 stroke) | [client/src/components/icons/index.tsx](client/src/components/icons/index.tsx) |
+| Icon set: Lucide under AdAura's names, and the prototype's own settings, billing and state drawings (24 px grid, 1.75 stroke; 17 px and stroke 2 in buttons; filled 16% and stroke 2 for the open page in the sidebar) | [client/src/components/icons/index.tsx](client/src/components/icons/index.tsx) |
 | Campaign header: path, title, stage chip, bar of the five campaign screens, next action with every guided step | [client/src/features/campaigns/campaign-header.tsx](client/src/features/campaigns/campaign-header.tsx) |
 | Form field, field row, choice group (native radios as tiles) | [client/src/components/app/form.tsx](client/src/components/app/form.tsx) |
 | Workspace shell: sidebar | [client/src/features/shell/](client/src/features/shell) |
 | Clerk appearance | [client/src/app/layout.tsx](client/src/app/layout.tsx) and `features/identity/clerk-appearance.ts` |
 | Design-system kit (D51): `DsCard`, `StatTile`, table title bar, toolbar, search, filter chip, row action | [client/src/components/ds/](client/src/components/ds) |
 
-To add a component, run `pnpm dlx shadcn@latest add <name>` from `client/` and adjust the result in `components/ui/`. Use the app building blocks instead of one-off markup. A new icon goes in `components/icons/index.tsx` as one path on the same grid.
+To add a component, run `pnpm dlx shadcn@latest add <name>` from `client/` and adjust the result in `components/ui/`. Use the app building blocks instead of one-off markup. A new shared icon goes in `components/icons/index.tsx`: use `named()` for a Lucide one, and `make()` only for a shape the prototype draws itself.
 
 ## Color palette
 
@@ -54,7 +54,7 @@ Use these instead of new markup. Measurements come from the prototype's `pages/d
 
 | Control | Rule | File |
 | --- | --- | --- |
-| Logo | Two peaks (onyx and crimson) that morph into an all-onyx wordmark on hover or focus, instantly under reduced motion. A browser without CSS `d` shows the wordmark. `TwinLoader` draws the peaks inside widening rings | `components/brand/` |
+| Logo | Two peaks (onyx and crimson) that morph into an all-onyx wordmark on hover or focus, instantly under reduced motion. A browser without CSS `d` shows the wordmark. 124 px wide, 136 px on the landing page, smaller below 1050, 600 and 370 px. `TwinLoader` draws the peaks once over a faint guide, then a light sweeps along them inside widening rings. The browser tab icon is the same two peaks on white | `components/brand/`, `src/app/icon.svg` |
 | Buttons | 40 px (32 small, 46 large), 550 weight, slight press. `default` onyx (rusty on hover), `outline`/`secondary` white with a hairline, `ghost`, `destructive` white with rusty text, `soft` seashell, `link`. Icon-only buttons need an `aria-label` | `components/ui/button.tsx` |
 | Fields | 42 px, 11 px radius, one `field-control` utility for inputs, textareas, selects and input groups. Errors are rusty text with an icon | `globals.css`, `components/app/form.tsx`, `components/app/inputs.tsx` (password, search, prefix) |
 | Choices | Cards turn seashell with a crimson ring and tick. Checkbox, radio and switch fill crimson | `ChoiceGroup`, `components/ui/` |
@@ -124,7 +124,7 @@ Buttons on workspace pages are pills, as in the prototype; dialogs and account f
 - **Business settings.** Use the workspace heading, right-aligned save state and shared underline navigation. The warm profile banner sits above Contact details and Regional preferences. Stack the cards below 1060 px, then stack the fields at 740 px. Follow with Email notifications, Workspace access and the save footer.
 - **Ad accounts.** The settings header shows slot usage and the primary connection action. Place the expired-access warning above the account groups. Each group has one management action and paired Facebook Page and Instagram profile cards. Stack cards at 740 px and below. Demo controls belong inside Manage account.
 - **Billing and plans.** Use the same heading and navigation with one expandable menu for Subscription, Credits, Payments and Compare plans. Subscription opens onto the tinted plan and workspace limits cards. The plan comparison uses the landing page thread motif and onyx for the current subscription.
-- **Team management.** The Team tab of the settings screen, headed "Team *management.*" with **Invite member** on the right for an Owner. One card holds the title, a live count, search and role and status filters, then a row per person: initials on onyx (a mail icon on seashell while invited), role badge, a dot and "Joined" or "Pending", a last-active indicator and a round chevron. Choosing a row opens one dialog with the role's permissions; changing a role, removing or cancelling are steps inside it, so a refusal shows where the person is looking.
+- **Team management.** The Team tab of the settings screen, headed "Team *management.*" with **Invite member** on the right for an Owner. One card holds the title, a live count, search and role and status filters, then a row per person: initials on onyx (an envelope sign on seashell while invited), role badge, a dot and "Joined" or "Pending", a last-active indicator and a round chevron. Choosing a row opens one dialog with the role's permissions; changing a role, removing or cancelling are steps inside it, so a refusal shows where the person is looking.
 - **Icons.** Section headers use `IconTile`: a 36 px rounded square tinted with a stage pastel and holding an AdAura icon. Icons are decorative (`aria-hidden`) and always sit beside a word.
 - **Forms.** Dropdowns are the themed Radix `Select`: `NativeSelect` keeps the `<select>`-style API and posts through a hidden native select, and `SelectField` adds option descriptions and an "Other" choice that reveals a text input (used where the API stores free text: fashion category, brand voice). Inputs use the right type (`email`, `number`, `url`). The brand budget is a stepped slider with a typed amount and presets; the primary market is a combobox over a bundled list of places (no external service); the accent colour has a picker, a fashion palette and colours read from a logo in the browser. In tests use `choose()` from `tests/e2e/support/select.ts`, not `selectOption`. Errors sit under the field with `aria-describedby`. Form-level messages use `FormMessage`.
 - **Focus and motion.** Every interactive element gets a 2 px crimson outline, with no halo. Inputs show a crimson border and a soft crimson ring. Animations are off under `prefers-reduced-motion`.
