@@ -36,6 +36,7 @@ export default async function ProductsPage({ params }: { params: Params }) {
           saved={saved}
           canEdit={saved.canEdit && contentEditable(c)}
           modelLed={modelLed}
+          hasAds={["generating", "content_review", "content_approved"].includes(c.stage)}
           nextHref={`/campaigns/${c.id}/${modelLed ? "model" : "studio"}`}
         />
       )}

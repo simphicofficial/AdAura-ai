@@ -113,6 +113,7 @@ Matched AdAura-Prototype-Reference/pages/inbox.html in the notifications route, 
 The photo and ad screens move from sample data to the API, one task of `ADAURA-FRONTEND-TODOS.md` at a time. All evidence below is against the stub API; none is from the real API, storage or image provider.
 
 - **Product photos (8.1, FR-040).** `features/creative/{product-images,use-image-uploads,image-actions,load-product-images,step-rail,locked-step,creative-steps}` and the six-step `campaign-header`. The upload code and its stub come from `main` (`ec82c4b`); the screen follows `product.html`. Photos stay closed until the plan is approved, also from a direct link. Checks: `product-images.spec` (8 tests: upload, check, save, damaged file, broken upload, wrong type, sixth file, change made elsewhere, closed step, Viewer), `campaign-brief`, `preview-screens`, build, types and lint.
+- **Fashion models (8.2, FR-042, D35, D37).** `features/creative/{model-step,new-model,model-actions,load-creative,command,use-command,price}`, `features/shared/follow-jobs` and the stub `support/stub-models.mjs`. A command keeps its Idempotency-Key after an unknown outcome and takes a new one after a definite answer. The consent text and version come from `GET /v1/models/consent`. Checks: `creative-model.spec` (9 tests: choose, create with progress, failed model, upload with consent, change with warning, teammate's change, new price, too few credits, lost answer charged once, product-only, closed step, Viewer).
 
 ## Open follow-ups
 

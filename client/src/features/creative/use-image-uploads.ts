@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { finishUpload, readImageChecks, startUpload } from "./image-actions";
+import { finishUpload, readImageChecks, startUpload, type UploadKind } from "./image-actions";
 import type { SavedImage } from "./load-product-images";
 
 export const IMAGE_TYPES = ["image/jpeg", "image/png"];
@@ -30,7 +30,7 @@ export const counts = (image: ScreenImage) => image.status !== "rejected";
  * private storage, then follow the background check. The API trusts only that check, so the
  * type and size tests here just save the member a wasted upload.
  */
-export function useImageUploads(saved: SavedImage[], maxImages: number) {
+export function useImageUploads(saved: SavedImage[], maxImages: number, kind: UploadKind = "product") {
   const [images, setImages] = useState<ScreenImage[]>(() =>
     saved.map(({ id, src }, i) => ({ key: id, assetId: id, src, name: `Product image ${i + 1}`, status: "ready" })),
   );
@@ -44,7 +44,7 @@ export function useImageUploads(saved: SavedImage[], maxImages: number) {
     patch(key, { status: "uploading", message: undefined });
     const fail = (message: string) => patch(key, { status: "failed", message });
     try {
-      const ticket = await startUpload(file.type, file.size);
+      const ticket = await startUpload(file.type, file.size, kind);
       if ("error" in ticket) return fail(ticket.error);
       const stored = await fetch(ticket.url, { method: "PUT", headers: ticket.headers, body: file });
       if (!stored.ok) return fail("The upload did not finish.");
@@ -91,7 +91,7 @@ export function useImageUploads(saved: SavedImage[], maxImages: number) {
     let timer: ReturnType<typeof setTimeout>;
     let stopped = false;
     async function look() {
-      const checks = await readImageChecks().catch(() => null);
+      const checks = await readImageChecks(kind).catch(() => null);
       if (stopped) return;
       const ended = new Map((checks ?? []).filter((check) => check.status !== "pending").map((check) => [check.id, check]));
       setImages((all) =>
@@ -110,7 +110,7 @@ export function useImageUploads(saved: SavedImage[], maxImages: number) {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [checking]);
+  }, [checking, kind]);
 
   return { images, error, add, remove, retry: (image: ScreenImage) => void (image.file && send(image.key, image.file)) };
 }

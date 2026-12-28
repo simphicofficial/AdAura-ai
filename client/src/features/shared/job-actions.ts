@@ -26,6 +26,12 @@ export async function readJob(jobId: string): Promise<WorkStatus | null> {
   }
 }
 
+/** Several jobs at once: "done" as soon as one has ended, because the page then has something new to show. */
+export async function readJobs(ids: string[]): Promise<WorkStatus | null> {
+  const states = await Promise.all(ids.slice(0, 12).map(readJob));
+  return states.includes("done") ? "done" : (states.find((state) => state !== null) ?? null);
+}
+
 /**
  * Where a campaign's plan draft stands. The campaign decides whether drafting is over, because the job in
  * the address may be missing or belong to an earlier draft; the job only adds detail while it is active.

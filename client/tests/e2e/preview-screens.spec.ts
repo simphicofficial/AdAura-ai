@@ -23,7 +23,6 @@ test.beforeEach(async ({ page, request }) => {
 
 test("each campaign step screen renders and is labelled as a preview", async ({ page }) => {
   const steps: [string, string][] = [
-    ["model", "Your models"],
     ["fitting", "Fitting preview"],
     ["studio", "Visual direction"],
     ["review", "Selected visual"],

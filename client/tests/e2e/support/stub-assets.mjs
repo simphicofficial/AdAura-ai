@@ -2,6 +2,7 @@
 // a private store the browser sends the file to, the background check and the saved list. Each
 // rule mirrors api/adaura/api/routes/assets.py; the API's own tests cover the real rules.
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_IMAGES = 5;
@@ -23,7 +24,18 @@ const view = ({ id, kind, status, rejection_message, job_id }) => ({
   byte_size: null, width: null, height: null, job_id, created_at: "2026-10-20T09:00:00Z", checked_at: null, removed_at: null,
 });
 
-const inputOf = (campaignId) => inputs.get(campaignId) ?? { revision: 0, asset_ids: [], primary_asset_id: null };
+/** A ready picture that no browser uploaded: one of the sample photos the app ships. */
+export function storePicture(sample, kind = "generated") {
+  const file = readFileSync(new URL(`../../../public/sample/${sample}.webp`, import.meta.url));
+  const id = randomUUID();
+  assets.set(id, { id, kind, status: "ready", rejection_message: null, job_id: randomUUID(), file, type: "image/webp", reads: 0 });
+  return id;
+}
+
+export const readyAsset = (id, kind) => assets.get(id)?.status === "ready" && assets.get(id).kind === kind;
+export const setImages = (campaignId, ids) => inputs.set(campaignId, { revision: 1, asset_ids: ids, primary_asset_id: ids[0] });
+
+export const inputOf = (campaignId) => inputs.get(campaignId) ?? { revision: 0, asset_ids: [], primary_asset_id: null };
 
 function inputView(campaignId, role) {
   const saved = inputOf(campaignId);

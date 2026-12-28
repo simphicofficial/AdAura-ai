@@ -11,15 +11,15 @@ export function SkippedStep({ campaignId, step }: { campaignId: string; step: st
         No {step} for this campaign
       </h2>
       <p className="max-w-md text-sm text-muted-foreground">
-        The brief shows the product on its own, so AdAura builds the visuals straight from your main image. To use a model, change
-        &ldquo;How should the product appear?&rdquo; in the brief.
+        The brief shows the product on its own, so AdAura makes your ads straight from the main photo. To use a model, change
+        the photo style in the brief.
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         <Button asChild variant="outline">
           <Link href={`/campaigns/${campaignId}`}>Open the brief</Link>
         </Button>
         <Button asChild>
-          <Link href={`/campaigns/${campaignId}/studio`}>Go to Creative studio</Link>
+          <Link href={`/campaigns/${campaignId}/studio`}>Go to ads</Link>
         </Button>
       </div>
     </section>

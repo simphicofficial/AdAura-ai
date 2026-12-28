@@ -28,12 +28,15 @@ export function ProductImages({
   saved,
   canEdit,
   modelLed,
+  hasAds,
   nextHref,
 }: {
   campaignId: string;
   saved: SavedImages;
   canEdit: boolean;
   modelLed: boolean;
+  /** Ads were made from the saved photos; other photos set them aside. */
+  hasAds: boolean;
   nextHref: string;
 }) {
   const { maxImages } = saved;
@@ -59,7 +62,9 @@ export function ProductImages({
         ? "Try the failed upload again, or remove it."
         : waiting
           ? "Your photos are being checked."
-          : undefined;
+          : hasAds && changed
+            ? "Saving other photos sets the current ads aside, and withdraws an approval of them."
+            : undefined;
 
   function save() {
     setSaveError(null);

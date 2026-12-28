@@ -163,11 +163,11 @@ function readJson(request) {
 async function handleP2(request, response, url) {
   const method = request.method ?? "GET";
   const body = method === "GET" || method === "DELETE" ? {} : await readJson(request);
+  if (url.pathname === "/__stub/p2-reset") resetAssets();
   const control = controlP2(method, url.pathname, body);
   if (control) {
     if (url.pathname === "/__stub/p2-reset") {
       setRole(body.role ?? "owner");
-      resetAssets();
       if (body.brandComplete === true) brand = { fields: { ...completeBrand }, setup_state: "complete", return_step: null, revision: 1, version: 1 };
       if (body.brandComplete === false) brand = emptyBrand();
     }

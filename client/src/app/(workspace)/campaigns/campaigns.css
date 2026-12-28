@@ -24,9 +24,6 @@
 .fitting-comparison figure figcaption { padding:8px 0; }
 .fitting-comparison figure figcaption span:not(:first-child) { display:none; }
 .fitting-comparison figure figcaption a { font-size:12px; font-weight:500; color:var(--rusty-spice); }
-.campaign-workspace [aria-labelledby="images-title"] label:has(:checked) { border-color:var(--crimson-carrot); }
-.campaign-workspace [aria-labelledby="library-title"] li { min-width:0; }
-.campaign-workspace [aria-labelledby="library-title"] button { white-space:normal; height:auto; }
 @media(min-width:1171px){
  .studio-board { grid-template-columns:104px minmax(0,1fr); align-items:start; gap:14px; }
  .studio-board [aria-labelledby="visuals-title"] { padding:8px; gap:10px; }

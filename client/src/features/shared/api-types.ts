@@ -17,3 +17,7 @@ export type OccasionPage = Schemas["OccasionPage"];
 export type BusinessSettingsOut = Schemas["BusinessSettingsOut"];
 export type ReferencesResponse = Schemas["ReferencesResponse"];
 export type ReferenceOut = Schemas["ReferenceOut"];
+export type ModelOut = Schemas["ModelOut"];
+export type FittingsOut = Schemas["FittingsOut"];
+export type FittingItemOut = Schemas["FittingItemOut"];
+export type QuoteOut = Schemas["QuoteOut"];

@@ -3,6 +3,7 @@
 // depend on; the API's own tests cover the real rules. Test controls live under /__stub/.
 import { createHash, randomUUID } from "node:crypto";
 import { createEvents } from "./stub-events.mjs";
+import { controlModels, loseAnswer, resetModels, routeModels } from "./stub-models.mjs";
 
 const TODAY = "2026-10-20";
 const STAGE_ORDER = { brief: 1, planning: 1, plan_review: 2, creative_input: 3 };
@@ -34,6 +35,7 @@ const err = (status, code, message, extra = {}) => ({ status, body: { code, mess
 // answers are not stored.
 function idem(headers, payload, run) {
   const key = headers["idempotency-key"];
+  if (key) state.sentKeys.push(key);
   if (!key) return run();
   const fingerprint = JSON.stringify(payload ?? null);
   const stored = state.keys.get(key);
@@ -84,6 +86,7 @@ export const events = createEvents();
 
 export function resetP2(options = {}) {
   events.reset();
+  resetModels();
   state = {
     role: options.role ?? "owner",
     campaigns: [],
@@ -99,6 +102,7 @@ export function resetP2(options = {}) {
     planStarts: [],
     // What happens to the next campaign create or plan request: a refusal code, or "lost" (done, answer never arrives).
     nextWrite: { create: null, plan: null, update: null, edit: null, decide: null },
+    sentKeys: [],
     decideKeys: [],
     createKeys: [],
     failing: null,
@@ -309,6 +313,7 @@ function finish(job) {
     }
   } else {
     job.status = "succeeded";
+    job.onFinish?.(job);
   }
   events.emit("job.finished", job, job.status);
 }
@@ -345,6 +350,14 @@ function references() {
 }
 
 const isPublicUrl = (url) => /^https?:\/\/[^/]+\.[a-z]{2,}/i.test(url) && !/localhost|127\.0\.0\.1/.test(url);
+
+// What the photo and ad stand-ins share with this one.
+const creativeDeps = {
+  err, idem, newJob, now,
+  role: () => state.role,
+  campaign: (id) => state.campaigns.find((c) => c.id === id),
+  plan: (campaign) => latest(campaign),
+};
 
 /** Handles one P2 request. Returns `{status, body}` or null when the route is not P2. */
 /** Test control: which campaign read fails ("list", "detail", "plan" or "version"), and how slow they all are. */
@@ -436,6 +449,9 @@ function answer(method, path, query, body, headers, ctx) {
     site.job_id = newJob("reference.retrieve", { referenceId: site.id }).id;
     return { status: 200, body: site };
   }
+
+  const creative = routeModels(method, path, query, body, headers, creativeDeps);
+  if (creative) return loseAnswer(write) ? { ...creative, drop: true } : creative;
 
   // Campaigns (FR-024, FR-030, FR-032, FR-092–095)
   if (path === "/v1/campaigns/prefill" && method === "GET") {
@@ -643,6 +659,9 @@ export function controlP2(method, path, body) {
     storeVersion(campaign, { ...latest(campaign).brief, tone: "Bold and bright" }, "edited");
     return { status: 200, body: { version: latest(campaign).version } };
   }
+  const creative = controlModels(method, path, body, creativeDeps);
+  if (creative) return creative;
+  if (method === "GET" && path === "/__stub/keys") return { status: 200, body: { keys: state.sentKeys } };
   if (method === "GET" && path === "/__stub/campaigns") {
     return { status: 200, body: { count: state.campaigns.length, campaigns: state.campaigns.map(summary), planStarts: state.planStarts, createKeys: state.createKeys, decideKeys: state.decideKeys } };
   }
