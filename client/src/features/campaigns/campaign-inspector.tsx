@@ -5,10 +5,10 @@ import { SparkleIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type { CampaignDetail as Detail, PlanOut as Plan } from "@/features/shared/api-types";
 import { formatDay, formatMoney, objectiveLabels, PLACEMENT, presentationLabels } from "@/features/shared/format";
-import { nextStep, statusLabel } from "./stages";
+import { campaignState, campaignStates, nextStep, statusLabel } from "./stages";
 
 /** The selected campaign's configuration, plan budget, history and next action (FR-093). */
-export function CampaignInspector({ campaign, plan }: { campaign: Detail; plan: Plan | null }) {
+export function CampaignInspector({ campaign, plan, planUnread = false }: { campaign: Detail; plan: Plan | null; planUnread?: boolean }) {
   const next = nextStep(campaign);
   return (
     <DecisionPanel aria-labelledby="inspector-title">
@@ -23,13 +23,14 @@ export function CampaignInspector({ campaign, plan }: { campaign: Detail; plan: 
         tone="dark"
         items={[
           { label: "Objective", value: objectiveLabels[campaign.objective] ?? campaign.objective },
-          { label: "Status", value: statusLabel(campaign.status) },
+          // A draft may be waiting for approval: say so, as the list does.
+          { label: "Status", value: campaign.status === "draft" ? campaignStates[campaignState(campaign)] : statusLabel(campaign.status) },
           { label: "Placement", value: PLACEMENT },
           { label: "Product", value: campaign.product_name },
           { label: "Presentation", value: presentationLabels[campaign.presentation_mode] ?? campaign.presentation_mode },
           {
             label: "Planned budget",
-            value: plan ? formatMoney(plan.brief.budget.amount_minor, plan.brief.budget.currency) : "No plan yet",
+            value: plan ? formatMoney(plan.brief.budget.amount_minor, plan.brief.budget.currency) : planUnread ? "Could not load" : "No plan yet",
           },
           { label: "Brand version", value: `v${campaign.brand_version}` },
         ]}
@@ -38,13 +39,9 @@ export function CampaignInspector({ campaign, plan }: { campaign: Detail; plan: 
         <SparkleIcon className="mt-0.5 size-4 shrink-0 text-sun" />
         {campaign.guide.next_action}
       </p>
-      {next.href ? (
-        <Button asChild variant="inverse" size="lg">
-          <Link href={next.href}>{next.label}</Link>
-        </Button>
-      ) : (
-        <p className="text-sm text-panel-muted">{next.label} opens in the next release.</p>
-      )}
+      <Button asChild variant="inverse" size="lg">
+        <Link href={next.href}>{next.label}</Link>
+      </Button>
       <div className="space-y-2">
         <h3 className="text-sm font-bold">Status history</h3>
         <ol className="grid gap-2.5 border-l-2 border-dashed border-panel-border pl-4 text-sm text-panel-muted">

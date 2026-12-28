@@ -1,122 +1,85 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
+import { UserButton, useOrganization, useUser } from "@clerk/nextjs";
+import { Inbox, Megaphone, Settings2 } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
-import { notices } from "@/features/preview/sample";
-import { BellIcon, BudgetIcon, ChartIcon, BusinessIcon, ConnectionIcon, HangerIcon, OccasionIcon, PublishIcon, SwatchIcon, type AppIcon } from "@/components/icons";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarRail,
-  useSidebar,
-} from "@/components/ui/sidebar";
+import { type ReactNode, useEffect } from "react";
+import { NavLabel, NavLink, UserRow } from "@/components/app/nav";
+import { TwinLogo } from "@/components/brand/twin-logo";
+import { type AppIcon, ChartIcon, MenuIcon, OccasionIcon, OverviewIcon, SwatchIcon } from "@/components/icons";
+import { cn } from "@/lib/utils";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, useSidebar } from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
+import { BusinessSwitcher, roleName } from "@/features/organization/business-switcher";
+import { useDemoInbox } from "@/features/notifications/use-demo-inbox";
 
-type Item = { href: string; label: string; icon: AppIcon; count?: number; matches?: (path: string) => boolean };
+type Item = { href: string; label: string; icon: AppIcon; count?: number };
 
-const workspace: Item[] = [
-  { href: "/desk", label: "Campaign desk", icon: HangerIcon, matches: (p) => p.startsWith("/desk") || p.startsWith("/campaigns") },
-  { href: "/occasions", label: "Occasion calendar", icon: OccasionIcon },
-  { href: "/brand", label: "Brand profile", icon: SwatchIcon },
-];
-
-const results: Item[] = [
-  { href: "/performance", label: "Performance", icon: ChartIcon },
+const main: Item[] = [
+  { href: "/desk", label: "Overview", icon: ({ className, ...props }) => <OverviewIcon className={cn(className, "size-[18px] fill-none")} {...props} /> },
   // The unread count is sample data until notifications are wired.
-  { href: "/notifications", label: "Notifications", icon: BellIcon, count: notices.filter((n) => n.unread).length },
+  { href: "/notifications", label: "Inbox", icon: props => <Inbox aria-hidden strokeWidth={1.75} {...props} /> },
+  { href: "/campaigns", label: "Campaigns", icon: props => <Megaphone aria-hidden strokeWidth={1.75} {...props} /> },
+  { href: "/performance", label: "Performance", icon: ChartIcon },
+  { href: "/occasions", label: "Calendar", icon: OccasionIcon },
+  { href: "/brand", label: "Brand", icon: SwatchIcon },
 ];
 
-const settings: Item[] = [
-  { href: "/organization", label: "Business settings", icon: BusinessIcon },
-  { href: "/accounts", label: "Accounts & team", icon: ConnectionIcon },
-  { href: "/billing", label: "Billing", icon: BudgetIcon },
+const account: Item[] = [
+  { href: "/organization", label: "Settings", icon: props => <Settings2 aria-hidden strokeWidth={1.75} {...props} /> },
 ];
 
-/** The workspace navigation: a frosted white rail (Agent OS theme, D50) that collapses to icons and opens as a sheet on phones. */
-export function AppSidebar() {
+/** Opens the sidebar sheet on phones. */
+export function MenuButton() {
+  const { toggleSidebar } = useSidebar();
+  return (
+    <Button variant="ghost" size="icon" className="size-10 !rounded-xl border border-border bg-card" onClick={toggleSidebar} aria-label="Toggle navigation">
+      <MenuIcon className="size-[21px] ![stroke-width:1.8]" />
+    </Button>
+  );
+}
+
+/** The prototype's sidebar: wordmark, business switcher, pages, then credits and who is signed in. A sheet on phones. */
+export function AppSidebar({ credits }: { credits: ReactNode }) {
   const pathname = usePathname();
+  const { unread } = useDemoInbox();
   const { setOpenMobile } = useSidebar();
+  const { user } = useUser();
+  const { membership } = useOrganization();
 
   // Following a link closes the mobile sheet.
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
 
-  return (
-    <Sidebar collapsible="icon" aria-label="Workspace navigation">
-      {/* Design system "AppShell": conic mark tile beside the word AdAura. */}
-      <SidebarHeader className="p-0">
-        <Link href="/desk" className="flex h-9 items-center gap-2.5 rounded-md px-1.5 text-[17px] font-extrabold tracking-[-0.02em] text-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-          <span className="grid size-8 shrink-0 place-items-center rounded-md bg-[conic-gradient(from_200deg,var(--violet),var(--violet-2),var(--sun),var(--violet))]">
-            <Image src="/brand/adaura-mark.svg" alt="" width={16} height={18} priority />
-          </span>
-          <span className="group-data-[collapsible=icon]:sr-only">AdAura</span>
-        </Link>
-      </SidebarHeader>
-      <SidebarContent className="gap-0">
-        <NavGroup label="Workspace" items={workspace} pathname={pathname} />
-        <NavGroup label="Results" items={results} pathname={pathname} />
-        <NavGroup label="Settings" items={settings} pathname={pathname} />
-      </SidebarContent>
-      <SidebarFooter className="p-0">
-        <Link
-          href="/accounts"
-          className="flex min-w-0 items-center gap-2.5 rounded-xl bg-[linear-gradient(150deg,var(--violet-soft),var(--sun-soft))] p-3 text-foreground hover:brightness-[1.02] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:bg-none group-data-[collapsible=icon]:p-0"
-        >
-          <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-white text-violet-ink shadow-card group-data-[collapsible=icon]:bg-violet-soft" aria-hidden="true">
-            <PublishIcon className="size-[18px]" />
-          </span>
-          <span className="min-w-0 text-[13px] leading-[19px] group-data-[collapsible=icon]:sr-only">
-            <b className="block truncate font-extrabold">Facebook publishing</b>
-            <span className="block truncate text-xs text-muted-foreground">Manage ad accounts</span>
-          </span>
-        </Link>
-      </SidebarFooter>
-      <SidebarRail />
-    </Sidebar>
-  );
-}
+  const links = (items: Item[]) =>
+    items.map((item) => <NavLink key={item.href} {...item} count={item.href === "/notifications" ? unread.size : item.count} current={pathname === item.href || pathname.startsWith(`${item.href}/`) || (item.href === "/organization" && (pathname === "/accounts" || pathname === "/billing"))} />);
 
-function NavGroup({ label, items, pathname }: { label: string; items: Item[]; pathname: string }) {
   return (
-    <SidebarGroup className="p-0">
-      <SidebarGroupLabel className="h-auto rounded-none px-3 pt-2.5 pb-1.5 text-[11px] font-extrabold tracking-[0.07em] text-muted-foreground uppercase">{label}</SidebarGroupLabel>
-      <SidebarGroupContent>
-        <nav aria-label={label}>
-          <SidebarMenu className="gap-0.5">
-            {items.map((item) => {
-              const active = item.matches ? item.matches(pathname) : pathname === item.href || pathname.startsWith(`${item.href}/`);
-              return (
-                <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={active}
-                    tooltip={item.label}
-                    className="h-10 gap-[11px] rounded-lg px-3 text-[13.5px] font-semibold text-ink-2 hover:bg-surface-muted hover:text-foreground data-[active=true]:bg-violet-soft data-[active=true]:font-bold data-[active=true]:text-violet-ink [&>svg]:size-[18px]"
-                  >
-                    <Link href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
-                      <item.icon />
-                      <span className="truncate">{item.label}</span>
-                      {item.count ? (
-                        <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-rose px-1.5 text-[11px] font-extrabold text-white group-data-[collapsible=icon]:hidden" aria-label={`${item.count} unread`}>
-                          {item.count}
-                        </span>
-                      ) : null}
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              );
-            })}
-          </SidebarMenu>
+    <Sidebar variant="inset" aria-label="Workspace navigation" className="px-0 pt-1.5 pb-0.5">
+      <SidebarHeader className="gap-[30px] p-0 px-1 max-md:px-4 max-md:pt-6">
+        <TwinLogo href="/desk" className="self-start px-[7px] text-foreground" />
+        <div className="grid gap-3.5">
+          <NavLabel>Workspace</NavLabel>
+          <BusinessSwitcher />
+        </div>
+      </SidebarHeader>
+      <SidebarContent className="max-md:mt-3.5 max-md:px-4 justify-between gap-6 px-1">
+        <nav aria-label="Main" className="grid gap-[3px]">
+          {links(main)}
         </nav>
-      </SidebarGroupContent>
-    </SidebarGroup>
+        <div className="grid gap-[13px]">
+          {credits}
+          <nav aria-label="Account" className="grid gap-[3px]">
+            {links(account)}
+          </nav>
+        </div>
+      </SidebarContent>
+      <SidebarFooter className="-mt-[3px] p-0 px-1 max-md:mt-2.5 max-md:px-4 max-md:pb-4">
+        <UserRow
+          name={user?.fullName || user?.primaryEmailAddress?.emailAddress || "Your account"}
+          role={roleName(membership?.role)}
+          menu={<UserButton />}
+        />
+      </SidebarFooter>
+    </Sidebar>
   );
 }

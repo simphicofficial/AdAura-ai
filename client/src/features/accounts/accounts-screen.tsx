@@ -1,22 +1,26 @@
 "use client";
 
-import { Link2Off, RefreshCw, RotateCcw, Save, X } from "lucide-react";
+import { RotateCcw, Save } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FormMessage } from "@/components/app/page";
-import { AutoGrid, SectionCard, StatCard } from "@/components/app/surface";
-import { BusinessIcon, ConnectionIcon, LockIcon, PlusIcon, ShieldIcon, TeamIcon, WarningIcon } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
+import { AutoGrid, SectionCard } from "@/components/app/surface";
+import { FacebookIcon, InstagramIcon, LockIcon, TeamIcon, WarningIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { adAccounts, billing } from "@/features/preview/sample";
-import { formatDay } from "@/features/shared/format";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { SettingsLinks } from "../organization/settings-links";
+import "./accounts.css";
 import { cn } from "@/lib/utils";
 
-type Account = Omit<(typeof adAccounts)[number], "status"> & { status: "connected" | "expired" | "disconnected" };
+// The presentation follows the reference. The existing local demo is still the only source.
+type Account = Omit<(typeof adAccounts)[number], "status"> & {
+  status: "connected" | "expired" | "disconnected";
+  instagram: string;
+};
 
 type Role = "editor" | "viewer";
 type Permission = { id: string; label: string; detail: string; defaults: Record<Role, boolean>; /** Always on for everyone. */ fixed?: boolean };
@@ -59,180 +63,165 @@ const allPermissions = permissionGroups.flatMap((g) => g.items);
 const defaults = Object.fromEntries(allPermissions.map((p) => [p.id, { ...p.defaults }])) as Record<string, Record<Role, boolean>>;
 
 /** Ad accounts, roles and permissions (UI contract 10; FR-008–014, FR-080–085). Preview only: Meta OAuth is not connected. */
-export function AccountsScreen({ canManage, limitReached }: { canManage: boolean; limitReached?: boolean }) {
-  const [accounts, setAccounts] = useState<Account[]>(adAccounts);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
-  const [reconnecting, setReconnecting] = useState(false);
-  const connected = accounts.filter((a) => a.status === "connected").length;
-  const limit = limitReached ? connected : billing.accounts.total;
-  const expired = accounts.find((a) => a.status === "expired");
+export function AccountsScreen({ canManage, limitReached, preview }: {
+  canManage: boolean;
+  limitReached?: boolean;
+  preview: ReactNode;
+}) {
+  const [accounts, setAccounts] = useState<Account[]>(() => adAccounts.map((item, i) => ({
+    ...item,
+    name: i === 0 ? "Noor Threads, Main" : "Noor Bridal",
+    page: i === 0 ? "Noor Threads" : "Noor Bridal",
+    instagram: i === 0 ? "@noorthreads" : "@noorbridal",
+  })));
+  const [notice, setNotice] = useState("");
+  const [selected, setSelected] = useState("");
+  const [panel, setPanel] = useState<"manage" | "page" | "instagram" | "disconnect" | "connect" | "roles" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const used = accounts.filter(a => a.status !== "disconnected").length;
+  const limit = limitReached ? billing.accounts.used : billing.accounts.total;
+  const expired = accounts.find(a => a.status === "expired");
+  const current = accounts.find(a => a.id === selected);
+  const primary = accounts.find(a => a.status === "connected");
+
+  function open(account: Account, view: "manage" | "page" | "instagram") {
+    setSelected(account.id);
+    setPanel(view);
+  }
+
+  function update(account: Account, changes: Partial<Account>, message: string) {
+    if (!canManage) return;
+    setAccounts(list => list.map(item => item.id === account.id ? { ...item, ...changes } : item));
+    setNotice(message);
+    setPanel(null);
+  }
+
+  function reconnect(account: Account) {
+    if (!canManage || busy) return;
+    setBusy(true);
+    setPanel(null);
+    window.setTimeout(() => {
+      update(account, { status: "connected" }, account.name + " reconnected in this preview.");
+      setBusy(false);
+    }, 900);
+  }
 
   return (
-    <Tabs defaultValue="accounts" className="gap-6">
-      <TabsList aria-label="Accounts and team sections">
-        <TabsTrigger value="accounts">
-          <ConnectionIcon /> Ad accounts
-        </TabsTrigger>
-        <TabsTrigger value="roles">
-          <ShieldIcon /> Roles & permissions
-        </TabsTrigger>
-      </TabsList>
-
-      <TabsContent value="accounts" className="grid gap-6 [&>*]:min-w-0">
-        {expired && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-stage-approval-ink/20 bg-stage-approval px-5 py-4 text-sm text-stage-approval-ink">
-            <WarningIcon className="size-5 shrink-0" />
-            <p className="min-w-[14rem] flex-1">
-              <strong className="font-bold">{expired.name} needs reconnecting.</strong> Its Meta authorization expired, so it can&apos;t publish or
-              change budgets. Live ads keep running.
-            </p>
-            {canManage && (
-              <Button
-                size="sm"
-                loading={reconnecting}
-                loadingText="Reconnecting…"
-                onClick={() => {
-                  setReconnecting(true);
-                  window.setTimeout(() => {
-                    setAccounts((list) => list.map((a) => (a.id === expired.id ? { ...a, status: "connected", checked: new Date().toISOString() } : a)));
-                    setNotice(`${expired.name} reconnected. Publishing is available again.`);
-                    setReconnecting(false);
-                  }, 900);
-                }}
-              >
-                <RefreshCw />
-                Reconnect with Meta
-              </Button>
-            )}
+    <div className="workspace-settings biz-settings ac ac-b">
+      <header>
+        <div><small>Workspace settings</small><h1>Ad <em>accounts.</em></h1></div>
+        <div className="ac-controls">
+          <div className="ac-usage">
+            <div className="ac-slots" aria-hidden>{Array.from({ length: limit }, (_, i) =>
+              <div key={i} className={i < used ? "ac-filled" : ""} />)}</div>
+            <p>{used} of {limit} slots used</p>
           </div>
-        )}
-
-        <AutoGrid min="13rem" fit>
-          <StatCard icon={ConnectionIcon} tone="live" label="Connected" value={`${connected} of ${limit}`} hint={`Allowed on the ${billing.plan.name} plan`} />
-          <StatCard icon={WarningIcon} tone="approval" label="Need attention" value={accounts.filter((a) => a.status === "expired").length} hint="Expired authorizations" />
-          <StatCard
-            icon={BusinessIcon}
-            tone="brief"
-            label="Facebook Pages"
-            value={new Set(accounts.filter((a) => a.status !== "disconnected").map((a) => a.page)).size}
-            hint="One Page per account, Feed only"
-          />
-        </AutoGrid>
-
-        <div aria-live="polite" className="empty:hidden">
-          {notice && <FormMessage tone="success">{notice}</FormMessage>}
+          {canManage && <button className="cm-primary" onClick={() => setPanel("connect")}>
+            <span aria-hidden="true">＋&nbsp;</span>Connect account
+          </button>}
         </div>
-
-        <SectionCard
-          icon={ConnectionIcon}
-          tone="brief"
-          title="Meta ad accounts"
-          titleId="accounts-title"
-          flush
-          action={
-            canManage &&
-            (connected >= limit ? (
-              <Button asChild variant="outline">
-                <Link href="/billing">
-                  <LockIcon />
-                  Upgrade to connect more
-                </Link>
-              </Button>
-            ) : (
-              <Button onClick={() => setNotice("This opens Meta's sign-in to choose an ad account and Page. Not connected in this preview.")}>
-                <PlusIcon />
-                Connect an ad account
-              </Button>
-            ))
-          }
-          footer={
-            <p className="flex items-start gap-2 text-xs text-muted-foreground">
-              <ShieldIcon className="size-4 shrink-0" />
-              AdAura asks Meta only for ads management and Page access. Tokens are stored encrypted on the server and never shown in the browser.
-            </p>
-          }
-        >
-          <Table className="min-w-[48rem]">
-            <caption className="sr-only">Connected Meta ad accounts</caption>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead>Account</TableHead>
-                <TableHead>Connection</TableHead>
-                <TableHead>Currency · time zone</TableHead>
-                <TableHead>Facebook Page</TableHead>
-                <TableHead className="text-right">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {accounts.map((a) => (
-                <TableRow key={a.id} className={cn(a.status === "disconnected" && "opacity-60")}>
-                  <TableCell>
-                    <span className="flex items-center gap-3">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-chart-1/12 text-base font-extrabold text-chart-1" aria-hidden="true">
-                        f
+      </header>
+      <SettingsLinks active="/accounts" />
+      <div className="ac-content">
+        {!canManage && <p>Only the workspace owner can manage connections.</p>}
+        {expired && <div role="alert" className="ac-alert">
+          <span className="ac-icon ac-warning"><WarningIcon size={21} /></span>
+          <div className="ac-copy">
+            <strong>{expired.name} needs reconnecting</strong>
+            <p>Meta access expired. Reconnect to publish new ads from this account.</p>
+          </div>
+          {canManage && <button className="bs-btn" disabled={busy} onClick={() => reconnect(expired)}>
+            {busy ? "Reconnecting..." : "Reconnect"}
+          </button>}
+        </div>}
+        {notice && <div role="status"><FormMessage tone="success">{notice}</FormMessage></div>}
+        {accounts.map(account => (
+          <section className="ac-stack ac-group" aria-label={account.name} key={account.id}>
+            <div className="ac-row">
+              <div className="ac-copy">
+                <div className="ac-name"><h2>{account.name}</h2>
+                  {primary === account && <span className="ac-default">Default</span>}
+                </div>
+                <p>{account.externalId} · {account.currency} · 0 active campaigns</p>
+              </div>
+              <button className="bs-btn" onClick={() => open(account, "manage")}>
+                {canManage ? "Manage account" : "View account"}
+              </button>
+            </div>
+            <div className="ac-pair">
+              {(["page", "instagram"] as const).map(field => {
+                const fb = field === "page";
+                const connected = account.status === "connected";
+                const status = connected ? "Connected" : account.status === "expired" ? "Expired" : "Disconnected";
+                return <article key={field} className="ac-card ac-platform">
+                  <div className="ac-row">
+                    <div className="ac-inline">
+                      <span aria-hidden className={fb ? "ac-icon ac-Facebook" : "ac-icon"}>
+                        {fb ? <FacebookIcon size={21} /> : <InstagramIcon size={21} />}
                       </span>
-                      <span className="grid">
-                        <span className="font-bold">{a.name}</span>
-                        <span className="font-mono text-xs text-muted-foreground">{a.externalId}</span>
-                      </span>
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="grid justify-items-start gap-1">
-                      <Badge variant={a.status === "connected" ? "success" : a.status === "expired" ? "danger" : "muted"}>
-                        {a.status === "connected" ? "Connected" : a.status === "expired" ? "Expired" : "Disconnected"}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">Checked {formatDay(a.checked)}</span>
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="font-semibold">{a.currency}</span> <span className="text-muted-foreground">· {a.timezone}</span>
-                  </TableCell>
-                  <TableCell className="font-semibold">{a.page}</TableCell>
-                  <TableCell className="text-right">
-                    {canManage &&
-                      a.status !== "disconnected" &&
-                      (confirming === a.id ? (
-                        <span className="inline-flex flex-wrap items-center justify-end gap-2">
-                          <span className="text-xs whitespace-normal">Live ads keep running; AdAura stops managing them.</span>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => {
-                              setAccounts(accounts.map((x) => (x.id === a.id ? { ...x, status: "disconnected" } : x)));
-                              setConfirming(null);
-                              setNotice(`${a.name} disconnected.`);
-                            }}
-                          >
-                            <Link2Off />
-                            Disconnect
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => setConfirming(null)}>
-                            <X />
-                            Cancel
-                          </Button>
-                        </span>
-                      ) : (
-                        <Button size="sm" variant="ghost" onClick={() => setConfirming(a.id)}>
-                          <Link2Off />
-                          Disconnect…
-                        </Button>
-                      ))}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </SectionCard>
-      </TabsContent>
-
-      <TabsContent value="roles" className="grid gap-6 [&>*]:min-w-0">
-        <Permissions canManage={canManage} />
-      </TabsContent>
-    </Tabs>
+                      <h2>{fb ? "Facebook" : "Instagram"}</h2>
+                    </div>
+                    <span className={"ac-status ac-" + status}>{status}</span>
+                  </div>
+                  <div className="ac-copy">
+                    <small>{fb ? "Facebook Page" : "Instagram profile"}</small>
+                    <strong>{account[field]}</strong>
+                  </div>
+                  <div className="ac-row">
+                    <p>{connected ? "Not synced yet" : "Publishing unavailable"}</p>
+                    {canManage ? <button className="cm-link" disabled={busy}
+                      onClick={() => connected ? open(account, field) : reconnect(account)}>
+                      {connected ? fb ? "Edit page" : "Edit profile" : "Reconnect"}
+                    </button> : <p>View only</p>}
+                  </div>
+                </article>;
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+      <p>Demo workspace · Connections and permissions are simulated in this browser. No Meta login or live data is used.</p>
+      <Dialog open={!!panel} onOpenChange={value => { if (!value) setPanel(null); }}>
+        <DialogContent className={panel === "roles" ? "max-h-[85vh] overflow-y-auto sm:max-w-4xl" : "rounded-[20px]"}>
+          <DialogTitle>{panel === "roles" ? "Roles & permissions" :
+            panel === "connect" ? used >= limit ? "Account limit reached" : "Connect account" :
+            panel === "disconnect" ? "Disconnect account?" :
+            panel === "page" ? "Edit Facebook Page" : panel === "instagram" ? "Edit Instagram profile" : current?.name}
+          </DialogTitle>
+          <DialogDescription>Preview only. Changes reset when you reload. No Meta login or live data is used.</DialogDescription>
+          {panel === "connect" && (used >= limit ?
+            <Button asChild><Link href="/billing">Upgrade to connect more</Link></Button> :
+            <p className="text-sm">Meta sign-in is unavailable in this preview. Use the sample accounts to review the layout.</p>)}
+          {panel === "roles" && <Permissions canManage={canManage} />}
+          {current && panel === "manage" && <>
+            <p className="text-sm">{current.externalId} · {current.currency} · {current.timezone}</p>
+            <div className="flex flex-wrap gap-2">
+              {canManage && (current.status === "connected" ?
+                <Button variant="outline" onClick={() => setPanel("disconnect")}>Disconnect</Button> :
+                <Button disabled={busy} onClick={() => reconnect(current)}>Reconnect</Button>)}
+              <Button variant="outline" onClick={() => setPanel("roles")}>Roles &amp; permissions</Button>
+            </div>
+            {preview}
+          </>}
+          {current && panel === "disconnect" && <Button variant="destructive"
+            onClick={() => update(current, { status:"disconnected" }, current.name + " disconnected in this preview.")}>
+            Disconnect {current.name}
+          </Button>}
+          {current && (panel === "page" || panel === "instagram") && (
+            <form className="grid gap-5" onSubmit={event => {
+              event.preventDefault();
+              const value = String(new FormData(event.currentTarget).get("label")).trim();
+              if (value) update(current, { [panel]: value }, "Preview updated.");
+            }}>
+              <label className="bs-field">{panel === "page" ? "Facebook Page" : "Instagram profile"}
+                <input name="label" required pattern=".*\S.*" maxLength={80} defaultValue={current[panel]} />
+              </label>
+              <Button type="submit">Save changes</Button>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 

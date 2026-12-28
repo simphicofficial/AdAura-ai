@@ -1,5 +1,6 @@
-import { AlertCircle, CheckCircle2, Info } from "lucide-react";
+import { Info } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { ApproveIcon, WarningIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +21,7 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className={cn("mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4", className)}>
+    <header className={cn("mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-b border-border pb-5", className)}>
       <div className="min-w-0 space-y-1.5">
         {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
         <PageTitle>{title}</PageTitle>
@@ -33,25 +34,26 @@ export function PageHeader({
 }
 
 export function PageTitle({ className, ...props }: ComponentProps<"h1">) {
-  return <h1 className={cn("text-[26px] leading-8 font-extrabold tracking-[-0.03em] md:text-[30px] md:leading-9", className)} {...props} />;
+  return <h1 className={cn("text-[clamp(28px,3vw,44px)] leading-[1.15] font-[550] tracking-[-0.045em] [overflow-wrap:anywhere] [&_em]:display-accent", className)} {...props} />;
 }
 
 export function Eyebrow({ className, ...props }: ComponentProps<"p">) {
-  return <p className={cn("text-sm font-semibold text-muted-foreground", className)} {...props} />;
+  return <p className={cn("text-[11px] font-semibold tracking-[0.14em] text-rusty-spice uppercase", className)} {...props} />;
 }
 
 /** A titled section heading inside a card. */
 export function SectionTitle({ className, ...props }: ComponentProps<"h2">) {
-  return <h2 className={cn("text-[1.0625rem] font-extrabold tracking-tight", className)} {...props} />;
+  return <h2 className={cn("text-xl font-semibold tracking-[-0.04em]", className)} {...props} />;
 }
 
-type Tone = "error" | "success" | "info";
+type Tone = "error" | "success" | "warning" | "info";
 const toneStyles: Record<Tone, string> = {
   error: "bg-danger-soft text-danger",
   success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
   info: "bg-muted text-muted-foreground",
 };
-const toneIcons = { error: AlertCircle, success: CheckCircle2, info: Info };
+const toneIcons = { error: WarningIcon, success: ApproveIcon, warning: WarningIcon, info: Info };
 
 /** An inline outcome message. Pass `role` for live announcements (alert, status or note). */
 export function FormMessage({
@@ -98,12 +100,13 @@ export function StatusBadge({ status, children, className }: { status: string; c
 }
 
 /** The dark panel for "the thing being decided": the selected campaign, the budget, the timing. */
-export function DecisionPanel({ className, ...props }: ComponentProps<"section">) {
+export function DecisionPanel({ className, light = false, ...props }: ComponentProps<"section"> & { light?: boolean }) {
   return (
     <section
       className={cn(
-        "relative grid content-start gap-4 overflow-hidden rounded-2xl bg-panel p-6 text-panel-foreground",
-        "[&_h2]:text-panel-foreground [&_h3]:text-panel-foreground",
+        "relative grid min-w-0 content-start gap-4 overflow-hidden rounded-[20px] p-5",
+          light ? "bg-linear-to-br from-seashell to-card text-foreground shadow-card" : "bg-panel text-panel-foreground [&_h2]:text-panel-foreground [&_h3]:text-panel-foreground",
+        "[overflow-wrap:anywhere]",
         className,
       )}
       {...props}
@@ -131,8 +134,8 @@ export function Facts({
             tone === "dark" ? "border-panel-border" : "border-border",
           )}
         >
-          <dt className={tone === "dark" ? "text-panel-muted" : "text-muted-foreground"}>{item.label}</dt>
-          <dd className="text-right font-medium">{item.value}</dd>
+          <dt className={cn("[overflow-wrap:normal]", tone === "dark" ? "text-panel-muted" : "text-muted-foreground")}>{item.label}</dt>
+          <dd className="min-w-0 text-right font-medium">{item.value}</dd>
         </div>
       ))}
     </dl>

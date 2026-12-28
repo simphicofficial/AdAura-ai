@@ -6,7 +6,7 @@ import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { cn } from "@/lib/utils";
 
 /**
- * AdAura surfaces (Agent OS theme, design.md): the reusable card shapes every screen builds from.
+ * AdAura surfaces (prototype theme, design.md): the reusable card shapes every screen builds from.
  * AutoGrid fits as many columns as the available width allows, so layouts never break.
  */
 
@@ -78,7 +78,7 @@ export function SectionCard({
         <div className="flex min-w-[12rem] flex-1 items-start gap-3">
           {icon && <IconTile icon={icon} tone={dark ? "sun" : tone} />}
           <div className="min-w-0 space-y-0.5">
-            <h2 id={titleId} className={cn("text-[1.0625rem] leading-snug font-extrabold tracking-tight", dark && "text-panel-foreground")}>
+            <h2 id={titleId} className={cn("text-xl leading-tight font-semibold tracking-[-0.04em]", dark && "text-panel-foreground")}>
               {title}
             </h2>
             {description && <p className={cn("text-sm", dark ? "text-panel-muted" : "text-muted-foreground")}>{description}</p>}
@@ -136,10 +136,10 @@ export function StatCard({
     >
       <div className="flex items-center gap-2.5">
         {icon && <IconTile icon={icon} tone={dark ? "sun" : tone} className="size-8 rounded-lg [&_svg]:size-4" />}
-        <p className={cn("min-w-0 truncate text-sm font-bold", dark ? "text-panel-muted" : "text-muted-foreground")}>{label}</p>
+        <p className={cn("min-w-0 truncate text-sm font-medium", dark ? "text-panel-muted" : "text-muted-foreground")}>{label}</p>
       </div>
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <p className="text-[1.75rem] leading-none font-extrabold tracking-tight tabular-nums">{value}</p>
+        <p className="text-[1.75rem] leading-none font-semibold tracking-[-0.04em] tabular-nums">{value}</p>
         {delta && <DeltaPill delta={delta} />}
       </div>
       {hint && <p className={cn("truncate text-xs", dark ? "text-panel-muted" : "text-muted-foreground")}>{hint}</p>}
@@ -164,7 +164,7 @@ export function MiniStat({ label, value, className }: { label: ReactNode; value:
   return (
     <div className={cn("min-w-0 rounded-xl border border-border bg-muted/70 px-3.5 py-3", className)}>
       <p className="truncate text-xs font-semibold text-muted-foreground">{label}</p>
-      <p className="mt-1 truncate text-base font-extrabold tabular-nums">{value}</p>
+      <p className="mt-1 truncate text-base font-semibold tabular-nums">{value}</p>
     </div>
   );
 }

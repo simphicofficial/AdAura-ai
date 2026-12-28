@@ -1,67 +1,69 @@
 import type { Metadata } from "next";
-import { DecisionPanel, Eyebrow } from "@/components/app/page";
-import { SparkleIcon } from "@/components/icons";
 import { CampaignHeader } from "@/features/campaigns/campaign-header";
-import { CreativeSteps } from "@/features/creative/creative-steps";
-import { loadCampaign, onModel } from "@/features/creative/load-campaign";
+import { loadAds } from "@/features/creative/load-ads";
+import { contentEditable, loadCampaign, onModel, planApproved } from "@/features/creative/load-campaign";
+import { loadFittings, loadModels, loadQuote, pictureLinks, read } from "@/features/creative/load-creative";
 import { loadProductImages } from "@/features/creative/load-product-images";
-import { ProductImages } from "@/features/creative/product-images";
+import { LockedStep } from "@/features/creative/locked-step";
+import { Studio } from "@/features/creative/studio";
 import { routeFailure } from "@/features/identity/route-failure";
+import type { CampaignDetail } from "@/features/shared/api-types";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Product images" };
+export const metadata: Metadata = { title: "Photos & ads" };
 
 type Params = Promise<{ id: string }>;
+type SearchParams = Promise<{ edit?: string }>;
 
-export default async function ProductsPage({ params }: { params: Params }) {
-  const { id } = await params;
-  const loaded = await loadCampaign(id, "Product images");
+/** Two rows of five, with "Product only" in the first place. */
+const MODELS_SHOWN = 9;
+
+export default async function ProductsPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+  const [{ id }, { edit }] = await Promise.all([params, searchParams]);
+  const loaded = await loadCampaign(id, "Photos & ads");
   if (!loaded.campaign) return loaded.fallback;
   const c = loaded.campaign;
-  const modelLed = onModel(c);
-  const saved = await loadProductImages(c.id);
-
   return (
     <>
-      <CampaignHeader campaign={c} active="creative" title={c.name} />
-      <CreativeSteps campaignId={c.id} onModel={modelLed} current="products" />
-      {"failure" in saved ? (
-        routeFailure(saved.failure)
-      ) : (
-        <ProductImages
-          key={saved.revision}
-          campaignId={c.id}
-          saved={saved}
-          back={{ href: `/campaigns/${c.id}/plan`, label: "Back to plan" }}
-          nextHref={`/campaigns/${c.id}/${modelLed ? "model" : "studio"}`}
-        >
-          <DecisionPanel aria-labelledby="next-title" className="xl:sticky xl:top-24">
-            <Eyebrow className="text-panel-muted">What happens next</Eyebrow>
-            <h2 id="next-title" className="text-xl font-extrabold">
-              {modelLed ? "Choose a fashion model, then fit your product" : "Generate visuals and copy from your main image"}
-            </h2>
-            <p className="text-sm text-panel-muted">
-              {modelLed
-                ? "Your brief shows the product on a model. Pick or create a model, and AdAura fits your main image onto them before the studio."
-                : "Your brief shows the product on its own, so the model steps are skipped. The studio builds every visual from your main image."}
-            </p>
-            <ol className="grid gap-2.5 text-sm">
-              {(modelLed ? ["Fashion model", "Product fitting", "Creative studio", "Review and approve"] : ["Creative studio", "Review and approve"]).map(
-                (label, i) => (
-                  <li key={label} className="flex items-center gap-3">
-                    <span className="grid size-6 place-items-center rounded-full bg-white/10 text-xs font-bold">{i + 1}</span>
-                    {label}
-                  </li>
-                ),
-              )}
-            </ol>
-            <p className="flex items-start gap-2.5 rounded-xl bg-white/[0.07] px-3.5 py-3 text-sm text-panel-muted">
-              <SparkleIcon className="mt-0.5 size-4 shrink-0 text-sun" />
-              Nothing is generated until you ask, and every price is shown first.
-            </p>
-          </DecisionPanel>
-        </ProductImages>
-      )}
+      <CampaignHeader campaign={c} active="creative" title={<>Photos <em>&amp; ads.</em></>} status="Creative studio" />
+      {planApproved(c) ? <PhotosAndAds campaign={c} startAtContent={edit === "content"} /> : <LockedStep campaign={c} />}
     </>
+  );
+}
+
+async function PhotosAndAds({ campaign: c, startAtContent }: { campaign: CampaignDetail; startAtContent: boolean }) {
+  const [saved, library, inputs, ads, consent, modelQuote, brand] = await Promise.all([
+    loadProductImages(c.id),
+    loadModels(),
+    loadFittings(c.id),
+    loadAds(c.id),
+    read((client) => client.GET("/v1/models/consent")),
+    loadQuote("model.generate"),
+    read((client) => client.GET("/v1/brand")),
+  ]);
+  if ("failure" in saved) return routeFailure(saved.failure);
+  const failure = library.failure ?? inputs.failure ?? ads.failure;
+  if (failure) return routeFailure(failure);
+  const chosen = inputs.data!.model;
+  const usable = library.data!.models.filter((each) => each.usable && each.asset_id);
+  // The chosen model comes first, so it is never among those left out.
+  const shown = [...usable.filter((each) => each.id === chosen?.id), ...usable.filter((each) => each.id !== chosen?.id)].slice(0, MODELS_SHOWN);
+  const { set } = ads.data!;
+  const pictures = await pictureLinks([...shown.map((each) => each.asset_id), ...(set?.items ?? []).map((item) => item.version?.asset_id)]);
+  return (
+    <Studio
+      campaign={{ id: c.id, name: c.name, product: c.product_name, objective: c.objective, onModel: onModel(c) }}
+      brand={brand.data?.fields.brand_name ?? ""}
+      saved={saved}
+      models={shown.flatMap((each) => (pictures[each.asset_id!] ? [{ id: each.id, name: each.display_name, src: pictures[each.asset_id!] }] : []))}
+      moreModels={usable.length > shown.length}
+      chosenModel={chosen?.id ?? null}
+      ads={ads.data!}
+      pictures={pictures}
+      consent={consent.data ?? null}
+      modelQuote={modelQuote}
+      canEdit={saved.canEdit && contentEditable(c)}
+      startAtContent={startAtContent}
+    />
   );
 }

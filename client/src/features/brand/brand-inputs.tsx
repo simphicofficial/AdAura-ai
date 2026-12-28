@@ -1,6 +1,7 @@
 "use client";
 
-import { ImageUp, MapPin, Pipette, X } from "lucide-react";
+import { Pipette, X } from "lucide-react";
+import { RegionIcon, UploadIcon } from "@/components/icons";
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -155,7 +156,7 @@ export function MarketField({ initial, placeholder, ...field }: FieldProps & { i
           field["aria-invalid"] && "border-destructive",
         )}
       >
-        <MapPin className="ml-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <RegionIcon className="ml-1 size-[17px] shrink-0 text-muted-foreground" />
         {chosen.map((item) => (
           <span key={item} className="inline-flex h-7 items-center gap-1 rounded-full bg-stage-brief pr-1 pl-2.5 text-xs font-bold text-stage-brief-ink">
             {item}
@@ -382,7 +383,7 @@ export function AccentField({ initial, ...field }: FieldProps & { initial: strin
       <div className="grid gap-2 border-t border-border pt-4">
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={reading}>
-            {reading ? <Spinner /> : <ImageUp />}
+            {reading ? <Spinner /> : <UploadIcon />}
             {reading ? "Reading colours…" : logo ? "Try another logo" : "Pick colours from your logo"}
           </Button>
           {/* eslint-disable-next-line @next/next/no-img-element */}

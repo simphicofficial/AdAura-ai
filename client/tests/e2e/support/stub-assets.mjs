@@ -2,6 +2,7 @@
 // a private store the browser sends the file to, the background check and the saved list. Each
 // rule mirrors api/adaura/api/routes/assets.py; the API's own tests cover the real rules.
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_IMAGES = 5;
@@ -18,12 +19,38 @@ export function resetAssets() {
   failNextUpload = false;
 }
 
-const view = ({ id, status, rejection_message, job_id }) => ({
-  id, kind: "product", status, rejection_reason: rejection_message ? "corrupt" : null, rejection_message, content_type: null,
+const view = ({ id, kind, status, rejection_message, job_id }) => ({
+  id, kind, status, rejection_reason: rejection_message ? "corrupt" : null, rejection_message, content_type: null,
   byte_size: null, width: null, height: null, job_id, created_at: "2026-10-20T09:00:00Z", checked_at: null, removed_at: null,
 });
 
-const inputOf = (campaignId) => inputs.get(campaignId) ?? { revision: 0, asset_ids: [], primary_asset_id: null };
+const sampleFile = (sample) => readFileSync(new URL(`../../../public/sample/${sample}.webp`, import.meta.url));
+const xml = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** The sample cropped to Facebook Feed's shape, with any text drawn where the API draws it (overlays.py `box`). */
+function drawn(sample, { overlays, square, focus }) {
+  const height = square ? 1080 : 1350;
+  const at = { discount: [713, 43, 324, 120], limited_offer: [43, 43, 626, 95], cta: [270, height - 43 - 108, 540, 108] };
+  const boxes = overlays.map(({ kind, text }) => {
+    const [x, y, w, h] = at[kind];
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="#18181b"/><text x="${x + w / 2}" y="${y + h / 2 + 15}" text-anchor="middle" font-family="Arial" font-size="44" font-weight="700" fill="#fff">${xml(text)}</text>`;
+  });
+  const place = focus < 0.34 ? "YMin" : focus > 0.66 ? "YMax" : "YMid";
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 ${height}" width="1080" height="${height}"><image href="data:image/webp;base64,${sampleFile(sample).toString("base64")}" width="1080" height="${height}" preserveAspectRatio="xMid${place} slice"/>${boxes.join("")}</svg>`);
+}
+
+/** A ready picture that no browser uploaded: one of the sample photos the app ships, as it is or `edited`. */
+export function storePicture(sample, kind = "generated", edited = null) {
+  const change = edited && (edited.overlays.length > 0 || edited.square);
+  const id = randomUUID();
+  assets.set(id, { id, kind, status: "ready", rejection_message: null, job_id: randomUUID(), file: change ? drawn(sample, edited) : sampleFile(sample), type: change ? "image/svg+xml" : "image/webp", reads: 0 });
+  return id;
+}
+
+export const readyAsset = (id, kind) => assets.get(id)?.status === "ready" && assets.get(id).kind === kind;
+export const setImages = (campaignId, ids) => inputs.set(campaignId, { revision: 1, asset_ids: ids, primary_asset_id: ids[0] });
+
+export const inputOf = (campaignId) => inputs.get(campaignId) ?? { revision: 0, asset_ids: [], primary_asset_id: null };
 
 function inputView(campaignId, role) {
   const saved = inputOf(campaignId);
@@ -35,7 +62,7 @@ function inputView(campaignId, role) {
 }
 
 /** Handles one image request. Returns `{status, body}` or null when the route is not one. */
-export function routeAssets(method, path, body, role, origin) {
+export function routeAssets(method, path, body, role, origin, query) {
   let match;
   const asset = (match = path.match(/^\/v1\/assets\/([0-9a-f-]{36})(\/complete|\/view)?$/)) ? assets.get(match[1]) : undefined;
   if (match && !asset) return refuse(404, "not_found", "That item is not available.");
@@ -45,7 +72,7 @@ export function routeAssets(method, path, body, role, origin) {
   if (path === "/v1/assets/upload-intents" && method === "POST") {
     if (!["image/jpeg", "image/png"].includes(body.content_type)) return refuse(422, "unsupported_type", "Upload a JPG or PNG image.");
     if (body.byte_size > MAX_BYTES) return refuse(422, "too_large", "The image must be 10 MB or smaller.");
-    const created = { id: randomUUID(), status: "pending", rejection_message: null, job_id: null, file: null, type: body.content_type, reads: 0 };
+    const created = { id: randomUUID(), kind: body.kind ?? "product", status: "pending", rejection_message: null, job_id: null, file: null, type: body.content_type, reads: 0 };
     assets.set(created.id, created);
     return { status: 201, body: {
       asset: view(created), expires_at: "2026-10-20T09:10:00Z", max_bytes: MAX_BYTES,
@@ -69,7 +96,7 @@ export function routeAssets(method, path, body, role, origin) {
       each.status = damaged ? "rejected" : "ready";
       if (damaged) each.rejection_message = "The image file is damaged and could not be read.";
     }
-    return { status: 200, body: { assets: [...assets.values()].reverse().map(view), can_upload: role !== "viewer" } };
+    return { status: 200, body: { assets: [...assets.values()].filter((each) => each.kind === (query.get("kind") ?? each.kind)).reverse().map(view), can_upload: role !== "viewer" } };
   }
   if ((match = path.match(/^\/v1\/campaigns\/([^/]+)\/creative-input$/))) {
     const campaignId = match[1];

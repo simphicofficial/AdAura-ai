@@ -6,8 +6,8 @@ test("a signed-out visitor to the workspace lands on sign-in", async ({ page }) 
 
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(page).toHaveTitle("Sign in · AdAura");
-  await expect(page.getByRole("heading", { level: 1, name: "Welcome back." })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Create an account →" })).toHaveAttribute(
+  await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create an account" })).toHaveAttribute(
     "href",
     "/sign-up",
   );

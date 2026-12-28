@@ -58,7 +58,7 @@ Scope M2 FE-1–4. Onboarding and Brand Profile edit the same organization-owned
 
 | FRS ID | Behavior | Acceptance evidence to collect |
 | --- | --- | --- |
-| FR-016 | Guided onboarding | Open a new business without a profile and complete the sequence of labeled setup steps. |
+| FR-016 | Guided onboarding | Check the [three-step placeholder](ONBOARDING-BACKEND-UPGRADE.md) and local resume. Verify server persistence separately after integration. |
 | FR-017 | Brand attributes | Save and reload brand name, fashion category, target audience, preferred language, visual preferences and approximate monthly ad budget. |
 | FR-018 | Shared brand context | Trace the saved brand revision into planner, generator, reviewer and reporting inputs. |
 | FR-019 | Edit a profile | Change each onboarding attribute from the profile using a permitted member. Reload and verify all saved values. |

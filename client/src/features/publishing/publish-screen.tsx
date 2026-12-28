@@ -1,321 +1,476 @@
 "use client";
 
-import Image from "next/image";
+import { useOrganization } from "@clerk/nextjs";
 import Link from "next/link";
-import { useState } from "react";
-import { FormMessage, SectionTitle } from "@/components/app/page";
-import { FormField } from "@/components/app/form";
-import { IconTile } from "@/components/app/sunny";
-import { BackIcon, CheckIcon, ConnectionIcon, PublishIcon, TimingIcon, WarningIcon } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
+import { useState, type ReactNode } from "react";
+import { toast } from "@/components/app/toast";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { adAccounts, copyVariants, publishSteps, visuals } from "@/features/preview/sample";
-import { formatDay } from "@/features/shared/format";
-import { cn } from "@/lib/utils";
+import { type Channel, type Post, type ScheduleLocal, useCampaignLocal } from "@/features/campaigns/campaign-local";
+import { DeliveryDialog } from "@/features/campaigns/delivery-dialog";
+import { Artboard } from "@/features/creative/artboard";
+import { destination } from "@/features/creative/drafts";
+import { backdrops } from "@/features/creative/studio-canvas";
+import { usePictureSize } from "@/features/creative/use-picture-size";
+import { formatDay, formatMoney } from "@/features/shared/format";
+import { CampaignScore } from "./campaign-score";
+import { addDays, buildPosts, channels, clock, offers, sum, timesOf, today, validHandle } from "./planner";
+import { PostingCalendar } from "./posting-calendar";
 
-export type PublishState = "setup" | "submitting" | "review" | "partial" | "rejected" | "live";
+type Props = {
+  campaign: { id: string; name: string; product: string; objective: string };
+  brand: string;
+  plan: { audience: string; starts_on: string; days: number; total: number; currency: string; occasion: string };
+  ad: { src: string | undefined; headline: string; caption: string; description: string; hashtags: string; cta: string };
+  canEdit: boolean;
+};
 
-/** How the approved ad will look in Facebook Feed (the only placement AdAura sends). */
-function FeedPreview() {
-  const visual = visuals[0];
-  const copy = copyVariants[0];
+const presets = [10_000, 20_000, 50_000];
+
+function Panel({ number, title, children }: { number: number; title: string; children: ReactNode }) {
+  const id = `publish-${number}`;
   return (
-    <figure className="mx-auto w-full max-w-sm overflow-hidden rounded-2xl border bg-white text-[#1c1e21] shadow-sm" aria-label="Facebook Feed preview">
-      <div className="flex items-center gap-2.5 p-3">
-        <span className="grid size-9 place-items-center rounded-full bg-foreground text-xs font-bold text-background">ZO</span>
-        <div className="text-sm leading-tight">
-          <p className="font-bold">Zariya Official</p>
-          <p className="text-xs text-[#65676b]">Sponsored</p>
-        </div>
+    <section aria-labelledby={id} className="pub-card pub-section">
+      <div className="pub-heading">
+        <b aria-hidden="true">0{number}</b>
+        <h2 id={id}>{title}</h2>
       </div>
-      <p className="px-3 pb-2 text-sm">{copy.primary}</p>
-      <div className="relative aspect-[4/5] bg-muted">{visual.src && <Image src={visual.src} alt="Ad image" fill sizes="380px" className="object-cover" />}</div>
-      <div className="flex items-center justify-between gap-3 bg-[#f0f2f5] p-3">
-        <div className="min-w-0 text-sm">
-          <p className="text-xs text-[#65676b] uppercase">zariya.pk</p>
-          <p className="truncate font-bold">{copy.headline}</p>
-          <p className="truncate text-xs text-[#65676b]">{copy.description}</p>
-        </div>
-        <span className="shrink-0 rounded-md bg-[#e4e6eb] px-3 py-2 text-sm font-bold">{copy.cta}</span>
-      </div>
-      <figcaption className="sr-only">Preview only. Meta decides the final layout.</figcaption>
-    </figure>
+      {children}
+    </section>
   );
 }
 
-function Steps({ state }: { state: PublishState }) {
-  const doneCount = state === "submitting" ? 2 : state === "partial" ? 3 : publishSteps.length;
+function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ol className="grid gap-3" aria-label="Submission steps">
-      {publishSteps.map((step, i) => {
-        const done = i < doneCount;
-        const failed = state === "partial" && i === doneCount;
-        const running = state === "submitting" && i === doneCount;
-        return (
-          <li key={step.key} className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className={cn(
-                "mt-0.5 grid size-7 shrink-0 place-items-center rounded-full",
-                done ? "bg-foreground text-background" : failed ? "bg-danger text-white" : running ? "bg-sun" : "bg-muted",
-              )}
-            >
-              {done ? <CheckIcon className="size-3.5" strokeWidth={2.6} /> : failed ? <WarningIcon className="size-3.5" /> : running ? <span className="size-2 animate-pulse rounded-full bg-foreground" /> : null}
-            </span>
-            <div className="min-w-0 text-sm">
-              <p className="font-bold">
-                {step.label}
-                <span className="sr-only">{done ? " (done)" : failed ? " (failed)" : running ? " (in progress)" : " (waiting)"}</span>
-              </p>
-              <p className="text-muted-foreground">
-                {failed ? "Meta did not confirm the image upload. Steps already done are kept and are not repeated." : done ? step.detail : running ? "Working…" : "Waiting"}
-              </p>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="pub-row">
+      <p>{label}</p>
+      <strong>{children}</strong>
+    </div>
   );
 }
 
-/** Publishing setup, approval G3 and submission progress (UI contract 09, 14; FR-086–100). Preview only. */
-export function PublishScreen({ campaignId, canPublish, initial }: { campaignId: string; canPublish: boolean; initial: PublishState }) {
-  const [state, setState] = useState<PublishState>(initial);
-  const [account, setAccount] = useState(adAccounts[0].id);
-  const [timing, setTiming] = useState<"now" | "scheduled">("scheduled");
-  const [approved, setApproved] = useState(false);
-  const chosen = adAccounts.find((a) => a.id === account) ?? adAccounts[0];
-  const expired = chosen.status === "expired";
+/**
+ * Publish, as in the prototype: budget and dates, an allocation, accounts, a posting calendar and a last
+ * approval. The API has no publishing yet, so the plan stays in this browser and nothing reaches Meta
+ * (docs/agent/CONFLICTS.md). Every text on the screen that could sound otherwise says so.
+ */
+export function PublishScreen({ campaign, brand, plan, ad, canEdit }: Props) {
+  const { local, change } = useCampaignLocal(campaign.id);
+  const { organization } = useOrganization();
+  const business = organization?.name ?? (brand || campaign.name);
+  const money = (amount: number) => formatMoney(amount * 100, plan.currency);
+  const url = destination(local.content?.url ?? "");
+  const size = usePictureSize(ad.src);
+  const { overlay = "None", overlayText = "" } = local.image ?? {};
 
-  function submit() {
-    setState("submitting");
-    window.setTimeout(() => setState("review"), 2600);
+  const tomorrow = addDays(today(), 1);
+  const start = plan.starts_on > today() ? plan.starts_on : tomorrow;
+  const saved: ScheduleLocal = local.schedule ?? {
+    start,
+    end: addDays(start, plan.days - 1),
+    total: plan.total,
+    frequency: 3,
+    variant: 0,
+    share: 50,
+    channels: ["Facebook", "Instagram"],
+    posts: [],
+    status: "Draft",
+  };
+  const generated = saved.posts.length > 0;
+  const handle = saved.instagram ?? `@${business.replace(/[^\p{L}\p{N}_.]+/gu, "").toLowerCase()}`;
+  /** What is in a number field while it is being typed, which may be nothing. */
+  const [typed, setTyped] = useState<Partial<Record<"total" | "frequency" | "share", string>>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
+  const [checks, setChecks] = useState<[string, boolean][]>([]);
+  const [ask, setAsk] = useState<"Paused" | "Scheduled" | "Ended" | null>(null);
+
+  const store = (next: Partial<ScheduleLocal>) => change({ schedule: { ...saved, ...next } });
+  function reset() {
+    setAgreed(false);
+    setChecks([]);
+    setError(null);
+  }
+  /** Another budget or other dates need a new schedule. */
+  function settings(next: Partial<ScheduleLocal>) {
+    reset();
+    store({ ...next, posts: [] });
+  }
+  function generate(next: Partial<ScheduleLocal> = {}, reveal = false) {
+    reset();
+    const wanted = { ...saved, ...next };
+    const built = buildPosts({ ...wanted, now: Boolean(wanted.now) && wanted.channels.includes("Facebook") });
+    if ("error" in built) return setError(built.error);
+    setTyped({});
+    store({ ...next, posts: built.posts, status: "Draft" });
+    if (reveal) requestAnimationFrame(() => document.getElementById("publish-2")?.scrollIntoView({ block: "start" }));
   }
 
-  const banner = {
-    submitting: { tone: "info" as const, text: "Submitting to Meta. You can leave this page; progress is saved after every step." },
-    review: { tone: "info" as const, text: "Sent to Meta. The ad is in Meta's review, which usually takes up to 24 hours. AdAura checks every 15 minutes." },
-    live: { tone: "success" as const, text: "Meta approved the ad. It starts on 14 Dec 2026 at 09:00 (Asia/Karachi)." },
-    partial: { tone: "error" as const, text: "Submission stopped at step 4 of 5. Nothing was duplicated. Retry continues from the failed step." },
-    rejected: { tone: "error" as const, text: "Meta rejected the ad: “Text in image exceeds guidance.” Change the content, approve it again and resubmit." },
-  };
+  function toggle(channel: Channel) {
+    const next = channels.filter((each) => (each === channel ? !saved.channels.includes(each) : saved.channels.includes(each)));
+    if (!next.length) return toast("Keep at least one placement.", "warning");
+    generate({ channels: next, now: saved.now && next.includes("Facebook") });
+  }
 
-  if (state !== "setup") {
-    const b = banner[state];
+  function move(post: Post, date: string, time: string): boolean {
+    const taken = saved.posts.some((each) => each.id !== post.id && each.platform === post.platform && each.date === date && each.time === time);
+    if (!time || date < saved.start || date > saved.end || `${date}T${time}` <= clock() || taken) {
+      toast(taken ? "That platform already has a post at this time." : "Choose a future slot within the campaign dates.", "warning");
+      return false;
+    }
+    reset();
+    store({ posts: saved.posts.map((each) => (each.id === post.id ? { ...each, date, time } : each)) });
+    toast(`Moved to ${formatDay(date)} at ${time} PKT.`, "success");
+    return true;
+  }
+
+  function validate() {
+    if (!agreed || !generated) return;
+    const ratio = typeof size === "object" ? size.width / size.height : 0;
+    const instagram = saved.channels.includes("Instagram");
+    const tests: [string, boolean][] = [
+      // This page only opens for an approved ad.
+      ["Ad approval", true],
+      ["Image format", ratio >= 0.8 && ratio <= 1.92],
+      ["Headline and caption", Boolean(ad.headline.trim() && ad.caption.trim()) && ad.headline.length <= 40 && (!instagram || [ad.caption, ad.description, ad.hashtags].join("\n").length <= 2200)],
+      ["Destination", Boolean(url)],
+      ["Platform accounts", !instagram || validHandle(handle)],
+      ["Schedule and budget", saved.posts.every((post) => post.now || `${post.date}T${post.time}` > clock()) && sum(saved.posts) === saved.total && Object.keys(typed).length === 0],
+    ];
+    setChecks(tests);
+    if (tests.some(([, passed]) => !passed)) return;
+    store({ status: "Scheduled", posts: saved.posts.map((post) => ({ ...post, state: "Scheduled" })) });
+    toast("Schedule saved in this browser. Nothing was sent to Meta.", "success");
+    requestAnimationFrame(() => document.querySelector(".pub")?.scrollIntoView({ block: "start" }));
+  }
+
+  if (generated && saved.status !== "Draft") {
+    const paused = saved.status === "Paused";
+    const ended = saved.status === "Ended";
     return (
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <Card role="region" aria-labelledby="activity-title">
-          <CardHeader className="flex items-start gap-3">
-            <IconTile icon={PublishIcon} tone="live" />
-            <div className="min-w-0 flex-1">
-              <SectionTitle id="activity-title">Submission activity</SectionTitle>
-              <p className="text-sm text-muted-foreground">
-                To {chosen.name} · {chosen.externalId} · Facebook Feed only
-              </p>
-            </div>
-            <Badge variant={state === "live" ? "success" : state === "partial" || state === "rejected" ? "danger" : "info"}>
-              {{ submitting: "Submitting", review: "In platform review", live: "Scheduled", partial: "Needs attention", rejected: "Rejected" }[state]}
-            </Badge>
-          </CardHeader>
-          <CardContent className="grid gap-5">
-            <div aria-live="polite">
-              <FormMessage tone={b.tone}>{b.text}</FormMessage>
-            </div>
-            <Steps state={state} />
-            {canPublish && state === "partial" && (
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={submit}>Retry from step 4</Button>
-                <Button variant="outline" onClick={() => setState("setup")}>
-                  Cancel the submission
-                </Button>
-              </div>
-            )}
-            {canPublish && state === "rejected" && (
-              <div className="flex flex-wrap gap-2">
-                <Button asChild>
-                  <Link href={`/campaigns/${campaignId}/studio`}>Change the content</Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link href="/performance">See other campaigns</Link>
-                </Button>
-              </div>
-            )}
-            {(state === "review" || state === "live") && (
-              <dl className="grid gap-2 rounded-2xl bg-muted/60 p-4 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="text-xs font-bold text-muted-foreground uppercase">Meta campaign</dt>
-                  <dd className="font-mono text-xs">120210441902760133</dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-bold text-muted-foreground uppercase">Meta ad</dt>
-                  <dd className="font-mono text-xs">120210441903110133</dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-bold text-muted-foreground uppercase">Last checked</dt>
-                  <dd>{formatDay("2026-12-11T09:45:00Z")}, 14:45</dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-bold text-muted-foreground uppercase">Approved by</dt>
-                  <dd>Saleh (Owner) · G3</dd>
-                </div>
-              </dl>
-            )}
-          </CardContent>
-        </Card>
-        <FeedPreview />
+      <div className="pub pub-c">
+        <section aria-label="Schedule" className="pub-card pub-hero">
+          <small>{ended ? "Campaign ended" : paused ? "Campaign paused" : "Validation passed · Not sent to Meta yet"}</small>
+          <h2>{campaign.name}</h2>
+          <p>{ended ? "No further posts will run." : "This schedule is kept in this browser until publishing is connected."} No ads or payments were sent to Meta.</p>
+          <div className="schedule-stats">
+            <Row label="Budget">{money(saved.total)}</Row>
+            <Row label="Posted">{saved.posts.filter((post) => post.state === "Posted").length}</Row>
+            <Row label={paused ? "On hold" : "Scheduled"}>{saved.posts.filter((post) => post.state === "Scheduled").length}</Row>
+          </div>
+        </section>
+        <PostingCalendar schedule={saved} money={money} onMove={canEdit && !ended ? move : undefined} />
+        <div className="pub-top">
+          <Link href="/campaigns" className="pub-link">
+            ← Back to campaigns
+          </Link>
+          {canEdit && !ended && (
+            <>
+              <button type="button" className="pub-option" onClick={() => setAsk(paused ? "Scheduled" : "Paused")}>
+                {paused ? "Resume campaign" : "Pause campaign"}
+              </button>
+              <button type="button" className="pub-option" onClick={() => setAsk("Ended")}>
+                End campaign
+              </button>
+            </>
+          )}
+        </div>
+        {ask && <DeliveryDialog id={campaign.id} name={campaign.name} to={ask} onClose={() => setAsk(null)} />}
       </div>
     );
   }
 
-  return (
-    <>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="grid min-w-0 gap-6">
-          <Card role="region" aria-labelledby="account-title">
-            <CardHeader className="flex items-start gap-3">
-              <IconTile icon={ConnectionIcon} tone="brief" />
-              <div className="min-w-0 flex-1">
-                <SectionTitle id="account-title">Publishing account</SectionTitle>
-                <p className="text-sm text-muted-foreground">The Meta ad account and Facebook Page this campaign is sent to.</p>
-              </div>
-            </CardHeader>
-            <CardContent className="grid gap-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label="Ad account" htmlFor="account">
-                  <NativeSelect id="account" value={account} onChange={(e) => setAccount(e.target.value)}>
-                    {adAccounts.map((a) => (
-                      <NativeSelectOption key={a.id} value={a.id}>
-                        {a.name} ({a.status === "expired" ? "reconnect needed" : "connected"})
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </FormField>
-                <FormField label="Facebook Page" htmlFor="page">
-                  <Input id="page" value={chosen.page} readOnly />
-                </FormField>
-              </div>
-              <ul className="grid gap-2 text-sm">
-                {[
-                  { ok: !expired, text: expired ? "Meta authorization expired" : "Meta authorization is current" },
-                  { ok: true, text: `Currency ${chosen.currency} · time zone ${chosen.timezone}` },
-                  { ok: true, text: "Placement: Facebook Feed only. No other placement is sent." },
-                  { ok: true, text: "Content approval G2 matches visual 1 v2 and Text 1 v1" },
-                ].map((check) => (
-                  <li key={check.text} className="flex items-center gap-2.5">
-                    <span className={cn("grid size-5 place-items-center rounded-full", check.ok ? "bg-stage-live text-stage-live-ink" : "bg-danger-soft text-danger")} aria-hidden="true">
-                      {check.ok ? <CheckIcon className="size-3" strokeWidth={2.8} /> : <WarningIcon className="size-3" />}
-                    </span>
-                    <span className={cn(!check.ok && "font-bold text-danger")}>{check.text}</span>
-                  </li>
-                ))}
-              </ul>
-              {expired && (
-                <FormMessage tone="error">
-                  This account can&apos;t publish until it is reconnected.{" "}
-                  <Link href="/accounts" className="font-bold underline">
-                    Reconnect in Accounts &amp; team
-                  </Link>
-                </FormMessage>
-              )}
-            </CardContent>
-          </Card>
+  const both = saved.channels.length === 2;
+  const notes = {
+    competitor: saved.notes?.competitor ?? local.content?.competitor ?? "",
+    focus: saved.notes?.focus ?? local.content?.focus ?? "",
+    difference: saved.notes?.difference ?? local.content?.difference ?? "",
+    trend: saved.notes?.trend ?? plan.occasion,
+  };
+  const number = (key: "total" | "frequency" | "share", max: number, apply: (value: number) => void) => ({
+    type: "number",
+    min: 1,
+    max,
+    value: typed[key] ?? String(saved[key]),
+    onChange: (event: { target: { value: string } }) => {
+      const { value } = event.target;
+      setTyped({ ...typed, [key]: value });
+      if (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= max) apply(Number(value));
+    },
+  });
 
-          <Card role="region" aria-labelledby="budget-title">
-            <CardHeader>
-              <SectionTitle id="budget-title">Audience and budget</SectionTitle>
-              <p className="text-sm text-muted-foreground">From approved plan version 2. Change them in the plan, which needs a new plan approval.</p>
-            </CardHeader>
-            <CardContent>
-              <dl className="grid gap-3 text-sm sm:grid-cols-3">
-                {[
-                  ["Audience", "Women 22–45 · Lahore, Karachi, Islamabad"],
-                  ["Daily budget", "PKR 4,000"],
-                  ["Objective", "Traffic to website"],
-                ].map(([k, v]) => (
-                  <div key={k} className="rounded-xl bg-muted/60 p-3">
-                    <dt className="text-xs font-bold text-muted-foreground uppercase">{k}</dt>
-                    <dd className="mt-0.5 font-semibold">{v}</dd>
-                  </div>
+  return (
+    <div className="pub pub-c">
+      <div className="pub-grid">
+        <fieldset disabled={!canEdit} className="pub-stack">
+          <legend className="sr-only">Schedule</legend>
+          <Panel number={1} title="Budget & dates">
+            <div className="pub-fields">
+              <label className="pub-field">
+                Total campaign budget ({plan.currency})
+                <input {...number("total", 999_999_999, (total) => (setTyped({}), settings({ total })))} />
+              </label>
+              <div role="group" aria-label="Budget suggestions" className="pub-presets">
+                {presets.map((amount) => (
+                  <button
+                    key={amount}
+                    type="button"
+                    className="pub-option"
+                    aria-pressed={saved.total === amount}
+                    onClick={() => {
+                      setTyped({});
+                      settings({ total: amount });
+                    }}
+                  >
+                    {money(amount)}
+                  </button>
                 ))}
-              </dl>
-            </CardContent>
-          </Card>
+              </div>
+              <div className="pub-pair">
+                <label className="pub-field">
+                  First scheduled day
+                  <input type="date" min={tomorrow} value={saved.start} onChange={(event) => event.target.value && settings({ start: event.target.value })} />
+                </label>
+                <label className="pub-field">
+                  End date
+                  <input type="date" min={saved.start} value={saved.end} onChange={(event) => event.target.value && settings({ end: event.target.value })} />
+                </label>
+              </div>
+              <p>Choose up to 365 days. All times are Pakistan time (PKT).</p>
+              {error && <p role="alert">{error}</p>}
+              {canEdit && (
+                <Button onClick={() => (typed.total === undefined ? generate({}, true) : setError("Enter a whole budget of at least 1."))}>{generated ? "Regenerate schedule" : "Generate posting schedule →"}</Button>
+              )}
+            </div>
+          </Panel>
+
+          {!generated ? (
+            <section aria-label="Campaign overview" className="pub-card pub-fields">
+              <small>Campaign overview</small>
+              <h2>{campaign.name}</h2>
+              <Row label="Objective">{campaign.objective}</Row>
+              <Row label="Audience">{plan.audience}</Row>
+              <p>Generate a schedule to compare two allocation plans. You can adjust the posting frequency and move individual posts before approval.</p>
+            </section>
+          ) : (
+            <>
+              <div className="scroll-mt-4">
+                <Panel number={2} title="Allocation plan">
+                  <div className="pub-fields">
+                    <div className="pub-options">
+                      {offers.map((offer, index) => (
+                        <button
+                          key={offer.name}
+                          type="button"
+                          className="pub-option schedule-plan"
+                          aria-pressed={saved.variant === index}
+                          onClick={() => generate({ variant: index, frequency: offer.frequency, share: offer.share })}
+                        >
+                          <small>Plan 0{index + 1}</small>
+                          <h2>{offer.name}</h2>
+                          <p>{offer.text}</p>
+                          <strong>{offer.frequency} posts / week per platform</strong>
+                          <p>{both ? `FB ${offer.share}% · IG ${100 - offer.share}%` : `100% · ${saved.channels[0]}`}</p>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="pub-pair">
+                      <label className="pub-field">
+                        Posts per week per platform
+                        <input {...number("frequency", 7, (frequency) => generate({ frequency }))} />
+                      </label>
+                      {both && (
+                        <label className="pub-field">
+                          Facebook share (%)
+                          <input {...number("share", 99, (share) => generate({ share }))} />
+                        </label>
+                      )}
+                    </div>
+                    <div className="schedule-split">
+                      {saved.channels.map((channel) => {
+                        const posts = saved.posts.filter((post) => post.platform === channel);
+                        return (
+                          <Row key={channel} label={`${channel} · ${posts.length} ${posts.length === 1 ? "post" : "posts"}`}>
+                            {money(sum(posts))}
+                          </Row>
+                        );
+                      })}
+                    </div>
+                    <p>{timesOf(saved.posts).join("\n")}</p>
+                    <p>Suggested times use example engagement patterns. Actual audience activity may differ.</p>
+                  </div>
+                </Panel>
+              </div>
+              <Panel number={3} title="Accounts & placement">
+                <div className="pub-fields">
+                  <div role="group" aria-label="Placements" className="pub-options">
+                    {channels.map((channel) => (
+                      <button key={channel} type="button" className="pub-option" aria-pressed={saved.channels.includes(channel)} onClick={() => toggle(channel)}>
+                        <span aria-hidden="true" />
+                        {channel}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="pub-field">
+                    Meta ad account
+                    <select>
+                      <option>{business}, Main</option>
+                    </select>
+                  </label>
+                  <div className="pub-pair pub-identities">
+                    {saved.channels.includes("Facebook") && (
+                      <label className="pub-field">
+                        Facebook page
+                        <select>
+                          <option>{business}</option>
+                        </select>
+                      </label>
+                    )}
+                    {saved.channels.includes("Instagram") && (
+                      <label className="pub-field">
+                        Instagram profile
+                        <input
+                          maxLength={64}
+                          value={handle}
+                          onChange={(event) => {
+                            reset();
+                            store({ instagram: event.target.value });
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                  <p>
+                    Example accounts, until yours are connected.{" "}
+                    <Link href="/accounts" className="pub-link">
+                      Ad accounts
+                    </Link>
+                  </p>
+                  {saved.channels.includes("Facebook") && (
+                    <label className="pub-consent">
+                      <input type="checkbox" checked={Boolean(saved.now)} onChange={(event) => generate({ now: event.target.checked })} />
+                      Post the first Facebook ad now after approval
+                    </label>
+                  )}
+                </div>
+              </Panel>
+            </>
+          )}
+        </fieldset>
+        <div className="pub-stack pub-side">
+          <Proof
+            {...{ business, handle, ad, url }}
+            channels={saved.channels}
+            preferred={local.content?.platform === "Instagram" ? "Instagram" : "Facebook"}
+            reviewHref={`/campaigns/${campaign.id}/review`}
+            art={ad.src ? <Artboard scene={{ finished: ad.src, backdrop: backdrops[0], overlay: { spot: overlay, text: overlayText } }} label={`Approved picture for ${campaign.product}`} /> : null}
+          />
         </div>
-        <FeedPreview />
       </div>
 
-      <section aria-labelledby="g3-title" className="mt-6 grid gap-5 rounded-[1.75rem] bg-panel p-6 text-panel-foreground">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-xl bg-sun text-foreground" aria-hidden="true">
-            <TimingIcon className="size-5" />
-          </span>
-          <div>
-            <h2 id="g3-title" className="text-xl font-extrabold text-panel-foreground">
-              Timing &amp; final approval
-            </h2>
-            <p className="text-sm text-panel-muted">Times are in the ad account&apos;s time zone, {chosen.timezone}.</p>
-          </div>
-        </div>
-        <fieldset className="grid gap-3 sm:grid-cols-2">
-          <legend className="sr-only">When should the ad start?</legend>
-          {(
-            [
-              { id: "now", title: "Start after Meta approves", text: "Runs as soon as review passes." },
-              { id: "scheduled", title: "Schedule a start", text: "Choose the start and end." },
-            ] as const
-          ).map((o) => (
-            <label key={o.id} className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border-[1.5px] p-4", timing === o.id ? "border-white/70 bg-white/[0.06]" : "border-white/15")}>
-              <input type="radio" name="timing" checked={timing === o.id} onChange={() => setTiming(o.id)} className="mt-1 size-4 accent-[var(--color-sun)]" />
-              <span>
-                <span className="block font-bold">{o.title}</span>
-                <span className="text-sm text-panel-muted">{o.text}</span>
-              </span>
-            </label>
+      {generated && (
+        <>
+          <PostingCalendar schedule={saved} money={money} onMove={canEdit ? move : undefined} />
+          <CampaignScore
+            input={{ campaignId: campaign.id, objective: campaign.objective, product: campaign.product, audience: plan.audience, approved: true, picture: typeof size === "object" ? size : null, copy: ad, url, schedule: saved, handle, notes }}
+            onNote={(key, value) => store({ notes: { ...notes, [key]: value } })}
+          />
+          <section aria-labelledby="final-title" className="pub-card pub-decision">
+            <h2 id="final-title">Final approval</h2>
+            <div className="schedule-summary">
+              <Row label="Total budget">{money(saved.total)}</Row>
+              <Row label="Posts">{saved.posts.length}</Row>
+              <Row label="Placement">{saved.channels.join(" + ")}</Row>
+            </div>
+            {canEdit ? (
+              <>
+                <label className="pub-consent">
+                  <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />I approve this creative, posting schedule and budget.
+                </label>
+                <Button disabled={!agreed} onClick={validate}>
+                  {saved.now ? "Validate & post on Facebook" : "Validate & schedule"}
+                </Button>
+              </>
+            ) : (
+              <p className="!text-left">An Owner or Editor approves the schedule.</p>
+            )}
+            <div aria-live="polite" className="schedule-checks">
+              {checks.map(([name, passed]) => (
+                <Row key={name} label={name}>
+                  {passed ? "✓ Passed" : "Needs attention"}
+                </Row>
+              ))}
+              {checks.some(([, passed]) => !passed) && (
+                <>
+                  <p>Update the flagged details before publishing.</p>
+                  <Link href={`/campaigns/${campaign.id}/products?edit=content`} className="pub-link">
+                    Edit creative →
+                  </Link>
+                </>
+              )}
+            </div>
+            <p>Kept in this browser. Nothing is posted or spent until publishing is connected.</p>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Proof({ business, handle, ad, url, channels: shown, preferred, reviewHref, art }: { business: string; handle: string; ad: Props["ad"]; url: string; channels: Channel[]; preferred: Channel; reviewHref: string; art: ReactNode }) {
+  const [picked, setPicked] = useState<Channel | null>(null);
+  const platform = [picked, preferred].find((each): each is Channel => each !== null && shown.includes(each)) ?? shown[0];
+  const instagram = platform === "Instagram";
+  const name = instagram ? handle || business : business;
+  const copy = (
+    <p dir="auto" className="pub-copy">
+      {[ad.caption, instagram ? ad.description : "", ad.hashtags].filter(Boolean).join("\n")}
+    </p>
+  );
+  const foot = (
+    <div className="pub-foot">
+      <div dir="auto">
+        <strong>{ad.headline}</strong>
+        <p>{instagram ? "" : ad.description}</p>
+      </div>
+      {url ? (
+        <a href={url} target="_blank" rel="noopener noreferrer" className="pub-call">
+          {ad.cta}
+        </a>
+      ) : (
+        <span className="pub-call">{ad.cta}</span>
+      )}
+    </div>
+  );
+  return (
+    <section aria-label="Ad preview" className="pub-card pub-proof">
+      <div className="pub-top">
+        <h2>Ad preview</h2>
+        <Link href={reviewHref} className="pub-link">
+          Review ad
+        </Link>
+      </div>
+      {shown.length > 1 && (
+        <div role="group" aria-label="Preview platform" className="pub-switch">
+          {shown.map((each) => (
+            <button key={each} type="button" className="pub-option" aria-pressed={each === platform} onClick={() => setPicked(each)}>
+              {each}
+            </button>
           ))}
-        </fieldset>
-        {timing === "scheduled" && (
-          <div className="grid gap-4 sm:grid-cols-3">
-            {[
-              { id: "start", label: "Start date", type: "date", value: "2026-12-14" },
-              { id: "time", label: "Start time", type: "time", value: "09:00" },
-              { id: "end", label: "End date", type: "date", value: "2026-12-31" },
-            ].map((f) => (
-              <label key={f.id} className="grid gap-1.5 text-sm font-bold">
-                {f.label}
-                <Input id={f.id} type={f.type} defaultValue={f.value} className="border-white/15 bg-white/[0.06] text-white [color-scheme:dark]" />
-              </label>
-            ))}
-          </div>
-        )}
-        {canPublish ? (
-          <label className="flex items-start gap-3 text-sm">
-            <input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} disabled={expired} className="mt-0.5 size-5 accent-[var(--color-sun)]" />
-            <span>
-              <strong className="font-bold">I approve this campaign for submission to Meta.</strong>{" "}
-              <span className="text-panel-muted">Meta may charge up to PKR 4,000 a day from the start date. This approval covers this exact content, account and schedule.</span>
-            </span>
-          </label>
-        ) : (
-          <p className="text-sm text-panel-muted">Only an Owner or Editor can approve publishing.</p>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-panel-border pt-4">
-          <Button asChild variant="secondary" className="bg-white/10 text-white hover:bg-white/15">
-            <Link href={`/campaigns/${campaignId}/review`}>
-              <BackIcon />
-              Back to content review
-            </Link>
-          </Button>
-          {canPublish && (
-            <Button variant="inverse" disabled={!approved || expired} onClick={submit}>
-              <PublishIcon />
-              Submit approved campaign
-            </Button>
-          )}
         </div>
-      </section>
-    </>
+      )}
+      <figure aria-label={`${platform} ad preview`} className="pub-feed">
+        <div className="pub-brand">
+          <b aria-hidden="true">{name.replace(/^@/, "").slice(0, 1).toUpperCase()}</b>
+          <div>
+            <strong>{name}</strong>
+            <p>Sponsored · {platform}</p>
+          </div>
+        </div>
+        {!instagram && copy}
+        <div className="demo-art">{art}</div>
+        {foot}
+        {instagram && copy}
+      </figure>
+    </section>
   );
 }

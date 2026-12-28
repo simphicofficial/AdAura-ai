@@ -1,6 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
-import { choose } from "./support/select";
 
 // FR-033 to FR-038 on the occasion calendar, against the stub API (business date 20 Oct 2026, Pakistan).
 test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
@@ -65,19 +64,19 @@ test("the region filter changes the list", async ({ page }) => {
   await page.goto(`${origin}/occasions`);
   const ahead = page.getByRole("region", { name: "Looking ahead" });
   await expect(ahead.getByText("Pakistan Day")).toBeVisible();
-  await choose(page.getByLabel("Show occasions for"), "India");
-  await page.getByRole("button", { name: "Show" }).click();
+  await page.getByLabel("Show occasions for").selectOption("IN");
   await expect(ahead.getByText("Winter wedding season")).toBeVisible();
   await expect(ahead.getByText("Pakistan Day")).toHaveCount(0);
 });
 
 test("a custom occasion is added and removed", async ({ page }) => {
   await page.goto(`${origin}/occasions`);
-  await page.getByText("Add occasion").click();
+  await page.getByRole("button", { name: "Add occasion", exact: true }).click();
   const form = page.getByRole("form", { name: "Add occasion" });
   await form.getByLabel("Occasion name").fill("Summer sale");
   await form.getByLabel("Date").fill("2026-10-25");
   await form.getByLabel("Hashtags").fill("#SummerSale");
+  await form.getByLabel("Region", { exact: true }).selectOption("PK");
   await form.getByRole("button", { name: "Save occasion" }).click();
   const ahead = page.getByRole("region", { name: "Looking ahead" });
   await expect(ahead.getByRole("link", { name: "Summer sale" })).toBeVisible();
@@ -90,7 +89,7 @@ test("a custom occasion is added and removed", async ({ page }) => {
 
 test("a refused custom occasion saves once it is corrected", async ({ page }) => {
   await page.goto(`${origin}/occasions`);
-  await page.getByText("Add occasion").click();
+  await page.getByRole("button", { name: "Add occasion", exact: true }).click();
   const form = page.getByRole("form", { name: "Add occasion" });
   await form.getByLabel("Occasion name").fill("Bridal week");
   await form.getByLabel("Date").fill("2026-11-10");
@@ -106,7 +105,7 @@ test("Plan this campaign carries the occasion into a new campaign", async ({ pag
   await page.goto(`${origin}/occasions`);
   await page.getByRole("link", { name: "Plan this campaign" }).click();
   await expect(page).toHaveURL(/\/campaigns\/new\?occasion=[0-9a-f-]{36}%7C2026$/);
-  await expect(page.getByText("Planning for Autumn edit launch.")).toBeVisible();
+  await expect(page.getByLabel("Occasion")).toHaveValue("Autumn edit launch");
 });
 
 test("occasions within 14 days carry a reminder note", async ({ page }) => {
@@ -135,4 +134,22 @@ test("a Viewer sees the calendar without Add, Adjust or Remove", async ({ page, 
   await page.getByRole("link", { name: "Eid-ul-Fitr" }).click();
   await expect(page.getByRole("button", { name: "Save date" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Region and timezone" })).toHaveCount(0);
+});
+
+test("sample calendar changes stay in the demo and week and agenda can be explored", async ({ page }) => {
+  await page.goto(origin + "/occasions?demo=1");
+  await page.getByRole("button", { name: "Review", exact: true }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Reschedule post" });
+  await expect(dialog.getByText("Only this demo changes.", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(dialog).not.toBeVisible();
+  await page.getByLabel("Calendar range").selectOption("Week");
+  await expect(page.getByText("All day")).toBeVisible();
+  await page.getByLabel("Calendar range").selectOption("Agenda");
+  await page.getByLabel("Platform", { exact: true }).selectOption("Instagram");
+  await page.getByRole("button", { name: /Autumn edit, Emerald .*Instagram/ }).first().click();
+  await expect(page.getByRole("dialog", { name: "Day details" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "My calendar" }).click();
+  await expect(page.getByRole("region", { name: "Looking ahead" })).toBeVisible();
 });

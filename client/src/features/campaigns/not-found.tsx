@@ -20,7 +20,7 @@ export function NotFound() {
       </EmptyHeader>
       <EmptyContent>
         <Button asChild>
-          <Link href="/desk">Back to Campaign desk</Link>
+          <Link href="/campaigns">Back to campaigns</Link>
         </Button>
       </EmptyContent>
     </Empty>

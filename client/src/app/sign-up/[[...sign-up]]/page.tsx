@@ -1,20 +1,33 @@
 import { SignUp } from "@clerk/nextjs";
 import type { Metadata } from "next";
-import { AuthShell } from "@/features/identity/auth-shell";
+import Link from "next/link";
+import { AccountShell } from "@/features/identity/account-shell";
 import { clerkFormAppearance } from "@/features/identity/clerk-appearance";
 
 export const metadata: Metadata = { title: "Create an account" };
 
 export default function SignUpPage() {
   return (
-    <AuthShell
-      eyebrow="Start your workspace"
-      title="Create your account."
+    <AccountShell
+      title="Create your account"
       lead="Use your work email. Next you will name your business, then add your brand profile."
       step="account"
-      aside={{ prompt: "Already have an account?", label: "Sign in", href: "/sign-in" }}
+      romanUrdu={{
+        title: "Apna account banayein",
+        lead: "Apna kaam ka email dein. Phir business ka naam aur brand profile shamil karein.",
+        after: (
+          <p className="account-after">
+            Pehle se account hai? <Link href="/sign-in">Sign in karein</Link>
+          </p>
+        ),
+      }}
+      after={
+        <p className="account-after">
+          Already have an account? <Link href="/sign-in">Sign in</Link>
+        </p>
+      }
     >
       <SignUp appearance={clerkFormAppearance} signInUrl="/sign-in" fallbackRedirectUrl="/desk" />
-    </AuthShell>
+    </AccountShell>
   );
 }

@@ -9,7 +9,7 @@ const cardVariants = {
   /** Deep violet with a glow: the thing being decided. */
   panel: "bg-panel text-panel-foreground [&_h2]:text-panel-foreground [&_h3]:text-panel-foreground",
   /** Dashed outline for empty slots and "add" targets. */
-  dashed: "border-2 border-dashed border-[#d6d1e6] bg-transparent text-foreground",
+  dashed: "border-2 border-dashed border-[var(--input)] bg-transparent text-foreground",
 } as const
 
 function Card({
@@ -25,7 +25,7 @@ function Card({
       data-variant={variant}
       className={cn(
         cardVariants[variant],
-        "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-2xl py-(--card-spacing) text-sm [--card-spacing:--spacing(6)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-2xl *:[img:last-child]:rounded-b-2xl",
+        "group/card flex flex-col gap-(--card-spacing) min-w-0 overflow-hidden rounded-[20px] py-(--card-spacing) text-sm [--card-spacing:--spacing(6)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-2xl *:[img:last-child]:rounded-b-2xl",
         className
       )}
       {...props}

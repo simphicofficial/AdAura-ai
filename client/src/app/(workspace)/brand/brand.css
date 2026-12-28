@@ -1,0 +1,152 @@
+/* The shell supplies the outer workspace and the sidebar. */
+.mx-auto:has(> .brand-page){max-width:calc(1142px + 2 * clamp(24px,3vw,44px))}
+.brand-page{display:grid;grid-template-columns:minmax(0,1fr);line-height:normal}
+.brand-page *{min-width:0}
+.brand-page header{border-bottom:1px solid var(--border);padding-bottom:20px}
+.brand-page h1{font-size:clamp(30px,2.65vw,40px);line-height:1.15;letter-spacing:-.045em;font-weight:600}
+.brand-page h1::before{display:block;content:"";width:32px;height:3px;border-radius:3px;background:var(--crimson-carrot);margin-bottom:12px}
+.brand-page button{cursor:pointer}
+.brand-page button:disabled{cursor:default;opacity:.55}
+.brand-page .b{font-weight:600;color:white;background:var(--onyx);display:inline-flex;align-items:center;justify-content:center}
+.brand-page .b.light{font-weight:500;color:var(--onyx);background:white;border:1px solid var(--input)}
+.brand-page .b.light:hover{background:var(--bright-snow)}
+.brand-page .brand-editor{gap:0;display:block}
+.brand-page .brand-tabs{width:100%;box-shadow:none}
+.brand-page .brand-tabs button{box-shadow:none;height:40px}
+.brand-page .brand-tabs button:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
+.brand-page .brand-tabs button:not(:focus-visible){outline:none}
+.brand-page .brand-references{margin-top:18px}
+.brand-ref{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;padding:12px;border-radius:12px;background:var(--bright-snow);font-size:14px;overflow-wrap:anywhere}
+.brand-dialog{background:white;color:var(--onyx);border-radius:20px;padding:24px;width:min(430px,92vw);margin:auto}
+.brand-dialog::backdrop{background:#16161a66}
+.brand-dialog[open] ~ .brand-ref-error{display:none}
+.brand-field{display:grid;gap:7px;font-size:14px;line-height:20px;font-weight:500}
+.brand-control{position:relative}
+.brand-control svg{position:absolute;top:50%;transform:translateY(-50%);left:13px;pointer-events:none;color:var(--muted-foreground)}
+.brand-control svg:last-child{right:13px;left:auto}
+.brand-field :is(input,textarea,select){display:block;width:100%;font-size:14px;font-weight:400;line-height:normal;border-radius:12px;box-shadow:0 0 0 1px var(--input);background:white;padding:0 13px;height:42px}
+.brand-field svg+input,.brand-field select{padding-left:40px}
+.brand-field select{appearance:none;cursor:pointer;padding-right:34px}
+.brand-field textarea{height:auto;line-height:21px;padding:10px 13px}
+.brand-field :is(input,textarea,select):focus-visible{outline:2px solid var(--rusty-spice);outline-offset:1px}
+.brand-label{font-size:14px;line-height:21px;font-weight:500;margin-bottom:8px}
+.brand-group [role=radiogroup]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.brand-group .rc{position:relative;display:flex;align-items:flex-start;border-radius:14px;cursor:pointer;box-shadow:0 0 0 1px var(--border)}
+.brand-group .rc>span:first-of-type{flex:1;font-size:14px;line-height:20px}
+.brand-group .rc strong{font-weight:600}
+.brand-group .rc>span>span{color:var(--muted-foreground)}
+.brand-group .rc:has(:checked){background:var(--accent-tint);box-shadow:0 0 0 1.5px var(--crimson-carrot)}
+.brand-group .rc:has(:focus-visible){outline:2px solid var(--onyx);outline-offset:3px}
+.brand-mark{display:inline-grid;place-items:center;width:17px;height:17px;flex:none;box-shadow:inset 0 0 0 1px var(--input);border-radius:50%;color:transparent}
+.brand-group label:has(:checked) .brand-mark{color:white;background:var(--crimson-carrot);box-shadow:none}
+.brand-group input.brand-radio{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0;z-index:1}
+.brand-group .pc{position:relative;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:9px;font-size:14px;font-weight:500;cursor:pointer}
+.brand-group .pc img{display:block;grid-column:1/-1;width:100%;height:auto;object-fit:cover;border-radius:12px}
+.brand-group .pc:has(:checked) img{box-shadow:0 0 0 3px white,0 0 0 5px var(--crimson-carrot)}
+.brand-page .brand-heading>div>div{margin-top:4px}
+.brand-page .brand-photo img{border-radius:12px}
+.brand-page .brand-preview article{width:100%}
+.brand-page .brand-save{flex-wrap:wrap}
+@media(max-width:740px){
+ .mx-auto:has(> .brand-page){width:calc(100% - 16px);margin-block:2px 8px;padding:24px 14px 34px;background:white;border:1px solid var(--border);border-radius:16px}
+ .brand-page h1{font-size:26px}
+}
+.brand-page{gap:24px}
+.brand-page header,.brand-save,.brand-heading,.brand-byline,.brand-cap,.brand-tabs{display:flex;align-items:center;gap:12px}
+.brand-page header,.brand-cap{justify-content:space-between}
+.brand-page :is(h1,h2,p){margin:0}
+.brand-page h1 em{font:italic 1.13em/1 var(--font-display);letter-spacing:-.025em;color:var(--rusty-spice)}
+.brand-page header p,.brand-heading>div>div{font-size:14px;line-height:1.5;color:var(--muted-foreground)}
+.brand-page header p{margin-top:8px}
+.brand-page .b{padding:0 20px;border-radius:32px;min-height:44px;font-size:14px}
+.brand-save span{font-size:12px;color:var(--rusty-spice)}
+.brand-layout{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(288px,1fr);align-items:start;gap:24px}
+.brand-tabs{gap:4px;padding:4px;background:var(--bright-snow);border-radius:32px;margin-bottom:18px}
+.brand-tabs button,.brand-edit{font:550 14px var(--font-sans),Arial,sans-serif;color:var(--muted-foreground);background:none;border:0;cursor:pointer;border-radius:32px;padding:11px 8px;flex:1}
+.brand-tabs button[aria-selected=true]{background:var(--onyx);color:white}
+.brand-tabs button[aria-selected=false]:hover{background:white;color:var(--rusty-spice)}
+.brand-card,.brand-preview,.brand-preview article{border:1px solid var(--border);border-radius:20px;box-shadow:0 1px 3px #16161a08,0 14px 36px -22px #16161a24;background:white;padding:24px}
+.brand-card+.brand-card{margin-top:18px}
+.brand-heading{margin-bottom:22px}
+.brand-heading>span{width:42px;height:42px;flex:none;display:grid;place-items:center;background:var(--seashell);border-radius:13px;color:var(--rusty-spice)}
+.brand-page .brand-heading h2{font-size:19px!important;font-weight:600;letter-spacing:-.035em;line-height:24px}
+.brand-fields{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+#identity section:first-child .brand-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+#identity section:first-child .brand-fields>div:last-child{grid-column:1/-1}
+.brand-fields textarea{resize:vertical;min-height:76px}
+.brand-fields .rc{gap:6px;padding:12px}
+.brand-fields .rc>span:first-of-type>span:last-child{font-size:12px;line-height:1.45;display:block;margin-top:4px}
+.brand-fields .rc [lang=ur]{line-height:2.1}
+.brand-fields .pc:has(:focus-visible){outline:2px solid var(--rusty-spice);outline-offset:5px}
+.brand-fields .pc img{aspect-ratio:1!important}
+.brand-preview{padding:20px;background:linear-gradient(145deg,var(--seashell),var(--accent-tint) 52%,var(--bright-snow));position:sticky;top:22px}
+.brand-cap{font-size:18px;font-weight:600;letter-spacing:-.035em;margin-bottom:16px}
+.brand-cap span{color:var(--rusty-spice);background:white;padding:5px 11px;font-size:12px;border-radius:24px;letter-spacing:0}
+.brand-preview article{padding:0;overflow:hidden;border-radius:16px}
+.brand-byline,.brand-caption{padding:16px;overflow-wrap:anywhere;font-size:14px}
+.brand-byline>span{width:36px;height:36px;flex:none;border-radius:50%;color:white;background:var(--onyx);display:grid;place-items:center;overflow:hidden}
+.brand-byline img{width:100%;height:100%;object-fit:cover}
+.brand-preview small{display:block;color:var(--muted-foreground);font-size:12px;margin-top:3px}
+.brand-photo{aspect-ratio:1;max-height:38vh;background:var(--seashell);overflow:hidden}
+.brand-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.brand-caption p{line-height:1.5;margin-bottom:10px}
+.brand-caption [lang=ur]{line-height:2.3}
+.brand-edit{padding:0;display:block;margin:18px auto 0;color:var(--rusty-spice)}
+.brand-edit:hover{text-decoration:underline}
+
+@media(max-width:1130px){
+ .brand-layout{gap:16px;grid-template-columns:minmax(0,1fr) 274px}
+ .brand-card,.brand-preview{padding:16px}
+ .brand-fields [role=radiogroup]:has(.rc){grid-template-columns:1fr!important}
+ .brand-fields .rc{align-items:center;padding-block:13px}
+ #identity section:first-child .brand-fields{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:920px){
+ .brand-layout{grid-template-columns:minmax(0,1fr)}
+ .brand-preview{position:static;width:100%;box-sizing:border-box;max-width:450px;justify-self:center}
+ .brand-page header{flex-wrap:wrap}
+ .brand-save{flex-direction:row-reverse;justify-content:flex-end}
+ .brand-tabs button{font-size:13px;padding-inline:3px}
+}
+@media(max-width:420px){
+ .brand-page header{gap:9px;padding-bottom:18px}
+ .brand-page header .b{padding-inline:13px;min-height:44px}
+ .brand-page .brand-tabs button{height:36px}
+ .brand-tabs button{font-size:12px}
+ .brand-card{padding:15px}
+ .brand-heading{gap:9px}
+ .brand-fields .pc>span{font-size:11px}
+ .brand-fields .pc{grid-template-columns:1fr;gap:8px}
+ .brand-fields .pc .brand-mark{display:none}
+ .brand-fields .pc:has(:checked){color:var(--rusty-spice)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .brand-editor>div[id]:not([hidden]){animation:workspace-enter .22s ease-out}
+}
+/* In the details view the editor sets the row height. */
+@media(min-width:921px){
+ .brand-tabs{height:48px;box-sizing:border-box}
+ .brand-layout:has([data-state="active"] #identity) .brand-preview{
+   position:static;
+   align-self:stretch;
+   display:grid;
+   grid-template-rows:auto 1fr auto;
+   padding-top:0;
+ }
+ .brand-layout:has([data-state="active"] #identity) .brand-cap{height:65px;margin:0}
+ .brand-layout:has([data-state="active"] #identity) article{
+   display:grid;
+   grid-template-rows:auto minmax(220px,1fr) auto;
+ }
+ .brand-layout:has([data-state="active"] #identity) .brand-photo{
+   position:relative;
+   aspect-ratio:auto;
+   max-height:none;
+ }
+ .brand-layout:has([data-state="active"] #identity) .brand-photo img{
+   position:absolute;
+   inset:0;
+   border-radius:0;
+ }
+}
+

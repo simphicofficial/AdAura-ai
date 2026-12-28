@@ -29,12 +29,12 @@ export function StatTile({
 }) {
   return (
     <div className={cn("ds-surface flex h-full min-w-0 flex-col gap-2 rounded-2xl px-[22px] py-5", className)}>
-      <div className="flex min-w-0 items-center gap-2.5">
-        <IconTile icon={icon} tone={tone} className="size-7 rounded-[9px] [&_svg]:size-[15px]" />
-        <p className="min-w-0 flex-1 truncate text-[13px] font-bold text-muted-foreground">{label}</p>
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <p className="min-w-0 truncate text-sm text-muted-foreground">{label}</p>
+        <IconTile icon={icon} tone={tone} className="size-10 rounded-lg" />
       </div>
       <div className="flex min-w-0 items-center gap-2">
-        <p className="text-[28px] leading-8 font-extrabold tracking-[-0.02em] whitespace-nowrap tabular-nums">{value}</p>
+        <p className="text-[28px] leading-8 font-semibold tracking-[-0.04em] whitespace-nowrap tabular-nums">{value}</p>
         {delta}
       </div>
       {foot && <p className="truncate text-xs text-muted-foreground">{foot}</p>}

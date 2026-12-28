@@ -4,44 +4,41 @@ import { cn } from "cn"
 import { Slot } from "radix-ui"
 import { Spinner } from "@/components/ui/spinner"
 
+// Prototype `.b` buttons: 550 weight, a small press, and a trailing arrow that nudges on hover.
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border-0 bg-clip-padding text-[13.5px] leading-none font-bold whitespace-nowrap transition-[background,box-shadow,filter] select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-md border-0 text-sm leading-none font-[550] tracking-[-0.005em] whitespace-nowrap transition-[background-color,box-shadow,transform] select-none active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[17px] [&_svg]:[stroke-width:2] [&_[data-icon=inline-end]]:transition-transform hover:[&_[data-icon=inline-end]]:translate-x-[3px]",
   {
     variants: {
       variant: {
-        default: "bg-primary bg-violet-gradient text-primary-foreground shadow-primary hover:brightness-106",
-        /** Quiet violet action (design system "soft"). */
-        soft: "bg-violet-soft text-violet-ink hover:bg-[#e7e0ff]",
-        outline:
-          "bg-card text-foreground shadow-[inset_0_0_0_1px_var(--border),0_1px_2px_rgb(27_24_48/0.06)] hover:bg-surface-sunken hover:shadow-[inset_0_0_0_1px_#d8d3e8,0_1px_2px_rgb(27_24_48/0.06)] aria-expanded:bg-surface-sunken",
-        secondary:
-          "bg-violet-soft text-violet-ink hover:bg-[#e7e0ff] aria-expanded:bg-[#e7e0ff]",
-        ghost:
-          "text-ink-2 hover:bg-surface-muted hover:text-foreground aria-expanded:bg-surface-muted aria-expanded:text-foreground",
-        destructive:
-          "bg-destructive text-white hover:brightness-108",
-        link: "text-primary underline-offset-4 hover:underline",
+        default: "bg-primary text-primary-foreground shadow-primary hover:bg-rusty-spice",
+        /** Quiet action on a seashell fill. */
+        soft: "bg-seashell text-rusty-spice hover:bg-[color-mix(in_srgb,var(--crimson-carrot)_14%,var(--white))]",
+        /** The secondary action: white with a hairline. `secondary` is the same look. */
+        outline: "bg-card text-foreground shadow-[0_0_0_1px_var(--input),0_1px_2px_rgb(22_22_26/0.05)] hover:bg-accent-tint aria-expanded:bg-accent-tint",
+        secondary: "bg-card text-foreground shadow-[0_0_0_1px_var(--input),0_1px_2px_rgb(22_22_26/0.05)] hover:bg-accent-tint aria-expanded:bg-accent-tint",
+        ghost: "bg-transparent text-foreground hover:bg-accent-tint aria-expanded:bg-accent-tint",
+        destructive: "bg-card text-destructive shadow-[0_0_0_1px_rgb(184_61_18/0.3)] hover:bg-seashell",
+        link: "text-rusty-spice underline-offset-[3px] hover:underline",
         /** The primary action on a dark decision panel. */
-        inverse: "bg-sun text-foreground font-extrabold hover:brightness-104",
-        /** A soft sun-yellow highlight action. */
-        sun: "bg-sun text-foreground font-extrabold hover:brightness-104",
+        inverse: "bg-sun text-foreground hover:brightness-105",
+        /** A highlight action in crimson. */
+        sun: "bg-sun text-foreground hover:brightness-105",
         /** Quiet action on a dark panel. */
         "panel-outline": "bg-white/[0.06] text-panel-foreground shadow-[inset_0_0_0_1px_rgb(255_255_255/0.14)] hover:bg-white/[0.12]",
       },
       size: {
-        default:
-          "h-10 gap-2 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
-        xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 rounded-md px-3 text-[12.5px] in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-[46px] gap-2 px-5 text-[14.5px] has-data-[icon=inline-end]:pr-3.5 has-data-[icon=inline-start]:pl-3.5",
-        icon: "size-[38px]",
-        "icon-xs":
-          "size-7 rounded-sm [&_svg:not([class*='size-'])]:size-3.5",
-        "icon-sm":
-          "size-8 rounded-md",
-        "icon-lg": "size-[46px]",
+        default: "h-10 gap-2 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
+        xs: "h-6 gap-1 rounded-xs px-2 text-xs [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-8 gap-1.5 rounded-sm px-3 text-[13px] [&_svg:not([class*='size-'])]:size-[15px]",
+        lg: "h-[46px] gap-2 rounded-lg px-5 text-[15px]",
+        icon: "size-10",
+        "icon-xs": "size-7 rounded-xs [&_svg:not([class*='size-'])]:size-3.5",
+        "icon-sm": "size-8 rounded-sm",
+        "icon-lg": "size-[46px] rounded-lg",
       },
     },
+    /* A link button is just text: no box around it. */
+    compoundVariants: [{ variant: "link", size: ["default", "sm", "lg"], class: "h-auto px-0" }],
     defaultVariants: {
       variant: "default",
       size: "default",

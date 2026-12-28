@@ -4,7 +4,7 @@ import { ArrowIcon, SearchIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 /**
- * The table kit from the AdAura Agent OS design system ("DataTable", "TableToolbar", "TableStates"):
+ * The table kit from the AdAura design system ("DataTable", "TableToolbar", "TableStates"):
  * a title bar with saved views, a toolbar with search and filter chips, a fixed-layout table whose cells
  * never wrap, quiet row actions, and a footer. Server components; interactive menus live beside their feature.
  */
@@ -16,9 +16,9 @@ export function TableCard({ className, ...props }: ComponentProps<"section">) {
 /** ao-tt: title, a quiet count, and the saved views on the right. */
 export function TableTitleBar({ title, titleId, count, views }: { title: ReactNode; titleId: string; count?: ReactNode; views?: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-3 px-5 pt-[18px]">
+    <div className="flex min-w-0 flex-wrap items-center gap-3 px-6 pt-5">
       <div className="flex min-w-[8rem] flex-1 items-center gap-3">
-        <h2 id={titleId} className="truncate text-base font-extrabold">
+        <h2 id={titleId} className="truncate text-xl font-semibold tracking-[-0.04em]">
           {title}
         </h2>
         {count !== undefined && <span className="text-[12.5px] font-bold text-muted-foreground tabular-nums">{count}</span>}
@@ -40,11 +40,11 @@ export function ViewTabs({ label, items }: { label: string; items: { key: string
           aria-current={item.current ? "page" : undefined}
           className={cn(
             "inline-flex h-7 items-center gap-2 rounded-md px-2.5 text-[12.5px] font-bold whitespace-nowrap transition-colors",
-            item.current ? "bg-card text-foreground shadow-[0_1px_3px_rgb(27_24_48/0.12),0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground",
+            item.current ? "bg-card text-foreground shadow-[0_1px_3px_rgb(22_22_26/0.12),0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {item.label}
-          {item.count ? <span className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-surface-muted px-1.5 text-[10.5px] font-extrabold text-ink-2 tabular-nums">{item.count}</span> : null}
+          {item.count ? <span className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-surface-muted px-1.5 text-[10.5px] font-semibold text-ink-2 tabular-nums">{item.count}</span> : null}
         </Link>
       ))}
     </nav>
@@ -54,7 +54,7 @@ export function ViewTabs({ label, items }: { label: string; items: { key: string
 /** ao-toolbar: search, filter chips and "Clear all" on one row; tools on the right. */
 export function TableToolbar({ children, end }: { children: ReactNode; end?: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2 px-5 py-3.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-2 px-6 py-4">
       {children}
       {end && <div className="ml-auto flex shrink-0 items-center gap-2">{end}</div>}
     </div>
@@ -92,7 +92,7 @@ export function ToolbarSearch({
         name={name}
         defaultValue={defaultValue}
         placeholder={placeholder}
-        className="h-8 w-full rounded-md bg-card pr-2.5 pl-[33px] text-[13px] shadow-[inset_0_0_0_1px_var(--control-border)] transition-shadow outline-none placeholder:text-muted-foreground focus-visible:shadow-[inset_0_0_0_1.5px_var(--violet),0_0_0_4px_rgb(109_74_255/0.16)] focus-visible:outline-none"
+        className="h-8 w-full rounded-md bg-card pr-2.5 pl-[33px] text-[13px] shadow-[inset_0_0_0_1px_var(--control-border)] transition-shadow outline-none placeholder:text-muted-foreground focus-visible:shadow-[inset_0_0_0_1.5px_var(--crimson-carrot),0_0_0_4px_rgb(242_80_15/0.14)] focus-visible:outline-none"
       />
     </form>
   );
@@ -100,20 +100,20 @@ export function ToolbarSearch({
 
 /** A filter that is not set yet (ao-chip): a dashed pill. Pass it as the trigger of a filter menu. */
 export const chipClass =
-  "inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full border border-dashed border-[#bdb7d0] bg-transparent px-2.5 text-[12.5px] font-bold whitespace-nowrap text-ink-2 hover:border-solid hover:bg-surface-sunken data-[state=open]:border-solid data-[state=open]:bg-surface-sunken [&_svg]:text-muted-foreground";
+  "inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full border border-dashed border-[var(--input)] bg-transparent px-2.5 text-[12.5px] font-bold whitespace-nowrap text-ink-2 hover:border-solid hover:bg-surface-sunken data-[state=open]:border-solid data-[state=open]:bg-surface-sunken [&_svg]:text-muted-foreground";
 
 /** An applied filter (ao-chip--on): violet pill with a round clear button. */
 export function ActiveFilter({ label, value, removeHref }: { label: string; value: string; removeHref: string }) {
   return (
     <span className="inline-flex h-[30px] max-w-full min-w-0 shrink-0 items-center gap-1.5 rounded-full bg-violet-soft pr-1.5 pl-2.5 text-[12.5px] font-bold whitespace-nowrap text-violet-ink">
       <span className="truncate">
-        {label}: <b className="font-extrabold">{value}</b>
+        {label}: <b className="font-semibold">{value}</b>
       </span>
       <Link
         href={removeHref}
         scroll={false}
         aria-label={`Remove ${label.toLowerCase()} filter`}
-        className="grid size-[18px] shrink-0 place-items-center rounded-full hover:bg-[#e2d9ff]"
+        className="grid size-[18px] shrink-0 place-items-center rounded-full hover:bg-[var(--accent-line)]"
       >
         <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" aria-hidden="true">
           <path d="M6 6l12 12M18 6L6 18" />
@@ -128,9 +128,9 @@ export const linkButtonClass = "px-1 text-[12.5px] font-bold whitespace-nowrap t
 
 export const tableClass = "w-full table-fixed border-separate border-spacing-0 text-[13.5px]";
 export const thClass =
-  "h-10 border-y border-line-soft bg-surface-sunken px-4 text-left align-middle text-[11px] font-extrabold tracking-[0.06em] whitespace-nowrap text-muted-foreground uppercase first:pl-5 last:pr-5";
+  "h-10 border-y border-border px-4 text-left align-middle text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 export const tdClass =
-  "h-14 overflow-hidden border-b border-line-soft px-4 align-middle text-ellipsis whitespace-nowrap text-foreground first:pl-5 last:pr-5 group-last/row:border-b-0";
+  "h-[68px] overflow-hidden border-b border-border px-4 align-middle text-ellipsis whitespace-nowrap text-foreground first:pl-6 last:pr-6 group-last/row:border-b-0";
 export const trClass =
   "group/row [&>td]:transition-colors hover:[&>td]:bg-surface-hover aria-[current=true]:[&>td]:bg-violet-tint aria-[current=true]:[&>td:first-child]:shadow-[inset_3px_0_0_var(--violet)]";
 /** Quiet row controls (ao-act-quiet): hidden until the row is hovered, focused or selected. */
@@ -142,7 +142,7 @@ export function RowAction({ href, children, className }: { href: string; childre
     <Link
       href={href}
       className={cn(
-        "inline-flex h-[30px] max-w-full items-center gap-[5px] rounded-sm px-2.5 text-[12.5px] font-extrabold whitespace-nowrap text-violet-ink hover:bg-violet-soft",
+        "inline-flex h-8 max-w-full items-center gap-[5px] rounded-pill px-3 text-[13px] font-semibold whitespace-nowrap text-violet-ink hover:bg-violet-soft",
         className,
       )}
     >
@@ -155,7 +155,7 @@ export function RowAction({ href, children, className }: { href: string; childre
 /** ao-table-foot: 56 px, the count on the left and paging on the right. */
 export function TableFoot({ children, end }: { children: ReactNode; end?: ReactNode }) {
   return (
-    <div className="flex h-14 min-w-0 items-center gap-3 border-t border-line-soft px-5 text-[12.5px] whitespace-nowrap text-muted-foreground">
+    <div className="flex h-14 min-w-0 items-center gap-3 border-t border-border px-6 text-[12.5px] whitespace-nowrap text-muted-foreground">
       <div className="min-w-0 truncate">{children}</div>
       {end && <div className="ml-auto flex shrink-0 items-center gap-2">{end}</div>}
     </div>

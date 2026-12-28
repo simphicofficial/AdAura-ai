@@ -110,7 +110,7 @@ test.describe("signed in", () => {
     await page.goto(`${origin}/open?${new URLSearchParams({ business: businessB.id, to })}`);
     await expect(page).toHaveURL(`${origin}${to}`);
     await expect(page.getByRole("region", { name: "Your timing plan" }).getByRole("heading", { name: wanted.name })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Open organization switcher" })).toContainText(businessB.name);
+    await expect(page.getByRole("button", { name: "Open business switcher" })).toContainText(businessB.name);
   });
 
   test("a link cannot lead to another site, and a business you left is skipped", async ({ page }) => {

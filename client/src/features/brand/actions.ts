@@ -17,6 +17,7 @@ const messages: Record<string, string> = {
   forbidden: "Only an Owner or Editor can change the brand profile.",
   stale_revision: "The brand profile changed since you opened this page. Reload to see the latest, then try again.",
   incomplete: "Complete the required brand details first.",
+  read_only: "This business is read-only until billing is recovered.",
   invalid_input: "Check the highlighted fields and try again.",
   brand_unavailable: "The brand profile is not available right now. Try again.",
   api_unavailable: "The campaign API is unavailable. Try again.",

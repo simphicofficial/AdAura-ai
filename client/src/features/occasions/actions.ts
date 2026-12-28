@@ -15,6 +15,7 @@ function values(form: FormData): Record<string, string> {
 
 function done(): ActionState {
   revalidatePath("/occasions");
+  revalidatePath("/organization");
   revalidatePath("/desk");
   return { status: "saved" };
 }

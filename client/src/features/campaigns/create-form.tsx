@@ -1,98 +1,162 @@
 "use client";
 
-import { FilePlus2 } from "lucide-react";
-import { useActionState } from "react";
+import Link from "next/link";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { FormMessage } from "@/components/app/page";
-import { ChoiceGroup, FormField } from "@/components/app/form";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
-import type { PrefillOut } from "@/features/shared/api-types";
-import { objectiveLabels, PLACEMENT, presentationLabels } from "@/features/shared/format";
-import { createCampaign } from "./actions";
-
-const sourceText: Record<string, string> = {
-  history: "From your last campaign",
-  brand: "From your brand profile",
-};
+import { toast } from "@/components/app/toast";
+import { Spinner } from "@/components/ui/spinner";
+import type { Category } from "@/features/overview/categories";
+import type { OccurrenceOut, PrefillOut } from "@/features/shared/api-types";
+import { sending } from "@/features/shared/sending";
+import { createCampaign, type CreateState } from "./actions";
+import { BillingHint } from "./billing-hint";
+import { campaignFields, planProblem, planningFields, startPlanning, type Brief, type BriefField, type Planning } from "./brief";
+import { CampaignSections, PlanningSection } from "./brief-sections";
+import { BriefSummary } from "./brief-summary";
+import { useCampaignLocal } from "./campaign-local";
 
 type Props = {
   prefill: PrefillOut;
   idempotencyKey: string;
-  /** `occasion_id|occurrence` chosen on the calendar, carried to the brief. */
+  planIdempotencyKey: string;
+  /** Null when they could not be read. */
+  occasions: OccurrenceOut[] | null;
+  /** The name of the occasion chosen on the calendar. */
   occasion?: string;
-  occasionName?: string;
+  category: Category;
+  today: string;
+  audience: string;
 };
 
-/** New campaign with fast-launch values the member can confirm or change (FR-024, FR-032). */
-export function CreateCampaignForm({ prefill, idempotencyKey, occasion, occasionName }: Props) {
-  const [state, formAction, pending] = useActionState(createCampaign, { status: "idle" });
-  const value = (name: "name" | "objective" | "product_name" | "product_description" | "presentation_mode") =>
-    state.values?.[name] ?? prefill[name] ?? "";
-  const hint = (name: string) => {
-    const source = prefill.sources[name];
-    return source ? sourceText[source] ?? source : undefined;
-  };
-  const error = (name: string) => state.fieldErrors?.[name];
-  const invalid = (name: string) => (state.fieldErrors?.[name] ? { "aria-invalid": true, "aria-describedby": `${name}-error` } : {});
+/** Where the audience and budget of a brief being saved wait until its campaign has an id. */
+export const PENDING = "new";
+
+export function NewCampaignHeading() {
+  return (
+    <div>
+      <Link href="/campaigns" className="return">
+        ← Campaigns
+      </Link>
+      <h1>
+        New <em>campaign.</em>
+      </h1>
+    </div>
+  );
+}
+
+const sendBrief = sending(createCampaign, (previous, form) => ({
+  campaignId: previous.campaignId,
+  nextPlanKey: String(form.get("plan_idempotency_key")),
+}));
+
+/** The new campaign brief: fast-launch values to confirm, a live summary, then save or draft the plan (FR-032). */
+export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, occasions, occasion = "", category, today, audience }: Props) {
+  const [state, formAction, pending] = useActionState<CreateState, FormData>(sendBrief, {
+    status: "idle",
+    // Held here: saving refreshes the page, and new keys from it would break a safe repeat.
+    nextKey: idempotencyKey,
+    nextPlanKey: planIdempotencyKey,
+  });
+  const [sent, setSent] = useState("");
+  const { change } = useCampaignLocal(PENDING);
+  const [brief, setBrief] = useState<Brief>(() => ({
+    name: prefill.name ?? "",
+    objective: prefill.objective ?? "sales",
+    product_name: prefill.product_name ?? "",
+    product_description: prefill.product_description ?? "",
+    presentation_mode: prefill.presentation_mode ?? "on_model",
+    ...startPlanning(today, audience),
+    occasion,
+  }));
+  const set = (field: BriefField, value: string) => setBrief((now) => ({ ...now, [field]: value }));
+  const saved = state.campaignId;
+
+  // The buttons sit below a long form, so bring a refusal to the member.
+  const message = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (state.status === "error") message.current?.scrollIntoView({ block: "center" });
+  }, [state]);
+
+  // Sent by hand so that React does not reset the fields after the action.
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const data = new FormData(form, submitter);
+    const intent = String(data.get("intent") ?? "save");
+    const problem = intent === "plan" ? planProblem(brief, "PKR") : null;
+    if (problem) {
+      toast(problem.message, "warning");
+      form.querySelector<HTMLElement>(`[name="${problem.field}"]`)?.focus();
+      return;
+    }
+    change({ brief: Object.fromEntries(planningFields.map((name) => [name, brief[name]])) as Planning });
+    setSent(intent);
+    startTransition(() => formAction(data));
+  }
+
+  const saving = pending && sent === "save";
+  const saveButton = (className: string) => (
+    <button type="submit" name="intent" value="save" className={className} disabled={pending} aria-busy={saving || undefined}>
+      {saving ? "Saving…" : "Save draft"}
+    </button>
+  );
 
   return (
-    <form action={formAction} className="grid gap-5">
-      <input type="hidden" name="idempotency_key" value={state.nextKey ?? idempotencyKey} />
-      {occasion && <input type="hidden" name="occasion" value={occasion} />}
-      <div aria-live="polite" className="empty:hidden">
+    <form action={formAction} onSubmit={submit} className="builder">
+      <input type="hidden" name="idempotency_key" value={state.nextKey} />
+      <input type="hidden" name="plan_idempotency_key" value={state.nextPlanKey} />
+      {saved && <input type="hidden" name="campaign_id" value={saved} />}
+
+      <header>
+        <NewCampaignHeading />
+        {!saved && saveButton("save-draft")}
+      </header>
+
+      <div ref={message} aria-live="polite" className="mb-5 empty:hidden">
         {state.status === "error" && (
           <FormMessage tone="error" role="alert">
-            {state.message}
+            {saved ? (
+              <>
+                Your draft is saved. The plan could not be requested: {state.message}{" "}
+                <Link href={`/campaigns/${saved}`} className="font-semibold underline">
+                  Open your draft
+                </Link>
+              </>
+            ) : (
+              state.message
+            )}
+            <BillingHint code={state.code} />
           </FormMessage>
         )}
       </div>
-      {occasionName && <FormMessage tone="info">Planning for {occasionName}. You choose the dates on the next step.</FormMessage>}
 
-      <FormField label="Campaign name" htmlFor="name" error={error("name")} errorId="name-error">
-        <Input id="name" name="name" type="text" required maxLength={120} defaultValue={value("name")} {...invalid("name")} />
-      </FormField>
-      <FormField label="Campaign objective" htmlFor="objective" hint={hint("objective")} error={error("objective")} errorId="objective-error">
-        <NativeSelect id="objective" name="objective" required key={value("objective")} defaultValue={value("objective")} {...invalid("objective")}>
-          <NativeSelectOption value="">Select…</NativeSelectOption>
-          {Object.entries(objectiveLabels).map(([key, label]) => (
-            <NativeSelectOption key={key} value={key}>
-              {label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </FormField>
-      <FormField label="Product or collection" htmlFor="product_name" hint={hint("product_name")} error={error("product_name")} errorId="product_name-error">
-        <Input id="product_name" name="product_name" type="text" required maxLength={120} defaultValue={value("product_name")} {...invalid("product_name")} />
-      </FormField>
-      <FormField label="Product description" htmlFor="product_description" optional hint={hint("product_description")}>
-        <Textarea id="product_description" name="product_description" rows={3} maxLength={2000} defaultValue={value("product_description")} />
-      </FormField>
-      <ChoiceGroup
-        legend="How should the product appear?"
-        name="presentation_mode"
-        required
-        defaultValue={value("presentation_mode")}
-        hint={hint("presentation_mode")}
-        error={error("presentation_mode")}
-        options={Object.entries(presentationLabels).map(([key, label]) => ({
-          value: key,
-          label,
-          description: key === "on_model" ? "Your garment worn by a model" : "Your product on its own",
-        }))}
-      />
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-5">
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span className="text-xs font-medium tracking-wide uppercase">Placement</span>
-          <Badge variant="outline">{PLACEMENT}</Badge>
-        </p>
-        <Button type="submit" size="lg" loading={pending} loadingText="Creating…">
-          <FilePlus2 />
-          Create draft
-        </Button>
+      <div className="work">
+        <div className="editor">
+          <CampaignSections brief={brief} set={set} errors={state.fieldErrors} locked={saved ? campaignFields : []} category={category} />
+          <PlanningSection brief={brief} set={set} occasions={occasions} currency="PKR" />
+        </div>
+        <BriefSummary brief={brief} category={category} currency="PKR" note="Your plan uses 1 credit. No ads will be published." />
       </div>
+
+      <footer className="campaign-footer">
+        <div className="footer-copy">
+          <strong>Next up: Campaign plan</strong>
+          <p>Review the suggested strategy before creating your ads.</p>
+        </div>
+        <div className="footer-buttons">
+          {!saved && saveButton("secondary")}
+          <button type="submit" name="intent" value="plan" className="primary" disabled={pending} aria-busy={(pending && sent === "plan") || undefined}>
+            {pending && sent === "plan" ? (
+              <>
+                <Spinner /> Requesting…
+              </>
+            ) : (
+              `${saved ? "Try the plan again" : "Draft plan"} · 1 credit →`
+            )}
+          </button>
+        </div>
+      </footer>
     </form>
   );
 }

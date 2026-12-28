@@ -4,7 +4,8 @@
 // Playwright cannot intercept /v1/me because the Next.js server calls it, not the page.
 import { createServer } from "node:http";
 import { resetAssets, routeAssets, serveStorage } from "./stub-assets.mjs";
-import { controlP2, routeP2 } from "./stub-p2.mjs";
+import { createTeam } from "./stub-team.mjs";
+import { controlP2, events, routeP2 } from "./stub-p2.mjs";
 
 const port = Number(process.argv[2] ?? 8109);
 let pending = true;
@@ -15,19 +16,7 @@ const me = {
   role: "owner",
   capabilities: ["view_workspace", "edit_brand_and_drafts", "manage_team_accounts_billing"],
 };
-const members = {
-  members: [
-    {
-      membership_id: "mem_stub",
-      user_id: "usr_stub",
-      email: me.user.email,
-      display_name: me.user.display_name,
-      role: "owner",
-      state: "active",
-      revision: 1,
-    },
-  ],
-};
+const team = createTeam(me.user);
 
 // A small in-memory brand profile that follows the API's save rules: revision check, skip,
 // and finish only when every required field is present. POST /__stub/brand-reset clears it.
@@ -197,32 +186,38 @@ function readJson(request) {
 async function handleP2(request, response, url) {
   const method = request.method ?? "GET";
   const body = method === "GET" || method === "DELETE" ? {} : await readJson(request);
-  const control = controlP2(method, url.pathname, body);
+  if (url.pathname === "/__stub/p2-reset") resetAssets();
+  const control = controlP2(method, url.pathname, body, url.searchParams);
   if (control) {
     if (url.pathname === "/__stub/p2-reset") {
       setRole(body.role ?? "owner");
-      resetAssets();
       if (body.brandComplete === true) brand = { fields: { ...completeBrand }, setup_state: "complete", return_step: null, revision: 1, version: 1 };
       if (body.brandComplete === false) brand = emptyBrand();
     }
     return send(response, control.status, control.body);
   }
+  if (pending && url.pathname.startsWith("/v1/campaigns")) {
+    return send(response, 409, { code: "membership_pending", message: "Your access to this business is still being set up.", request_id: "stub" });
+  }
   const ctx = { brandComplete: () => brand.setup_state === "complete" };
-  const result = routeAssets(method, url.pathname, body, me.role, `http://127.0.0.1:${port}`) ??
+  const result =
+    routeAssets(method, url.pathname, body, me.role, `http://${request.headers.host}`, url.searchParams) ??
     routeP2(method, url.pathname, url.searchParams, body, request.headers, ctx);
   if (!result) return send(response, 404, { code: "not_found", message: "Not found.", request_id: "stub" });
   if (result.status === 204) {
     response.writeHead(204);
     return response.end();
   }
+  if (result.drop) return response.destroy();
+  if (result.delayMs) await new Promise((done) => setTimeout(done, result.delayMs));
   return send(response, result.status, result.body);
 }
 
-createServer((request, response) => {
+const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://stub");
   const path = url.pathname;
-  if (path === "/health") return send(response, 200, { status: "ok" });
   if (serveStorage(request, response, path)) return;
+  if (path === "/health") return send(response, 200, { status: "ok", service: "adaura-api" });
   if (request.method === "POST" && path === "/__stub/pending") {
     pending = true;
     return send(response, 200, { pending });
@@ -275,6 +270,30 @@ createServer((request, response) => {
     return readJson(request).then((change) => send(response, 200, Object.assign(resetEmail(), change)));
   }
   if (path === "/v1/email-preferences" || path === "/v1/email/unsubscribe") return handleEmail(request, response, path);
-  if (path === "/v1/members") return send(response, 200, members);
+  if (request.method === "POST" && path === "/__stub/team-reset") {
+    team.reset(true);
+    return send(response, 200, { ok: true });
+  }
+  if (request.method === "POST" && path === "/__stub/team-fail") {
+    team.fail(url.searchParams.get("list"));
+    return send(response, 200, { ok: true });
+  }
+  if (request.method === "POST" && path === "/__stub/team-touch") {
+    team.touch(url.searchParams.get("id"));
+    return send(response, 200, { ok: true });
+  }
+  if (/^\/v1\/(members|invitations)(\/|$)/.test(path)) {
+    return readJson(request).then((body) => {
+      const result = team.route(request.method, path, url.searchParams, body, me.role);
+      send(response, result.status, result.body);
+    });
+  }
+  if (path === "/v1/events") {
+    if (!events.connect(request, response)) send(response, 503, { code: "service_unavailable", message: "This service is not configured yet.", request_id: "stub" });
+    return;
+  }
   return handleP2(request, response, url);
-}).listen(port, "127.0.0.1");
+});
+// Node closes idle connections after 5 seconds, which cuts off a test that reuses one at that moment.
+server.keepAliveTimeout = 600_000;
+server.listen(port, "127.0.0.1");

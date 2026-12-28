@@ -15,13 +15,13 @@ export function loadFixtures(): IdentityFixtures {
   return JSON.parse(readFileSync(fixturesFile, "utf8")) as IdentityFixtures;
 }
 
-/** Signs in with a server-side sign-in token, then makes `organizationId` the active business. */
 /** Makes a business active. Clerk loads after the page, and refuses the change until it has. */
 export async function switchTo(page: Page, organizationId: string) {
   await page.waitForFunction(() => Boolean(window.Clerk?.loaded && window.Clerk.session));
   await page.evaluate((organization) => window.Clerk!.setActive({ organization }), organizationId);
 }
 
+/** Signs in with a server-side sign-in token, then makes `organizationId` the active business. */
 export async function signInTo(page: Page, email: string, organizationId: string, baseURL?: string) {
   await page.goto(`${baseURL ?? ""}/sign-in`);
   await clerk.signIn({ page, emailAddress: email });
@@ -47,8 +47,9 @@ export async function continueWithCode(page: Page) {
 }
 
 /**
- * Opens a page and waits until Clerk has started on it. In a development instance Clerk renews its
- * cookies while it starts, and a form sent in that moment is answered as signed out.
+ * Opens a page and waits until its code runs, so the first click or chosen file is not lost. In a
+ * development instance Clerk also renews its cookies while it starts, and a form sent in that moment
+ * is answered as signed out.
  */
 export async function openReady(page: Page, url: string) {
   await page.goto(url);
@@ -56,3 +57,9 @@ export async function openReady(page: Page, url: string) {
 }
 
 export { setupClerkTestingToken };
+
+/** Signs out by dropping the cookies. An open page would let Clerk's script write them back, so leave it first. */
+export async function dropSession(page: Page) {
+  await page.goto("about:blank");
+  await page.context().clearCookies();
+}

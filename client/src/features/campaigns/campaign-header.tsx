@@ -1,87 +1,86 @@
+import { Check, ChevronLeft, CircleCheck, FileText, Images, Rocket, Target } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { StageChip, StepThread, stageFamily, stageStyle } from "@/components/app/sunny";
-import { ApproveIcon, BriefIcon, CameraIcon, PlanIcon, PublishIcon, SparkleIcon } from "@/components/icons";
+import { Fragment, type ReactNode } from "react";
 import type { CampaignDetail } from "@/features/shared/api-types";
-import { objectiveLabels } from "@/features/shared/format";
-import { cn } from "@/lib/utils";
+import { formatDay } from "@/features/shared/format";
+import { CampaignOptions } from "./campaign-options";
+import { HeaderStatus } from "./header-status";
 
-/**
- * The top of every campaign screen (Agent OS theme): a stage-coloured tile, the title, the stage chip,
- * the stitched step thread with the next action, and tabs for Brief, Plan, Photos & ads, Review and Publish.
- */
-export function CampaignHeader({
-  campaign,
-  active,
-  title,
-  eyebrow,
-  actions,
-}: {
-  campaign: CampaignDetail;
-  active: "brief" | "plan" | "creative" | "review" | "publish";
-  title: ReactNode;
-  eyebrow?: ReactNode;
-  actions?: ReactNode;
-}) {
-  const family = stageFamily(campaign.stage);
-  const style = stageStyle(family);
-  const tabs = [
-    { id: "brief", label: "Brief", icon: BriefIcon, href: `/campaigns/${campaign.id}` },
-    { id: "plan", label: "Plan", icon: PlanIcon, href: `/campaigns/${campaign.id}/plan` },
-    { id: "creative", label: "Photos & ads", icon: CameraIcon, href: `/campaigns/${campaign.id}/products` },
-    { id: "review", label: "Review", icon: ApproveIcon, href: `/campaigns/${campaign.id}/review` },
-    { id: "publish", label: "Publish", icon: PublishIcon, href: `/campaigns/${campaign.id}/publish` },
-  ] as const;
+/** The prototype's five steps, with the guide stages (FR-031) that each one completes. */
+const screens = [
+  { id: "brief", label: "Brief", icon: FileText, path: "", stages: ["brief"] },
+  { id: "plan", label: "Plan", icon: Target, path: "/plan", stages: ["planning", "plan_review"] },
+  { id: "creative", label: "Photos & ads", icon: Images, path: "/products", stages: ["creative_input", "generating"] },
+  { id: "review", label: "Review", icon: CircleCheck, path: "/review", stages: ["content_review"] },
+  { id: "publish", label: "Publish", icon: Rocket, path: "/publish", stages: ["publish"] },
+] as const;
+
+type Guide = CampaignDetail["guide"];
+
+function CampaignNav({ id, active, guide }: { id: string; active: string; guide: Guide }) {
+  const stage = (key: string) => guide.stages.find((each) => each.key === key);
+  // The guide lists only the stages it knows, so a step is done when all of those it has are.
+  const done = (keys: readonly string[]) => {
+    const known = keys.map(stage).filter((each) => each !== undefined);
+    return known.length > 0 && known.every((each) => each.state === "done");
+  };
+  const here = screens.findIndex((screen) => screen.id === active);
   return (
-    <section aria-label="Campaign" className="mb-6 overflow-hidden rounded-[1.75rem] bg-card">
-      <div className="flex flex-wrap items-center gap-4 px-5 pt-5 md:px-7 md:pt-6">
-        <span
-          aria-hidden="true"
-          className={cn("grid size-14 shrink-0 place-items-center rounded-2xl text-xl font-extrabold", style.tint, style.ink)}
-        >
-          {campaign.name.trim().charAt(0).toUpperCase()}
-        </span>
-        <div className="min-w-0 flex-[1_1_18rem] space-y-1">
-          {eyebrow && <div className="text-sm font-semibold text-muted-foreground">{eyebrow}</div>}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <h1 className="text-[1.6rem] leading-tight font-extrabold tracking-tight md:text-[1.75rem]">{title}</h1>
-            <StageChip family={family} />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {campaign.product_name} · {objectiveLabels[campaign.objective] ?? campaign.objective} · Facebook Feed
-          </p>
-        </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-      </div>
-
-      <div className="px-3 pt-6 md:px-7">
-        <StepThread steps={campaign.guide.stages} />
-        <p className="mt-5 flex items-start gap-2.5 rounded-xl bg-sun-soft px-3.5 py-2.5 text-sm font-medium text-foreground">
-          <SparkleIcon className="mt-0.5 size-4 shrink-0" />
-          {campaign.guide.next_action}
-        </p>
-      </div>
-
-      <nav aria-label="Campaign sections" className="mt-4 flex gap-6 overflow-x-auto border-t px-5 md:px-7">
-        {tabs.map((tab) => {
-          const current = tab.id === active;
-          const Icon = tab.icon;
-          return (
-            <Link
-              key={tab.id}
-              href={tab.href}
-              aria-current={current ? "page" : undefined}
-              className={cn(
-                "-mb-px flex items-center gap-2 border-b-[3px] py-3.5 text-[0.95rem] font-bold whitespace-nowrap",
-                current ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Icon className="size-[1.1rem]" />
-              {tab.label}
+    <nav aria-label="Campaign steps" className="steps-nav">
+      {screens.map((screen, index) => {
+        const Icon = screen.icon;
+        // As in the prototype, only the steps before this one carry their tick.
+        const complete = index < here && done(screen.stages);
+        return (
+          <Fragment key={screen.id}>
+            {index > 0 && <span aria-hidden="true" className={index <= here && done(screens[index - 1].stages) ? "step-line done" : "step-line"} />}
+            <Link href={`/campaigns/${id}${screen.path}`} aria-current={screen.id === active ? "step" : undefined} className="stp" title={stage(screen.stages[0])?.explanation}>
+              <span aria-hidden="true" className={complete ? "step-icon done" : "step-icon"}>
+                {complete ? <Check className="size-3.5" strokeWidth={3} /> : <Icon className="size-[13px]" strokeWidth={2.2} />}
+              </span>
+              {screen.label}
+              {complete && <span className="sr-only"> (done)</span>}
             </Link>
-          );
-        })}
-      </nav>
+          </Fragment>
+        );
+      })}
+    </nav>
+  );
+}
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" });
+
+/** "today", or the date: how the header says when something happened. */
+export function whenWords(iso: string): string {
+  return day(iso) === day(new Date().toISOString()) ? "today" : formatDay(iso);
+}
+
+export function savedWords(iso: string): string {
+  return Date.now() - Date.parse(iso) < 120_000 ? "Saved just now" : `Saved ${whenWords(iso)}`;
+}
+
+/** The top of every campaign screen: where you are, the title, what is saved and the five steps. */
+export function CampaignHeader({ campaign, active, title, status }: { campaign: CampaignDetail; active: (typeof screens)[number]["id"]; title: ReactNode; status?: string }) {
+  return (
+    <section aria-label="Campaign" className="campaign-top campaign-heading">
+      <div className="campaign-bar">
+        <div className="campaign-names">
+          <div className="flow-crumb">
+            <Link href="/campaigns">
+              <ChevronLeft aria-hidden="true" className="size-[15px]" />
+              Campaigns
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="flow-name" title={campaign.name}>
+              {campaign.name}
+            </span>
+          </div>
+          <h1>{title}</h1>
+        </div>
+        <HeaderStatus key={active}>{status ?? savedWords(campaign.updated_at)}</HeaderStatus>
+        <CampaignOptions campaign={campaign} />
+      </div>
+      <CampaignNav id={campaign.id} active={active} guide={campaign.guide} />
     </section>
   );
 }

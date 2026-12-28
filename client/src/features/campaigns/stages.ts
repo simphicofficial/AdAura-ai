@@ -18,42 +18,56 @@ export function statusLabel(status: string): string {
   return statusLabels[status] ?? status.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 }
 
-/** The next thing to do for a campaign. `href` is null when that step has no screen. */
-export function nextStep(campaign: { id: string; stage: string }): { label: string; href: string | null } {
+const DELIVERED = new Set(["submitting", "submitted", "platform_review", "scheduled", "active", "paused", "completed", "rejected", "failed"]);
+
+/** The next thing to do for a campaign, in the prototype's words, and the screen it is on. */
+export function nextStep(campaign: { id: string; stage: string; status?: string }): { label: string; href: string } {
+  const at = (label: string, screen = "") => ({ label, href: `/campaigns/${campaign.id}${screen}` });
+  if (DELIVERED.has(campaign.status ?? "")) return at("View calendar", "/publish");
   switch (campaign.stage) {
     case "brief":
-      return { label: "Plan campaign", href: `/campaigns/${campaign.id}` };
     case "planning":
-      return { label: "Drafting plan", href: `/campaigns/${campaign.id}` };
+      return at("Edit brief");
     case "plan_review":
-      return { label: "Review plan", href: `/campaigns/${campaign.id}/plan` };
+      return at("View plan", "/plan");
     case "creative_input":
-      return { label: "Add product images", href: `/campaigns/${campaign.id}/products` };
     case "generating":
-      return { label: "Open Creative studio", href: `/campaigns/${campaign.id}/studio` };
+      return at("Open studio", "/products");
     case "content_review":
-      return { label: "Review selected content", href: `/campaigns/${campaign.id}/review` };
+      return at("Review ad", "/review");
     case "content_approved":
-      return { label: "Set up publishing", href: `/campaigns/${campaign.id}/publish` };
+      return at("Schedule", "/publish");
     default:
-      return { label: "Open campaign", href: `/campaigns/${campaign.id}` };
+      return at("Continue");
   }
 }
 
-export type DeskTab = "all" | "review" | "draft";
+/** Where a campaign stands, as the campaign list groups and filters it. */
+export const campaignStates = {
+  live: "Live",
+  scheduled: "Scheduled",
+  approval: "Needs approval",
+  draft: "Draft",
+  paused: "Paused",
+  ended: "Ended",
+  problem: "Needs attention",
+};
 
-export const deskTabs: { id: DeskTab; label: string }[] = [
-  { id: "all", label: "All campaigns" },
-  { id: "review", label: "Needs review" },
-  { id: "draft", label: "Drafts" },
-];
+export type CampaignState = keyof typeof campaignStates;
 
-export function deskHref(params: { tab?: string; q?: string; stage?: string; campaign?: string }): string {
-  const search = new URLSearchParams();
-  if (params.tab && params.tab !== "all") search.set("tab", params.tab);
-  if (params.q) search.set("q", params.q);
-  if (params.stage) search.set("stage", params.stage);
-  if (params.campaign) search.set("campaign", params.campaign);
-  const query = search.toString();
-  return query ? `/desk?${query}` : "/desk";
+const byStatus: Record<string, CampaignState> = {
+  active: "live",
+  submitting: "scheduled",
+  submitted: "scheduled",
+  platform_review: "scheduled",
+  scheduled: "scheduled",
+  review: "approval",
+  paused: "paused",
+  completed: "ended",
+  rejected: "problem",
+  failed: "problem",
+};
+
+export function campaignState({ status, stage }: { status: string; stage: string }): CampaignState {
+  return byStatus[status] ?? (stage === "plan_review" || stage === "content_review" ? "approval" : "draft");
 }

@@ -1,281 +1,278 @@
 "use client";
 
+import { WandSparkles } from "lucide-react";
 import Image from "next/image";
-import { useState } from "react";
-import { DecisionPanel, Eyebrow, FormMessage, SectionTitle } from "@/components/app/page";
-import { FormField } from "@/components/app/form";
-import { IconTile } from "@/components/app/sunny";
-import { CheckIcon, SparkleIcon, TeamIcon, UploadIcon } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ConfirmDialog } from "@/components/app/confirm-dialog";
+import { SectionTitle } from "@/components/app/page";
+import { ArrowIcon, TeamIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
-import { CostTag } from "@/features/preview/preview-notice";
-import { rates, sampleImages, type SampleModel } from "@/features/preview/sample";
+import type { ModelOut, QuoteOut } from "@/features/shared/api-types";
+import { FollowJobs } from "@/features/shared/follow-jobs";
 import { cn } from "@/lib/utils";
-import { StepFooter } from "./creative-steps";
+import { archiveModel, chooseModel, requestFitting } from "./model-actions";
+import { CreativeSteps } from "./creative-steps";
+import { CreateModel, UploadModel } from "./new-model";
+import { credits, PriceNote } from "./price";
+import { StepFailure, StepRail } from "./step-rail";
+import { useCommand } from "./use-command";
 
-const statusBadge = {
-  ready: <Badge variant="success">Ready</Badge>,
-  generating: <Badge variant="info">Generating…</Badge>,
-  failed: <Badge variant="danger">Failed</Badge>,
-};
+export type Fit = "none" | "generating" | "review" | "accepted";
 
-/**
- * The fashion model step (FR-042, D35): upload your own model with consent, or generate one; then choose
- * the model this campaign uses. Preview only: the library and actions are local to this tab.
- */
-export function ModelStep({ campaignId, initial, canEdit }: { campaignId: string; initial: SampleModel[]; canEdit: boolean }) {
-  const [models, setModels] = useState(initial);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [source, setSource] = useState<"generate" | "upload">("generate");
-  const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
-  const chosen = models.find((model) => model.id === selected);
+const poses: Record<string, string> = { standing_front: "Standing, front view", standing_three_quarter: "Standing, three-quarter view" };
+const describe = (model: ModelOut) => (model.source === "uploaded" ? "Your photo" : (poses[model.description?.pose ?? ""] ?? "Created by AdAura"));
 
-  function generate(form: FormData) {
-    const name = String(form.get("display_name") || "New model");
-    const id = `m-${models.length + 1}`;
-    setModels([{ id, name, source: "generated", status: "generating", detail: String(form.get("pose_label")) }, ...models]);
-    setMessage({ tone: "success", text: `Generating ${name}. This usually takes under a minute.` });
-    window.setTimeout(() => {
-      setModels((list) => list.map((m) => (m.id === id ? { ...m, status: "ready", src: sampleImages.model } : m)));
-    }, 2500);
-  }
+/** The fashion model step (FR-042, D35): the business's models, the one this campaign uses, and on to the fitting. */
+export function ModelStep({
+  campaignId,
+  models,
+  hidden,
+  pictures,
+  chosen,
+  revision,
+  mainPhoto,
+  fit,
+  hasAds,
+  canEdit,
+  consent,
+  quotes,
+}: {
+  campaignId: string;
+  models: ModelOut[];
+  /** How many older models are left out, each with its own picture link to sign. */
+  hidden: number;
+  pictures: Record<string, string>;
+  chosen: ModelOut | null;
+  revision: number;
+  mainPhoto: { id: string; src: string | undefined } | null;
+  fit: Fit;
+  /** Ads were made with the current model; another model sets them aside. */
+  hasAds: boolean;
+  canEdit: boolean;
+  consent: { statement_version: string; text: string } | null;
+  quotes: { model: QuoteOut | null; fitting: QuoteOut | null };
+}) {
+  const { run, running, error } = useCommand();
+  const router = useRouter();
+  const generating = models.filter((model) => model.status === "generating" && model.job_id).map((model) => model.job_id!);
+  const next = `/campaigns/${campaignId}/fitting`;
+  const loses = fit !== "none" || hasAds;
+  const quote = quotes.fitting;
 
-  function upload(form: FormData) {
-    if (!form.get("consent")) {
-      setMessage({ tone: "error", text: "Confirm that you have the model's permission before uploading." });
-      return;
-    }
-    const file = form.get("model_photo");
-    if (!(file instanceof File) || file.size === 0) {
-      setMessage({ tone: "error", text: "Choose a photo of the model." });
-      return;
-    }
-    const name = String(form.get("display_name") || "Own photo");
-    setModels([{ id: `m-${models.length + 1}`, name, source: "upload", status: "ready", src: URL.createObjectURL(file), detail: "Uploaded photo" }, ...models]);
-    setMessage({ tone: "success", text: `${name} was added to your models.` });
-  }
+  const choose = (model: ModelOut) =>
+    run(`choose-${model.id}`, { model: model.id, revision }, (key) => chooseModel(key, campaignId, model.id, revision));
+  const fitNow = () =>
+    quote && run("fit", { model: chosen?.id, photo: mainPhoto?.id, revision }, (key) => requestFitting(key, campaignId, quote.rate_version), () => router.push(next));
 
   return (
     <>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="grid min-w-0 gap-6">
-          {canEdit && (
-            <Card role="region" aria-labelledby="source-title">
-              <CardHeader className="flex items-start gap-3">
-                <IconTile icon={TeamIcon} tone="approval" />
-                <div className="space-y-1">
-                  <SectionTitle id="source-title">Add a model</SectionTitle>
-                  <p className="text-sm text-muted-foreground">Use a photo of your own model, or let AdAura create one.</p>
-                </div>
-              </CardHeader>
-              <CardContent className="grid gap-5">
-                <div role="radiogroup" aria-label="Model source" className="grid gap-3 sm:grid-cols-2">
-                  {(
-                    [
-                      { id: "generate", title: "Generate with AI", text: "Describe the look and pose.", icon: SparkleIcon },
-                      { id: "upload", title: "Upload your own model", text: "A clear, full-length photo.", icon: UploadIcon },
-                    ] as const
-                  ).map((option) => (
-                    <label
-                      key={option.id}
-                      className={cn(
-                        "flex cursor-pointer items-start gap-3 rounded-2xl border-[1.5px] p-4 transition-colors",
-                        source === option.id ? "border-foreground bg-sun-soft" : "border-border hover:bg-muted/50",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="model_source"
-                        value={option.id}
-                        checked={source === option.id}
-                        onChange={() => setSource(option.id)}
-                        className="mt-1 size-4 accent-foreground"
-                      />
-                      <span className="grid gap-0.5">
-                        <span className="flex items-center gap-2 font-bold">
-                          <option.icon className="size-4" />
-                          {option.title}
-                        </span>
-                        <span className="text-sm text-muted-foreground">{option.text}</span>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-
-                <div aria-live="polite" className="empty:hidden">
-                  {message && (
-                    <FormMessage tone={message.tone} role={message.tone === "error" ? "alert" : "status"}>
-                      {message.text}
-                    </FormMessage>
-                  )}
-                </div>
-
-                {source === "generate" ? (
-                  <form
-                    className="grid gap-4"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const form = new FormData(event.currentTarget);
-                      const pose = event.currentTarget.querySelector<HTMLSelectElement>("#pose");
-                      form.set("pose_label", pose?.selectedOptions[0]?.text ?? "");
-                      generate(form);
-                    }}
-                  >
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <FormField label="Display name" htmlFor="display_name">
-                        <Input id="display_name" name="display_name" placeholder="e.g. Areeba" maxLength={60} />
-                      </FormField>
-                      <FormField label="Pose" htmlFor="pose">
-                        <NativeSelect id="pose" name="pose" defaultValue="standing_front">
-                          <NativeSelectOption value="standing_front">Standing · front view</NativeSelectOption>
-                          <NativeSelectOption value="standing_three_quarter">Standing · three-quarter view</NativeSelectOption>
-                        </NativeSelect>
-                      </FormField>
-                    </div>
-                    <FormField label="Appearance" htmlFor="appearance" hint="Age range, skin tone, hair. Keep it respectful and specific.">
-                      <Textarea id="appearance" name="appearance" rows={2} maxLength={300} placeholder="Woman in her late twenties, warm brown skin, long dark hair" />
-                    </FormField>
-                    <FormField label="Model direction" htmlFor="direction" optional>
-                      <Textarea id="direction" name="direction" rows={2} maxLength={300} placeholder="Calm, elegant expression; neutral studio light" />
-                    </FormField>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <Button type="submit">
-                        <SparkleIcon />
-                        Generate model
-                      </Button>
-                      <CostTag credits={rates.model} />
-                      <span className="text-xs text-muted-foreground">Charged only when the model image is stored.</span>
-                    </div>
-                  </form>
-                ) : (
-                  <form
-                    className="grid gap-4"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      upload(new FormData(event.currentTarget));
-                    }}
-                  >
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <FormField label="Model photo" htmlFor="model_photo" hint="JPG or PNG, up to 10 MB, full length.">
-                        <Input id="model_photo" name="model_photo" type="file" accept="image/jpeg,image/png" className="h-auto py-2" />
-                      </FormField>
-                      <FormField label="Display name" htmlFor="upload_name">
-                        <Input id="upload_name" name="display_name" placeholder="e.g. Sana" maxLength={60} />
-                      </FormField>
-                    </div>
-                    <label className="flex items-start gap-3 rounded-xl bg-muted/60 p-3.5 text-sm">
-                      <input type="checkbox" name="consent" className="mt-0.5 size-4 accent-foreground" />
-                      <span>
-                        <strong className="font-bold">I have this person&apos;s permission</strong> to use their photo in advertising for this
-                        business. AdAura stores the confirmation with the photo.
-                      </span>
-                    </label>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <Button type="submit" variant="outline">
-                        <UploadIcon />
-                        Upload model
-                      </Button>
-                      <CostTag credits={0} />
-                    </div>
-                  </form>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          <Card role="region" aria-labelledby="library-title">
-            <CardHeader>
-              <SectionTitle id="library-title">Your models</SectionTitle>
-              <p className="text-sm text-muted-foreground">Models belong to the business and can be reused across campaigns.</p>
-            </CardHeader>
-            <CardContent>
-              <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                {models.map((model) => {
-                  const isChosen = model.id === selected;
-                  return (
-                    <li key={model.id} className={cn("overflow-hidden rounded-2xl bg-muted ring-2", isChosen ? "ring-foreground" : "ring-transparent")}>
-                      <div className="relative grid aspect-[4/5] place-items-center">
-                        {model.src ? (
-                          <Image src={model.src} alt={`Model ${model.name}`} fill sizes="240px" className="object-cover" unoptimized={model.src.startsWith("blob:")} />
-                        ) : model.status === "generating" ? (
-                          <span className="size-10 animate-spin rounded-full border-4 border-foreground/15 border-t-foreground" aria-hidden="true" />
-                        ) : (
-                          <TeamIcon className="size-10 text-muted-foreground" />
-                        )}
-                        {isChosen && (
-                          <span className="absolute top-2 left-2 inline-flex h-6 items-center gap-1 rounded-full bg-sun px-2.5 text-xs font-bold">
-                            <CheckIcon className="size-3" strokeWidth={2.6} />
-                            Selected
-                          </span>
-                        )}
-                      </div>
-                      <div className="grid gap-2 bg-card p-3">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="truncate font-bold">{model.name}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {model.source === "upload" ? "Your photo" : "Generated"} · {model.detail}
-                            </p>
-                          </div>
-                          {statusBadge[model.status]}
-                        </div>
-                        {model.failure && <p className="text-xs text-danger">{model.failure}</p>}
-                        {canEdit &&
-                          (model.status === "ready" ? (
-                            <Button size="sm" variant={isChosen ? "secondary" : "outline"} onClick={() => setSelected(model.id)} aria-pressed={isChosen}>
-                              {isChosen ? "Selected for this campaign" : `Use ${model.name}`}
-                            </Button>
-                          ) : model.status === "failed" ? (
-                            <Button size="sm" variant="ghost" onClick={() => setModels(models.filter((m) => m.id !== model.id))}>
-                              Remove
-                            </Button>
-                          ) : null)}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </CardContent>
-          </Card>
-        </div>
-
-        <DecisionPanel aria-labelledby="chosen-title" className="xl:sticky xl:top-24">
-          <Eyebrow className="text-panel-muted">Model for this campaign</Eyebrow>
-          <h2 id="chosen-title" className="text-xl font-extrabold">
-            {chosen ? chosen.name : "No model chosen yet"}
-          </h2>
-          <div className="relative grid aspect-[4/5] place-items-center overflow-hidden rounded-2xl bg-white/[0.06]">
-            {chosen?.src ? (
-              <Image src={chosen.src} alt={`Selected model ${chosen.name}`} fill sizes="360px" className="object-contain" unoptimized={chosen.src.startsWith("blob:")} />
-            ) : (
-              <p className="max-w-52 text-center text-sm text-panel-muted">Choose a ready model from your models to preview it here.</p>
+      <FollowJobs ids={generating} />
+      <div className="grid items-start gap-[22px] min-[961px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
+        <section aria-labelledby="library-title" className="campaign-panel grid gap-5">
+          <CreativeSteps campaignId={campaignId} onModel current="model" />
+          <div className="grid gap-3">
+            <div>
+              <SectionTitle id="library-title">Choose a model</SectionTitle>
+              <p className="text-sm text-muted-foreground">Models belong to your business, so you can use them again.</p>
+            </div>
+            {canEdit && (
+              <div className="flex flex-wrap gap-2">
+                <UploadModel campaignId={campaignId} consent={consent} />
+                <CreateModel campaignId={campaignId} quote={quotes.model} />
+              </div>
             )}
           </div>
-          {chosen && (
-            <p className="flex items-center gap-2 text-sm">
-              <span className="inline-flex h-6 items-center gap-1 rounded-full bg-sun px-2.5 text-xs font-bold text-foreground">
-                <CheckIcon className="size-3" strokeWidth={2.6} />
-                Model selected
-              </span>
-              {chosen.detail}
-            </p>
+          {error && error.name !== "fit" && <StepFailure error={error} />}
+          {models.length === 0 ? (
+            <div className="grid place-items-center gap-2 rounded-2xl border border-dashed border-accent-line bg-seashell/40 px-6 py-14 text-center">
+              <TeamIcon className="size-8 text-rusty-spice" />
+              <p className="font-semibold">No models yet</p>
+              <p className="max-w-sm text-sm text-muted-foreground">
+                {canEdit ? "Create one from a description, or upload a photo you have permission to use." : "An Owner or Editor can add one."}
+              </p>
+            </div>
+          ) : (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(170px,100%),1fr))] gap-4">
+              {models.map((model) => (
+                <ModelCard
+                  key={model.id}
+                  model={model}
+                  src={pictures[model.asset_id ?? ""]}
+                  chosen={model.id === chosen?.id}
+                  canEdit={canEdit}
+                  warn={loses && model.id !== chosen?.id}
+                  running={running}
+                  onChoose={() => choose(model)}
+                  onRemove={() => run(`remove-${model.id}`, { model: model.id, at: model.revision }, (key) => archiveModel(key, campaignId, model.id, model.revision))}
+                />
+              ))}
+            </ul>
           )}
-          <p className="text-sm text-panel-muted">Your campaign garment is applied in the next step.</p>
-        </DecisionPanel>
+          {hidden > 0 && (
+            <Link href="?models=all" className="text-sm font-medium text-rusty-spice underline-offset-4 hover:underline">
+              Show {hidden} older {hidden === 1 ? "model" : "models"}
+            </Link>
+          )}
+        </section>
+
+        <StepRail
+          title={!chosen ? "Choose who wears it" : fit === "accepted" ? `${chosen.display_name} wears your product` : `Dress ${chosen.display_name} in your product`}
+          text={
+            fit === "accepted"
+              ? "The fitting is approved. You can go on to your ads."
+              : fit === "review"
+                ? "A fitting is ready for you to check."
+                : fit === "generating"
+                  ? "The fitting is being made. You can leave this page."
+                  : "AdAura fits the garment to the model. You check the result before it is used."
+          }
+          error={error?.name === "fit" ? error : null}
+          action={
+            fit !== "none" || !canEdit ? (
+              <Button asChild className="w-full">
+                <Link href={fit === "accepted" ? `/campaigns/${campaignId}/products` : next}>
+                  {fit === "accepted" ? "Continue to ads" : "See the fitting"}
+                  <ArrowIcon />
+                </Link>
+              </Button>
+            ) : (
+              <Button className="w-full" onClick={fitNow} disabled={!chosen?.usable || !mainPhoto || !quote?.affordable} loading={running === "fit"} loadingText="Starting…">
+                <WandSparkles />
+                {quote ? `Create fitting for ${credits(quote.credits)}` : "Create fitting"}
+              </Button>
+            )
+          }
+          note={
+            fit !== "none" || !canEdit ? undefined : !mainPhoto ? (
+              <Link href={`/campaigns/${campaignId}/products`} className="font-medium underline underline-offset-2">
+                Add a main product photo first
+              </Link>
+            ) : !chosen ? (
+              "Choose a model to continue."
+            ) : quote?.affordable ? (
+              "Charged only if the fitting works."
+            ) : (
+              <PriceNote quote={quote} />
+            )
+          }
+        >
+          {(chosen || mainPhoto) && (
+            <section aria-labelledby="inputs-title" className="campaign-panel">
+              <h2 id="inputs-title" className="!text-[15px]">
+                Going into the fitting
+              </h2>
+              <ul className="mt-3 grid gap-3 text-sm">
+                {chosen && <Input src={pictures[chosen.asset_id ?? ""]} name={chosen.display_name} what="Model" />}
+                {mainPhoto && <Input src={mainPhoto.src} name="Main photo" what="Main product photo" />}
+              </ul>
+            </section>
+          )}
+        </StepRail>
       </div>
-      <StepFooter
-        back={{ href: `/campaigns/${campaignId}/products`, label: "Back to product images" }}
-        next={{
-          href: `/campaigns/${campaignId}/fitting`,
-          label: "Continue to product fitting",
-          disabled: !chosen,
-          hint: chosen ? undefined : "Choose a model to continue.",
-        }}
-      />
     </>
+  );
+}
+
+function Input({ src, name, what }: { src: string | undefined; name: string; what: string }) {
+  return (
+    <li className="flex items-center gap-3">
+      <span className="relative h-[52px] w-[42px] shrink-0 overflow-hidden rounded-lg bg-bright-snow">{src && <Image src={src} alt="" fill unoptimized className="object-cover" />}</span>
+      <span className="min-w-0">
+        <span className="block truncate font-medium">{name}</span>
+        <span className="block text-[13px] text-muted-foreground">{what}</span>
+      </span>
+    </li>
+  );
+}
+
+function ModelCard({
+  model,
+  src,
+  chosen,
+  canEdit,
+  warn,
+  running,
+  onChoose,
+  onRemove,
+}: {
+  model: ModelOut;
+  src: string | undefined;
+  chosen: boolean;
+  canEdit: boolean;
+  /** Choosing this model sets the current fitting or ads aside, so ask first. */
+  warn: boolean;
+  running: string | null;
+  onChoose: () => void;
+  onRemove: () => void;
+}) {
+  const name = model.display_name;
+  const usable = canEdit && model.usable && !chosen;
+  const chooseButton = (
+    <Button size="sm" variant="outline" onClick={warn ? undefined : onChoose} disabled={running !== null} loading={running === `choose-${model.id}`} loadingText="Choosing…" aria-label={`Choose ${name}`}>
+      Choose
+    </Button>
+  );
+  return (
+    <li className="grid min-w-0 content-start gap-2.5">
+      <div
+        className={cn(
+          "relative grid aspect-[4/5] place-items-center overflow-hidden rounded-2xl bg-bright-snow p-5 text-center text-sm text-muted-foreground",
+          chosen && "shadow-[0_0_0_2px_var(--white),0_0_0_4px_var(--crimson-carrot)]",
+        )}
+      >
+        {model.status === "ready" && src ? (
+          <Image src={src} alt={`Model ${name}`} fill unoptimized className="object-cover" />
+        ) : model.status === "generating" ? (
+          <p className="grid justify-items-center gap-3">
+            <WandSparkles className="size-6" />
+            Being created. You can leave this page.
+          </p>
+        ) : model.status === "failed" ? (
+          <p>{model.failure_message ?? "The picture could not be made."}</p>
+        ) : (
+          <p>The picture cannot be shown now.</p>
+        )}
+      </div>
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold">{name}</p>
+        <p className="text-[13px] text-muted-foreground">{describe(model)}</p>
+      </div>
+      <div className="flex min-h-8 flex-wrap items-center gap-2">
+        {chosen ? (
+          <span className="cm-badge cm-approval">Chosen</span>
+        ) : model.status === "generating" ? (
+          <span className="cm-badge cm-approval">In progress</span>
+        ) : model.status === "failed" ? (
+          <span className="cm-badge cm-problem">Not created</span>
+        ) : null}
+        {usable &&
+          (warn ? (
+            <ConfirmDialog
+              trigger={chooseButton}
+              title={`Use ${name} instead?`}
+              description="The current fitting and any ads made with it are set aside, and an approval of those ads is withdrawn. You will need a new fitting."
+              confirmLabel={`Use ${name}`}
+              onConfirm={onChoose}
+            />
+          ) : (
+            chooseButton
+          ))}
+        {canEdit && model.status !== "generating" && (
+          <ConfirmDialog
+            trigger={
+              <Button size="sm" variant="ghost" disabled={running !== null} loading={running === `remove-${model.id}`} loadingText="Removing…" aria-label={`Remove ${name}`}>
+                Remove
+              </Button>
+            }
+            title={`Remove ${name}?`}
+            description="This cannot be undone. Campaigns you are still working on lose the fittings made with this model. The picture is deleted after 30 days."
+            confirmLabel="Remove model"
+            destructive
+            onConfirm={onRemove}
+          />
+        )}
+      </div>
+    </li>
   );
 }

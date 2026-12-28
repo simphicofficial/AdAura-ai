@@ -374,6 +374,20 @@ Evidence, read on 26 December 2026: in [LinkedIn's one-week test](https://www.li
 - **Our code turns differences into the score** (`rubric.v3`): one small difference leaves 8 for its criterion, several leave 7, a clear one 4. Another person, garment or festival ends at 4 or lower; unreadable letters or a deformed hand at 6 or lower. A model likes to give 10 to a picture in which it has just named a clear fault. For a clear difference the advice is our own sentence.
 - **A review from before this change is not reused** for a crop or an overlay; the picture is reviewed again.
 
+**D61 · Live progress in the browser · Working default, 28 December 2026 · FR-123, FR-124 · amends D46.** Screens that wait for background work listen to `GET /v1/events` through a Next.js route, `/live/events`, instead of only polling.
+- **Why a route in Next.js.** The browser's `EventSource` cannot send the bearer token, and a token must not stand in an address. The route reads the Clerk session, adds the token and passes the stream on. The TECHNICAL-PLAN prefers a stream straight from the API; that needs the API's public address in the browser and a fetch-based client, and can replace the route later without changing `useWork`.
+- **Events only say when to look.** The page then reads the campaign or the job, so repeated, late or missed events cannot show anything wrong. A stream lasts 55 seconds; the browser reconnects with a fresh session and the last event ID.
+- **Fallback.** Without a stream the page checks every 2 seconds, every 10 after 90 seconds, and stops after 15 minutes with **Check again**. With a stream it also checks every 15 seconds.
+- **The campaign decides.** Drafting is over when the campaign has left the `planning` stage, not when the job in the address has ended, because that job may be missing or older.
+
+**D62 · Editing and approving a plan in the browser · Working default, 28 December 2026 · FR-027 to FR-030.** The plan screen has the prototype's three actions.
+- **Approve** asks for confirmation first and says that nothing is published or spent. The confirmation opens on Cancel.
+- **Edit plan** opens the same form as the campaign brief (`ProposalForm`), in a dialog. The number of phases stays as drafted; to change it, ask for a new draft.
+- **Fit phases to dates and budget** gives each phase its share of the days and of the money in the saved plan, at least one day each, in whole currency units where the total allows (`features/planning/split.ts`). It changes the form only; the API still checks every rule when the plan is saved.
+- **Ask for a new draft** names its price, 1 credit, because the API holds one for every redraft.
+- **A repeated save** is not a conflict when the newest plan already holds exactly the same edit, as in the campaign brief. Any other newer version refuses the edit, and nothing is overwritten.
+- **Refused edits** are shown at their field. The API's own sentences are used for plan rules (`invalid_plan`); its technical input errors (`invalid_input`) are reworded in `features/planning/edit-errors.ts`. A new plan rule in the API needs a look at that file.
+
 **D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
 
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.
@@ -387,3 +401,8 @@ These are changeable product or engineering defaults. Version policies used by e
 | D8 · Service levels and catalogs | Operating targets and recovery checks in the [technical plan](TECHNICAL-PLAN.md) are engineering test objectives. Provider model IDs, Graph API version, format rules, quota rates, thresholds and retention intervals are pinned configuration with named owners. Capture verified values at integration setup. |
 
 New decisions should include the owner's wording or a source locator, date, affected FRs, superseded default, changes to contracts, and a test that distinguishes old and new behavior. Track their adoption in [progress](PROGRESS.md).
+
+
+### Owner amendment for FR-016
+
+Use the prototype's three screens and styling for onboarding. Keep Clerk and current brand permissions. The [temporary frontend](ONBOARDING-BACKEND-UPGRADE.md) stores answers in the browser pending a separate backend upgrade. The brand editor remains responsible for server completeness and campaign prerequisites.

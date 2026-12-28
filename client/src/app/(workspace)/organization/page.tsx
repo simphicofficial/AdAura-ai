@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PageHeader, PageTitle } from "@/components/app/page";
+import { PageTitle } from "@/components/app/page";
 import { CardSkeleton } from "@/components/app/skeletons";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
@@ -10,14 +10,13 @@ import { getAuthorizedApiClient, getMe, toFailure } from "@/server/api";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Business settings" };
 
-type SearchParams = Promise<{ team_error?: string; team_saved?: string }>;
-
-export default async function OrganizationPage({ searchParams }: { searchParams: SearchParams }) {
-  const params = await searchParams;
-  let me, team;
+export default async function OrganizationPage() {
+  let me, team, invitations, settings;
   try {
     const client = await getAuthorizedApiClient();
-    [me, team] = await Promise.all([getMe(), client.GET("/v1/members")]);
+    [me, team, settings] = await Promise.all([getMe(), client.GET("/v1/members"), client.GET("/v1/business")]);
+    // Only an Owner may read invitations.
+    if (me.data?.capabilities.includes("manage_team_accounts_billing")) invitations = await client.GET("/v1/invitations");
   } catch {
     return (
       <>
@@ -35,18 +34,15 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
     );
   }
   return (
-    <>
-      <PageHeader
-        title="Business settings"
+    <Suspense fallback={<CardSkeleton lines={6} />}>
+      <OrganizationSettings
+        businessId={me.data.business.id}
+        userId={me.data.user.id}
+        role={me.data.role}
+        settings={settings.data ?? null}
+        members={team.data?.members ?? null}
+        invitations={invitations?.data?.invitations ?? null}
       />
-      <Suspense fallback={<CardSkeleton lines={6} />}>
-        <OrganizationSettings
-          members={team.data?.members ?? []}
-          canManage={me.data.capabilities.includes("manage_team_accounts_billing")}
-          error={params.team_error}
-          saved={params.team_saved === "1"}
-        />
-      </Suspense>
-    </>
+    </Suspense>
   );
 }

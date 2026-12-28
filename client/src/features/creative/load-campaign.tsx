@@ -10,8 +10,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Reads the campaign for a campaign sub-page through the existing campaign route, so the header,
- * step thread and presentation mode are real. The step's own content is sample data until its API
- * is wired (see features/preview/sample.ts).
+ * step thread and presentation mode are real.
  */
 export async function loadCampaign(
   id: string,
@@ -47,3 +46,12 @@ export async function loadCampaign(
 
 /** True when the brief shows the product on a model, so the model and fitting steps apply. */
 export const onModel = (campaign: CampaignDetail) => campaign.presentation_mode === "on_model";
+
+/** Content can change until the campaign is submitted. The API refuses it afterwards (`content_locked`). */
+export const contentEditable = (campaign: CampaignDetail) => campaign.can_edit && ["draft", "review"].includes(campaign.status);
+
+/** The photos and ads steps open once the plan is approved, also from a direct link (FR-031). */
+export const planApproved = (campaign: CampaignDetail) => !["brief", "planning", "plan_review"].includes(campaign.stage);
+
+/** Ads were already asked for, so a change to their photos or fitting sets them aside. */
+export const hasAds = (campaign: CampaignDetail) => ["generating", "content_review", "content_approved"].includes(campaign.stage);

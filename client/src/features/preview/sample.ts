@@ -1,19 +1,11 @@
 /**
- * Sample data for the screens whose API is not connected yet (P3 creative screens, publishing,
- * performance, accounts and billing). Every value here is illustrative. Replace each import with
+ * Sample data for the screens whose API is not connected yet (publishing, performance,
+ * accounts and billing). Every value here is illustrative. Replace each import with
  * the matching API read when the backend route is wired; the shapes follow DATA-AND-API.md loosely.
  */
 
-/** Credit prices per operation (D23 rates and the P3 pricing in the README). */
-export const rates = {
-  plan: 1,
-  model: 4,
-  fitting: 4,
-  visual: 2,
-  rewrite: 1,
-  instruction: 2,
-  replacement: 3,
-} as const;
+/** The credit price of an ad replacement, not yet in the API. */
+export const rates = { replacement: 3 } as const;
 
 export const sampleImages = {
   flatlay: "/sample/flatlay.webp",
@@ -22,167 +14,17 @@ export const sampleImages = {
   model: "/sample/model.webp",
 } as const;
 
-export type SampleModel = {
-  id: string;
-  name: string;
-  source: "upload" | "generated";
-  status: "ready" | "generating" | "failed";
-  src?: string;
-  detail: string;
-  failure?: string;
-};
-
-export const sampleModels: SampleModel[] = [
-  { id: "m-1", name: "Areeba", source: "generated", status: "ready", src: sampleImages.model, detail: "Standing · front view" },
-  { id: "m-2", name: "Studio model 2", source: "generated", status: "generating", detail: "Standing · three-quarter view" },
-  {
-    id: "m-3",
-    name: "Own photo",
-    source: "upload",
-    status: "failed",
-    detail: "Uploaded photo",
-    failure: "The photo is too dark to use. Try one taken in daylight.",
-  },
-];
-
-export type Fitting = { id: string; version: number; src: string; status: "ready" | "accepted" | "rejected"; createdAt: string };
-
-export const earlierFittings: Fitting[] = [
-  { id: "f-1", version: 1, src: sampleImages.studio, status: "rejected", createdAt: "2026-12-10T10:12:00Z" },
-];
-
-export type Treatment = "lifestyle" | "studio" | "promotional";
-
-export const treatments: { id: Treatment; label: string; hint: string }[] = [
-  { id: "lifestyle", label: "Lifestyle", hint: "Your product in a real setting" },
-  { id: "studio", label: "Studio", hint: "Clean backdrop, product first" },
-  { id: "promotional", label: "Promotional", hint: "Room for a price or offer" },
-];
-
-export type Review = {
-  score: number;
-  reason: string;
-  recommendation: { text: string; operation: "instruction" | "rewrite" | "none"; credits: number };
-};
-
-export type Visual = {
-  id: string;
-  slot: number;
-  treatment: Treatment;
-  version: number;
-  src: string | null;
-  status: "ready" | "missing" | "working";
-  review?: Review | "pending";
-};
-
-export const visuals: Visual[] = [
-  {
-    id: "v-1",
-    slot: 1,
-    treatment: "lifestyle",
-    version: 2,
-    src: sampleImages.editorial,
-    status: "ready",
-    review: {
-      score: 8,
-      reason: "The garment is sharp and the courtyard suits the brand's warm, elegant voice.",
-      recommendation: { text: "Lift the shadows on the dupatta so the embroidery reads at small sizes.", operation: "instruction", credits: rates.instruction },
-    },
-  },
-  {
-    id: "v-2",
-    slot: 2,
-    treatment: "lifestyle",
-    version: 1,
-    src: sampleImages.studio,
-    status: "ready",
-    review: {
-      score: 7,
-      reason: "Clear product, but the plain backdrop feels less like the lifestyle brief.",
-      recommendation: { text: "Place the model in a softly lit interior to match the lifestyle direction.", operation: "instruction", credits: rates.instruction },
-    },
-  },
-  { id: "v-3", slot: 3, treatment: "lifestyle", version: 1, src: sampleImages.flatlay, status: "ready", review: "pending" },
-  { id: "v-4", slot: 4, treatment: "lifestyle", version: 0, src: null, status: "missing" },
-];
-
-export type CopyVariant = {
-  id: string;
-  label: string;
-  tone: string;
-  language: string;
-  version: number;
-  headline: string;
-  primary: string;
-  description: string;
-  hashtags: string[];
-  cta: string;
-  review?: Review;
-};
-
-export const copyVariants: CopyVariant[] = [
-  {
-    id: "t-1",
-    label: "Text 1",
-    tone: "Elegant & warm",
-    language: "Roman Urdu",
-    version: 1,
+/** The approved ad on the publishing preview. */
+export const approvedAd = {
+  src: sampleImages.editorial,
+  copy: {
+    language: "roman_urdu",
     headline: "Har lamha, kuch khaas.",
-    primary: "Narm chiffon, bareek karhai aur emerald ka haseen rang. Nayi collection ke saath apna andaaz nikhaarein.",
+    primary_text: "Narm chiffon, bareek karhai aur emerald ka haseen rang. Nayi collection ke saath apna andaaz nikhaarein.",
     description: "Chiffon suit · ready to ship",
     hashtags: ["#EmeraldEdit", "#NewCollection"],
     cta: "Shop now",
-    review: {
-      score: 9,
-      reason: "Warm, on-voice and within Facebook Feed length limits.",
-      recommendation: { text: "Mention the delivery promise in the description.", operation: "rewrite", credits: rates.rewrite },
-    },
   },
-  {
-    id: "t-2",
-    label: "Text 2",
-    tone: "Confident & expressive",
-    language: "English",
-    version: 1,
-    headline: "Emerald, made to be noticed.",
-    primary: "Soft chiffon, fine hand-finished embroidery and a colour that carries the evening. Meet the new collection.",
-    description: "Embroidered chiffon three-piece",
-    hashtags: ["#EmeraldEdit"],
-    cta: "Learn more",
-  },
-  {
-    id: "t-3",
-    label: "Text 3",
-    tone: "Elegant & warm",
-    language: "Urdu",
-    version: 1,
-    headline: "ہر لمحہ، کچھ خاص",
-    primary: "نرم شفون، باریک کڑھائی اور زمرد کا خوبصورت رنگ۔ نئی کلیکشن کے ساتھ اپنا انداز نکھاریں۔",
-    description: "کڑھائی والا شفون تھری پیس",
-    hashtags: ["#EmeraldEdit"],
-    cta: "Shop now",
-  },
-];
-
-export type HistoryEntry = { version: number; what: string; who: string; when: string; current?: boolean };
-
-export const visualHistory: HistoryEntry[] = [
-  { version: 2, what: "Changed with an instruction: “warmer light on the arch”", who: "Hina (Editor)", when: "2026-12-11T09:40:00Z", current: true },
-  { version: 1, what: "Generated in the lifestyle set", who: "AdAura", when: "2026-12-11T09:02:00Z" },
-];
-
-export const precheck = {
-  overall: 8,
-  rows: [
-    { label: "Brand consistency", tone: "success" as const, status: "Matches", text: "Colours, tone and Roman Urdu copy follow brand version v3." },
-    { label: "Format suitability", tone: "success" as const, status: "Ready", text: "4:5 at 1080 × 1350. Headline 22 of 40 characters." },
-    {
-      label: "Policy pre-check",
-      tone: "warning" as const,
-      status: "Advice",
-      text: "“Ready to ship” is a delivery claim. Make sure it is true for every order. AdAura's advice, not Meta's decision.",
-    },
-  ],
 };
 
 export const adAccounts = [
@@ -267,73 +109,61 @@ export const billing = {
   ],
 };
 
+// Demo timeline only. These records never identify a real campaign or recipient.
 export type Notice = {
   id: string;
-  kind: "approval" | "occasion" | "job" | "decline" | "billing" | "account";
+  category: "Approvals" | "Results" | "Schedule" | "Account";
+  glyph: "check" | "trend" | "date" | "account" | "image" | "bolt";
+  group: "Today" | "Yesterday" | "Earlier";
   title: string;
+  subject: string;
   body: string;
-  when: string;
+  time: string;
   href: string;
   action: string;
+  photo?: string;
   unread?: boolean;
+  facts: [string, string][];
 };
 
 export const notices: Notice[] = [
   {
-    id: "n-1",
-    kind: "approval",
-    title: "A plan is waiting for your approval",
-    body: "Autumn edit · Emerald, version 2. Approving spends nothing.",
-    when: "2026-12-11T09:10:00Z",
-    href: "/desk?tab=review",
-    action: "Review plans",
-    unread: true,
+    id: "review", category: "Approvals", glyph: "check", group: "Today", time: "2:10 PM", unread: true,
+    title: "Your ad is ready for review", subject: "Winter wedding edit",
+    body: "Check the courtyard photo, Roman Urdu caption and delivery claim before approving. Approval alone won\u2019t publish the ad.",
+    href: "/campaigns?status=approval", action: "View campaigns", photo: "/sample/editorial.webp",
+    facts: [["Placement", "Facebook Feed"], ["Daily budget", "PKR 4,000"]],
   },
   {
-    id: "n-2",
-    kind: "decline",
-    title: "One ad is losing clicks",
-    body: "Studio front: click-through rate fell from 2.2% to 1.3% against the previous 7 days.",
-    when: "2026-12-11T08:50:00Z",
-    href: "/performance",
-    action: "See the evidence",
-    unread: true,
+    id: "clicks", category: "Results", glyph: "trend", group: "Today", time: "1:50 PM", unread: true,
+    title: "Clicks are slowing down", subject: "Autumn edit, Emerald",
+    body: "Clicks fell from 159 on Wednesday to 97 on Thursday in the sample report. Compare each platform before replacing the creative.",
+    href: "/performance", action: "View performance", photo: "/sample/studio.webp",
+    facts: [["Clicks over 7 days", "854"], ["Report period", "4 – 10 Dec"]],
   },
   {
-    id: "n-3",
-    kind: "account",
-    title: "Zariya Bridal needs reconnecting",
-    body: "Its Meta authorization expired. Publishing to it is blocked until you reconnect.",
-    when: "2026-12-10T17:10:00Z",
-    href: "/accounts",
-    action: "Reconnect",
-    unread: true,
+    id: "new-year", category: "Schedule", glyph: "date", group: "Today", time: "5:00 AM",
+    title: "Plan your New Year campaign", subject: "Seasonal reminder",
+    body: "Choose a launch date and leave time for creative review before your New Year promotion.",
+    href: "/occasions", action: "Open calendar", facts: [["Occasion", "New Year"], ["Time zone", "Pakistan time"]],
   },
   {
-    id: "n-4",
-    kind: "job",
-    title: "Visuals and text are ready",
-    body: "3 of 4 visuals and 3 texts for Autumn edit · Emerald. One visual can be generated again.",
-    when: "2026-12-10T12:30:00Z",
-    href: "/desk",
-    action: "Open the campaign",
+    id: "meta", category: "Account", glyph: "account", group: "Yesterday", time: "4:15 PM", unread: true,
+    title: "Reconnect your ad account", subject: "Noor Bridal",
+    body: "Meta authorization has expired. Reconnect the account before scheduling another campaign.",
+    href: "/accounts", action: "Manage accounts", facts: [["Account", "Noor Bridal"], ["Connection", "Expired"]],
   },
   {
-    id: "n-5",
-    kind: "occasion",
-    title: "New Year is in 21 days",
-    body: "Start by 18 Dec 2026 to build momentum before the day.",
-    when: "2026-12-11T00:00:00Z",
-    href: "/occasions",
-    action: "View calendar",
+    id: "photos", category: "Results", glyph: "image", group: "Yesterday", time: "11:20 AM",
+    title: "3 of 4 photos are ready", subject: "Winter wedding edit",
+    body: "Compare the studio and courtyard shots. Choose a main image before you finalize the ad copy.",
+    href: "/campaigns", action: "View campaigns", photo: "/sample/studio.webp",
+    facts: [["Photos ready", "3 of 4"], ["Product", "Chiffon suits"]],
   },
   {
-    id: "n-6",
-    kind: "billing",
-    title: "116 credits left this month",
-    body: "Your Growth plan renews on 24 Dec 2026. Top-ups are spent after monthly credits.",
-    when: "2026-12-09T10:00:00Z",
-    href: "/billing",
-    action: "See usage",
+    id: "credits", category: "Account", glyph: "bolt", group: "Earlier", time: "Tue",
+    title: "166 credits remaining", subject: "Plan usage",
+    body: "Check your remaining credits and recent activity before generating new campaign assets.",
+    href: "/billing", action: "View billing", facts: [["Plan", "Growth"], ["Balance", "166 credits"]],
   },
 ];

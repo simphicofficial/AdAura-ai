@@ -1,417 +1,512 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
-import { FormMessage, SectionTitle } from "@/components/app/page";
-import { IconTile } from "@/components/app/sunny";
-import { CheckIcon, EditIcon, SparkleIcon, VisualsIcon, WarningIcon } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
-import { CostTag, ScoreChip } from "@/features/preview/preview-notice";
-import { copyVariants, rates, sampleImages, treatments, visualHistory, visuals as sampleVisuals, type Treatment, type Visual } from "@/features/preview/sample";
-import { cn } from "@/lib/utils";
-import { CopyPanel } from "./copy-panel";
-import { HistorySheet } from "./history-sheet";
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition, type ReactNode } from "react";
+import { AskDialog } from "@/components/app/ask-dialog";
+import { toast } from "@/components/app/toast";
+import { TwinLoader } from "@/components/brand/twin-loader";
+import { useCampaignLocal, type ImageLocal } from "@/features/campaigns/campaign-local";
+import type { QuoteOut, SetQuoteOut } from "@/features/shared/api-types";
+import { FollowWork } from "@/features/shared/follow-jobs";
+import { makeAds, readAds } from "./ad-actions";
+import { itemName, setMark, setWorking } from "./ad-words";
+import { Artboard, BackdropSwatch } from "./artboard";
+import type { Ads } from "./load-ads";
+import type { SavedImages } from "./load-product-images";
+import { UploadModel } from "./new-model";
+import { credits, PriceNote } from "./price";
+import { StepFailure } from "./step-rail";
+import { prepareAds } from "./studio-actions";
+import { type Backdrop, backdrops, type Scene, shrink, type Spot } from "./studio-canvas";
+import { StudioContent } from "./studio-content";
+import { useCommand } from "./use-command";
+import { counts, IMAGE_TYPES, useImageUploads } from "./use-image-uploads";
 
-const tones = ["Elegant & warm", "Confident & expressive", "Minimal & understated", "Festive"];
+export type StudioModel = { id: string; name: string; src: string };
 
-/** The no-set state: choose a treatment, how many visuals and tones, see the price, then generate (FR-050, FR-051). */
-function CreateSet({ onCreate, canEdit }: { onCreate: (treatment: Treatment, count: number) => void; canEdit: boolean }) {
-  const [treatment, setTreatment] = useState<Treatment>("lifestyle");
-  const [count, setCount] = useState(4);
-  const [picked, setPicked] = useState<string[]>([tones[0]]);
-  const cost = count * rates.visual;
+type Props = {
+  campaign: { id: string; name: string; product: string; objective: string; onModel: boolean };
+  brand: string;
+  saved: SavedImages;
+  models: StudioModel[];
+  moreModels: boolean;
+  chosenModel: string | null;
+  ads: Ads;
+  pictures: Record<string, string>;
+  consent: { statement_version: string; text: string } | null;
+  modelQuote: QuoteOut | null;
+  canEdit: boolean;
+  /** Opened at the texts, from "Edit content" on the review. */
+  startAtContent: boolean;
+};
 
+const spots: Spot[] = ["None", "Top left", "Centre", "Bottom left"];
+/** What the painter is told for each setting on the screen. */
+const settings: Record<string, string> = {
+  Sandstone: "Warm sandstone backdrop with soft, angled sunlight",
+  Daylight: "Bright, neutral backdrop in soft daylight",
+  Olive: "Muted olive green backdrop with soft, angled light",
+  Midnight: "Deep midnight blue backdrop with quiet, low light",
+};
+
+export function StudioSection({ number, title, hint, children }: { number: number; title: string; hint: string; children: ReactNode }) {
+  const id = `studio-${number}`;
   return (
-    <Card role="region" aria-labelledby="create-title" className="mx-auto max-w-3xl">
-      <CardHeader className="flex items-start gap-3">
-        <IconTile icon={VisualsIcon} tone="creative" />
-        <div className="space-y-1">
-          <SectionTitle id="create-title">Create your ad set</SectionTitle>
-          <p className="text-sm text-muted-foreground">AdAura makes the visuals and three texts together, from your approved plan and product.</p>
+    <section aria-labelledby={id} className="gs-card">
+      <div className="gs-heading">
+        <small aria-hidden="true">0{number}</small>
+        <div>
+          <h2 id={id}>{title}</h2>
+          <p>{hint}</p>
         </div>
-      </CardHeader>
-      <CardContent className="grid gap-6">
-        <fieldset className="grid gap-2.5">
-          <legend className="mb-2 text-sm font-bold">Visual treatment</legend>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {treatments.map((t) => (
-              <label
-                key={t.id}
-                className={cn(
-                  "grid cursor-pointer gap-1 rounded-2xl border-[1.5px] p-4",
-                  treatment === t.id ? "border-foreground bg-sun-soft" : "border-border hover:bg-muted/50",
-                )}
-              >
-                <span className="flex items-center gap-2 font-bold">
-                  <input type="radio" name="treatment" checked={treatment === t.id} onChange={() => setTreatment(t.id)} className="size-4 accent-foreground" />
-                  {t.label}
-                </span>
-                <span className="text-sm text-muted-foreground">{t.hint}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <div className="flex flex-wrap items-center gap-4">
-          <span id="count-label" className="text-sm font-bold">
-            Number of visuals
-          </span>
-          <div role="group" aria-labelledby="count-label" className="flex items-center gap-1 rounded-xl bg-muted p-1">
-            <Button size="icon" variant="ghost" className="size-9" onClick={() => setCount(Math.max(3, count - 1))} disabled={count <= 3} aria-label="One fewer visual">
-              −
-            </Button>
-            <output aria-live="polite" className="w-8 text-center text-lg font-extrabold tabular-nums">
-              {count}
-            </output>
-            <Button size="icon" variant="ghost" className="size-9" onClick={() => setCount(Math.min(5, count + 1))} disabled={count >= 5} aria-label="One more visual">
-              +
-            </Button>
-          </div>
-          <span className="text-sm text-muted-foreground">Between 3 and 5.</span>
-        </div>
-
-        <fieldset>
-          <legend className="mb-2 text-sm font-bold">Text tones</legend>
-          <div className="flex flex-wrap gap-2">
-            {tones.map((tone) => {
-              const on = picked.includes(tone);
-              return (
-                <button
-                  key={tone}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setPicked(on ? picked.filter((p) => p !== tone) : [...picked, tone])}
-                  className={cn("h-9 rounded-full px-4 text-sm font-bold", on ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground")}
-                >
-                  {tone}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted/60 p-4">
-          <p className="text-sm">
-            <strong className="font-bold">{count} visuals</strong> at {rates.visual} credits each, and three texts included.
-            <span className="block text-muted-foreground">Charged per visual that is stored. A visual that fails is not charged.</span>
-          </p>
-          <div className="flex items-center gap-3">
-            <CostTag credits={cost} />
-            <Button disabled={!canEdit || picked.length === 0} onClick={() => onCreate(treatment, count)}>
-              <SparkleIcon />
-              Generate visuals and copy
-            </Button>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+      {children}
+    </section>
   );
 }
 
-type Action = { visual: string; kind: "instruction" | "regenerate" | "crop" | "overlay" } | null;
+/** What the reviewer asked for, above the parts to change. */
+export function ReviewNote({ selection }: { selection: Ads["selection"] }) {
+  const last = selection.decisions[0];
+  if (selection.approved || last?.decision !== "rejected" || last.fingerprint !== selection.fingerprint || !last.feedback) return null;
+  return (
+    <section className="gs-card">
+      <h2>Review note</h2>
+      <p>{last.feedback}</p>
+    </section>
+  );
+}
 
-/** The creative studio (UI contract 07, FR-050–066). Preview only: every action updates local state. */
-export function Studio({ campaignId, canEdit, startEmpty, approved }: { campaignId: string; canEdit: boolean; startEmpty?: boolean; approved?: boolean }) {
-  const [hasSet, setHasSet] = useState(!startEmpty);
-  const [items, setItems] = useState<Visual[]>(sampleVisuals);
-  const [selectedVisual, setSelectedVisual] = useState("v-1");
-  const [selectedCopy, setSelectedCopy] = useState("t-1");
-  const [focus, setFocus] = useState("v-1");
-  const [aspect, setAspect] = useState<"1:1" | "4:5">("4:5");
-  const [action, setAction] = useState<Action>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+/** The backdrop made from a description: the prototype's colours for warm, sea and forest words, else one of the words' own. */
+function hueOf(prompt: string): number {
+  if (/sun|warm|desert/.test(prompt)) return 28;
+  if (/sea|sky|blue/.test(prompt)) return 209;
+  if (/forest|green/.test(prompt)) return 110;
+  return Array.from(prompt).reduce((n, char) => (n * 31 + char.charCodeAt(0)) % 360, 0);
+}
 
-  if (!hasSet) {
+function backdropsOf({ made, picture }: ImageLocal): Backdrop[] {
+  const extra: Backdrop[] = [];
+  if (made) extra.push({ name: "Generated", from: `hsl(${made.hue},45%,91%)`, to: `hsl(${made.hue + made.round * 13},36%,42%)`, turn: made.round });
+  if (picture) extra.push({ name: "Uploaded", from: "", to: "", picture });
+  return [...backdrops, ...extra];
+}
+
+/**
+ * Photos & ads, as in the prototype's studio: photos, model, background and text on the left, the picture on
+ * the right, then the texts. Photos, models, pictures and texts are the campaign's own on the API. The
+ * background's look and the text on the picture stay in this browser (docs/agent/CONFLICTS.md).
+ */
+export function Studio(props: Props) {
+  const { campaign, saved, models, moreModels, chosenModel, ads, pictures, consent, modelQuote, canEdit, startAtContent } = props;
+  const { set } = ads;
+  const router = useRouter();
+  const { local, change } = useCampaignLocal(campaign.id);
+  const image = local.image ?? {};
+  const uploads = useImageUploads(saved.images, saved.maxImages);
+  const [main, setMain] = useState(saved.mainId);
+  const [model, setModel] = useState(campaign.onModel ? (chosenModel ?? models[0]?.id ?? "") : "");
+  /** A photo, model or background changed since the pictures were made. */
+  const [touched, setTouched] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [portrait, setPortrait] = useState("");
+  const [describe, setDescribe] = useState<string | null>(null);
+  const [overlayRound, setOverlayRound] = useState(0);
+  const [pictureId, setPictureId] = useState<string | null>(null);
+  const [offer, setOffer] = useState<{ revision: number; quotes: SetQuoteOut[] } | null>(null);
+  const [problem, setProblem] = useState<{ text: string; code: string; stale?: boolean } | null>(null);
+  const [preparing, startPreparing] = useTransition();
+  const { run, running, error } = useCommand();
+  const prepareKey = useRef<string | null>(null);
+
+  const working = set?.status === "running";
+  const visuals = (set?.current ? set.items : []).filter((item) => item.kind === "visual" && item.status === "ready" && pictures[item.version?.asset_id ?? ""]);
+  const picture = visuals.find((item) => item.id === pictureId) ?? visuals.find((item) => item.selected) ?? visuals[0];
+  const texts = (set?.current ? set.items : []).filter((item) => item.kind === "copy" && item.status === "ready" && item.version?.copy_text);
+  const ready = Boolean(picture && !working && !touched);
+  const [tab, setTab] = useState<"image" | "content">(startAtContent && visuals.length > 0 && texts.length > 0 ? "content" : "image");
+
+  const held = uploads.images.filter(counts);
+  const mainPhoto = held.find((each) => each.key === main || each.assetId === main) ?? held[0];
+  const allBackdrops = backdropsOf(image);
+  const backdrop = allBackdrops.find((each) => each.name === image.background) ?? allBackdrops[0];
+  const spot = image.overlay ?? "None";
+  const overlayText = image.overlayText ?? "";
+  const prompt = describe ?? image.describe ?? "";
+  const scene: Scene = {
+    finished: ready ? pictures[picture!.version!.asset_id!] : undefined,
+    photo: mainPhoto?.src ?? undefined,
+    model: models.find((each) => each.id === model)?.src,
+    backdrop,
+    overlay: { spot, text: overlayText },
+  };
+  const art = <Artboard scene={scene} label={ready ? `${itemName(picture!)} of your ad` : "Preview of your photo on the chosen background"} />;
+
+  const patch = (next: Partial<ImageLocal>) => change({ image: { ...image, ...next } });
+  function redo(update: () => void) {
+    update();
+    setTouched(true);
+  }
+
+  function show(next: "image" | "content") {
+    if (next === "content" && !(ready && texts.length > 0)) return toast(working ? "Your ads are still being made." : "Generate an image before continuing.", "warning");
+    setTab(next);
+  }
+
+  function generateBackdrop() {
+    const words = prompt.trim();
+    if (!words) return toast("Describe a background first.", "warning");
+    redo(() => patch({ describe: words, background: "Generated", made: { hue: hueOf(words.toLowerCase()), round: (image.made?.round ?? 0) + 1 } }));
+  }
+
+  async function uploadBackdrop(file: File | undefined) {
+    if (!file) return;
+    try {
+      const small = await shrink(file);
+      redo(() => patch({ picture: small, background: "Uploaded" }));
+    } catch {
+      toast("This picture cannot be read. Try a JPG, PNG or WebP.", "warning");
+    }
+  }
+
+  function generateOverlay() {
+    const options = [`Discover ${campaign.product}`, `The ${props.brand} edit`, `New in · ${campaign.product}`, campaign.name];
+    setOverlayRound(overlayRound + 1);
+    patch({ overlayText: options[overlayRound % options.length].slice(0, 55), overlay: spot === "None" ? "Bottom left" : spot });
+  }
+
+  /** Saves what is on the screen, then offers the price, or opens the step that is still missing. Nothing is paid before the member agrees. */
+  function generate(toModels = false) {
+    if (!mainPhoto) return toast("Upload a product photo first.", "warning");
+    const waiting = held.find((each) => each.status !== "ready");
+    if (waiting) return toast(waiting.status === "failed" ? "Try the failed upload again, or remove it." : "Your photos are still being checked.", "warning");
+    if (!campaign.onModel && model && !toModels) return toast("The approved plan shows the product alone. Select Product only, or change Creative direction in the brief.", "warning");
+    const assetIds = held.map((each) => each.assetId!);
+    const mainId = mainPhoto.assetId!;
+    const changed = assetIds.join() !== saved.images.map((each) => each.id).join() || mainId !== saved.mainId;
+    setProblem(null);
+    prepareKey.current ??= crypto.randomUUID();
+    const key = prepareKey.current;
+    startPreparing(async () => {
+      const result = await prepareAds(key, campaign.id, { photos: changed ? { assetIds, mainId, revision: saved.revision } : null, modelId: toModels ? null : model || null }).catch(() => null);
+      if (result) prepareKey.current = null;
+      if (!result?.ok) return setProblem({ text: result?.message ?? "AdAura could not be reached. Check your connection and try again.", code: result?.code ?? "", stale: result?.code === "stale_revision" });
+      if (toModels) return router.push(`/campaigns/${campaign.id}/model`);
+      if (result.next === "ready") return setOffer(result);
+      toast(result.next === "fitting" ? "Check how the product looks on the model first." : "Choose a model first.");
+      router.push(`/campaigns/${campaign.id}/${result.next}`);
+    });
+  }
+
+  const sceneWords = (backdrop.name === "Generated" ? (image.describe ?? "") : backdrop.name === "Uploaded" ? prompt.trim() : `${settings[backdrop.name]}${prompt.trim() ? `. ${prompt.trim()}` : ""}`).slice(0, 200);
+  const label = (quote: SetQuoteOut) => `${quote.target_visuals} pictures and 3 texts · ${credits(quote.credits)}`;
+  const affordable = offer?.quotes.filter((quote) => quote.affordable) ?? [];
+
+  function make(choice: string) {
+    const quote = affordable.find((each) => label(each) === choice);
+    if (!quote || !offer) return;
+    const wanted = { visuals: quote.target_visuals, tones: [] as string[], scene: sceneWords, token: quote.quote_token, revision: offer.revision };
+    run("make", wanted, (key) => makeAds(key, campaign.id, wanted), () => {
+      setOffer(null);
+      setTouched(false);
+      setPictureId(null);
+    });
+  }
+
+  function download() {
+    const canvas = document.querySelector<HTMLCanvasElement>(".gs-art canvas");
+    try {
+      const link = document.createElement("a");
+      link.href = canvas!.toDataURL("image/png");
+      link.download = `AdAura-v${ads.sets.length}.png`;
+      link.click();
+    } catch {
+      toast("This picture cannot be downloaded from here. Open it in the ad studio.", "warning");
+    }
+  }
+
+  const tabs = (
+    <div role="group" aria-label="Photos and ads" className="gs-tabs">
+      <button type="button" aria-pressed={tab === "image"} onClick={() => show("image")}>
+        01 Image
+      </button>
+      <button type="button" aria-pressed={tab === "content"} onClick={() => show("content")}>
+        02 Content
+      </button>
+    </div>
+  );
+  const mark = set ? setMark(set) : "";
+  const follow = set && setWorking(set) && <FollowWork key={mark} check={() => readAds(campaign.id, set.id, mark)} />;
+
+  if (tab === "content" && picture && texts.length > 0)
     return (
-      <CreateSet
-        canEdit={canEdit}
-        onCreate={() => {
-          setHasSet(true);
-          setNotice("Your set is ready: 3 of 4 visuals and 3 texts. One visual can be generated again.");
-        }}
-      />
+      <>
+        {follow}
+        <div className="gs">
+          {tabs}
+          <StudioContent {...{ campaign, brand: props.brand, set: set!, picture, texts, selection: ads.selection, canEdit, art }} onEditImage={() => show("image")} />
+        </div>
+      </>
     );
-  }
-
-  const current = items.find((v) => v.id === focus) ?? items[0];
-  const missing = items.filter((v) => v.status === "missing");
-  const changed = !saved;
-
-  function work(id: string, label: string) {
-    setItems((list) => list.map((v) => (v.id === id ? { ...v, status: "working" } : v)));
-    setAction(null);
-    setSaved(false);
-    setNotice(`${label}… the current version stays until the new one is ready.`);
-    window.setTimeout(() => {
-      setItems((list) =>
-        list.map((v) => (v.id === id ? { ...v, status: "ready", version: v.version + 1, src: v.src ?? sampleImages.studio, review: "pending" } : v)),
-      );
-      setNotice("New version ready. The review is running.");
-    }, 2200);
-  }
 
   return (
     <>
-      <section aria-label="Inputs for this set" className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl bg-card px-5 py-3.5 text-sm">
-        <span className="font-bold">Built from</span>
-        <span>Plan version 2 · approved</span>
-        <span>Fitting v2 · Areeba</span>
-        <span>Brand profile v3</span>
-        <span>Lifestyle · 4 visuals</span>
-        <Link href={`/campaigns/${campaignId}/products`} className="ml-auto font-bold underline underline-offset-2">
-          Change inputs
-        </Link>
-      </section>
-
-      {approved && (
-        <FormMessage tone="info" className="mb-5">
-          This selection is approved (G2). Changing a visual or text, or the selection, withdraws that approval and needs a new one.
-        </FormMessage>
-      )}
-
-      <div aria-live="polite" className="mb-5 empty:hidden">
-        {notice && <FormMessage tone="success">{notice}</FormMessage>}
-      </div>
-
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
-        <div className="grid min-w-0 gap-6">
-          <Card role="region" aria-labelledby="visuals-title">
-            <CardHeader className="flex flex-wrap items-center gap-3">
-              <IconTile icon={VisualsIcon} tone="creative" />
-              <div className="min-w-0 flex-1">
-                <SectionTitle id="visuals-title">Visual direction</SectionTitle>
-                <p className="text-sm text-muted-foreground">Choose one visual for the ad. Select a tile to see it large.</p>
-              </div>
-              <div role="group" aria-label="Preview shape" className="flex rounded-xl bg-muted p-1">
-                {(["1:1", "4:5"] as const).map((a) => (
-                  <button
-                    key={a}
-                    type="button"
-                    aria-pressed={aspect === a}
-                    onClick={() => setAspect(a)}
-                    className={cn("h-8 rounded-lg px-3 text-sm font-bold", aspect === a ? "bg-card shadow-sm" : "text-muted-foreground")}
-                  >
-                    {a}
-                  </button>
-                ))}
-              </div>
-            </CardHeader>
-            <CardContent className="grid gap-5">
-              <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                {items.map((v) => {
-                  const chosen = v.id === selectedVisual;
-                  return (
-                    <li key={v.id}>
-                      {v.status === "missing" ? (
-                        <div className="grid aspect-[4/5] place-items-center rounded-2xl border-2 border-dashed border-foreground/20 p-3 text-center text-xs text-muted-foreground">
-                          <span>
-                            <strong className="block text-sm text-foreground">Visual {v.slot}</strong>
-                            Not generated. The image service timed out; nothing was charged.
-                          </span>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setFocus(v.id)}
-                          aria-pressed={focus === v.id}
-                          aria-label={`Visual ${v.slot}, version ${v.version}${chosen ? ", chosen for the ad" : ""}`}
-                          className={cn(
-                            "relative block aspect-[4/5] w-full overflow-hidden rounded-2xl bg-muted ring-offset-2 ring-offset-card",
-                            focus === v.id ? "ring-[3px] ring-foreground" : "ring-0",
+      {follow}
+      <div className="gs">
+        {tabs}
+        <fieldset disabled={!canEdit} className="gs-form">
+          <legend className="sr-only">What the picture is made from</legend>
+          <ReviewNote selection={ads.selection} />
+          <StudioSection number={1} title="Product photos" hint="Upload your item and select the main photo.">
+            {uploads.error && <StepFailure error={{ text: uploads.error }} />}
+            <ul className="gs-library" aria-label="Product photos">
+              {uploads.images.map((each, index) => {
+                const isMain = each === mainPhoto;
+                const busy = each.status === "uploading" || each.status === "checking";
+                return (
+                  <li key={each.key} className="contents">
+                    <div>
+                      <button type="button" className="gs-photo w-full" aria-pressed={isMain} aria-label={isMain ? `Main photo, ${each.name}` : `Make ${each.name} the main photo`} disabled={each.status === "rejected"} onClick={() => redo(() => setMain(each.key))}>
+                        {each.src ? (
+                          // Signed links change on every visit and cannot go through the image optimizer.
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={each.src} alt="" />
+                        ) : (
+                          <span className="!static grid aspect-[4/5] place-items-center">No preview</span>
+                        )}
+                        <span role={busy ? "status" : undefined}>{busy ? (each.status === "uploading" ? "Uploading" : "Checking") : isMain ? "Main" : `0${index + 1}`}</span>
+                      </button>
+                      {each.message && <p className="problem mt-1">{each.message}</p>}
+                      {each.message && (
+                        <span className="gs-inline">
+                          {each.status === "failed" && (
+                            <button type="button" className="gs-link" onClick={() => uploads.retry(each)}>
+                              Try again
+                            </button>
                           )}
-                        >
-                          {v.src && <Image src={v.src} alt="" fill sizes="200px" className={cn("object-cover", v.status === "working" && "opacity-40")} />}
-                          <span className="absolute top-2 left-2 rounded-full bg-card/90 px-2 py-0.5 text-[0.6875rem] font-bold">Visual {v.slot}</span>
-                          {chosen && (
-                            <span className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-sun" aria-hidden="true">
-                              <CheckIcon className="size-3.5" strokeWidth={2.8} />
-                            </span>
-                          )}
-                          <span className="absolute bottom-2 left-2">
-                            {v.status === "working" ? (
-                              <Badge variant="info">Working on it…</Badge>
-                            ) : v.review === "pending" || !v.review ? (
-                              <Badge variant="muted">Reviewing…</Badge>
-                            ) : (
-                              <ScoreChip score={v.review.score} />
-                            )}
-                          </span>
-                        </button>
+                          <button type="button" className="gs-link" aria-label={`Remove ${each.name}`} onClick={() => uploads.remove(each.key)}>
+                            Remove
+                          </button>
+                        </span>
                       )}
-                    </li>
-                  );
-                })}
-              </ul>
-              {missing.length > 0 && canEdit && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button variant="outline" onClick={() => missing.forEach((m) => work(m.id, `Generating visual ${m.slot}`))}>
-                    <SparkleIcon />
-                    Generate the missing {missing.length}
-                  </Button>
-                  <CostTag credits={missing.length * rates.visual} />
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {current && current.status !== "missing" && (
-            <Card role="region" aria-labelledby="focus-title">
-              <CardContent className="grid gap-5 pt-6 md:grid-cols-[minmax(0,18rem)_1fr]">
-                <div className={cn("relative mx-auto w-full overflow-hidden rounded-2xl bg-muted", aspect === "1:1" ? "aspect-square" : "aspect-[4/5]")}>
-                  {current.src && <Image src={current.src} alt={`Visual ${current.slot}, version ${current.version}`} fill sizes="300px" className="object-cover" />}
-                </div>
-                <div className="grid content-start gap-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 id="focus-title" className="text-lg font-extrabold">
-                      Visual {current.slot} · version {current.version}
-                    </h3>
-                    <HistorySheet item={`visual ${current.slot}`} entries={visualHistory} canEdit={canEdit} onRestore={(n) => setNotice(`Version ${n} restored as a new version.`)} />
-                  </div>
-                  {current.review && current.review !== "pending" ? (
-                    <div className="grid gap-2 rounded-2xl bg-muted/60 p-4 text-sm">
-                      <span className="flex items-center gap-2 font-bold">
-                        Review <ScoreChip score={current.review.score} />
-                      </span>
-                      <p>{current.review.reason}</p>
-                      <p className="text-muted-foreground">
-                        <strong className="text-foreground">One improvement:</strong> {current.review.recommendation.text}
-                      </p>
                     </div>
-                  ) : (
-                    <p className="rounded-2xl bg-muted/60 p-4 text-sm text-muted-foreground">The review is running. You can choose this visual meanwhile.</p>
-                  )}
-                  {canEdit && (
-                    <>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          variant={current.id === selectedVisual ? "sun" : "default"}
-                          onClick={() => {
-                            setSelectedVisual(current.id);
-                            setSaved(false);
-                          }}
-                          aria-pressed={current.id === selectedVisual}
-                        >
-                          <CheckIcon strokeWidth={2.4} />
-                          {current.id === selectedVisual ? "Chosen for the ad" : "Choose this visual"}
-                        </Button>
-                      </div>
-                      <div className="flex flex-wrap gap-2" role="group" aria-label={`Change visual ${current.slot}`}>
-                        {(
-                          [
-                            { kind: "instruction", label: "Change with an instruction", credits: rates.instruction },
-                            { kind: "regenerate", label: "Make a new version", credits: rates.visual },
-                            { kind: "crop", label: "Crop", credits: 0 },
-                            { kind: "overlay", label: "Add an overlay", credits: 0 },
-                          ] as const
-                        ).map((a) => (
-                          <Button
-                            key={a.kind}
-                            size="sm"
-                            variant={action?.kind === a.kind ? "secondary" : "outline"}
-                            onClick={() => setAction(action?.kind === a.kind ? null : { visual: current.id, kind: a.kind })}
-                            aria-expanded={action?.kind === a.kind}
-                            disabled={current.status === "working"}
-                          >
-                            {a.kind === "instruction" ? <EditIcon /> : a.kind === "regenerate" ? <SparkleIcon /> : null}
-                            {a.label}
-                            <span className="text-muted-foreground">· {a.credits === 0 ? "free" : `${a.credits} cr`}</span>
-                          </Button>
-                        ))}
-                      </div>
-                      {action && (
-                        <form
-                          className="grid gap-3 rounded-2xl border-[1.5px] border-border p-4"
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const labels = { instruction: "Changing the visual", regenerate: "Making a new version", crop: "Cropping", overlay: "Adding the overlay" };
-                            work(current.id, labels[action.kind]);
-                          }}
-                        >
-                          {action.kind === "instruction" && (
-                            <>
-                              <label htmlFor="instruction" className="text-sm font-bold">
-                                What should change?
-                              </label>
-                              <Textarea id="instruction" rows={2} maxLength={300} defaultValue={current.review && current.review !== "pending" ? current.review.recommendation.text : ""} />
-                            </>
-                          )}
-                          {action.kind === "crop" && <p className="text-sm">Crop to {aspect} around the garment. The original stays in the history.</p>}
-                          {action.kind === "overlay" && (
-                            <>
-                              <label htmlFor="overlay" className="text-sm font-bold">
-                                Overlay text
-                              </label>
-                              <Textarea id="overlay" rows={1} maxLength={40} placeholder="e.g. New collection" />
-                            </>
-                          )}
-                          {action.kind === "regenerate" && <p className="text-sm">A fresh version from the same inputs. The current one stays in the history.</p>}
-                          {current.id === selectedVisual && (
-                            <p className="flex items-start gap-2 text-sm text-warning">
-                              <WarningIcon className="mt-0.5 size-4 shrink-0" />
-                              This visual is chosen. Changing it makes a new version, and a later approval covers the new one.
-                            </p>
-                          )}
-                          {approved && <p className="text-sm font-bold text-danger">This will withdraw: content approval.</p>}
-                          <div className="flex items-center gap-2">
-                            <Button type="submit" size="sm">
-                              Confirm
-                            </Button>
-                            <Button type="button" size="sm" variant="ghost" onClick={() => setAction(null)}>
-                              Cancel
-                            </Button>
-                          </div>
-                        </form>
-                      )}
-                    </>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </div>
+                  </li>
+                );
+              })}
+              {held.length < saved.maxImages && canEdit && (
+                <li className="contents">
+                  <PickFile
+                    className="gs-upload"
+                    label="Choose product photos"
+                    multiple
+                    onFiles={(files) => {
+                      uploads.add(files);
+                      setTouched(true);
+                    }}
+                  >
+                    <b aria-hidden="true">＋</b>
+                    Add photos
+                  </PickFile>
+                </li>
+              )}
+            </ul>
+            <div className="gs-line">
+              <p>
+                {held.length} of {saved.maxImages} photos · JPG, PNG or WebP up to 10 MB each
+              </p>
+              {mainPhoto && canEdit && (
+                <button type="button" className="gs-link" onClick={() => redo(() => uploads.remove(mainPhoto.key))}>
+                  Remove main
+                </button>
+              )}
+            </div>
+          </StudioSection>
 
-        <div className="xl:sticky xl:top-24">
-          <CopyPanel
-            variants={copyVariants}
-            selected={selectedCopy}
-            onSelect={(id) => {
-              setSelectedCopy(id);
-              setSaved(false);
-            }}
-            canEdit={canEdit}
-          />
-        </div>
+          <StudioSection number={2} title="Model" hint="Select a reference, create a profile with a portrait or show the product alone.">
+            <div className="gs-library">
+              <button type="button" className="gs-model" aria-pressed={!model} onClick={() => redo(() => setModel(""))}>
+                <span aria-hidden="true">○</span>
+                Product only
+              </button>
+              {models.map((each) => (
+                <button key={each.id} type="button" className="gs-model" aria-pressed={model === each.id} onClick={() => redo(() => setModel(each.id))}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={each.src} alt="" />
+                  {each.name}
+                </button>
+              ))}
+            </div>
+            <div className="gs-inline">
+              <button type="button" className="gs-link" aria-expanded={creating} onClick={() => setCreating(!creating)}>
+                {creating ? "Cancel" : "＋ Create a model"}
+              </button>
+              {creating && (
+                <>
+                  <input aria-label="Model name" placeholder="Model name" maxLength={28} value={portrait} onChange={(event) => setPortrait(event.target.value)} />
+                  <UploadModel campaignId={campaign.id} consent={consent} name={portrait.trim()} trigger={<button type="button">Upload portrait</button>} />
+                </>
+              )}
+              {(creating || moreModels) && (
+                // Unsaved photos are stored on the way out.
+                <button type="button" className="gs-link" disabled={preparing} onClick={() => (uploads.images.length > saved.images.length ? generate(true) : router.push(`/campaigns/${campaign.id}/model`))}>
+                  {moreModels ? "See all models" : modelQuote ? `Describe one for ${credits(modelQuote.credits)}` : "Describe one"} →
+                </button>
+              )}
+            </div>
+          </StudioSection>
+
+          <StudioSection number={3} title="Background" hint="Choose a setting or generate a colour and light pattern from a prompt.">
+            <div className="gs-four">
+              {allBackdrops.map((each) => (
+                <button key={each.name} type="button" className="gs-model" aria-pressed={backdrop.name === each.name} onClick={() => redo(() => patch({ background: each.name }))}>
+                  <BackdropSwatch backdrop={each} />
+                  {each.name}
+                </button>
+              ))}
+            </div>
+            <label>
+              Describe your background
+              <input value={prompt} maxLength={140} onChange={(event) => setDescribe(event.target.value)} />
+            </label>
+            <div className="gs-inline">
+              <button type="button" onClick={generateBackdrop}>
+                {image.made ? "Regenerate background" : "Generate background"}
+              </button>
+              <PickFile label="Choose a background picture" onFiles={(files) => void uploadBackdrop(files?.[0])}>
+                Upload background
+              </PickFile>
+            </div>
+          </StudioSection>
+
+          <StudioSection number={4} title="Text overlay" hint="Select a placeholder, then generate a line or write your own.">
+            <div className="gs-four">
+              {spots.map((each, index) => (
+                <button key={each} type="button" className="gs-placement" aria-pressed={spot === each} onClick={() => patch({ overlay: each })}>
+                  <span aria-hidden="true" className={`pos-${index}`} />
+                  {each}
+                </button>
+              ))}
+            </div>
+            <label>
+              Overlay text
+              <input value={overlayText} maxLength={55} onChange={(event) => patch({ overlayText: event.target.value })} />
+            </label>
+            <div className="gs-inline">
+              <button type="button" onClick={generateOverlay}>
+                Generate overlay
+              </button>
+              <button type="button" className="gs-link" onClick={() => patch({ overlayText: "", overlay: "None" })}>
+                Clear
+              </button>
+            </div>
+          </StudioSection>
+        </fieldset>
+
+        <aside aria-label="Image preview" className="gs-proof">
+          <div className="gs-line">
+            <h2>Image preview</h2>
+            <small>Studio</small>
+          </div>
+          <div className="gs-art">
+            {working ? (
+              <TwinLoader label={`Making your ads: ${set!.visuals_ready} of ${set!.target_visuals} pictures ready`} className="p-8 text-center" />
+            ) : mainPhoto || ready ? (
+              art
+            ) : (
+              <p>Add your main photo to start.</p>
+            )}
+          </div>
+          {ready && visuals.length > 1 && (
+            <div role="group" aria-label="Pictures" className="gs-choices">
+              {visuals.map((item) => (
+                <button key={item.id} type="button" aria-pressed={item.id === picture!.id} aria-label={itemName(item)} onClick={() => setPictureId(item.id)}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={pictures[item.version!.asset_id!]} alt="" />
+                </button>
+              ))}
+            </div>
+          )}
+          <small>
+            {backdrop.name} · {ready ? `Version ${ads.sets.length}` : "Image preview"}
+          </small>
+          <div aria-live="polite" className="grid gap-3 empty:hidden">
+            {problem && <StepFailure error={problem} />}
+            {!working && set?.status === "failed" && <StepFailure error={{ text: `${set.failure_message ?? "The ads could not be made."} You were not charged.` }} />}
+            {!working && set && !set.current && <StepFailure error={{ text: "The plan, photos or fitting changed after your ads were made. Generate them again." }} />}
+          </div>
+          <div className="gs-actions">
+            {canEdit && !working && (
+              <button type="button" className={ready ? undefined : "gs-primary"} onClick={() => generate()} disabled={preparing} aria-busy={preparing || undefined}>
+                {preparing ? "Preparing…" : ready ? "Regenerate" : "Generate image"}
+              </button>
+            )}
+            {ready && (
+              <>
+                <button type="button" onClick={download}>
+                  Download PNG
+                </button>
+                <button type="button" className="gs-primary" onClick={() => show("content")}>
+                  Continue to content →
+                </button>
+                <Link href={`/campaigns/${campaign.id}/studio`} className="gs-link col-span-full justify-self-center">
+                  Crop or edit pictures
+                </Link>
+              </>
+            )}
+          </div>
+          <p>{ready ? "Your ad copy is added separately in Content." : "The preview uses your reference photos. AdAura makes the finished picture when you generate it."}</p>
+        </aside>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-5 py-4">
-        <p className="text-sm">
-          <strong className="font-bold">Your selection:</strong> Visual {items.find((v) => v.id === selectedVisual)?.slot} ·{" "}
-          {copyVariants.find((c) => c.id === selectedCopy)?.label}
-          {saved && <span className="text-muted-foreground"> · saved</span>}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {canEdit && (
-            <Button
-              variant="outline"
-              disabled={!changed}
-              onClick={() => {
-                setSaved(true);
-                setNotice("Selection saved.");
-              }}
-            >
-              Save selection
-            </Button>
-          )}
-          <Button asChild>
-            <Link href={`/campaigns/${campaignId}/review`}>Review selected content</Link>
-          </Button>
-        </div>
-      </div>
+      {offer && (
+        <AskDialog
+          title={visuals.length ? "Generate new images?" : "Generate your images?"}
+          description="AdAura makes pictures and texts together from your approved plan and photos. You pay only for pictures that are made."
+          fields={affordable.length ? [{ name: "choice", label: "Pictures", options: affordable.map(label) }] : []}
+          submit={affordable.length ? "Generate" : "See your credits"}
+          pending={running === "make"}
+          pendingText="Starting…"
+          error={error?.text}
+          onSubmit={({ choice }) => (affordable.length ? make(choice) : router.push("/billing"))}
+          onClose={() => setOffer(null)}
+        >
+          {!affordable.length && <PriceNote quote={offer.quotes[0] ?? null} />}
+        </AskDialog>
+      )}
+    </>
+  );
+}
+
+/** A button that opens the file picker, with the picker itself out of sight. Files can be dropped on it too. */
+function PickFile({ label, className, multiple, onFiles, children }: { label: string; className?: string; multiple?: boolean; onFiles: (files: FileList | null) => void; children: ReactNode }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button
+        type="button"
+        className={className}
+        onClick={() => input.current?.click()}
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => {
+          event.preventDefault();
+          onFiles(event.dataTransfer.files);
+        }}
+      >
+        {children}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        aria-label={label}
+        accept={IMAGE_TYPES.join()}
+        multiple={multiple}
+        onChange={(event) => {
+          onFiles(event.target.files);
+          event.target.value = "";
+        }}
+      />
     </>
   );
 }

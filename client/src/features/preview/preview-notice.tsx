@@ -29,13 +29,3 @@ export function CostTag({ credits, className }: { credits: number; className?: s
     </span>
   );
 }
-
-/** A score from 1 to 10 as a small chip; colour follows the band and the number is always shown. */
-export function ScoreChip({ score, className }: { score: number; className?: string }) {
-  const tone = score >= 8 ? "bg-stage-live text-stage-live-ink" : score >= 6 ? "bg-stage-creative text-stage-creative-ink" : "bg-stage-approval text-stage-approval-ink";
-  return (
-    <span className={cn("inline-flex h-6 items-center rounded-full px-2.5 text-xs font-bold tabular-nums", tone, className)}>
-      {score} / 10
-    </span>
-  );
-}

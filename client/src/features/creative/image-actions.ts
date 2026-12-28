@@ -7,19 +7,20 @@ import { getAuthorizedApiClient } from "@/server/api";
 /** Where the browser sends the file. The link works once, for ten minutes. */
 type UploadTicket = { assetId: string; url: string; headers: Record<string, string> };
 type Refusal = { error: string };
+export type UploadKind = "product" | "model_photo";
 export type ImageCheck = { id: string; status: "pending" | "ready" | "rejected"; message: string | null };
 
 const NOT_STARTED = "The upload could not be started. Try again.";
 const reason = (state: ActionState): Refusal => ({ error: state.message ?? NOT_STARTED });
 
 /** Asks for an upload link (FR-040). The file itself never passes through this server. */
-export async function startUpload(contentType: string, byteSize: number): Promise<UploadTicket | Refusal> {
+export async function startUpload(contentType: string, byteSize: number, kind: UploadKind = "product"): Promise<UploadTicket | Refusal> {
   await requireSession();
   try {
     const client = await getAuthorizedApiClient();
     const { data, error } = await client.POST("/v1/assets/upload-intents", {
       headers: { "Idempotency-Key": newIdempotencyKey() },
-      body: { content_type: contentType, byte_size: byteSize, kind: "product" },
+      body: { content_type: contentType, byte_size: byteSize, kind: kind === "model_photo" ? kind : "product" },
     });
     if (!data) return reason(refused(error, NOT_STARTED));
     return { assetId: data.asset.id, url: data.upload.url, headers: data.upload.headers };
@@ -44,11 +45,11 @@ export async function finishUpload(assetId: string): Promise<Refusal | null> {
 }
 
 /** The newest uploads' checks, in one request however many are waiting. Null when unreadable. */
-export async function readImageChecks(): Promise<ImageCheck[] | null> {
+export async function readImageChecks(kind: UploadKind = "product"): Promise<ImageCheck[] | null> {
   await requireSession();
   try {
     const client = await getAuthorizedApiClient();
-    const { data } = await client.GET("/v1/assets", { params: { query: { kind: "product", limit: 50 } } });
+    const { data } = await client.GET("/v1/assets", { params: { query: { kind: kind === "model_photo" ? kind : "product", limit: 50 } } });
     return data ? data.assets.map(({ id, status, rejection_message }) => ({ id, status, message: rejection_message })) : null;
   } catch {
     return null;
