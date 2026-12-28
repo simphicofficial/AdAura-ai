@@ -38,7 +38,14 @@ from adaura.adapters.ai.image import (
     ImageRequest,
     InputImage,
 )
-from adaura.adapters.ai_usage import Stopwatch, UsageMeter, UsageRecord, outcome_of, spend_today
+from adaura.adapters.ai_usage import (
+    Stopwatch,
+    UsageMeter,
+    UsageRecord,
+    model_that_answered,
+    outcome_of,
+    spend_today,
+)
 from adaura.adapters.assets import (
     generated_asset,
     mark_removed,
@@ -83,6 +90,7 @@ from adaura.domain.creative.models import (
     ModelStatus,
     failure_message,
 )
+from adaura.workers.backups import Lineup, ask, under_caps
 from adaura.workers.runtime import LeaseLost, TaskContext, run_durable
 
 log = logging.getLogger(__name__)
@@ -242,13 +250,13 @@ class _FittingSubject(_Subject):
 
 
 class CreativeRuntime:
-    def __init__(self, pool: AsyncConnectionPool, fashion_model: ImageModel,
-                 fitting_model: ImageModel, storage: ObjectStore, checker: ImageChecker,
-                 caps: Caps, meter: UsageMeter,
+    def __init__(self, pool: AsyncConnectionPool, fashion_models: Lineup[ImageModel],
+                 fitting_models: Lineup[ImageModel], storage: ObjectStore,
+                 checker: ImageChecker, caps: Caps, meter: UsageMeter,
                  clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
         self.pool = pool
-        self.image_models = {ImagePurpose.MODEL: fashion_model,
-                             ImagePurpose.FITTING: fitting_model}
+        self.image_models = {ImagePurpose.MODEL: fashion_models,
+                             ImagePurpose.FITTING: fitting_models}
         self.storage = storage
         self.checker = checker
         self.caps = caps
@@ -319,9 +327,14 @@ class CreativeRuntime:
                 await ctx.succeed(conn)
                 return "decided"
             asset_id = await generated_asset(conn, business_id, job_id)
-            brief = None if asset_id is not None else await self._admit(conn, subject)
+            brief, answered = None, None
+            if asset_id is None:
+                brief = await self._admit(conn, subject)
+            else:
+                answered = await model_that_answered(conn, job_id)
 
-        model, prompt_version = self.image_models[subject.purpose].model, PROMPT_VERSION
+        model = answered or self.image_models[subject.purpose].first.model
+        prompt_version = PROMPT_VERSION
         if asset_id is None:
             assert brief is not None
             request = ImageRequest(subject.purpose, brief.detail, brief.data,
@@ -384,10 +397,17 @@ class CreativeRuntime:
 
     async def _generate(self, ctx: TaskContext, subject: _Subject,
                         request: ImageRequest) -> tuple[Processed, str, str]:
+        """One picture, from a backup model when the first cannot answer."""
+        return await ask(
+            self.image_models[request.purpose],
+            lambda image_model: self._call(ctx, subject, image_model, request),
+            under_caps(self.pool, ctx.business_id, self.caps, self.clock))
+
+    async def _call(self, ctx: TaskContext, subject: _Subject, image_model: ImageModel,
+                    request: ImageRequest) -> tuple[Processed, str, str]:
         """One model call and one usage row. Returns the first image that passes the same
         check as an upload; the rest are dropped and never stored."""
         watch = Stopwatch()
-        image_model = self.image_models[request.purpose]
 
         async def meter(code: str | None, images: int = 0, tokens: tuple[int, int] = (0, 0),
                         model: str | None = None) -> None:

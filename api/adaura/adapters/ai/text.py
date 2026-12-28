@@ -62,6 +62,10 @@ class TextModel(Protocol):
 
     async def complete(self, request: TextRequest) -> TextAnswer: ...
 
+    async def check(self) -> None:
+        """Raise ``ModelCallError`` when the provider would not take a call for this model. It
+        spends nothing."""
+
 
 @dataclass(frozen=True)
 class JsonAnswer:

@@ -16,17 +16,20 @@ from adaura.adapters.ai.provider_errors import (
 from adaura.domain.campaigns.jobs import JobFailure
 from adaura.settings import WorkerSettings
 
+# The development model of every text and its backup (D58). Both are tested each time: a backup
+# that was never tried is not a backup. ``ADAURA_LIVE_TEXT_MODEL`` names one other model.
+_other = os.getenv("ADAURA_LIVE_TEXT_MODEL")
+TEXT_MODELS = (_other,) if _other else ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 
-def live_text(model: str | None = None) -> GeminiText:
-    """``model``, or ``ADAURA_LIVE_TEXT_MODEL``, or the development model (D58). Skips
-    the test unless live calls are switched on and a key is set."""
+
+def live_text(model: str) -> GeminiText:
+    """The real model. Skips the test unless live calls are switched on and a key is set."""
     if os.getenv("ADAURA_RUN_LIVE_TESTS") != "1":
         pytest.skip("Set ADAURA_RUN_LIVE_TESTS=1 to call the Gemini API.")
     settings = WorkerSettings()
     if settings.gemini_api_key is None:
         pytest.skip("Set ADAURA_GEMINI_API_KEY for live checks.")
-    return GeminiText(settings.gemini_api_key.get_secret_value(),
-                      model or os.getenv("ADAURA_LIVE_TEXT_MODEL") or "gemini-3.5-flash-lite")
+    return GeminiText(settings.gemini_api_key.get_secret_value(), model)
 
 
 async def patiently[R](call: Callable[[], Awaitable[R]]) -> R:

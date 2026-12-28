@@ -34,6 +34,7 @@ class FakeModels:
     def __init__(self, outcome: Any) -> None:
         self.outcome = outcome
         self.calls: list[dict[str, Any]] = []
+        self.looked_up: list[str] = []
 
     async def generate_content(self, **kwargs: Any) -> Any:
         self.calls.append(kwargs)
@@ -41,6 +42,11 @@ class FakeModels:
             raise self.outcome
         usage = SimpleNamespace(prompt_token_count=900, candidates_token_count=None)
         return SimpleNamespace(text=self.outcome, usage_metadata=usage)
+
+    async def get(self, *, model: str) -> None:
+        self.looked_up.append(model)
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
 
 
 def gemini(outcome: Any) -> tuple[GeminiText, FakeModels]:
@@ -113,6 +119,16 @@ async def test_gemini_failures_are_classified(outcome: Any, failure: FailureClas
     with pytest.raises(ModelCallError) as refused:
         await model.complete(REQUEST)
     assert (refused.value.failure, refused.value.code) == (failure, code)
+
+
+async def test_a_model_is_looked_up_without_being_called() -> None:
+    model, models = gemini("unused")
+    await model.check()
+    assert models.looked_up == ["gemini-3.5-flash-lite"] and models.calls == []
+    model, models = gemini(errors.APIError(404, {"error": {"message": "no such model"}}))
+    with pytest.raises(ModelCallError) as gone:
+        await model.check()
+    assert gone.value.code == provider_errors.GONE and models.calls == []
 
 
 async def test_an_unknown_error_is_not_hidden() -> None:

@@ -61,7 +61,7 @@ variable "ai_provider" {
 }
 
 variable "ai_models" {
-  description = "The model of each AI job (D58), as job = \"provider:model\", for example plan = \"gemini:gemini-3.5-flash-lite\". The jobs and models are listed in api/adaura/domain/ai_models.py. Store the provider's key first: without it the workers refuse to start."
+  description = "The model of each AI job (D58), as job = \"provider:model\", for example plan = \"gemini:gemini-3.5-flash-lite\". Backup models follow it, separated by commas. The jobs and models are listed in api/adaura/domain/ai_models.py. Store the provider's key first: without it the workers refuse to start."
   type        = map(string)
   default     = {}
   validation {

@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from adaura.domain.ai_models import next_daily_reset
 from adaura.domain.creative.generation import ItemKind
 from adaura.domain.creative.review_queue import (
     MAX_REVIEWS,
@@ -12,7 +13,6 @@ from adaura.domain.creative.review_queue import (
     RETRY_SHORT,
     REUSED_ORIGINS,
     REVIEW_MESSAGES,
-    provider_reset,
     queue_block,
     retry_at,
     review_failure,
@@ -75,28 +75,28 @@ CAP_RESET = datetime(2026, 12, 9, tzinfo=UTC)
 
 
 def test_the_providers_daily_quota_is_waited_out_until_just_after_its_reset() -> None:
-    assert provider_reset(NOW) == datetime(2026, 12, 9, 8, 5, tzinfo=UTC)
-    assert provider_reset(datetime(2026, 12, 8, 3, tzinfo=UTC)) == datetime(
+    assert next_daily_reset(NOW) == datetime(2026, 12, 9, 8, 5, tzinfo=UTC)
+    assert next_daily_reset(datetime(2026, 12, 8, 3, tzinfo=UTC)) == datetime(
         2026, 12, 8, 8, 5, tzinfo=UTC)
     # Exactly at the reset time the next one is a day later: always after ``now``.
     at_reset = datetime(2026, 12, 8, 8, 5, tzinfo=UTC)
-    assert provider_reset(at_reset) == at_reset + timedelta(days=1)
+    assert next_daily_reset(at_reset) == at_reset + timedelta(days=1)
     # Midnight Pacific is 07:00 UTC in summer and 08:00 in winter; both are before 08:05.
     for month in (1, 7):
         day = datetime(2026, month, 15, 8, 4, tzinfo=UTC)
-        assert provider_reset(day) == day + timedelta(minutes=1)
+        assert next_daily_reset(day) == day + timedelta(minutes=1)
 
 
 @pytest.mark.parametrize(("code", "earlier", "expected"), [
     ("ai_budget_reached", 0, CAP_RESET),
     ("ai_budget_reached", 3, CAP_RESET),
-    ("quota_exhausted", 0, provider_reset(NOW)),
-    ("quota_exhausted", 2, provider_reset(NOW)),
+    ("quota_exhausted", 0, next_daily_reset(NOW)),
+    ("quota_exhausted", 2, next_daily_reset(NOW)),
     ("rate_limited", 0, NOW + RETRY_SHORT),
     ("rate_limited", 1, NOW + RETRY_LONG),
     # A rate limit nobody could classify climbs to the reset time by itself.
-    ("rate_limited", 2, provider_reset(NOW)),
-    ("rate_limited", 4, provider_reset(NOW)),
+    ("rate_limited", 2, next_daily_reset(NOW)),
+    ("rate_limited", 4, next_daily_reset(NOW)),
     ("provider_unavailable", 0, NOW + RETRY_SHORT),
     ("provider_unavailable", 1, NOW + RETRY_LONG),
     ("provider_unavailable", 3, NOW + RETRY_LONG),

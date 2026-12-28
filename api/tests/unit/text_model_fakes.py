@@ -20,3 +20,6 @@ class ScriptedTextModel:
         if isinstance(step, ModelCallError):
             raise step
         return TextAnswer(step, *TOKENS)
+
+    async def check(self) -> None:
+        return None

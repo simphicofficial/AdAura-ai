@@ -25,6 +25,7 @@ import pytest
 from psycopg_pool import AsyncConnectionPool
 from redis import Redis
 
+from adaura.adapters.ai.reviewer import FixtureReviewer
 from adaura.adapters.jobs import PostgresJobStore
 from adaura.adapters.selections import (
     ContentNotApproved,
@@ -47,6 +48,7 @@ from adaura.workers.review import reconcile_reviews
 from tests.fixtures.tenants import Tenants
 from tests.integration.fixture_ai import FIXTURE_AI
 from tests.integration.review_desk import (
+    BUSY,
     TEXT,
     VISUAL,
     Desk,
@@ -154,9 +156,16 @@ def test_content_is_reviewed_selected_approved_and_every_change_withdraws_the_ap
         assert {e.review.status for e in (await d.listed()).entries} == {"pending"}
 
         # The reviews: a score, a reason and exactly one recommendation each, one notice to
-        # the member who asked for the set, and one model call per review.
-        done = await d.judge_all()
-        assert len(done) == 6 and await d.review_calls() == 6
+        # the member who asked for the set. They run side by side while the first model is busy
+        # for half of them, and still every score of the campaign is of one model (D58).
+        first, backup = FixtureReviewer([BUSY] * 3), FixtureReviewer()
+        first.model, backup.model = "first-reviewer", "backup-reviewer"
+        await d.judge_together(d.judge_with(first, backup=backup))
+        done = [entry.review for entry in (await d.listed()).entries]
+        [(scorer,)] = await d.rows("select distinct model from adaura.content_reviews")
+        assert len(done) == 6 and scorer in (first.model, backup.model)
+        calls = await d.review_calls()
+        assert calls == len(first.calls) + len(backup.calls) >= 6 + 3
         for review in done:
             assert review.status == "reviewed" and review.score in range(1, 11)
             assert review.explanation and review.recommendation_kind
@@ -213,7 +222,7 @@ def test_content_is_reviewed_selected_approved_and_every_change_withdraws_the_ap
         source = next(r for r in done if r.version_id == drawn.parent_version_id)
         reused, = await d.judge_all()
         assert (reused.status, reused.reused_from) == ("reviewed", source.id)
-        assert await d.review_calls() == 6 and (await d.sound()).approved
+        assert await d.review_calls() == calls and (await d.sound()).approved
 
         # The selected text is edited: the selection follows it, the approval is withdrawn in
         # the worker's own transaction, and the new text needs its review before a new G2.
@@ -231,9 +240,14 @@ def test_content_is_reviewed_selected_approved_and_every_change_withdraws_the_ap
                 await approved_content(conn, business, campaign)
         assert await refused(selections.decide(owner, campaign, 1, seen, "approved",
                                                None)) == "selection_invalid"
-        fresh, = await d.judge_all()
+        # Its review goes to the model that scored the campaign, although that one is the
+        # backup now and the first is free.
+        ready, same = FixtureReviewer(), FixtureReviewer()
+        ready.model, same.model = "other-reviewer", scorer
+        fresh, = await d.judge_all(d.judge_with(ready, backup=same))
         assert (fresh.version_id, fresh.reused_from) == (edited.id, None)
-        assert await d.review_calls() == 7
+        assert (ready.calls, len(same.calls)) == ([], 1)
+        assert await d.review_calls() == calls + 1
         assert await refused(selections.decide(owner, campaign, 1, seen, "approved",
                                                None)) == "stale_approval"
         assert (await d.decide(editor)).stage == STAGE_APPROVED
@@ -245,7 +259,7 @@ def test_content_is_reviewed_selected_approved_and_every_change_withdraws_the_ap
         again, = await d.judge_all()
         assert again.reused_from == next(
             r.id for r in done if r.version_id == cropped.parent_version_id)
-        assert await d.review_calls() == 7
+        assert await d.review_calls() == calls + 1
         assert (await d.decide(owner)).stage == STAGE_APPROVED
 
         # Selecting another version withdraws it; selecting the same pair again does not.

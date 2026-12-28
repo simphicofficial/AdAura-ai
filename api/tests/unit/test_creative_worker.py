@@ -48,8 +48,9 @@ from adaura.domain.creative.models import (
     ModelStatus,
     Pose,
 )
+from adaura.workers import backups, runtime
 from adaura.workers import creative as worker
-from adaura.workers import runtime
+from adaura.workers.backups import Lineup
 from tests.unit.creative_fakes import CAPS, NOW
 
 pytestmark = pytest.mark.anyio
@@ -149,6 +150,9 @@ class State:
         self.image_model: Any = FixtureImageModel()
         # Set only when a test needs a fitting to use another model than a fashion model.
         self.fitting_model: Any = None
+        self.backups: tuple[Any, ...] = ()
+        # The model stored with each finished fashion model.
+        self.made_by: list[str] = []
 
     @property
     def model(self) -> FashionModel:
@@ -226,6 +230,7 @@ def state(monkeypatch: pytest.MonkeyPatch) -> State:
         if row is None or row.status is not ModelStatus.GENERATING:
             return False
         s.models[model_id] = replace(row, status=ModelStatus.READY, asset_id=asset_id)
+        s.made_by.append(model)
         return True
 
     async def fail_model(conn: Any, model_id: UUID, code: str) -> bool:
@@ -280,6 +285,9 @@ def state(monkeypatch: pytest.MonkeyPatch) -> State:
     async def spend_today(conn: Any) -> Spend:
         return s.spend
 
+    async def model_that_answered(conn: Any, job_id: UUID) -> str | None:
+        return next((row.model for row in reversed(s.usage) if row.outcome == "ok"), None)
+
     async def mark_removed(conn: Any, asset_id: UUID) -> None:
         s.removed.append(asset_id)
 
@@ -296,7 +304,7 @@ def state(monkeypatch: pytest.MonkeyPatch) -> State:
     for name in ("download", "upload", "delete"):
         setattr(s.storage, name, outside(getattr(s.storage, name)))
 
-    for module in (runtime, worker):
+    for module in (runtime, worker, backups):
         monkeypatch.setattr(module, "business_transaction", transaction)
     monkeypatch.setattr(runtime, "start_job", start_job)
     monkeypatch.setattr(runtime, "finish_job", finish_job)
@@ -311,15 +319,18 @@ def state(monkeypatch: pytest.MonkeyPatch) -> State:
         "generated_asset": generated_asset, "record_generated": record_generated,
         "stored_files": stored_files, "reserve_credits": reserve_credits,
         "settle_credits": settle_credits, "current_entitlement": current_entitlement,
-        "spend_today": spend_today, "mark_removed": mark_removed,
+        "model_that_answered": model_that_answered, "mark_removed": mark_removed,
         "mark_files_removed": mark_files_removed,
     }.items():
         monkeypatch.setattr(worker, name, fake)
+    for module in (worker, backups):
+        monkeypatch.setattr(module, "spend_today", spend_today)
     return s
 
 
 def creative(s: State) -> worker.CreativeRuntime:
-    return worker.CreativeRuntime(None, s.image_model, s.fitting_model or s.image_model, s.storage,  # type: ignore[arg-type]
+    return worker.CreativeRuntime(None, Lineup(s.image_model, *s.backups),  # type: ignore[arg-type]
+                                  Lineup(s.fitting_model or s.image_model), s.storage,
                                   ImageChecker(1), CAPS, s, clock=lambda: NOW)
 
 
@@ -561,6 +572,49 @@ async def test_a_crash_after_storing_is_continued_without_another_call(
     assert state.storage.files == files and len(state.recorded) == 1
     assert state.model.asset_id == worker.generated_asset_id(state.job_id)
     assert state.settled == [4] and state.job is JobStatus.SUCCEEDED
+
+
+def with_backup(state: State, *script: Any) -> FixtureImageModel:
+    """A first model that fails as scripted, and a backup that works."""
+    state.image_model, backup = FixtureImageModel(script), FixtureImageModel()
+    backup.model = "backup-model"
+    state.backups = (backup,)
+    return backup
+
+
+async def test_a_backup_makes_the_model_and_a_crash_does_not_change_who_made_it(
+        state: State, caplog: pytest.LogCaptureFixture) -> None:
+    backup = with_backup(state, BUSY)
+    state.finish_trouble = [ConnectionError("the database went away")]
+    with caplog.at_level(logging.CRITICAL):
+        assert await make_model(state) == "retrying"
+    assert [(row.model, row.outcome) for row in state.usage] == [
+        (state.image_model.model, "rate_limited"), ("backup-model", "ok")]
+    state.again(2)
+    assert await make_model(state) == "succeeded"
+    # The first model is configured first, but the stored picture is the backup's.
+    assert len(backup.calls) == 1 and state.made_by == ["backup-model"]
+    assert state.settled == [4]
+
+
+async def test_a_refused_model_is_not_taken_to_the_backup(state: State) -> None:
+    backup = with_backup(state, REFUSED)
+    assert await make_model(state) == "failed"
+    assert backup.calls == [] and state.model.failure_code == "model_refused"
+
+
+async def test_no_backup_is_asked_after_the_daily_cap(state: State) -> None:
+    """The first call may be the one that reaches the cap, so it is read again."""
+    backup = with_backup(state)
+
+    class Last(FixtureImageModel):
+        async def generate(self, request: ImageRequest) -> ImageResult:
+            state.spend = Spend(CAPS.calls_per_business, 0, 0)
+            raise BUSY
+
+    state.image_model = Last()
+    assert await make_model(state) == "retrying"
+    assert backup.calls == [] and len(state.usage) == 1
 
 
 async def test_a_duplicate_message_does_nothing(state: State) -> None:

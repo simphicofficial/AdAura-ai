@@ -22,6 +22,7 @@ from adaura.domain.creative.review_queue import (
     MAX_REVIEWS,
 )
 from adaura.workers import review as worker
+from adaura.workers.backups import Availability, Lineup
 from tests.unit.creative_fakes import NOW
 
 
@@ -36,7 +37,9 @@ class Reviews:
         self.rows: dict[UUID, StoredReview] = {}
         self.notices: list[tuple[UUID, str]] = []
         self.reviewer: Any = FixtureReviewer()
+        self.backups: tuple[Any, ...] = ()
         self.now = NOW
+        self.availability = Availability(lambda: self.now)
         # The business was removed after the review was queued.
         self.removed = False
         # One runtime for the whole test, like one worker process: it remembers the quota.
@@ -88,14 +91,17 @@ class Reviews:
         self.rows[found.job_id] = replace(found, finished_at=self.now, **fields)
         return True
 
+    def lineup(self) -> Lineup[Any]:
+        return Lineup(self.reviewer, *self.backups, availability=self.availability)
+
     def runtime(self, **options: Any) -> worker.ReviewRuntime:
         if self._runtime is None or options:
             limit = ({"call_timeout": options.pop("call_timeout")}
                      if "call_timeout" in options else {})
             self._runtime = worker.ReviewRuntime(
-                shared(self.s, **limit), self.reviewer, **options)
+                shared(self.s, **limit), self.lineup(), **options)
             self._runtime.calls.clock = lambda: self.now
-        self._runtime.reviewer = self.reviewer  # a test may script a new one at any time
+        self._runtime.reviewers = self.lineup()  # a test may script a new one at any time
         return self._runtime
 
     async def run(self, job_id: UUID | None = None, **options: Any) -> str:
@@ -129,6 +135,11 @@ def install(reviews: Reviews, monkeypatch: pytest.MonkeyPatch) -> None:
                               version_id: UUID) -> StoredReview | None:
         return next((r for r in reviews.rows.values()
                      if r.version_id == version_id and r.status == "reviewed"), None)
+
+    async def scoring_model(conn: Any, business_id: UUID, campaign_id: UUID) -> str | None:
+        finished = [r for r in reviews.rows.values()
+                    if r.status == "reviewed" and r.reused_from is None]
+        return finished[-1].model if finished else None
 
     async def retried_failures(conn: Any, business_id: UUID, version_id: UUID) -> int:
         return sum(1 for r in reviews.rows.values()
@@ -177,7 +188,8 @@ def install(reviews: Reviews, monkeypatch: pytest.MonkeyPatch) -> None:
 
     put(monkeypatch, {
         "load_review_job": load_review_job, "finished_review": finished_review,
-        "retried_failures": retried_failures, "finish_review": finish_review,
+        "retried_failures": retried_failures, "scoring_model": scoring_model,
+        "finish_review": finish_review,
         "fail_review": fail_review, "skip_review": skip_review, "set_reviews": set_reviews,
         "notify_set_reviewed": notify_set_reviewed, "_overlay_texts": overlay_texts,
     })

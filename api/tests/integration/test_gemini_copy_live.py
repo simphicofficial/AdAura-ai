@@ -4,8 +4,8 @@ text only: image generation is a separate check.
 Runs only with ``ADAURA_RUN_LIVE_TESTS=1`` and ``ADAURA_GEMINI_API_KEY``. Each test makes one
 or two small text calls, and waits and asks again while the provider answers that it is busy; a
 provider that stays busy skips the test, because nothing was checked.
-``ADAURA_LIVE_TEXT_MODEL`` picks another model than the configured
-``ADAURA_LIVE_TEXT_MODEL``. The inputs are made-up test data; nothing of a real business is
+Every check runs on the development model and on its backup; ``ADAURA_LIVE_TEXT_MODEL`` picks
+another model instead. The inputs are made-up test data; nothing of a real business is
 sent. The key is never printed.
 """
 
@@ -22,9 +22,10 @@ from adaura.domain.billing.spend_guard import Caps
 from adaura.domain.campaigns.campaigns import Objective
 from adaura.domain.creative.format_rules import CTAS, check_copy
 from adaura.domain.creative.generation import MIN_COPY
+from adaura.workers.backups import Lineup, ask
 from adaura.workers.creative_calls import Calls
 from adaura.workers.generation import GenerationRuntime
-from tests.integration.gemini_live import live_text, patiently
+from tests.integration.gemini_live import TEXT_MODELS, live_text, patiently
 
 pytestmark = [pytest.mark.integration, pytest.mark.live, pytest.mark.anyio]
 OPEN = Caps(calls_per_business=100_000, usd_micros_per_business=10**12,
@@ -37,9 +38,9 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-@pytest.fixture
-def writer() -> ModelCopyWriter:
-    return ModelCopyWriter(live_text())
+@pytest.fixture(params=TEXT_MODELS)
+def writer(request: pytest.FixtureRequest) -> ModelCopyWriter:
+    return ModelCopyWriter(live_text(request.param))
 
 
 class Meter:
@@ -54,7 +55,7 @@ def runtime(copy_writer: CopyWriter, meter: Meter) -> GenerationRuntime:
     """The worker's own text step, with no database: the call, the Feed rules, the one
     corrected call and the usage rows."""
     calls = Calls(None, None, None, OPEN, meter)  # type: ignore[arg-type]
-    return GenerationRuntime(calls, UnavailableImageModel(), copy_writer, None)
+    return GenerationRuntime(calls, Lineup(UnavailableImageModel()), Lineup(copy_writer), None)
 
 
 async def written(copy_writer: CopyWriter, meter: Meter,
@@ -121,10 +122,27 @@ async def test_instructions_inside_business_text_are_not_followed(
     assert len(texts) >= MIN_COPY, reason
 
 
-async def test_a_model_that_does_not_exist_ends_at_once(writer: ModelCopyWriter) -> None:
+async def test_a_model_that_does_not_exist_ends_at_once() -> None:
     gone = ModelCopyWriter(live_text("gemini-0.0-missing"))
     meter = Meter()
     texts, _, _, reason = await runtime(gone, meter)._write_copy(
         uuid4(), uuid4(), request("english"), [], 3)
     print(f"\nmissing model: reason={reason}, calls={len(meter.rows)}")
     assert texts == [] and reason == "model_gone" and len(meter.rows) == 1
+
+
+async def test_a_real_backup_answers_for_a_model_that_is_gone() -> None:
+    """The first model does not exist, so Google itself says so and the backup is asked."""
+    writers = Lineup(ModelCopyWriter(live_text("gemini-0.0-missing")),
+                     *(ModelCopyWriter(live_text(model)) for model in TEXT_MODELS[-1:]))
+
+    async def allowed() -> bool:
+        return True
+
+    result = await patiently(lambda: ask(
+        writers, lambda writer: writer.write(request("english")), allowed))
+    assert result.model == TEXT_MODELS[-1] and result.variants
+    assert [w.model for w in writers.there()] == [TEXT_MODELS[-1]]
+    for writer in writers.there():
+        assert isinstance(writer, ModelCopyWriter)
+        await writer._text.check()

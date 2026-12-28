@@ -26,6 +26,7 @@ from adaura.adapters.selections import (
 from adaura.adapters.storage import SupabaseStorage
 from adaura.adapters.studio import RENDER_TASK
 from adaura.adapters.tenancy import tenant_transaction
+from adaura.domain.ai_models import next_daily_reset
 from adaura.domain.campaigns.jobs import FailureClass, JobFailure
 from adaura.domain.creative.generation import (
     STAGE_APPROVED,
@@ -38,7 +39,6 @@ from adaura.domain.creative.generation import (
 )
 from adaura.domain.creative.review_queue import (
     RETRY_SHORT,
-    provider_reset,
 )
 from adaura.domain.creative.selection import SelectionRefused
 from adaura.domain.creative.studio import Action
@@ -114,7 +114,7 @@ def test_failed_reviews_wait_for_their_own_time_and_races_keep_one_true_approval
         reviewer = FixtureReviewer([USED_UP])
         judge = d.judge_with(reviewer)
         spent = await fails(TEXT, 3, [], ["failed"], judge=judge)
-        assert (spent.failure_code, spent.retry_at) == ("quota_exhausted", provider_reset(now))
+        assert (spent.failure_code, spent.retry_at) == ("quota_exhausted", next_daily_reset(now))
         quiet = await fails(VISUAL, 1, [], ["failed"], judge=judge)
         assert (quiet.failure_code, quiet.retry_at) == ("quota_exhausted", spent.retry_at)
         assert len(reviewer.calls) == 1

@@ -16,6 +16,7 @@ from adaura.domain.creative.format_rules import Copy
 from adaura.domain.creative.generation import Item, ItemStatus
 from adaura.domain.creative.studio import ATTEMPTS, WORKS, Action, Work, operation_key, work_for
 from adaura.workers import studio as worker
+from adaura.workers.backups import Lineup
 from tests.unit.creative_fakes import NOW
 
 # What the fixture rates hold for each paid work.
@@ -66,8 +67,9 @@ class Studio:
     def runtime(self, **options: Any) -> worker.StudioRuntime:
         limit = {"call_timeout": options.pop("call_timeout")} if "call_timeout" in options \
             else {}
-        return worker.StudioRuntime(shared(self.s, **limit), self.s.image_model,
-                                    self.edit_model, self.s.copy_writer, **options)
+        return worker.StudioRuntime(shared(self.s, **limit), Lineup(self.s.image_model),
+                                    Lineup(self.edit_model), Lineup(self.s.copy_writer),
+                                    **options)
 
     async def run(self, job_id: UUID | None = None, **options: Any) -> str:
         found = self.rows.get(job_id or self.s.job_id)

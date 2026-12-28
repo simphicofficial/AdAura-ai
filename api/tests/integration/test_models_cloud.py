@@ -33,7 +33,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from redis import Redis
 
 from adaura.adapters.ai.image import FIXTURE_MODEL, FixtureImageModel, ImageRequest, ImageResult
-from adaura.adapters.ai_usage import PostgresUsageMeter, spend_today
+from adaura.adapters.ai_usage import PostgresUsageMeter, model_that_answered, spend_today
 from adaura.adapters.assets import PostgresAssetStore
 from adaura.adapters.brand import PostgresBrandStore
 from adaura.adapters.campaigns import PostgresCampaignStore
@@ -76,6 +76,7 @@ from adaura.domain.creative.models import (
 )
 from adaura.settings import ApiSettings, WorkerSettings
 from adaura.workers.assets import validate_upload
+from adaura.workers.backups import Lineup
 from adaura.workers.creative import CreativeRuntime, reconcile_reservations
 from adaura.workers.runtime import TaskContext, run_durable
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
@@ -245,7 +246,7 @@ async def usage(worker: AsyncConnectionPool, business_id: UUID,
 def creative(worker: AsyncConnectionPool, storage: SupabaseStorage,
              image_model: Any = None) -> CreativeRuntime:
     model = image_model or FixtureImageModel()
-    return CreativeRuntime(worker, model, model, storage, ImageChecker(1),
+    return CreativeRuntime(worker, Lineup(model), Lineup(model), storage, ImageChecker(1),
                            OPEN, PostgresUsageMeter(worker))
 
 
@@ -367,6 +368,9 @@ def test_an_on_model_campaign_is_ready_after_one_accepted_fitting(
         assert await balance(wk, business) == start - RATE  # charged once
         assert await usage(wk, business, job_id) == [
             ("image", "ok", 1, "fixture", FIXTURE_MODEL, 1, f"{FITTING_OPERATION}:{job_id}", 0)]
+        async with business_transaction(wk, business) as conn:
+            assert await model_that_answered(conn, job_id) == FIXTURE_MODEL
+            assert await model_that_answered(conn, uuid4()) is None
         job = await PostgresJobStore(api).get(owner, job_id)
         assert job is not None and job.status is JobStatus.SUCCEEDED and job.attempt == 1
         assert await PostgresJobStore(api).get(owner_b, job_id) is None

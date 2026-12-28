@@ -169,6 +169,18 @@ async def finished_review(conn: AsyncConnection, business_id: UUID,
     return review_of(row) if row else None
 
 
+async def scoring_model(conn: AsyncConnection, business_id: UUID,
+                        campaign_id: UUID) -> str | None:
+    """The model that scores a campaign: the one that judged its last finished review. Its
+    scores are compared with each other, so they should come from one model (D58)."""
+    cursor = await conn.execute(
+        "select model from adaura.content_reviews where business_id = %s and campaign_id = %s"
+        " and status = 'reviewed' and reused_from is null and model is not null"
+        " order by finished_at desc limit 1", (business_id, campaign_id))
+    row = await cursor.fetchone()
+    return str(row[0]) if row else None
+
+
 async def retried_failures(conn: AsyncConnection, business_id: UUID, version_id: UUID) -> int:
     """How many reviews of a version already failed with a time to try again. It is what makes
     the wait climb: 15 minutes, 1 hour, then the provider's reset time."""
@@ -467,6 +479,7 @@ __all__ = [
     "StoredReview", "close_orphaned_review", "due_reviews", "fail_review", "finish_review",
     "finished_review", "latest_reviews", "load_review", "load_review_job",
     "notify_set_reviewed", "queue_due_review", "queue_missing_reviews", "queue_review",
-    "retried_failures", "REVIEW_COLUMNS", "REVIEW_WIDTH", "review_of", "set_reviews", "skip_review",
+    "retried_failures", "REVIEW_COLUMNS", "REVIEW_WIDTH", "review_of", "scoring_model",
+    "set_reviews", "skip_review",
     "stuck_reviews",
 ]

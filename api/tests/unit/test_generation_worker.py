@@ -440,6 +440,21 @@ async def test_a_busy_copy_writer_retries_without_repeating_the_visuals(state: S
         "rate_limited", "ok"]
 
 
+async def test_a_backup_writes_the_texts_when_the_copy_writer_cannot(state: State) -> None:
+    used_up = CopyWriterError(FailureClass.RATE_LIMITED, "model_quota_exhausted", "daily")
+    backup = FixtureCopyWriter()
+    backup.model = "backup-writer"
+    state.copy_writer, state.copy_backups = FixtureCopyWriter([used_up]), (backup,)
+    assert await run(state) == "succeeded"
+    assert state.statuses(ItemKind.COPY) == ["ready"] * 3 and state.retries == []
+    # Both calls are counted, and every text names the model that really wrote it.
+    assert [(u.model, u.outcome) for u in state.usage if u.capability == "copy"] == [
+        (state.copy_writer.model, "rate_limited"), ("backup-writer", "ok")]
+    texts = [state.shown(state.item(ItemKind.COPY, slot)) for slot in (1, 2, 3)]
+    assert {text.model for text in texts} == {"backup-writer"}
+    assert state.charged == 8
+
+
 async def test_a_used_up_daily_quota_ends_the_text_without_asking_again(state: State) -> None:
     used_up = CopyWriterError(FailureClass.RATE_LIMITED, "model_quota_exhausted", "daily")
     state.copy_writer = FixtureCopyWriter([used_up])

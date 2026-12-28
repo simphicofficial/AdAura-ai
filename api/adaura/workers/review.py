@@ -22,9 +22,14 @@ What must stay true:
   is stored unread.
 * A rate limit or an outage is retried by the job. Only when the job's attempts are used up
   is the review stored as failed, with ``retry_at``; the scheduler queues the next one then.
-* A used-up daily quota is never retried by the job. After the first such answer this
-  process makes no review call until the provider's reset (``quota_until``); reviews that
-  start meanwhile fail at once with the same ``retry_at`` (owner's condition B).
+* A used-up daily quota is never retried by the job. When no reviewer is left, this process
+  makes no review call until the first reset; reviews that start meanwhile fail at once with
+  the same ``retry_at`` (owner's condition B).
+* The scores of one campaign come from one model (D58). The first finished review decides which;
+  after that the others keep to it and wait for it instead of asking a backup. Reviews run side
+  by side, so this is checked again under the campaign's lock: a judgement of another model is
+  dropped and its job runs again. Only when the model is gone or no longer configured does the
+  campaign go on with another.
 """
 
 import asyncio
@@ -57,6 +62,7 @@ from adaura.adapters.reviews import (
     notify_set_reviewed,
     queue_due_review,
     retried_failures,
+    scoring_model,
     set_reviews,
     skip_review,
     stuck_reviews,
@@ -77,11 +83,11 @@ from adaura.domain.creative.review import (
 from adaura.domain.creative.review_queue import (
     REUSED_ORIGINS,
     REVIEW_MESSAGES,
-    provider_reset,
     retry_at,
     review_failure,
 )
-from adaura.workers.creative_calls import RETRY_MESSAGE, Calls, Miss, Tag
+from adaura.workers.backups import Lineup
+from adaura.workers.creative_calls import RETRY_MESSAGE, Calls, Miss, Tag, later
 from adaura.workers.runtime import LeaseLost, TaskContext, run_durable
 
 log = logging.getLogger(__name__)
@@ -89,8 +95,7 @@ log = logging.getLogger(__name__)
 GONE_MESSAGE = "This was removed before it could be reviewed."
 DONE_MESSAGE = "The item was reviewed."
 SKIPPED_MESSAGE = "The item changed, so this version was not reviewed."
-# One attempt makes at most two reviewer calls of 75 seconds each, plus one download.
-ATTEMPT_TIMEOUT = 180.0
+# The most reviewer calls one attempt makes, each perhaps followed by its backups.
 CALLS = 2
 # How many reviews one scheduler pass ends and how many it queues.
 RECONCILE_LIMIT = 50
@@ -145,15 +150,13 @@ def review_key(review_id: UUID) -> str:
 
 
 class ReviewRuntime:
-    """Process-wide dependencies of the review task, and the provider's quota state."""
+    """Process-wide dependencies of the review task, and its reviewers."""
 
-    def __init__(self, calls: Calls, reviewer: ContentReviewer,
-                 attempt_timeout: float = ATTEMPT_TIMEOUT) -> None:
+    def __init__(self, calls: Calls, reviewers: Lineup[ContentReviewer],
+                 attempt_timeout: float | None = None) -> None:
         self.calls = calls
-        self.reviewer = reviewer
-        self.attempt_timeout = attempt_timeout
-        # Set by a daily-quota answer: no review call is made before this time.
-        self.quota_until: datetime | None = None
+        self.reviewers = reviewers
+        self.attempt_timeout = attempt_timeout or reviewers.attempt_limit(CALLS)
 
     async def run(self, business_id: UUID, job_id: UUID,
                   wakeups: Wakeups | None = None) -> str:
@@ -178,15 +181,17 @@ class ReviewRuntime:
     async def _work(self, ctx: TaskContext) -> None:
         job_id, business_id = ctx.claim.job_id, ctx.business_id
         subject: Subject | None = None
+        scorer: str | None = None
         async with ctx.transaction() as conn:
             job = await load_review_job(conn, business_id, job_id)
             outcome: Outcome = None
             if job is not None and job.review.status == "pending" and not job.outdated:
                 subject = await self._subject(conn, job)
-                outcome = (await self._without_call(conn, job, subject)
+                scorer = await scoring_model(conn, business_id, job.review.campaign_id)
+                outcome = (await self._without_call(conn, job, subject, scorer)
                            if subject is not None else None)
         if job is not None and subject is not None and outcome is None:
-            outcome = await self._judge(job, subject, ctx.claim.attempt)
+            outcome = await self._judge(job, subject, scorer, ctx.claim.attempt)
         await self._close(ctx, outcome)
 
     async def _subject(self, conn: AsyncConnection, job: ReviewJob) -> Subject | None:
@@ -216,7 +221,7 @@ class ReviewRuntime:
             content_type=files.content_type.value if files.content_type else None)
 
     async def _without_call(self, conn: AsyncConnection, job: ReviewJob,
-                            subject: Subject) -> Outcome:
+                            subject: Subject, scorer: str | None) -> Outcome:
         """How the review ends without a model call, or None when a call is needed."""
         assert job.version is not None
         business_id, version = job.business_id, job.version
@@ -231,15 +236,16 @@ class ReviewRuntime:
                     answer = None  # stored under an older rubric: review it afresh
                 if answer is not None:
                     return Done(assess(answer, subject.kind, subject.checks),
-                                source.model or self.reviewer.model,
+                                source.model or self.reviewers.first.model,
                                 source.prompt_version or "", reused_from=source.id)
-        now = self.calls.clock()
-        if self.quota_until is not None and now < self.quota_until:
-            return Failed("quota_exhausted", self.quota_until)
+        spent_until = self.reviewers.spent_until(scorer)
+        if spent_until is not None:
+            return Failed("quota_exhausted", spent_until)
         capped = await self.calls.capped(conn, business_id)
         return Failed(capped) if capped is not None else None
 
-    async def _judge(self, job: ReviewJob, subject: Subject, attempt: int) -> Outcome:
+    async def _judge(self, job: ReviewJob, subject: Subject, scorer: str | None,
+                     attempt: int) -> Outcome:
         """Up to two reviewer calls, with no transaction open. The second is told what was
         wrong with the first answer."""
         review = job.review
@@ -249,14 +255,10 @@ class ReviewRuntime:
         tag = Tag(job.business_id, review.job_id, review_key(review.id), attempt)
         for _ in range(CALLS):
             try:
-                result = await self.calls.review(self.reviewer, request, tag)
+                result = await self.calls.review(self.reviewers, request, tag, scorer)
             except Miss as miss:
-                if miss.code == QUOTA_EXHAUSTED:
-                    self.quota_until = provider_reset(self.calls.clock())
-                    log.warning("review quota used up; no review call before %s",
-                                self.quota_until.isoformat())
-                    return Failed(miss.code, self.quota_until)
-                return Failed(miss.code)
+                return Failed(miss.code, self.reviewers.spent_until(scorer)
+                              if miss.code == QUOTA_EXHAUSTED else None)
             try:
                 answer = read_answer(result.answer, subject.kind)
             except ReviewInvalid as invalid:
@@ -295,6 +297,12 @@ class ReviewRuntime:
                     status = "skipped"
                     await skip_review(conn, review.id)
                 else:
+                    scorer = await scoring_model(conn, business_id, review.campaign_id)
+                    if (outcome.reused_from is None and outcome.model != scorer
+                            and self.reviewers.keeps(scorer)):
+                        log.info("review job %s judged by %s, campaign scored by %s", job_id,
+                                 outcome.model, scorer)
+                        raise later("scorer_changed")
                     status = "reviewed"
                     await finish_review(conn, review.id, outcome.review, model=outcome.model,
                                         prompt_version=outcome.prompt_version,
@@ -363,5 +371,4 @@ def _failure(error: BaseException, job_id: UUID) -> JobFailure:
     return JobFailure(FailureClass.TRANSIENT, "unexpected_error", RETRY_MESSAGE)
 
 
-__all__ = ["ATTEMPT_TIMEOUT", "RECONCILE_LIMIT", "ReviewRuntime", "reconcile_reviews",
-           "review_key"]
+__all__ = ["RECONCILE_LIMIT", "ReviewRuntime", "reconcile_reviews", "review_key"]

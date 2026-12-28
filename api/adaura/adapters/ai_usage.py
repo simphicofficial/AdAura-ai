@@ -86,6 +86,16 @@ async def record_usage(conn: AsyncConnection, business_id: UUID, record: UsageRe
     )
 
 
+async def model_that_answered(conn: AsyncConnection, job_id: UUID) -> str | None:
+    """The model whose answer a job used: the last call of it that went well. For an attempt
+    that goes on from a result an earlier one stored; a backup may have made it (D58)."""
+    cursor = await conn.execute(
+        "select model from adaura.ai_usage where job_id = %s and outcome = 'ok'"
+        " order by created_at desc limit 1", (job_id,))
+    row = await cursor.fetchone()
+    return str(row[0]) if row else None
+
+
 async def spend_today(conn: AsyncConnection) -> Spend:
     """This business's totals and the platform's, inside a tenant or business transaction."""
     cursor = await conn.execute(

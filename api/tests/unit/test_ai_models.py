@@ -3,6 +3,7 @@ work, and what stops AdAura from starting."""
 
 import re
 import sys
+from datetime import UTC, datetime
 from importlib import import_module
 from typing import Any
 
@@ -17,13 +18,16 @@ from adaura.domain.ai_models import (
     PICTURE_JOBS,
     PROVIDERS,
     AiJob,
+    next_daily_reset,
     problem,
     read_choice,
+    read_choices,
 )
 from adaura.settings import ApiSettings, Settings, WorkerSettings
 from tests.unit.test_deploy_settings import API, WORKER
 
 LITE = "gemini:gemini-3.5-flash-lite"
+OLDER = "gemini:gemini-3.1-flash-lite"
 NANO = "gemini:gemini-nano-banana-3"
 KLEIN = "cloudflare:flux-2-klein-4b"
 SCHNELL = "cloudflare:flux-1-schnell"
@@ -57,6 +61,9 @@ def test_the_development_models_do_the_work_they_were_chosen_for() -> None:
     assert chosen.keys() == set(AiJob)
     for job, model in chosen.items():
         assert problem(job, read_choice(model)) is None
+    # And their backups: one for each text, one for creating a fashion model.
+    for job in (AiJob.PLAN, AiJob.COPY, AiJob.REVIEW):
+        assert problem(job, read_choice(OLDER)) is None
     assert problem(AiJob.FASHION_MODEL, read_choice(SCHNELL)) is None
 
 
@@ -91,18 +98,50 @@ def test_every_job_has_its_own_setting() -> None:
 def test_a_job_without_a_setting_follows_the_default() -> None:
     assert api().ai_jobs_on == frozenset()
     split = api(ai_provider="fixture", ai_plan=LITE, ai_edit="off")
-    assert split.ai_choice(AiJob.PLAN) == read_choice(LITE)
-    assert split.ai_choice(AiJob.COPY) == FIXTURE and split.ai_choice(AiJob.EDIT) == OFF
+    assert split.ai_choices(AiJob.PLAN) == (read_choice(LITE),)
+    assert split.ai_choices(AiJob.COPY) == (FIXTURE,)
+    assert split.ai_choices(AiJob.EDIT) == (OFF,)
     assert split.ai_jobs_on == frozenset(AiJob) - {AiJob.EDIT}
 
 
 def test_the_settings_are_read_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ADAURA_AI_PLAN", f" {LITE} ")
+    monkeypatch.setenv("ADAURA_AI_PLAN", f" {LITE} , {OLDER}")
     monkeypatch.setenv("ADAURA_AI_COPY", "")
     monkeypatch.setenv("ADAURA_AI_PROVIDER", "fixture")
     settings = api()
-    assert settings.ai_choice(AiJob.PLAN).model == read_choice(LITE).model
-    assert settings.ai_choice(AiJob.COPY) == FIXTURE
+    assert settings.ai_choices(AiJob.PLAN) == (read_choice(LITE), read_choice(OLDER))
+    assert settings.ai_choices(AiJob.COPY) == (FIXTURE,)
+
+
+@pytest.mark.parametrize(("value", "reason"), [
+    (f"{LITE},{LITE}", "Name each model once"),
+    (f"{LITE},fixture", "Use off and fixture alone"),
+    ("off,fixture", "Use off and fixture alone"),
+    (f"{LITE},", "Use off, fixture or one of"),
+])
+def test_a_list_of_models_that_makes_no_sense_is_refused(value: str, reason: str) -> None:
+    with pytest.raises(ValidationError, match=reason):
+        api(ai_plan=value)
+
+
+def test_a_backup_must_fit_the_work_and_production_like_the_first() -> None:
+    assert read_choices(f"{KLEIN},{SCHNELL}")[1] == read_choice(SCHNELL)
+    assert api(ai_fashion_model=f"{KLEIN},{SCHNELL}")
+    with pytest.raises(ValidationError, match="ADAURA_AI_FITTING: .*takes 0 input pictures"):
+        api(ai_fitting=f"{KLEIN},{SCHNELL}")
+    with pytest.raises(ValidationError, match="cloudflare is for development only"):
+        api(environment="production", **API, ai_visual=f"{NANO},{KLEIN}",
+            gemini_billing_confirmed=True)
+    with pytest.raises(ValidationError, match="ADAURA_GEMINI_API_KEY"):
+        worker(ai_fashion_model=f"{SCHNELL},{NANO}")
+
+
+def test_each_provider_gives_its_daily_amount_back_at_its_own_time() -> None:
+    now = datetime(2026, 12, 28, 23, 59, tzinfo=UTC)
+    assert next_daily_reset(now, "cloudflare") == datetime(2026, 12, 29, 0, 5, tzinfo=UTC)
+    assert next_daily_reset(now, "gemini") == datetime(2026, 12, 29, 8, 5, tzinfo=UTC)
+    # Not known who ran out: the latest, so the wait is never too short.
+    assert next_daily_reset(now) == next_daily_reset(now, "gemini")
 
 
 @pytest.mark.parametrize("value", ["gemini", "gemini:", "gemini-3.5-flash-lite",
@@ -120,7 +159,7 @@ def test_a_worker_needs_the_key_of_a_provider_it_calls() -> None:
     # The value Terraform gives a secret nobody has filled in counts as missing.
     with pytest.raises(ValidationError, match="ADAURA_GEMINI_API_KEY"):
         worker(ai_plan=LITE, gemini_api_key="unset")
-    assert worker(ai_plan=LITE, gemini_api_key="k").ai_choice(AiJob.PLAN).provider == "gemini"
+    assert worker(ai_plan=LITE, gemini_api_key="k").ai_choices(AiJob.PLAN)[0].provider == "gemini"
     assert api(ai_plan=LITE)  # the API never calls a model, so it needs no key
 
 
@@ -157,17 +196,26 @@ def test_each_job_gets_its_model_and_equal_choices_share_one(
         monkeypatch: pytest.MonkeyPatch) -> None:
     from adaura.workers import brokers
 
-    settings = worker(ai_provider="fixture", gemini_api_key="k", ai_plan=LITE, ai_copy=LITE,
-                      ai_review="gemini:gemini-3.1-flash-lite", ai_visual=NANO, ai_edit=NANO,
+    settings = worker(ai_provider="fixture", gemini_api_key="k", ai_plan=LITE,
+                      ai_copy=f"{LITE},{OLDER}", ai_review=OLDER, ai_visual=NANO, ai_edit=NANO,
                       ai_fitting="off")
     monkeypatch.setattr(brokers, "settings", settings)
     monkeypatch.delitem(sys.modules, "adaura.workers.resources", raising=False)
     made = import_module("adaura.workers.resources")
     monkeypatch.delitem(sys.modules, "adaura.workers.resources")
-    assert (made.planner.model, made.copy_writer.model, made.reviewer.model) == (
-        "gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
-    assert made.planner._text is made.copy_writer._text
-    assert made.image_models[AiJob.VISUAL] is made.image_models[AiJob.EDIT]
-    assert {job: model.provider for job, model in made.image_models.items()} == {
+    names = {name: [model.model for model in getattr(made, name).models]
+             for name in ("planners", "copy_writers", "reviewers")}
+    newer, older = "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"
+    assert names == {"planners": [newer], "copy_writers": [newer, older], "reviewers": [older]}
+    assert made.planners.first._text is made.copy_writers.first._text
+    assert made.image_models[AiJob.VISUAL].first is made.image_models[AiJob.EDIT].first
+    # What one kind of work learns about a model, every other knows.
+    assert made.planners.availability is made.image_models[AiJob.VISUAL].availability
+    # Every real model is looked up at start by the process that calls it, backups too.
+    assert [m.model for m in made.chosen_models("interactive")] == [
+        older, newer, "gemini-nano-banana-3"]
+    assert [m.model for m in made.chosen_models("batch")] == [older]
+    assert made.chosen_models("scheduler") == []
+    assert {job: models.first.provider for job, models in made.image_models.items()} == {
         AiJob.FASHION_MODEL: "fixture", AiJob.FITTING: "off", AiJob.VISUAL: "gemini",
         AiJob.EDIT: "gemini"}

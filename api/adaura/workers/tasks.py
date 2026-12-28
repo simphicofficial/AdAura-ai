@@ -21,10 +21,10 @@ from adaura.workers.planning import PlanningRuntime
 from adaura.workers.resources import (
     calls,
     checkpoints,
-    copy_writer,
+    copy_writers,
     image_checker,
     image_models,
-    planner,
+    planners,
     pool,
     require_pool,
     storage,
@@ -35,8 +35,9 @@ from adaura.workflows.smoke import compile_smoke
 
 workflow = compile_smoke(pool)
 planning = (
-    PlanningRuntime(pool, planner, PostgresBrandContextReader(pool),
-                    postgres_checkpointer(checkpoints), meter=PostgresUsageMeter(pool))
+    PlanningRuntime(pool, planners, PostgresBrandContextReader(pool),
+                    postgres_checkpointer(checkpoints), meter=PostgresUsageMeter(pool),
+                    caps=settings.ai_caps)
     if pool is not None and checkpoints is not None else None
 )
 creative = (
@@ -45,13 +46,13 @@ creative = (
     if pool is not None else None
 )
 generation = (
-    GenerationRuntime(calls, image_models[AiJob.VISUAL], copy_writer,
+    GenerationRuntime(calls, image_models[AiJob.VISUAL], copy_writers,
                       postgres_checkpointer(checkpoints),
                       slot_concurrency=settings.creative_slot_concurrency)
     if calls is not None and checkpoints is not None else None
 )
 studio = (
-    StudioRuntime(calls, image_models[AiJob.VISUAL], image_models[AiJob.EDIT], copy_writer)
+    StudioRuntime(calls, image_models[AiJob.VISUAL], image_models[AiJob.EDIT], copy_writers)
     if calls is not None else None
 )
 

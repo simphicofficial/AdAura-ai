@@ -12,7 +12,7 @@ from adaura.domain.ai_models import (
     Choice,
     problem,
     production_problem,
-    read_choice,
+    read_choices,
 )
 from adaura.domain.billing.spend_guard import Caps
 
@@ -46,10 +46,11 @@ def validate_supabase_url(value: str) -> str:
 
 SupabaseUrl = Annotated[str, AfterValidator(validate_supabase_url)]
 
-# "off", "fixture" or "provider:model", one of ``ai_models.MODELS``. Empty: ADAURA_AI_PROVIDER.
-AiChoice = Annotated[
-    Choice | None, NoDecode,
-    BeforeValidator(lambda value: read_choice(value) if isinstance(value, str) else value)]
+# "off", "fixture" or "provider:model", one of ``ai_models.MODELS``, with its backups after it,
+# separated by commas. Empty: ADAURA_AI_PROVIDER.
+AiChoices = Annotated[
+    tuple[Choice, ...] | None, NoDecode,
+    BeforeValidator(lambda value: read_choices(value) if isinstance(value, str) else value)]
 EmailProvider = Literal["off", "fixture", "resend"]
 # "address@domain" or "Name <address@domain>", on one line.
 EMAIL_FROM = r"^([^\s@<>]+@[^\s@<>]+\.[^\s@<>]+|[^<>@\r\n]+ <[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>)$"
@@ -94,13 +95,13 @@ class Settings(BaseSettings):
     ai_provider: Literal["off", "fixture"] = "off"
     # The model of each AI job (D58), one field per ``AiJob``. Both apps read them: the workers
     # call the model, and the API refuses a paid request before holding credits when it is off.
-    ai_plan: AiChoice = None
-    ai_copy: AiChoice = None
-    ai_review: AiChoice = None
-    ai_fashion_model: AiChoice = None
-    ai_fitting: AiChoice = None
-    ai_visual: AiChoice = None
-    ai_edit: AiChoice = None
+    ai_plan: AiChoices = None
+    ai_copy: AiChoices = None
+    ai_review: AiChoices = None
+    ai_fashion_model: AiChoices = None
+    ai_fitting: AiChoices = None
+    ai_visual: AiChoices = None
+    ai_edit: AiChoices = None
     # The owner's word that Gemini's paid service is on. Production refuses Gemini without it,
     # because Google may use what the free tier is sent.
     gemini_billing_confirmed: bool = False
@@ -151,12 +152,12 @@ class Settings(BaseSettings):
     def check_ai_models(self) -> Self:
         """A wrong pair stops the process at start, not a customer's work later."""
         for job in AiJob:
-            choice = self.ai_choice(job)
-            wrong = problem(job, choice)
-            if wrong is None and self.environment == "production":
-                wrong = production_problem(choice, self._billing_confirmed(choice))
-            if wrong is not None:
-                raise ValueError(f"ADAURA_{job.setting.upper()}: {wrong}.")
+            for choice in self.ai_choices(job):
+                wrong = problem(job, choice)
+                if wrong is None and self.environment == "production":
+                    wrong = production_problem(choice, self._billing_confirmed(choice))
+                if wrong is not None:
+                    raise ValueError(f"ADAURA_{job.setting.upper()}: {wrong}.")
         return self
 
     def _billing_confirmed(self, choice: Choice) -> bool:
@@ -164,14 +165,15 @@ class Settings(BaseSettings):
         return bool(provider and provider.billing_setting
                     and getattr(self, provider.billing_setting))
 
-    def ai_choice(self, job: AiJob) -> Choice:
-        """What this kind of work uses: its own setting, or else ``ai_provider``."""
-        own: Choice | None = getattr(self, job.setting)
-        return own or read_choice(self.ai_provider)
+    def ai_choices(self, job: AiJob) -> tuple[Choice, ...]:
+        """What this kind of work uses, its backups last: its own setting, or else
+        ``ai_provider``."""
+        own: tuple[Choice, ...] | None = getattr(self, job.setting)
+        return own or read_choices(self.ai_provider)
 
     @property
     def ai_jobs_on(self) -> frozenset[AiJob]:
-        return frozenset(job for job in AiJob if self.ai_choice(job).on)
+        return frozenset(job for job in AiJob if self.ai_choices(job)[0].on)
 
     @property
     def ai_caps(self) -> Caps:
@@ -242,7 +244,8 @@ class WorkerSettings(Settings):
 
     @model_validator(mode="after")
     def check_ai_credentials(self) -> Self:
-        used = {self.ai_choice(job).provider for job in AiJob} & PROVIDERS.keys()
+        used = {choice.provider for job in AiJob
+                for choice in self.ai_choices(job)} & PROVIDERS.keys()
         missing = [f"ADAURA_{name.upper()}" for provider in sorted(used)
                    for name in PROVIDERS[provider].credentials if getattr(self, name) is None]
         if missing:

@@ -14,8 +14,10 @@ What must stay true: no failure is retried without a stored time, and every retr
 inside ``MAX_REVIEWS``.
 """
 
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, timedelta
 from typing import Literal, get_args
+
+from adaura.domain.ai_models import next_daily_reset
 
 # How often one version may be reviewed, retries and "review again" together.
 MAX_REVIEWS = 5
@@ -51,6 +53,8 @@ _FAILURES: dict[str, ReviewFailure] = {
     "model_unavailable": "provider_unavailable", "storage_unavailable": "provider_unavailable",
     "model_gone": "generation_unavailable", "model_refused": "review_invalid",
     "model_output_invalid": "review_invalid",
+    # A backup judged it while another model scored the campaign (``workers/review.py``).
+    "scorer_changed": "provider_unavailable",
 }
 _OWN: frozenset[str] = frozenset(get_args(ReviewFailure))
 # What a member reads next to a review that failed.
@@ -83,15 +87,6 @@ def review_failure(code: str) -> ReviewFailure:
 
 RETRY_SHORT = timedelta(minutes=15)
 RETRY_LONG = timedelta(hours=1)
-# The provider's daily quota resets at midnight Pacific time: 07:00 UTC in summer and 08:00 in
-# winter. Five past eight is just after it in both.
-PROVIDER_RESET = time(8, 5, tzinfo=UTC)
-
-
-def provider_reset(now: datetime) -> datetime:
-    """The next time the provider's daily quota has surely been reset, always after ``now``."""
-    today = datetime.combine(now.astimezone(UTC).date(), PROVIDER_RESET)
-    return today if today > now else today + timedelta(days=1)
 
 
 def retry_at(code: str, earlier: int, now: datetime, cap_reset: datetime) -> datetime | None:
@@ -105,11 +100,11 @@ def retry_at(code: str, earlier: int, now: datetime, cap_reset: datetime) -> dat
     if code == "ai_budget_reached":
         return cap_reset
     if code == "quota_exhausted":
-        return provider_reset(now)
+        return next_daily_reset(now)
     if code not in ("rate_limited", "provider_unavailable", "timed_out"):
         return None
     if earlier == 0:
         return now + RETRY_SHORT
     if earlier == 1 or code != "rate_limited":
         return now + RETRY_LONG
-    return provider_reset(now)
+    return next_daily_reset(now)

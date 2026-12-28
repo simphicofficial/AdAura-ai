@@ -7,6 +7,8 @@ What must stay true:
 
 * One usage row for every provider call, whatever its outcome. A provider that is switched
   off made no call, so it writes no row.
+* A model that cannot answer is followed by its backups (``backups.py``). Each is a call of its
+  own, with its own usage row, and only the last failure reaches the caller.
 * No database transaction is open during a model call, a storage call or image work.
 * A rate limit, a timeout or an outage is not the content's fault. It raises a transient
   ``JobFailure``: the job is retried with backoff, and the caller gives the counted attempt
@@ -58,12 +60,11 @@ from adaura.domain.creative.assets import MAX_BYTES, AssetKind, Rendition, objec
 from adaura.domain.creative.format_rules import Copy, Finding, check_copy
 from adaura.domain.creative.generation import Item, failure_message, similar_copy
 from adaura.domain.creative.repair import repair_copy
+from adaura.workers.backups import CALL_TIMEOUT, Lineup, Named, ask, under_caps
 
 log = logging.getLogger(__name__)
 
 RETRY_MESSAGE = "The content could not be generated yet. We will try again."
-# Above the adapters' own 60 second limit, so their error is the one normally seen.
-CALL_TIMEOUT = 75.0
 TRANSIENT = (FailureClass.TRANSIENT, FailureClass.RATE_LIMITED)
 # Codes a second attempt at the same thing cannot change today.
 FINAL = frozenset({GONE, QUOTA_EXHAUSTED, "generation_unavailable"})
@@ -227,11 +228,20 @@ class Calls:
             latency_ms=watch.elapsed_ms(), input_tokens=tokens[0], output_tokens=tokens[1],
             image_count=images, attempt=tag.attempt))
 
-    async def image(self, model: ImageModel, request: ImageRequest,
+    async def _ask[M: Named, R](self, models: Lineup[M], call: Callable[[M], Awaitable[R]],
+                                tag: Tag, only: str | None = None) -> R:
+        return await ask(models, call,
+                         under_caps(self.pool, tag.business_id, self.caps, self.clock), only)
+
+    async def image(self, models: Lineup[ImageModel], request: ImageRequest,
                     tag: Tag) -> tuple[Processed, str, str]:
+        """One picture, with the model and prompt version that made it."""
+        return await self._ask(models, lambda model: self._image(model, request, tag), tag)
+
+    async def _image(self, model: ImageModel, request: ImageRequest,
+                     tag: Tag) -> tuple[Processed, str, str]:
         """One image call and one usage row. Returns the first image that passes the same
-        check as an upload, with the model and prompt version that made it; the other images
-        are dropped and never stored."""
+        check as an upload; the other images are dropped and never stored."""
         watch = Stopwatch()
         capability: Literal["image", "edit"] = (
             "edit" if request.purpose is ImagePurpose.EDIT else "image")
@@ -307,17 +317,20 @@ class Calls:
                                   result.model if result else model, watch, code, tokens)
         return result
 
-    async def copy(self, writer: CopyWriter, request: CopyRequest, tag: Tag) -> CopyResult:
-        """One copy call, metered whatever its outcome."""
-        return await self._text(tag, "copy", writer.provider, writer.model,
-                                writer.write(request))
+    async def copy(self, writers: Lineup[CopyWriter], request: CopyRequest,
+                   tag: Tag) -> CopyResult:
+        """One answer of a copy writer; every call is metered whatever its outcome."""
+        return await self._ask(writers, lambda writer: self._text(
+            tag, "copy", writer.provider, writer.model, writer.write(request)), tag)
 
-    async def review(self, reviewer: ContentReviewer, request: ReviewRequest,
-                     tag: Tag) -> ReviewResult:
-        """One reviewer call, metered whatever its outcome. The answer is raw material: the
-        review rules decide whether it is usable (``domain/creative/review.py``)."""
-        return await self._text(tag, "review", reviewer.provider, reviewer.model,
-                                reviewer.review(request))
+    async def review(self, reviewers: Lineup[ContentReviewer], request: ReviewRequest,
+                     tag: Tag, only: str | None = None) -> ReviewResult:
+        """One answer of a reviewer, of the model named ``only`` when it is there; every call
+        is metered whatever its outcome. The answer is raw material: the review rules decide
+        whether it is usable (``domain/creative/review.py``)."""
+        return await self._ask(reviewers, lambda reviewer: self._text(
+            tag, "review", reviewer.provider, reviewer.model, reviewer.review(request)),
+            tag, only)
 
 
 # Requests -----------------------------------------------------------------------------------

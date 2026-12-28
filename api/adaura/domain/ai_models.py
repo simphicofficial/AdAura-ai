@@ -15,6 +15,7 @@ What must stay true:
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime, time, timedelta
 from enum import StrEnum
 from typing import Literal
 
@@ -69,6 +70,12 @@ class Provider:
     # The setting by which the owner confirms that its paid service is on. A free tier may use
     # what we send to improve the provider's products, so production needs this first.
     billing_setting: str | None = None
+    # Just after the provider gives a used-up daily amount back. Midnight Pacific time, which
+    # is Gemini's, is 07:00 UTC in summer and 08:00 in winter.
+    daily_reset: time = time(8, 5, tzinfo=UTC)
+    # The daily amount belongs to the account, so one model that used it up stops them all.
+    # Otherwise each model has its own.
+    shared_daily_amount: bool = False
 
 
 GEMINI = "gemini"
@@ -76,8 +83,18 @@ CLOUDFLARE = "cloudflare"
 
 PROVIDERS: Mapping[str, Provider] = {
     GEMINI: Provider(credentials=("gemini_api_key",), billing_setting="gemini_billing_confirmed"),
-    CLOUDFLARE: Provider(development_only=True),
+    CLOUDFLARE: Provider(development_only=True, daily_reset=time(0, 5, tzinfo=UTC),
+                         shared_daily_amount=True),
 }
+
+
+def next_daily_reset(now: datetime, provider: str | None = None) -> datetime:
+    """The next time the provider's daily amount has surely been given back, always after
+    ``now``. Without a provider: the latest one's, when it is not known who ran out."""
+    known = PROVIDERS.get(provider or "")
+    at = known.daily_reset if known else max(p.daily_reset for p in PROVIDERS.values())
+    today = datetime.combine(now.astimezone(UTC).date(), at)
+    return today if today > now else today + timedelta(days=1)
 
 
 @dataclass(frozen=True)
@@ -176,6 +193,16 @@ def read_choice(value: str) -> Choice:
     if model is None:
         raise ValueError(f"Use off, fixture or one of: {', '.join(_BY_KEY)}.")
     return Choice(model.provider, model)
+
+
+def read_choices(value: str) -> tuple[Choice, ...]:
+    """A setting's text as the model of the work and then its backups, separated by commas."""
+    choices = tuple(read_choice(part) for part in value.split(","))
+    if len(choices) > 1 and any(choice.model is None for choice in choices):
+        raise ValueError("Use off and fixture alone: only a model can be or have a backup.")
+    if len(set(choices)) < len(choices):
+        raise ValueError("Name each model once.")
+    return choices
 
 
 def problem(job: AiJob, choice: Choice) -> str | None:

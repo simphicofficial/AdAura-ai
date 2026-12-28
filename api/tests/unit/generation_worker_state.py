@@ -53,16 +53,18 @@ from adaura.domain.creative.generation import (
     treatments,
     visual_key,
 )
+from adaura.workers import backups, runtime, studio_makers
 from adaura.workers import creative_calls as calls
 from adaura.workers import generation as worker
 from adaura.workers import review as review_worker
-from adaura.workers import runtime, studio_makers
 from adaura.workers import studio as studio_worker
+from adaura.workers.backups import Lineup
 from tests.unit.creative_fakes import CAPS, NOW
 
 BUSINESS, CAMPAIGN, PRODUCT = uuid4(), uuid4(), uuid4()
 # Every module that reads or writes creative state. A fake is put into each one that uses it.
-MODULES = (worker, store, calls, studio_worker, studio_makers, studio_store, review_worker)
+MODULES = (worker, store, calls, backups, studio_worker, studio_makers, studio_store,
+           review_worker)
 PRODUCT_KEY = object_key(BUSINESS, PRODUCT, Rendition.CLEAN, ContentType.PNG)
 
 
@@ -191,6 +193,7 @@ class State:
         self.storage.files[PRODUCT_KEY] = product_photo()
         self.image_model = SlotModel(self)
         self.copy_writer: Any = FixtureCopyWriter()
+        self.copy_backups: tuple[Any, ...] = ()
         self.saver = InMemorySaver()
 
     def _add(self, kind: ItemKind, slot: int, treatment: Treatment | None) -> None:
@@ -540,8 +543,8 @@ def shared(s: State, **options: Any) -> calls.Calls:
 
 def generation(s: State, **options: Any) -> worker.GenerationRuntime:
     limit = {"call_timeout": options.pop("call_timeout")} if "call_timeout" in options else {}
-    return worker.GenerationRuntime(shared(s, **limit), s.image_model, s.copy_writer, s.saver,
-                                    **options)
+    return worker.GenerationRuntime(shared(s, **limit), Lineup(s.image_model),
+                                    Lineup(s.copy_writer, *s.copy_backups), s.saver, **options)
 
 
 async def run(s: State, **options: Any) -> str:

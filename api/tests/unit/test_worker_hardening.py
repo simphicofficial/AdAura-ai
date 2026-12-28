@@ -74,8 +74,8 @@ def test_each_worker_opens_only_its_share(
 
 @pytest.mark.parametrize(("error", "event"), [
     (None, None),
-    ("gone", "image_model_unusable"),
-    ("network", "image_model_check_failed"),
+    ("gone", "ai_model_unusable"),
+    ("network", "ai_model_check_failed"),
 ])
 def test_the_image_model_is_checked_at_start_without_stopping_the_worker(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
@@ -102,12 +102,12 @@ def test_the_image_model_is_checked_at_start_without_stopping_the_worker(
     sys.modules.pop("adaura.workers.resources", None)
     try:
         resources = importlib.import_module("adaura.workers.resources")
-        usable = asyncio.run(resources.check_image_model(Probe()))
+        usable = asyncio.run(resources.check_model(Probe()))
     finally:
         sys.modules.pop("adaura.workers.resources", None)
     assert usable is (error is None)
     if event is None:
-        assert "image_model" not in caplog.text
+        assert "ai_model" not in caplog.text
     else:
         assert event in caplog.text and "pinned-image-model" in caplog.text
         assert ("code=model_gone" in caplog.text) is (error == "gone")

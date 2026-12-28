@@ -22,6 +22,7 @@ from adaura.adapters.storage import make_storage
 from adaura.domain.billing.spend_guard import Caps
 from adaura.domain.creative.generation import seed_of
 from adaura.settings import WorkerSettings
+from adaura.workers.backups import Lineup
 from adaura.workers.creative_calls import Calls
 from adaura.workers.generation import GenerationRuntime
 
@@ -59,7 +60,8 @@ async def main(business: UUID, job: UUID, set_id: UUID, slots: tuple[int, ...]) 
         calls = Calls(worker, storage, ImageChecker(1), OPEN, PostgresUsageMeter(worker),
                       call_timeout=900.0)
         runtime = GenerationRuntime(
-            calls, Stuck(job, slots), FixtureCopyWriter(), postgres_checkpointer(checkpoints),
+            calls, Lineup(Stuck(job, slots)), Lineup(FixtureCopyWriter()),
+            postgres_checkpointer(checkpoints),
             slot_concurrency=5, attempt_timeout=900.0)
         print(await runtime.generate_set(business, job, set_id), flush=True)
 

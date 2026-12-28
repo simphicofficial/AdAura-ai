@@ -84,6 +84,7 @@ from adaura.domain.creative.generation import (
     seed_of,
     visual_key,
 )
+from adaura.workers.backups import Lineup
 from adaura.workers.creative_calls import (
     FINAL,
     RETRY_MESSAGE,
@@ -118,12 +119,12 @@ def _summary(visuals: int, target: int, texts: int) -> str:
 class GenerationRuntime:
     """Process-wide dependencies of the generation tasks and the compiled graph."""
 
-    def __init__(self, calls: Calls, image_model: ImageModel, copy_writer: CopyWriter,
-                 checkpointer: Any, slot_concurrency: int = 2,
+    def __init__(self, calls: Calls, image_models: Lineup[ImageModel],
+                 copy_writers: Lineup[CopyWriter], checkpointer: Any, slot_concurrency: int = 2,
                  attempt_timeout: float = ATTEMPT_TIMEOUT) -> None:
         self.calls = calls
-        self.image_model = image_model
-        self.copy_writer = copy_writer
+        self.image_models = image_models
+        self.copy_writers = copy_writers
         self.attempt_timeout = attempt_timeout
         self._slots = asyncio.Semaphore(slot_concurrency)
         self._inputs: dict[UUID, Inputs] = {}
@@ -254,7 +255,7 @@ class GenerationRuntime:
         request = visual_request(work, item, inputs.images, seed_of(job_id, slot, attempt),
                                  varied=attempt > 1)
         image, model, prompt_version = await self.calls.image(
-            self.image_model, request,
+            self.image_models, request,
             Tag(business_id, job_id, visual_key(job_id, slot), self._attempts.get(job_id)))
         accent = work.brand.get("accent_color")
         visual: Visual | None = await self.calls.checker.run(fit_to_feed, image, accent)
@@ -382,13 +383,13 @@ class GenerationRuntime:
         ones still missing."""
         taken = list(existing)
         texts: list[Text] = []
-        model, prompt_version = self.copy_writer.model, request.prompt_version
+        model, prompt_version = self.copy_writers.first.model, request.prompt_version
         reason = "copy_invalid"
         feedback: str | None = None
         tag = Tag(business_id, job_id, copy_credit_key(job_id), self._attempts.get(job_id))
         for _ in range(2):
             try:
-                result = await self.calls.copy(self.copy_writer,
+                result = await self.calls.copy(self.copy_writers,
                                                replace(request, feedback=feedback), tag)
             except Miss as miss:
                 reason = miss.code

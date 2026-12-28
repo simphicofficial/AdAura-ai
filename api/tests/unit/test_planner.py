@@ -28,6 +28,7 @@ from adaura.domain.campaigns.jobs import FailureClass, JobFailure
 from adaura.domain.planning.drafting import draft
 from adaura.domain.planning.occasions import Region
 from adaura.domain.planning.plans import OccasionRef, PlanningInput, to_document, validate
+from adaura.workers.backups import Lineup
 from adaura.workers.planning import PlanningRuntime, _failure
 from tests.unit.text_model_fakes import TOKENS, ScriptedTextModel
 
@@ -110,6 +111,8 @@ def test_a_data_section_cannot_be_closed_from_inside() -> None:
 
 
 class ScriptedPlanner:
+    provider, model = "fixture", "scripted-planner"
+
     def __init__(self, *documents: dict[str, Any]) -> None:
         self.documents = list(documents)
         self.seen: list[PlanningInput] = []
@@ -120,7 +123,7 @@ class ScriptedPlanner:
 
 
 def runtime(planner: Any) -> PlanningRuntime:
-    return PlanningRuntime(None, planner, None, InMemorySaver())  # type: ignore[arg-type]
+    return PlanningRuntime(None, Lineup(planner), None, InMemorySaver())  # type: ignore[arg-type]
 
 
 async def test_the_campaign_decides_objective_occasion_and_placement() -> None:

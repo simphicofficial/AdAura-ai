@@ -65,6 +65,7 @@ from adaura.domain.creative.studio import (
     operation_key,
     source_of,
 )
+from adaura.workers.backups import Lineup
 from adaura.workers.creative_calls import (
     UNREADABLE_FEEDBACK,
     Calls,
@@ -114,15 +115,15 @@ Maker = Callable[["Makers", ItemJob, Facts, int, Miss | None], Awaitable[Made]]
 
 
 class Makers:
-    """The models a maker may call. ``edit_model`` may be a different model from the one
-    that makes new pictures (``ADAURA_AI_EDIT``)."""
+    """The models a maker may call. ``edit_models`` may be different models from the ones
+    that make new pictures (``ADAURA_AI_EDIT``)."""
 
-    def __init__(self, calls: Calls, image_model: ImageModel, edit_model: ImageModel,
-                 copy_writer: CopyWriter) -> None:
+    def __init__(self, calls: Calls, image_models: Lineup[ImageModel],
+                 edit_models: Lineup[ImageModel], copy_writers: Lineup[CopyWriter]) -> None:
         self.calls = calls
-        self.image_model = image_model
-        self.edit_model = edit_model
-        self.copy_writer = copy_writer
+        self.image_models = image_models
+        self.edit_models = edit_models
+        self.copy_writers = copy_writers
 
     async def make(self, job: ItemJob, facts: Facts, attempt: int,
                    last: Miss | None) -> Made:
@@ -160,7 +161,7 @@ class Makers:
         request = visual_request(facts.work, job.item, inputs.images,
                                  seed_of(operation.job_id, job.item.slot, attempt), varied=True)
         image, model, prompt_version = await self.calls.image(
-            self.image_model, request, self._tag(job, attempt))
+            self.image_models, request, self._tag(job, attempt))
         return await self._picture(job, facts, image, model, prompt_version, inputs.source_hash)
 
     async def _edit_visual(self, job: ItemJob, facts: Facts, attempt: int,
@@ -178,7 +179,7 @@ class Makers:
             seed_of(operation.job_id, job.item.slot, attempt),
             aspect_ratio=source.aspect or ASPECT_RATIO)
         image, model, prompt_version = await self.calls.image(
-            self.edit_model, request, self._tag(job, attempt))
+            self.edit_models, request, self._tag(job, attempt))
         made = await self._picture(job, facts, image, model, prompt_version)
         assert made.image is not None
         if not changed(await self.calls.checker.run(difference, data, made.image.clean)):
@@ -196,7 +197,7 @@ class Makers:
             revise=current.to_document(), siblings=facts.texts,
             guidance=str(params["text"]) if params.get("text") else None,
             feedback=(last.detail or UNREADABLE_FEEDBACK) if last else None)
-        result = await self.calls.copy(self.copy_writer, request, self._tag(job, attempt))
+        result = await self.calls.copy(self.copy_writers, request, self._tag(job, attempt))
         accepted, problem = accept_copy(result, request, [*facts.texts, current.text], 1)
         if not accepted:
             raise Miss("copy_invalid", detail=(

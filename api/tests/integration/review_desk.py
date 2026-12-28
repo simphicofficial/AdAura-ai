@@ -8,8 +8,9 @@ and the database's fingerprint against the Python one. If the SQL recipe and the
 recipe ever drift apart, ``sound`` is what fails.
 """
 
+import asyncio
 from collections.abc import Awaitable, Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -24,7 +25,7 @@ from adaura.adapters.ai.image import (
 from adaura.adapters.ai.reviewer import FixtureReviewer, ReviewerError
 from adaura.adapters.generations import GenerationRefused
 from adaura.adapters.review_store import PostgresReviewStore, ReviewList
-from adaura.adapters.reviews import StoredReview
+from adaura.adapters.reviews import REVIEW_POLICY, StoredReview
 from adaura.adapters.selections import (
     Decided,
     PostgresSelectionStore,
@@ -37,6 +38,7 @@ from adaura.domain.creative.generation import (
     ItemKind,
 )
 from adaura.domain.creative.selection import SelectionRefused
+from adaura.workers.backups import Availability, Lineup
 from adaura.workers.review import ReviewRuntime
 from tests.integration.test_generation_cloud import (
     shared_calls,
@@ -44,6 +46,7 @@ from tests.integration.test_generation_cloud import (
 from tests.integration.test_studio_cloud import Studio
 
 VISUAL, TEXT = ItemKind.VISUAL, ItemKind.COPY
+BUSY = ReviewerError(FailureClass.RATE_LIMITED, "model_rate_limited", "busy")
 DOWN = ReviewerError(FailureClass.TRANSIENT, "model_unavailable", "down")
 USED_UP = ReviewerError(FailureClass.RATE_LIMITED, "model_quota_exhausted", "daily")
 STANDING = "a.gate = 'g2' and a.decision = 'approved' and a.superseded_at is null"
@@ -83,13 +86,15 @@ class Desk(Studio):
         self.judge = self.judge_with(self.reviewer)
 
     def judge_with(self, reviewer: FixtureReviewer,
-                   clock: Callable[[], datetime] | None = None) -> ReviewRuntime:
+                   clock: Callable[[], datetime] | None = None,
+                   backup: FixtureReviewer | None = None) -> ReviewRuntime:
         """One review worker process. ``clock`` puts it in the past, so the retry time it
         stores has already passed."""
-        runtime = ReviewRuntime(shared_calls(self.wk, self.storage), reviewer)
-        if clock is not None:
-            runtime.calls.clock = clock
-        return runtime
+        clock = clock or (lambda: datetime.now(UTC))
+        calls = shared_calls(self.wk, self.storage)
+        calls.clock = clock
+        return ReviewRuntime(calls, Lineup(
+            reviewer, *((backup,) if backup else ()), availability=Availability(clock)))
 
     async def rows(self, statement: str, *values: object) -> list[tuple[Any, ...]]:
         async with business_transaction(self.wk, self.business) as conn:
@@ -113,6 +118,13 @@ class Desk(Studio):
             assert await (judge or self.judge).run(self.business, review.job_id) == "succeeded"
         after = {e.review.id: e.review for e in (await self.listed()).entries}
         return [after[review.id] for review in waiting]
+
+    async def judge_together(self, judge: ReviewRuntime) -> None:
+        """Run every waiting review at the same time, and again until all have ended."""
+        for _ in range(REVIEW_POLICY.max_attempts):
+            jobs = [e.review.job_id for e in (await self.listed()).entries
+                    if e.review.status == "pending"]
+            await asyncio.gather(*(judge.run(self.business, job) for job in jobs))
 
     async def review_calls(self) -> int:
         return int((await self.rows(

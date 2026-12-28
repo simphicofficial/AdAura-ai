@@ -15,6 +15,7 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from PIL import Image, ImageDraw
 
+from adaura.adapters.ai.gemini_text import GeminiText
 from adaura.adapters.ai.planner import ModelPlanner
 from adaura.adapters.ai.reviewer import ModelReviewer, ReviewRequest
 from adaura.domain.campaigns.campaigns import Objective
@@ -22,8 +23,9 @@ from adaura.domain.creative.generation import ItemKind
 from adaura.domain.creative.review import Answer, Criterion, read_answer
 from adaura.domain.planning.occasions import Region
 from adaura.domain.planning.plans import OccasionRef, PlanningInput
+from adaura.workers.backups import Lineup
 from adaura.workers.planning import PlanningRuntime
-from tests.integration.gemini_live import live_text, patiently
+from tests.integration.gemini_live import TEXT_MODELS, live_text, patiently
 
 pytestmark = [pytest.mark.integration, pytest.mark.live, pytest.mark.anyio]
 TODAY = date(2026, 12, 5)
@@ -43,15 +45,19 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-async def test_the_model_drafts_a_plan_that_passes_our_rules() -> None:
+@pytest.fixture(params=TEXT_MODELS)
+def text(request: pytest.FixtureRequest) -> GeminiText:
+    return live_text(request.param)
+
+
+async def test_the_model_drafts_a_plan_that_passes_our_rules(text: GeminiText) -> None:
     inputs = PlanningInput(
         today=TODAY, region=Region.PK, campaign_name="Eid", objective=Objective.SALES,
         product_name="Red kurta", product_description=PRODUCT, presentation_mode="on_model",
         brand=BRAND, occasion=OccasionRef(uuid4(), False, "1448", "Eid-ul-Fitr",
                                           TODAY + timedelta(days=20)), occasion_lead_days=14)
-    text = live_text()
     # Memory only: no database is touched by drafting.
-    worker = PlanningRuntime(None, ModelPlanner(text), None,  # type: ignore[arg-type]
+    worker = PlanningRuntime(None, Lineup(ModelPlanner(text)), None,  # type: ignore[arg-type]
                              InMemorySaver())
     # ``_draft`` applies the plan rules and allows the one corrected call.
     brief, model, prompt_version = await patiently(lambda: worker._draft(inputs))
@@ -73,24 +79,24 @@ def drawing(garment: str, embroidery: str) -> bytes:
     return data.getvalue()
 
 
-async def reviewed(request: ReviewRequest) -> Answer:
-    reviewer = ModelReviewer(live_text())
+async def reviewed(text: GeminiText, request: ReviewRequest) -> Answer:
+    reviewer = ModelReviewer(text)
     result: Any = await patiently(lambda: reviewer.review(request))
     assert result.input_tokens > 0 and result.output_tokens > 0
     return read_answer(result.answer, request.kind)
 
 
-async def test_the_model_reviews_a_text_in_our_format() -> None:
-    answer = await reviewed(REVIEW)
+async def test_the_model_reviews_a_text_in_our_format(text: GeminiText) -> None:
+    answer = await reviewed(text, REVIEW)
     print(f"\ntext: { {c.value: j.score for c, j in answer.criteria.items()} }")
 
 
-async def test_the_wrong_garment_scores_lower_than_the_right_one() -> None:
+async def test_the_wrong_garment_scores_lower_than_the_right_one(text: GeminiText) -> None:
     scores = {}
     for name, picture in (("right", drawing("#b3121d", "white")),
                           ("wrong", drawing("#1c3f94", "#1c3f94"))):
-        answer = await reviewed(replace(REVIEW, kind=ItemKind.VISUAL, copy=None, image=picture,
-                                        image_type="image/png"))
+        answer = await reviewed(text, replace(REVIEW, kind=ItemKind.VISUAL, copy=None,
+                                              image=picture, image_type="image/png"))
         scores[name] = answer.criteria[Criterion.GARMENT_FIDELITY].score
     print(f"\ngarment match: {scores}")
     assert scores["wrong"] < scores["right"]

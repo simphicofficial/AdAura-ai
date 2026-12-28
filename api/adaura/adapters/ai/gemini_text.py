@@ -56,3 +56,12 @@ class GeminiText:
         return TextAnswer(getattr(response, "text", None) or "",
                           int(getattr(usage, "prompt_token_count", 0) or 0),
                           int(getattr(usage, "candidates_token_count", 0) or 0))
+
+    async def check(self) -> None:
+        from google.genai import errors
+
+        try:
+            await self._client.aio.models.get(model=self.model)
+        except errors.APIError as error:
+            raise _failed(error.code, getattr(error, "details", None),
+                          getattr(error, "message", None)) from error

@@ -39,6 +39,7 @@ from adaura.domain.campaigns.campaigns import (
 )
 from adaura.domain.planning.plans import PlanRequest
 from adaura.settings import ApiSettings, WorkerSettings
+from adaura.workers.backups import Lineup
 from adaura.workers.planning import PlanningRuntime
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
 
@@ -138,7 +139,7 @@ class Worker:
 
     def __init__(self, worker_pool: AsyncConnectionPool, url: str, planner: object) -> None:
         self.checkpoints = checkpoint_pool(url)
-        self.runtime = PlanningRuntime(worker_pool, planner,  # type: ignore[arg-type]
+        self.runtime = PlanningRuntime(worker_pool, Lineup(planner),  # type: ignore[type-var]
                                        PostgresBrandContextReader(worker_pool),
                                        postgres_checkpointer(self.checkpoints),
                                        meter=PostgresUsageMeter(worker_pool))

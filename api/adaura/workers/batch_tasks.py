@@ -16,14 +16,13 @@ from adaura.workers.resources import (
     paddle,
     pool,
     require_pool,
-    reviewer,
+    reviewers,
     wakeups,
 )
 from adaura.workers.review import ReviewRuntime
 
 fetcher = PublicWebFetcher()
-# One runtime per process: it remembers the provider's daily quota between reviews.
-reviews = ReviewRuntime(calls, reviewer) if calls is not None else None
+reviews = ReviewRuntime(calls, reviewers) if calls is not None else None
 # One per process as well: it keeps emails under the service's rate limit.
 emails = EmailWorker(pool, email_sender) if pool is not None else None
 

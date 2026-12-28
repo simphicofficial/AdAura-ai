@@ -50,6 +50,7 @@ from adaura.adapters.planning import (
     workflow_run,
 )
 from adaura.adapters.tenancy import business_transaction
+from adaura.domain.billing.spend_guard import Caps
 from adaura.domain.campaigns.campaigns import Objective
 from adaura.domain.campaigns.jobs import FailureClass, JobFailure, should_retry
 from adaura.domain.planning.occasions import expand, local_today
@@ -63,6 +64,7 @@ from adaura.domain.planning.plans import (
     from_document,
     validate,
 )
+from adaura.workers.backups import Lineup, ask, under_caps
 from adaura.workers.runtime import TaskContext, run_durable
 from adaura.workflows.planning import GateOutcome, compile_planning
 
@@ -98,12 +100,14 @@ def _plan_invalid(issues: dict[str, str]) -> str:
 class PlanningRuntime:
     """Process-wide planning dependencies and the compiled graph."""
 
-    def __init__(self, pool: AsyncConnectionPool, planner: Planner, brand: BrandContextReader,
+    def __init__(self, pool: AsyncConnectionPool, planners: Lineup[Planner],
+                 brand: BrandContextReader,
                  checkpointer: Any,
                  clock: Callable[[], datetime] = lambda: datetime.now(UTC),
-                 meter: UsageMeter | None = None) -> None:
+                 meter: UsageMeter | None = None, caps: Caps | None = None) -> None:
         self.pool = pool
-        self.planner = planner
+        self.planners = planners
+        self.caps = caps
         self.brand = brand
         self.clock = clock
         self.meter = meter
@@ -225,6 +229,20 @@ class PlanningRuntime:
 
     async def _ask(self, inputs: PlanningInput, business_id: UUID | None,
                    job_id: UUID | None) -> PlannerResult:
+        """One answer of a planner, from a backup when the first cannot answer."""
+
+        async def call(planner: Planner) -> PlannerResult:
+            return await self._call(planner, inputs, business_id, job_id)
+
+        async def allowed() -> bool:
+            if self.caps is None or business_id is None:
+                return False  # no way to know what was spent, so no further call
+            return await under_caps(self.pool, business_id, self.caps, self.clock)()
+
+        return await ask(self.planners, call, allowed)
+
+    async def _call(self, planner: Planner, inputs: PlanningInput, business_id: UUID | None,
+                    job_id: UUID | None) -> PlannerResult:
         """One planner call, metered whatever its outcome (D37). A planner that is switched
         off made no call, so it writes no row."""
         watch = Stopwatch()
@@ -232,7 +250,7 @@ class PlanningRuntime:
         code: str | None = None
         tokens = (0, 0)
         try:
-            result = await self.planner.plan(inputs)
+            result = await planner.plan(inputs)
             tokens = (result.input_tokens, result.output_tokens)
         except PlannerError as error:
             code, tokens = error.code, (error.input_tokens, error.output_tokens)
@@ -245,8 +263,8 @@ class PlanningRuntime:
                     and code != "planner_unavailable"):
                 await self.meter.record(business_id, UsageRecord(
                     job_id=job_id, operation_key=credit_key(job_id), capability="plan",
-                    provider=self.planner.provider,
-                    model=result.model if result else self.planner.model,
+                    provider=planner.provider,
+                    model=result.model if result else planner.model,
                     outcome=outcome_of(code), latency_ms=watch.elapsed_ms(),
                     input_tokens=tokens[0], output_tokens=tokens[1]))
         return result

@@ -32,6 +32,7 @@ from adaura.domain.campaigns.jobs import FailureClass, JobFailure
 from adaura.domain.planning.occasions import DEFAULT_SETTINGS
 from adaura.domain.planning.plans import Brief, PlanningInput, fingerprint
 from adaura.workers import planning as worker
+from adaura.workers.backups import Lineup
 
 pytestmark = pytest.mark.anyio
 BUSINESS, CAMPAIGN = uuid4(), uuid4()
@@ -95,6 +96,8 @@ class Ctx:
 
 
 class FlakyPlanner:
+    provider, model = "fixture", "flaky-planner"
+
     def __init__(self, failures: list[Exception] | None = None) -> None:
         self.failures = failures or []
         self.seen: list[PlanningInput] = []
@@ -185,7 +188,7 @@ async def _async(value: Any) -> Any:
 
 
 def runtime(planner: Any) -> worker.PlanningRuntime:
-    return worker.PlanningRuntime(None, planner, Brand(), InMemorySaver(),  # type: ignore[arg-type]
+    return worker.PlanningRuntime(None, Lineup(planner), Brand(), InMemorySaver(),  # type: ignore[arg-type]
                                   clock=lambda: NOW)
 
 

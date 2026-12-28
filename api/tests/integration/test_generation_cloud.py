@@ -74,6 +74,7 @@ from adaura.domain.creative.models import CONSENT_VERSION
 from adaura.domain.creative.studio import Action, Work
 from adaura.domain.planning.plans import PlanRequest
 from adaura.settings import WorkerSettings
+from adaura.workers.backups import Lineup
 from adaura.workers.creative import reconcile_reservations
 from adaura.workers.creative_calls import Calls
 from adaura.workers.generation import SET_POLICY, SET_TASK, GenerationRuntime
@@ -113,8 +114,8 @@ def shared_calls(worker: AsyncConnectionPool, storage: Any) -> Calls:
 def studio_worker(worker: AsyncConnectionPool, storage: Any, image_model: Any = None,
                   edit_model: Any = None, copy_writer: Any = None) -> StudioRuntime:
     model = image_model or FixtureImageModel()
-    return StudioRuntime(shared_calls(worker, storage), model, edit_model or model,
-                         copy_writer or FixtureCopyWriter())
+    return StudioRuntime(shared_calls(worker, storage), Lineup(model), Lineup(edit_model or model),
+                         Lineup(copy_writer or FixtureCopyWriter()))
 
 
 def item_gate(work: Work) -> PaidGate:
@@ -129,8 +130,8 @@ class Checkpoints:
                  image_model: Any = None, copy_writer: Any = None) -> None:
         self.pool = checkpoint_pool(url)
         self.runtime = GenerationRuntime(
-            shared_calls(worker, storage), image_model or FixtureImageModel(),
-            copy_writer or FixtureCopyWriter(), postgres_checkpointer(self.pool))
+            shared_calls(worker, storage), Lineup(image_model or FixtureImageModel()),
+            Lineup(copy_writer or FixtureCopyWriter()), postgres_checkpointer(self.pool))
 
     async def __aenter__(self) -> GenerationRuntime:
         await self.pool.open()
@@ -172,7 +173,7 @@ async def approved_campaign(api: AsyncConnectionPool, wk: AsyncConnectionPool, u
     checkpoints = checkpoint_pool(url)
     await checkpoints.open()
     try:
-        planning = PlanningRuntime(wk, FixturePlanner(), PostgresBrandContextReader(wk),
+        planning = PlanningRuntime(wk, Lineup(FixturePlanner()), PostgresBrandContextReader(wk),
                                    postgres_checkpointer(checkpoints),
                                    meter=PostgresUsageMeter(wk))
         assert await planning.advance(owner.business_id, job) == "succeeded"

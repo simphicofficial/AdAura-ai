@@ -1,4 +1,6 @@
+import contextlib
 import logging
+from collections.abc import AsyncIterator
 from dataclasses import replace
 from typing import Any
 from uuid import UUID, uuid4
@@ -19,10 +21,14 @@ from adaura.adapters.ai_usage import (
     outcome_of,
 )
 from adaura.adapters.planning import credit_key
+from adaura.domain.billing.spend_guard import Spend
 from adaura.domain.campaigns.jobs import FailureClass, JobFailure
 from adaura.domain.planning.drafting import draft
 from adaura.domain.planning.plans import PlanningInput, to_document
+from adaura.workers import backups
+from adaura.workers.backups import Lineup
 from adaura.workers.planning import PlanningRuntime
+from tests.unit.creative_fakes import CAPS
 from tests.unit.test_planner import INPUTS, TODAY
 
 pytestmark = pytest.mark.anyio
@@ -110,7 +116,7 @@ class ScriptedPlanner:
 
 
 def runtime(planner: Any, meter: Meter | None) -> PlanningRuntime:
-    return PlanningRuntime(None, planner, None, InMemorySaver(),  # type: ignore[arg-type]
+    return PlanningRuntime(None, Lineup(planner), None, InMemorySaver(),  # type: ignore[arg-type]
                            meter=meter)
 
 
@@ -125,6 +131,35 @@ async def test_one_planner_call_writes_one_usage_row() -> None:
     assert (row.input_tokens, row.output_tokens, row.image_count) == (900, 400, 0)
     assert row.attempt is None and row.latency_ms >= 0
     assert row.estimated_usd_micros == 270 + 1000
+
+
+@pytest.mark.parametrize("room", [True, False])
+async def test_a_backup_planner_is_metered_and_capped(monkeypatch: pytest.MonkeyPatch,
+                                                      room: bool) -> None:
+    @contextlib.asynccontextmanager
+    async def transaction(pool: Any, business_id: UUID) -> AsyncIterator[None]:
+        assert business_id == BUSINESS
+        yield None
+
+    async def spend_today(conn: Any) -> Spend:
+        return Spend(0 if room else CAPS.calls_per_business, 0, 0)
+
+    monkeypatch.setattr(backups, "business_transaction", transaction)
+    monkeypatch.setattr(backups, "spend_today", spend_today)
+    meter = Meter()
+    busy = PlannerError(FailureClass.RATE_LIMITED, "model_rate_limited", "busy")
+    backup = ScriptedPlanner(to_document(draft(INPUTS)))
+    backup.model = "gemini-3.1-flash-lite"
+    planning = PlanningRuntime(None, Lineup(ScriptedPlanner(busy), backup), None,  # type: ignore[arg-type]
+                               InMemorySaver(), meter=meter, caps=CAPS)
+    if room:
+        _, model, _ = await planning._draft(INPUTS, BUSINESS, JOB)
+        assert model == "gemini-3.1-flash-lite"
+    else:
+        with pytest.raises(PlannerError):
+            await planning._draft(INPUTS, BUSINESS, JOB)
+    assert [(row.model, row.outcome) for _, row in meter.rows] == [
+        ("gemini-3.5-flash-lite", "rate_limited"), ("gemini-3.1-flash-lite", "ok")][:1 + room]
 
 
 async def test_a_corrected_draft_is_two_calls_and_two_rows() -> None:

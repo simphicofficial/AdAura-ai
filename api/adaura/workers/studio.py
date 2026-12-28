@@ -80,6 +80,7 @@ from adaura.domain.creative.studio import (
     Work,
     operation_key,
 )
+from adaura.workers.backups import Lineup
 from adaura.workers.creative_calls import (
     FINAL,
     RETRY_MESSAGE,
@@ -96,8 +97,8 @@ log = logging.getLogger(__name__)
 GONE_MESSAGE = "This was removed before it could be finished."
 FALLBACK_MESSAGE = "This could not be finished."
 WITHDRAWN = "The selected content changed, so its approval was withdrawn. Approve it again."
-# One attempt makes at most two model calls of 75 seconds each, plus storage and image work.
-ATTEMPT_TIMEOUT = 180.0
+# The most model calls one attempt makes, each perhaps followed by its backups.
+CALLS = 2
 # Works whose result a model made: these are compared with the other pictures of the set.
 _MODEL_PICTURES = frozenset({Work.NEW_VISUAL, Work.EDIT_VISUAL})
 
@@ -108,14 +109,16 @@ def item_asset_id(job_id: UUID, attempt: int) -> UUID:
 
 
 class StudioRuntime:
-    """Process-wide dependencies of the two item tasks. ``edit_model`` may be a different
-    model from the one that makes new pictures (``ADAURA_AI_EDIT``)."""
+    """Process-wide dependencies of the two item tasks. ``edit_models`` may be different
+    models from the ones that make new pictures (``ADAURA_AI_EDIT``)."""
 
-    def __init__(self, calls: Calls, image_model: ImageModel, edit_model: ImageModel,
-                 copy_writer: CopyWriter, attempt_timeout: float = ATTEMPT_TIMEOUT) -> None:
+    def __init__(self, calls: Calls, image_models: Lineup[ImageModel],
+                 edit_models: Lineup[ImageModel], copy_writers: Lineup[CopyWriter],
+                 attempt_timeout: float | None = None) -> None:
         self.calls = calls
-        self.makers = Makers(calls, image_model, edit_model, copy_writer)
-        self.attempt_timeout = attempt_timeout
+        self.makers = Makers(calls, image_models, edit_models, copy_writers)
+        self.attempt_timeout = attempt_timeout or max(
+            models.attempt_limit(CALLS) for models in (image_models, edit_models, copy_writers))
 
     async def run(self, business_id: UUID, job_id: UUID, task_name: str,
                   wakeups: Wakeups | None = None) -> str:

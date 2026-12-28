@@ -46,6 +46,7 @@ pytestmark = pytest.mark.anyio
 BUSY = ReviewerError(FailureClass.RATE_LIMITED, "model_rate_limited", "busy")
 DOWN = ReviewerError(FailureClass.TRANSIENT, "model_unavailable", "down")
 USED_UP = ReviewerError(FailureClass.RATE_LIMITED, "model_quota_exhausted", "daily")
+GONE = ReviewerError(FailureClass.INVALID_INPUT, "model_gone", "gone")
 REFUSED = ReviewerError(FailureClass.INVALID_INPUT, "model_refused", "no")
 MIDNIGHT = datetime(2026, 12, 8, tzinfo=UTC)
 PROVIDER_RESET = datetime(2026, 12, 8, 8, 5, tzinfo=UTC)
@@ -407,6 +408,104 @@ async def test_a_used_up_daily_quota_stops_every_review_call_until_the_reset(
     reviews.now = PROVIDER_RESET + timedelta(minutes=1)
     third = await reviews.do(text(reviews, 3))
     assert third.status == "reviewed" and len(reviews.reviewer.calls) == 2
+
+
+# Backups, and one model for one campaign ---------------------------------------------------------
+
+
+def named(model: str, *script: Any) -> FixtureReviewer:
+    reviewer = FixtureReviewer(script)
+    reviewer.model = model
+    return reviewer
+
+
+async def test_a_backup_scores_the_whole_campaign_once_it_has_begun(reviews: Reviews) -> None:
+    """Scores of two models are not comparable, so the first one stays out of it."""
+    first, backup = named("first", BUSY), named("backup")
+    reviews.reviewer, reviews.backups = first, (backup,)
+    for slot in (1, 2, 3):
+        stored = await reviews.do(text(reviews, slot))
+        assert (stored.status, stored.model) == ("reviewed", "backup")
+    assert (len(first.calls), len(backup.calls)) == (1, 3)
+    assert [u.model for u in reviews.s.usage if u.capability == "review"] == [
+        "first", "backup", "backup", "backup"]
+
+
+async def test_a_scored_campaign_waits_for_its_model_instead_of_a_backup(
+        reviews: Reviews) -> None:
+    first, backup = named("first", {}, BUSY, USED_UP), named("backup")
+    reviews.reviewer, reviews.backups = first, (backup,)
+    assert (await reviews.do(text(reviews, 1))).model == "first"
+    job = reviews.ask(text(reviews, 2))
+    assert await reviews.run(job) == "retrying"
+    reviews.s.again(2)
+    assert await reviews.run(job) == "failed"
+    spent = reviews.review(job)
+    assert (spent.failure_code, spent.retry_at) == ("quota_exhausted", PROVIDER_RESET)
+    # Known to be used up: the next one waits for the same time without a call.
+    assert (await reviews.do(text(reviews, 3))).retry_at == PROVIDER_RESET
+    assert len(first.calls) == 3 and backup.calls == []
+
+
+async def test_a_judgement_of_another_model_is_dropped_when_reviews_run_side_by_side(
+        reviews: Reviews) -> None:
+    """Two reviews start before either is stored: the first model answers one of them and is
+    busy for the other. The backup's score must not stand beside the first model's."""
+    slow = reviews.ask(text(reviews, 1))
+    quick = reviews.ask(text(reviews, 2))
+    first = named("first", BUSY)
+
+    class Backup(FixtureReviewer):
+        async def review(self, request: ReviewRequest) -> ReviewResult:
+            if not self.calls:  # meanwhile the other review ends with the first model
+                row = reviews.rows[quick]
+                reviews.rows[quick] = replace(row, status="reviewed", model="first",
+                                              finished_at=NOW, score=7)
+            return await super().review(request)
+
+    backup = Backup()
+    backup.model = "backup"
+    reviews.reviewer, reviews.backups = first, (backup,)
+    reviews.turn_to(slow)
+    assert await reviews.run(slow) == "retrying"
+    assert reviews.review(slow).status == "pending" and reviews.s.retries == ["scorer_changed"]
+    reviews.s.again(2)
+    assert await reviews.run(slow) == "succeeded"
+    assert reviews.review(slow).model == "first" and len(backup.calls) == 1
+
+
+async def test_a_dropped_judgement_on_the_last_attempt_is_tried_again_later(
+        reviews: Reviews) -> None:
+    job = reviews.ask(text(reviews, 1))
+    other = reviews.ask(text(reviews, 2))
+
+    class Backup(FixtureReviewer):
+        async def review(self, request: ReviewRequest) -> ReviewResult:
+            reviews.rows[other] = replace(reviews.rows[other], status="reviewed",
+                                          model="first", finished_at=NOW, score=7)
+            return await super().review(request)
+
+    reviews.reviewer, reviews.backups = named("first", BUSY), (Backup(),)
+    reviews.turn_to(job, attempt=3)
+    assert await reviews.run(job) == "failed"
+    stored = reviews.review(job)
+    assert (stored.failure_code, stored.retry_at) == ("provider_unavailable", NOW + RETRY_SHORT)
+
+
+@pytest.mark.parametrize("why", ["gone", "not configured"])
+async def test_a_campaign_goes_on_when_its_model_no_longer_exists(reviews: Reviews,
+                                                                  why: str) -> None:
+    reviews.reviewer = named("first")
+    assert (await reviews.do(text(reviews, 1))).model == "first"
+    backup = named("backup")
+    if why == "gone":
+        reviews.reviewer, reviews.backups = named("first", GONE), (backup,)
+    else:
+        reviews.reviewer = backup
+    for slot in (2, 3):
+        stored = await reviews.do(text(reviews, slot))
+        assert (stored.status, stored.model) == ("reviewed", "backup")
+    assert len(backup.calls) == 2
 
 
 async def test_a_call_that_hangs_is_cut_off_and_retried(reviews: Reviews) -> None:
