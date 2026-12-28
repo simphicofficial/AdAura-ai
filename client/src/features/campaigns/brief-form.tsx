@@ -164,7 +164,7 @@ export function BriefForm({ campaign, plan, planning, occasions, category, idemp
         )}
       </div>
 
-      <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
+      <div className="grid gap-[22px] @4xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
         <div className="grid min-w-0 content-start gap-5">
           <form id={FORM} action={formAction} onSubmit={submit} className="grid gap-5">
             <input type="hidden" name="campaign_id" value={campaign.id} />

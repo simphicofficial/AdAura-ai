@@ -16,7 +16,7 @@ const ctas = ["Shop now", "Learn more", "Order now", "Send message"];
 function Counter({ value, max }: { value: string; max: number }) {
   const over = value.length > max;
   return (
-    <span className={cn("text-xs tabular-nums", over ? "font-bold text-sun" : "text-panel-muted")}>
+    <span className={cn("text-xs tabular-nums", over ? "font-bold text-sun" : "text-muted-foreground")}>
       {value.length} / {max}
       {over && " · longer than Facebook Feed shows"}
     </span>
@@ -52,17 +52,17 @@ export function CopyPanel({
     setNote(null);
   }
 
-  const field = "w-full rounded-xl border-[1.5px] border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-sm text-white placeholder:text-white/40 focus-visible:border-white/60 focus-visible:ring-4 focus-visible:ring-white/15 focus-visible:outline-none";
+  const field = "w-full rounded-xl border border-input bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
-    <DecisionPanel aria-labelledby="copy-title" className="gap-4">
+    <DecisionPanel light aria-labelledby="copy-title" className="gap-4">
       <div className="flex items-center justify-between gap-3">
         <h2 id="copy-title" className="text-xl font-extrabold">
           Ad copy &amp; caption
         </h2>
-        <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold">{item.language}</span>
+        <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold">{item.language}</span>
       </div>
-      <div role="tablist" aria-label="Text variants" className="flex gap-1 rounded-xl bg-white/[0.07] p-1">
+      <div role="tablist" aria-label="Text variants" className="flex gap-1 rounded-xl bg-card p-1">
         {items.map((v) => (
           <button
             key={v.id}
@@ -76,7 +76,7 @@ export function CopyPanel({
             }}
             className={cn(
               "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm font-bold",
-              v.id === item.id ? "bg-white text-foreground" : "text-panel-muted hover:text-white",
+              v.id === item.id ? "bg-white text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {v.id === selected && <CheckIcon className="size-3.5" strokeWidth={2.6} aria-label="chosen" />}
@@ -86,7 +86,7 @@ export function CopyPanel({
       </div>
 
       <div role="tabpanel" aria-label={item.label} className="grid gap-3.5" lang={urdu ? "ur" : undefined} dir={urdu ? "rtl" : undefined}>
-        <p className="text-xs text-panel-muted" dir="ltr">
+        <p className="text-xs text-muted-foreground" dir="ltr">
           Tone: {item.tone} · version {item.version}
         </p>
         <label className="grid gap-1.5 text-sm font-bold">
@@ -107,7 +107,7 @@ export function CopyPanel({
           </span>
           <input className={field} value={item.description} onChange={(e) => update({ description: e.target.value })} readOnly={!canEdit} />
         </label>
-        <div className="grid gap-3.5 sm:grid-cols-2" dir="ltr">
+        <div className="grid gap-3.5 sm:grid-cols-2 min-[1171px]:grid-cols-1" dir="ltr">
           <label className="grid gap-1.5 text-sm font-bold">
             Hashtags
             <input
@@ -119,7 +119,7 @@ export function CopyPanel({
           </label>
           <label className="grid gap-1.5 text-sm font-bold">
             Call to action
-            <NativeSelect value={item.cta} onChange={(e) => update({ cta: e.target.value })} disabled={!canEdit} className="[&_[data-slot=native-select]]:border-white/15 [&_[data-slot=native-select]]:bg-white/[0.06] [&_[data-slot=native-select]]:text-white [&_svg]:text-white/60">
+            <NativeSelect value={item.cta} onChange={(e) => update({ cta: e.target.value })} disabled={!canEdit} className="[&_[data-slot=native-select]]:border-input [&_[data-slot=native-select]]:bg-card [&_[data-slot=native-select]]:text-foreground [&_svg]:text-foreground/60">
               {ctas.map((cta) => (
                 <NativeSelectOption key={cta} value={cta} className="text-foreground">
                   {cta}
@@ -131,11 +131,11 @@ export function CopyPanel({
       </div>
 
       {item.review && (
-        <div className="grid gap-1.5 rounded-xl bg-white/[0.07] p-3.5 text-sm">
+        <div className="grid gap-1.5 rounded-xl bg-card p-3.5 text-sm">
           <span className="flex items-center gap-2 font-bold">
             Review <ScoreChip score={item.review.score} />
           </span>
-          <span className="text-panel-muted">{item.review.reason}</span>
+          <span className="text-muted-foreground">{item.review.reason}</span>
         </div>
       )}
 
@@ -146,7 +146,7 @@ export function CopyPanel({
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            variant="inverse"
+            variant="default"
             size="sm"
             disabled={!dirty}
             onClick={() => {
@@ -158,7 +158,7 @@ export function CopyPanel({
             <EditIcon />
             Save edit
           </Button>
-          <CostTag credits={0} className="bg-white/10 text-white" />
+          <CostTag credits={0} className="bg-white text-foreground" />
           <form
             className="flex items-center gap-2"
             onSubmit={(e) => {
@@ -169,27 +169,27 @@ export function CopyPanel({
             <label className="sr-only" htmlFor="rewrite-tone">
               Rewrite tone
             </label>
-            <NativeSelect id="rewrite-tone" size="sm" defaultValue={item.tone} className="w-auto [&_[data-slot=native-select]]:h-9 [&_[data-slot=native-select]]:border-white/15 [&_[data-slot=native-select]]:bg-white/[0.06] [&_[data-slot=native-select]]:text-white [&_svg]:text-white/60">
+            <NativeSelect id="rewrite-tone" size="sm" defaultValue={item.tone} className="w-auto [&_[data-slot=native-select]]:h-9 [&_[data-slot=native-select]]:border-input [&_[data-slot=native-select]]:bg-card [&_[data-slot=native-select]]:text-foreground [&_svg]:text-foreground/60">
               {["Elegant & warm", "Confident & expressive", "Minimal & understated"].map((tone) => (
                 <NativeSelectOption key={tone} value={tone} className="text-foreground">
                   {tone}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
-            <Button type="submit" size="sm" variant="secondary" className="bg-white/10 text-white hover:bg-white/15">
+            <Button type="submit" size="sm" variant="secondary" className="bg-white text-foreground hover:bg-muted">
               <SparkleIcon />
               Rewrite
             </Button>
-            <CostTag credits={rates.rewrite} className="bg-white/10 text-white" />
+            <CostTag credits={rates.rewrite} className="bg-white text-foreground" />
           </form>
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-panel-border pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <HistorySheet
           item={item.label}
           canEdit={canEdit}
-          triggerClassName="text-white hover:bg-white/10 hover:text-white"
+          triggerClassName="text-foreground hover:bg-white hover:text-foreground"
           entries={[
             { version: item.version, what: "Current text", who: "AdAura", when: "2026-12-11T09:02:00Z", current: true },
             ...(item.version > 1 ? [{ version: 1, what: "Generated in the set", who: "AdAura", when: "2026-12-11T09:02:00Z" }] : []),

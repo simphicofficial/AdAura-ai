@@ -19,8 +19,9 @@ export default async function ModelPage({ params }: { params: Params }) {
   const c = loaded.campaign;
   return (
     <>
-      <CampaignHeader campaign={c} active="creative" title={c.name} />
-      <PreviewNotice />
+      <CampaignHeader campaign={c} active="creative" title={<>Choose a <em>model.</em></>} actions={
+        <PreviewNotice className="mb-0" />
+      } />
       <CreativeSteps campaignId={c.id} onModel={onModel(c)} current="model" />
       {onModel(c) ? <ModelStep campaignId={c.id} initial={sampleModels} canEdit={c.can_edit} /> : <SkippedStep campaignId={c.id} step="model step" />}
     </>

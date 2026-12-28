@@ -12,6 +12,15 @@ export default function SignUpPage() {
       title="Create your account"
       lead="Use your work email. Next you will name your business, then add your brand profile."
       step="account"
+      romanUrdu={{
+        title: "Apna account banayein",
+        lead: "Apna kaam ka email dein. Phir business ka naam aur brand profile shamil karein.",
+        after: (
+          <p className="account-after">
+            Pehle se account hai? <Link href="/sign-in">Sign in karein</Link>
+          </p>
+        ),
+      }}
       after={
         <p className="account-after">
           Already have an account? <Link href="/sign-in">Sign in</Link>

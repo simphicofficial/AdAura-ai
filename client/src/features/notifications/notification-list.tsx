@@ -3,7 +3,7 @@
 import { Archive, ArrowRight, BellOff, CheckCheck, Circle } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { AutoGrid, SectionCard, StatCard } from "@/components/app/surface";
+import { SectionCard } from "@/components/app/surface";
 import { ApproveIcon, BellIcon, BudgetIcon, ConnectionIcon, OccasionIcon, SparkleIcon, WarningIcon, type AppIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -74,23 +74,11 @@ export function NotificationList({ initial }: { initial: Notice[] }) {
 
   return (
     <div className="grid gap-6">
-      <AutoGrid min="13rem" fit aria-label="Notification summary" as="ul">
-        <li>
-          <StatCard icon={BellIcon} tone="sun" label="Unread" value={unread} hint={unread ? "Waiting for you" : "All caught up"} />
-        </li>
-        <li>
-          <StatCard
-            icon={ApproveIcon}
-            tone="approval"
-            label="Approvals waiting"
-            value={items.filter((n) => n.kind === "approval" && n.unread).length}
-            hint="Plans, content and changes"
-          />
-        </li>
-        <li>
-          <StatCard icon={WarningIcon} tone="brief" label="Results alerts" value={items.filter((n) => n.kind === "decline").length} hint="Ads losing clicks" />
-        </li>
-      </AutoGrid>
+      <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground" aria-label="Notification summary">
+        <li>Unread <strong className="text-rusty-spice">{unread}</strong></li>
+        <li>Approvals waiting <strong className="text-foreground">{items.filter((n) => n.kind === "approval" && n.unread).length}</strong></li>
+        <li>Results alerts <strong className="text-foreground">{items.filter((n) => n.kind === "decline").length}</strong></li>
+      </ul>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="list-title" className="grid min-w-0 gap-4">

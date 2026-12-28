@@ -53,7 +53,7 @@ export function OrganizationSettings({
       }}
       className="gap-6"
     >
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
         <div className="grid gap-1.5">
           <p className="text-[11px] font-semibold tracking-[0.14em] text-rusty-spice uppercase">Workspace settings</p>
           <PageTitle>

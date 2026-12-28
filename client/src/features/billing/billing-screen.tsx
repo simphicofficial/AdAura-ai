@@ -4,7 +4,7 @@ import { ArrowUpRight, CreditCard, Plus, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FormMessage } from "@/components/app/page";
-import { AutoGrid, SectionCard, StatCard } from "@/components/app/surface";
+import { SectionCard, StatCard } from "@/components/app/surface";
 import { BudgetIcon, ConnectionIcon, HangerIcon, LockIcon, SparkleIcon, WarningIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -261,7 +261,7 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
         </TabsList>
 
         <TabsContent value="manage" className="grid gap-6 [&>*]:min-w-0">
-          <AutoGrid min="13rem" fit as="ul" aria-label="Billing summary">
+          <ul className="grid grid-cols-1 gap-4 min-[520px]:grid-cols-2 xl:grid-cols-4 *:min-w-0" aria-label="Billing summary">
             <li>
               <StatCard
                 icon={BudgetIcon}
@@ -280,9 +280,9 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
             <li>
               <StatCard icon={ConnectionIcon} tone="live" label="Ad accounts free" value={Math.max(0, usage.connected_accounts - usage.connected_accounts_used)} hint={`of ${usage.connected_accounts}`} />
             </li>
-          </AutoGrid>
+          </ul>
 
-          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
             <SectionCard
               icon={SparkleIcon}
               tone="creative"
@@ -323,47 +323,47 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
                   {readOnly ? "Read-only" : usage.plan.code ? (subscription?.status === "trialing" ? "Trial" : "Active") : "None"}
                 </Badge>
               }
-              variant="panel"
+              className="bg-linear-to-br from-seashell to-card"
             >
               <div className="grid gap-4">
                 <div>
                   <p className="text-4xl font-extrabold tracking-tight">{usage.plan.name ?? "No plan"}</p>
-                  {usage.plan.code && <p className="font-mono text-xs text-panel-muted">{usage.plan.code}</p>}
+                  {usage.plan.code && <p className="font-mono text-xs text-muted-foreground">{usage.plan.code}</p>}
                 </div>
                 <dl className="grid grid-cols-2 gap-2.5 text-sm">
-                  <div className="rounded-xl bg-white/8 px-3.5 py-3">
-                    <dt className="text-xs font-semibold text-panel-muted">{ends ? "Ends" : "Renews"}</dt>
+                  <div className="rounded-xl bg-card px-3.5 py-3">
+                    <dt className="text-xs font-semibold text-muted-foreground">{ends ? "Ends" : "Renews"}</dt>
                     <dd className="font-bold">
                       {nextDate ? formatDay(nextDate) : "—"}
                     </dd>
                   </div>
-                  <div className="rounded-xl bg-white/8 px-3.5 py-3">
-                    <dt className="text-xs font-semibold text-panel-muted">Payments by</dt>
+                  <div className="rounded-xl bg-card px-3.5 py-3">
+                    <dt className="text-xs font-semibold text-muted-foreground">Payments by</dt>
                     <dd className="font-bold">Paddle (sandbox)</dd>
                   </div>
-                  <div className="col-span-2 flex items-center gap-3 rounded-xl bg-white/8 px-3.5 py-3">
+                  <div className="col-span-2 flex items-center gap-3 rounded-xl bg-card px-3.5 py-3">
                     <CreditCard className="size-5 shrink-0" aria-hidden="true" />
                     <div className="grid">
-                      <dt className="text-xs font-semibold text-panel-muted">Payment method, invoices and cancellation</dt>
+                      <dt className="text-xs font-semibold text-muted-foreground">Payment method, invoices and cancellation</dt>
                       <dd className="font-bold">In the Paddle billing portal</dd>
                     </div>
                   </div>
                 </dl>
                 {canManage ? (
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="inverse" onClick={() => setTab("plans")}>
+                    <Button variant="default" onClick={() => setTab("plans")}>
                       <Sparkles />
                       {subscribed ? "Compare plans" : "Choose a plan"}
                     </Button>
                     {subscribed && (
-                      <Button variant="panel-outline" onClick={portal} loading={busy === "portal"} loadingText="Opening portal…">
+                      <Button variant="outline" onClick={portal} loading={busy === "portal"} loadingText="Opening portal…">
                         <ArrowUpRight />
                         Open billing portal
                       </Button>
                     )}
                   </div>
                 ) : (
-                  <p className="flex items-center gap-2 text-xs text-panel-muted">
+                  <p className="flex items-center gap-2 text-xs text-muted-foreground">
                     <LockIcon className="size-4" />
                     Only the Owner can change the plan or payment details.
                   </p>

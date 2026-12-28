@@ -23,7 +23,7 @@ async function draftAndApprove(page: Page) {
   await page.getByRole("button", { name: /^Draft plan/ }).click();
   await expect(panel.getByLabel("Audience")).toBeVisible({ timeout: 20_000 });
   await page.getByRole("link", { name: "Review full plan" }).last().click();
-  await expect(page.getByRole("heading", { level: 1, name: "Review your campaign plan" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Campaign plan." })).toBeVisible();
   await page.getByRole("button", { name: "Approve plan" }).click();
   await expect(page.getByText("Plan approved.")).toBeVisible();
 }

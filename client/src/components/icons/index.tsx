@@ -68,3 +68,5 @@ export const ListIcon = make("M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"
 export const SignOutIcon = make("M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10", "logout");
 export const WarningIcon = make("M12 4l9 16H3zM12 10v4M12 17h.01", "warning");
 export const ChartIcon = make("M4 20V11M10 20V5M16 20v-7M21 20H3", "chart");
+
+export const OverviewIcon = make("M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z", "overview");

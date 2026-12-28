@@ -27,9 +27,9 @@ test.beforeEach(async ({ page, request }) => {
 test("the plan shows audience, schedule, budget, placement and the brand version it used", async ({ page }) => {
   await page.goto(`${origin}/campaigns/${id}/plan`);
   await expect(page.getByRole("heading", { name: "Audience and placement" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Timing and narrative" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Budget", exact: true })).toBeVisible();
-  await expect(page.getByText("Facebook Feed · single image")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Campaign timeline" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Budget allocation", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", {name: "Audience and placement"}).getByText("Facebook Feed · single image")).toBeVisible();
   await expect(page.getByText("23 Oct 2026 · Introduce the collection")).toBeVisible();
   await expect(page.getByText("3 ads per week").first()).toBeVisible();
   await expect(page.getByText("PKR 60,000").first()).toBeVisible();

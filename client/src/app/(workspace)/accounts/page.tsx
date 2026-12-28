@@ -1,3 +1,4 @@
+import { SettingsLinks } from "@/features/organization/settings-links";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/app/page";
 import { AccountsScreen } from "@/features/accounts/accounts-screen";
@@ -18,10 +19,11 @@ export default async function AccountsPage({ searchParams }: { searchParams: Sea
   const current = states.find((s) => s.id === state)?.id ?? "owner";
   return (
     <>
-      <PageHeader
-        title="Accounts & team"
+      <PageHeader eyebrow="Workspace settings" className="mb-2"
+        title={<>Accounts <em>&amp; team</em></>}
         actions={<PreviewNotice className="mb-0" current={current} states={states.map((s) => ({ ...s, href: s.id === "owner" ? "/accounts" : `/accounts?state=${s.id}` }))} />}
       />
+      <SettingsLinks active="/accounts" />
       <AccountsScreen key={current} canManage={current !== "viewer"} limitReached={current === "limit"} />
     </>
   );

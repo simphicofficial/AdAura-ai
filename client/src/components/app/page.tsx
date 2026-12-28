@@ -20,7 +20,7 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className={cn("mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4", className)}>
+    <header className={cn("mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-b border-border pb-5", className)}>
       <div className="min-w-0 space-y-1.5">
         {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
         <PageTitle>{title}</PageTitle>
@@ -99,12 +99,13 @@ export function StatusBadge({ status, children, className }: { status: string; c
 }
 
 /** The dark panel for "the thing being decided": the selected campaign, the budget, the timing. */
-export function DecisionPanel({ className, ...props }: ComponentProps<"section">) {
+export function DecisionPanel({ className, light = false, ...props }: ComponentProps<"section"> & { light?: boolean }) {
   return (
     <section
       className={cn(
-        "relative grid content-start gap-4 overflow-hidden rounded-2xl bg-panel p-6 text-panel-foreground",
-        "[&_h2]:text-panel-foreground [&_h3]:text-panel-foreground",
+        "relative grid min-w-0 content-start gap-4 overflow-hidden rounded-[20px] p-5",
+          light ? "bg-linear-to-br from-seashell to-card text-foreground shadow-card" : "bg-panel text-panel-foreground [&_h2]:text-panel-foreground [&_h3]:text-panel-foreground",
+        "[overflow-wrap:anywhere]",
         className,
       )}
       {...props}

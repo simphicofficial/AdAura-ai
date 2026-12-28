@@ -178,7 +178,7 @@ export function Studio({ campaignId, canEdit, startEmpty, approved }: { campaign
         {notice && <FormMessage tone="success">{notice}</FormMessage>}
       </div>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className="grid items-start gap-[22px] min-[1171px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
         <div className="grid min-w-0 gap-6">
           <Card role="region" aria-labelledby="visuals-title">
             <CardHeader className="flex flex-wrap items-center gap-3">
@@ -261,7 +261,7 @@ export function Studio({ campaignId, canEdit, startEmpty, approved }: { campaign
 
           {current && current.status !== "missing" && (
             <Card role="region" aria-labelledby="focus-title">
-              <CardContent className="grid gap-5 pt-6 md:grid-cols-[minmax(0,18rem)_1fr]">
+              <CardContent className="grid gap-5 pt-6 min-[1350px]:grid-cols-[minmax(0,18rem)_1fr]">
                 <div className={cn("relative mx-auto w-full overflow-hidden rounded-2xl bg-muted", aspect === "1:1" ? "aspect-square" : "aspect-[4/5]")}>
                   {current.src && <Image src={current.src} alt={`Visual ${current.slot}, version ${current.version}`} fill sizes="300px" className="object-cover" />}
                 </div>
@@ -375,7 +375,7 @@ export function Studio({ campaignId, canEdit, startEmpty, approved }: { campaign
           )}
         </div>
 
-        <div className="xl:sticky xl:top-24">
+        <div className="xl:sticky xl:top-6">
           <CopyPanel
             variants={copyVariants}
             selected={selectedCopy}

@@ -93,7 +93,7 @@ export function BrandEditor({ values, revision, version, setupState, canEdit, mi
 
   return (
     <div className="@container">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="grid gap-2">
           <PageTitle>
             Brand <em className="display-accent">profile.</em>
@@ -139,11 +139,11 @@ export function BrandEditor({ values, revision, version, setupState, canEdit, mi
         )}
       </div>
 
-      <div className="grid items-start gap-6 @4xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
+      <div className="grid items-start gap-[22px] @4xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
         <Tabs value={tab} onValueChange={select} className="min-w-0 gap-4">
           <TabsList aria-label="Profile sections" className="h-12 w-full rounded-full bg-bright-snow p-1">
             {tabs.map(({ key, label }) => (
-              <TabsTrigger key={key} value={key} className="flex-1 rounded-full data-[state=active]:bg-foreground data-[state=active]:text-white">
+              <TabsTrigger key={key} value={key} className="flex-1 rounded-full data-active:bg-foreground! data-active:text-white! data-active:shadow-none!">
                 {label}
                 {brandSteps.some((s) => sections[s.id].tab === key && s.fields.some((f) => missing.includes(f.name))) && (
                   <span className="size-2 rounded-full bg-warning" aria-label="incomplete" role="img" />

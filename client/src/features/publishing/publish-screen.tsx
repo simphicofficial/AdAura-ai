@@ -106,7 +106,7 @@ export function PublishScreen({ campaignId, canPublish, initial }: { campaignId:
   if (state !== "setup") {
     const b = banner[state];
     return (
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid items-start gap-[22px] min-[1171px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
         <Card role="region" aria-labelledby="activity-title">
           <CardHeader className="flex items-start gap-3">
             <IconTile icon={PublishIcon} tone="live" />
@@ -172,7 +172,7 @@ export function PublishScreen({ campaignId, canPublish, initial }: { campaignId:
 
   return (
     <>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid items-start gap-[22px] min-[1171px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
         <div className="grid min-w-0 gap-6">
           <Card role="region" aria-labelledby="account-title">
             <CardHeader className="flex items-start gap-3">
@@ -247,16 +247,16 @@ export function PublishScreen({ campaignId, canPublish, initial }: { campaignId:
         <FeedPreview />
       </div>
 
-      <section aria-labelledby="g3-title" className="mt-6 grid gap-5 rounded-[1.75rem] bg-panel p-6 text-panel-foreground">
+      <section aria-labelledby="g3-title" className="mt-6 grid gap-5 rounded-[20px] bg-linear-to-br from-seashell to-card shadow-card p-6 text-foreground">
         <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-xl bg-sun text-foreground" aria-hidden="true">
+          <span className="grid size-10 place-items-center rounded-xl bg-card text-rusty-spice" aria-hidden="true">
             <TimingIcon className="size-5" />
           </span>
           <div>
-            <h2 id="g3-title" className="text-xl font-extrabold text-panel-foreground">
+            <h2 id="g3-title" className="text-xl font-extrabold text-foreground">
               Timing &amp; final approval
             </h2>
-            <p className="text-sm text-panel-muted">Times are in the ad account&apos;s time zone, {chosen.timezone}.</p>
+            <p className="text-sm text-muted-foreground">Times are in the ad account&apos;s time zone, {chosen.timezone}.</p>
           </div>
         </div>
         <fieldset className="grid gap-3 sm:grid-cols-2">
@@ -267,11 +267,11 @@ export function PublishScreen({ campaignId, canPublish, initial }: { campaignId:
               { id: "scheduled", title: "Schedule a start", text: "Choose the start and end." },
             ] as const
           ).map((o) => (
-            <label key={o.id} className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border-[1.5px] p-4", timing === o.id ? "border-white/70 bg-white/[0.06]" : "border-white/15")}>
+            <label key={o.id} className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border-[1.5px] p-4", timing === o.id ? "border-white/70 bg-card" : "border-input")}>
               <input type="radio" name="timing" checked={timing === o.id} onChange={() => setTiming(o.id)} className="mt-1 size-4 accent-[var(--color-sun)]" />
               <span>
                 <span className="block font-bold">{o.title}</span>
-                <span className="text-sm text-panel-muted">{o.text}</span>
+                <span className="text-sm text-muted-foreground">{o.text}</span>
               </span>
             </label>
           ))}
@@ -285,7 +285,7 @@ export function PublishScreen({ campaignId, canPublish, initial }: { campaignId:
             ].map((f) => (
               <label key={f.id} className="grid gap-1.5 text-sm font-bold">
                 {f.label}
-                <Input id={f.id} type={f.type} defaultValue={f.value} className="border-white/15 bg-white/[0.06] text-white [color-scheme:dark]" />
+                <Input id={f.id} type={f.type} defaultValue={f.value} className="border-input bg-card text-foreground [color-scheme:dark]" />
               </label>
             ))}
           </div>
@@ -295,21 +295,21 @@ export function PublishScreen({ campaignId, canPublish, initial }: { campaignId:
             <input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} disabled={expired} className="mt-0.5 size-5 accent-[var(--color-sun)]" />
             <span>
               <strong className="font-bold">I approve this campaign for submission to Meta.</strong>{" "}
-              <span className="text-panel-muted">Meta may charge up to PKR 4,000 a day from the start date. This approval covers this exact content, account and schedule.</span>
+              <span className="text-muted-foreground">Meta may charge up to PKR 4,000 a day from the start date. This approval covers this exact content, account and schedule.</span>
             </span>
           </label>
         ) : (
-          <p className="text-sm text-panel-muted">Only an Owner or Editor can approve publishing.</p>
+          <p className="text-sm text-muted-foreground">Only an Owner or Editor can approve publishing.</p>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-panel-border pt-4">
-          <Button asChild variant="secondary" className="bg-white/10 text-white hover:bg-white/15">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+          <Button asChild variant="secondary" className="bg-white text-foreground hover:bg-muted">
             <Link href={`/campaigns/${campaignId}/review`}>
               <BackIcon />
               Back to content review
             </Link>
           </Button>
           {canPublish && (
-            <Button variant="inverse" disabled={!approved || expired} onClick={submit}>
+            <Button variant="default" disabled={!approved || expired} onClick={submit}>
               <PublishIcon />
               Submit approved campaign
             </Button>

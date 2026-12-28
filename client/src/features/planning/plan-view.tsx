@@ -1,154 +1,64 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { DecisionPanel, Eyebrow, Facts, SectionTitle, StatusBadge } from "@/components/app/page";
+import { Eyebrow, Facts, SectionTitle, StatusBadge } from "@/components/app/page";
 import { IconTile } from "@/components/app/sunny";
-import { BudgetIcon, HashtagIcon, HistoryIcon, ObjectiveIcon, SparkleIcon, SwatchIcon, TimingIcon } from "@/components/icons";
+import { HistoryIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import type { ApprovalOut, CampaignDetail, PlanList, PlanOut } from "@/features/shared/api-types";
 import { formatDay, formatMoney, objectiveLabels, PLACEMENT } from "@/features/shared/format";
+import { PhaseBreakdown } from "./phase-breakdown";
 
-/** Phase cards cycle through the stage pastels so each phase reads as its own block. */
-const phaseTints = ["bg-stage-brief", "bg-stage-approval", "bg-stage-live", "bg-stage-creative"];
-
-/** The expanded plan (FR-025–028): idea, audience and placement, timing, budget, brand context. */
-export function PlanView({ campaign, plan }: { campaign: CampaignDetail; plan: PlanOut }) {
-  const brief = plan.brief;
-  const money = (minor: number) => formatMoney(minor, brief.budget.currency);
-  const total = brief.budget.amount_minor || 1;
+export function PlanView({ campaign, plan, children }: { campaign: CampaignDetail; plan: PlanOut; children: ReactNode }) {
+  const b = plan.brief;
+  const budget = b.budget;
+  const daily = budget.kind === "daily";
+  const total = budget.amount_minor * (daily ? b.days : 1);
+  const money = (amount: number) => formatMoney(amount, budget.currency);
+  const dates = formatDay(b.starts_on) + " - " + formatDay(b.ends_on);
+  const metrics = [
+    ["Objective", objectiveLabels[b.objective] ?? b.objective, PLACEMENT],
+    ["Duration", b.days + " days", dates],
+    ["Planned spend", money(total), daily ? "Daily budget" : "Lifetime budget"],
+    ["Daily average", money(Math.round(total / Math.max(b.days, 1))), b.phases.length + " campaign phases"],
+  ];
   return (
     <>
-      <Card role="region" aria-labelledby="idea-title" className="overflow-hidden rounded-[1.75rem] bg-panel text-panel-foreground">
-        <CardContent className="flex flex-col gap-4 md:flex-row md:items-start md:px-8 md:py-3">
-          <div className="min-w-0 flex-1 space-y-3">
-            <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-sun px-3 text-xs font-bold text-foreground">
-              <SparkleIcon className="size-3.5" />
-              The campaign idea
-            </span>
-            <h2 id="idea-title" className="text-2xl font-extrabold tracking-tight text-panel-foreground md:text-[2rem]">
-              {campaign.name}
-            </h2>
-            <p className="text-lg leading-snug font-semibold">{brief.key_message}</p>
-            <p className="max-w-3xl text-[0.95rem] leading-relaxed text-panel-muted">{brief.rationale}</p>
+      <Card role="region" aria-labelledby="idea-title">
+        <CardContent className="grid min-w-0 gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Eyebrow>{campaign.product_name} / {metrics[0][1]}</Eyebrow>
+            <Badge variant="secondary">Version {plan.version}</Badge>
           </div>
-          <Badge variant="secondary" className="self-start bg-white/10 text-white">
-            Version {plan.version}
-          </Badge>
+          <h2 id="idea-title" className="text-2xl font-semibold tracking-tight">{b.key_message}</h2>
+          <p className="leading-relaxed text-muted-foreground">{b.rationale}</p>
+          <dl className="mt-2 grid gap-y-4 border-t pt-5 sm:grid-cols-2 xl:grid-cols-4">
+            {metrics.map(([label, value, note], i) => (
+              <div key={label} className="grid min-w-0 content-start gap-2 pr-3 sm:even:border-l sm:even:pl-5 xl:not-first:border-l xl:not-first:pl-5">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className={"text-[clamp(21px,1.9vw,28px)] font-semibold tracking-tight " + (i === 0 ? "text-rusty-spice" : "")}>{value}</dd>
+                <dd className="text-xs text-muted-foreground">{note}</dd>
+              </div>
+            ))}
+          </dl>
         </CardContent>
       </Card>
-
-      <div className="grid items-stretch gap-6 lg:grid-cols-3">
+      <PhaseBreakdown phases={b.phases} total={total} currency={budget.currency} dates={dates}>
         <Card role="region" aria-labelledby="audience-title">
-          <CardHeader className="flex items-center gap-3">
-            <IconTile icon={ObjectiveIcon} tone="brief" />
-            <SectionTitle id="audience-title">Audience and placement</SectionTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div>
-              <Eyebrow>Campaign objective</Eyebrow>
-              <p className="mt-1 text-[1.375rem] font-extrabold">{objectiveLabels[brief.objective] ?? brief.objective}</p>
-            </div>
-            <Facts
-              items={[
-                { label: "Audience", value: brief.audience },
-                { label: "Tone", value: brief.tone },
-                { label: "Placement", value: PLACEMENT },
-              ]}
-            />
-            <p className="text-xs text-muted-foreground">Only Facebook Feed single-image ads are planned in this release.</p>
+          <CardHeader><SectionTitle id="audience-title">Audience and placement</SectionTitle></CardHeader>
+          <CardContent className="grid gap-4">
+            <Facts items={[
+              { label: "Audience", value: b.audience },
+              { label: "Tone", value: b.tone },
+              { label: "Placement", value: PLACEMENT },
+              ...(b.occasion ? [{ label: "Occasion", value: b.occasion.name + " / " + formatDay(b.occasion.date) }] : []),
+              ...(b.hashtags.length ? [{ label: "Hashtags", value: b.hashtags.join(" ") }] : []),
+            ]} />
+            <p className="border-t pt-4 text-sm text-muted-foreground">Brand version v{campaign.brand_version} informed this plan.</p>
           </CardContent>
         </Card>
-
-        <Card role="region" aria-labelledby="timing-title">
-          <CardHeader className="flex items-center gap-3">
-            <IconTile icon={TimingIcon} tone="creative" />
-            <SectionTitle id="timing-title">Timing and narrative</SectionTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Eyebrow>
-              {formatDay(brief.starts_on)} – {formatDay(brief.ends_on)} · {brief.days} days
-            </Eyebrow>
-            {brief.occasion && (
-              <p className="text-sm">
-                Built around <strong className="font-semibold">{brief.occasion.name}</strong> on {formatDay(brief.occasion.date)}.
-              </p>
-            )}
-            <ol className="grid gap-2.5">
-              {brief.phases.map((phase, index) => (
-                <li key={`${phase.name}-${phase.starts_on}`} className={`rounded-2xl p-3.5 text-sm ${phaseTints[index % phaseTints.length]}`}>
-                  <p className="font-bold">
-                    {formatDay(phase.starts_on)} · {phase.name}
-                  </p>
-                  <p className="mt-0.5 text-foreground/75">
-                    Until {formatDay(phase.ends_on)}. {phase.ads_per_week} ads per week. {phase.focus}
-                  </p>
-                </li>
-              ))}
-            </ol>
-            {brief.hashtags.length > 0 && (
-              <ul className="flex flex-wrap items-center gap-1.5" aria-label="Hashtags">
-                <li aria-hidden="true">
-                  <HashtagIcon className="size-4 text-muted-foreground" />
-                </li>
-                {brief.hashtags.map((tag) => (
-                  <li key={tag}>
-                    <Badge variant="muted">{tag}</Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <DecisionPanel aria-labelledby="budget-title">
-          <div className="flex items-center gap-3">
-            <span className="grid size-9 place-items-center rounded-xl bg-sun text-foreground" aria-hidden="true">
-              <BudgetIcon className="size-[1.15rem]" />
-            </span>
-            <h2 id="budget-title" className="text-[1.0625rem] font-extrabold">
-              Budget
-            </h2>
-          </div>
-          <div>
-            <Eyebrow className="text-panel-muted">
-              Total planned spend · {brief.budget.kind === "daily" ? "daily budget" : "lifetime budget"}
-            </Eyebrow>
-            <p className="mt-1 font-heading text-4xl font-extrabold tracking-tight tabular-nums">{money(brief.budget.amount_minor)}</p>
-          </div>
-          <ul className="grid gap-3">
-            {brief.phases.map((phase) => (
-              <li key={`${phase.name}-budget`} className="grid gap-1.5 text-sm">
-                <div className="flex justify-between gap-3">
-                  <span className="text-panel-muted">{phase.name}</span>
-                  <span className="font-medium tabular-nums">{money(phase.allocation_minor)}</span>
-                </div>
-                <span className="h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-                  <span className="block h-full rounded-full bg-sun" style={{ width: `${Math.min(100, (phase.allocation_minor / total) * 100)}%` }} />
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-auto border-t border-panel-border pt-3 text-xs text-panel-muted">
-            A proposal for the planned Meta campaign. Nothing is spent until you publish.
-          </p>
-        </DecisionPanel>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <section aria-label="Brand context" className="flex items-start gap-3 rounded-2xl bg-stage-brief px-5 py-4 text-sm text-foreground/80">
-          <SwatchIcon className="mt-0.5 size-5 shrink-0 text-stage-brief-ink" />
-          <p>
-            <strong className="font-semibold text-foreground">Brand context attached.</strong> Brand version v{campaign.brand_version} informed
-            this plan.
-          </p>
-        </section>
-        <section aria-label="Your next step" className="flex items-start gap-3 rounded-2xl bg-sun-soft px-5 py-4 text-sm text-foreground/80">
-          <SparkleIcon className="mt-0.5 size-5 shrink-0" />
-          <p>
-            <strong className="font-semibold text-foreground">Your next step.</strong> Approve this plan, then add product images
-            {campaign.presentation_mode === "on_model" ? " and choose a model and fitting" : ""}. Publishing needs a separate approval.
-          </p>
-        </section>
-      </div>
+        {children}
+      </PhaseBreakdown>
     </>
   );
 }

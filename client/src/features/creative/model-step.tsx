@@ -61,7 +61,7 @@ export function ModelStep({ campaignId, initial, canEdit }: { campaignId: string
 
   return (
     <>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid items-start gap-[22px] min-[1171px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
         <div className="grid min-w-0 gap-6">
           {canEdit && (
             <Card role="region" aria-labelledby="source-title">
@@ -243,16 +243,16 @@ export function ModelStep({ campaignId, initial, canEdit }: { campaignId: string
           </Card>
         </div>
 
-        <DecisionPanel aria-labelledby="chosen-title" className="xl:sticky xl:top-24">
-          <Eyebrow className="text-panel-muted">Model for this campaign</Eyebrow>
+        <DecisionPanel light aria-labelledby="chosen-title" className="xl:sticky xl:top-6">
+          <Eyebrow className="text-muted-foreground">Model for this campaign</Eyebrow>
           <h2 id="chosen-title" className="text-xl font-extrabold">
             {chosen ? chosen.name : "No model chosen yet"}
           </h2>
-          <div className="relative grid aspect-[4/5] place-items-center overflow-hidden rounded-2xl bg-white/[0.06]">
+          <div className="relative grid aspect-[4/5] place-items-center overflow-hidden rounded-2xl bg-card">
             {chosen?.src ? (
               <Image src={chosen.src} alt={`Selected model ${chosen.name}`} fill sizes="360px" className="object-contain" unoptimized={chosen.src.startsWith("blob:")} />
             ) : (
-              <p className="max-w-52 text-center text-sm text-panel-muted">Choose a ready model from your models to preview it here.</p>
+              <p className="max-w-52 text-center text-sm text-muted-foreground">Choose a ready model from your models to preview it here.</p>
             )}
           </div>
           {chosen && (
@@ -264,7 +264,7 @@ export function ModelStep({ campaignId, initial, canEdit }: { campaignId: string
               {chosen.detail}
             </p>
           )}
-          <p className="text-sm text-panel-muted">Your campaign garment is applied in the next step.</p>
+          <p className="text-sm text-muted-foreground">Your campaign garment is applied in the next step.</p>
         </DecisionPanel>
       </div>
       <StepFooter

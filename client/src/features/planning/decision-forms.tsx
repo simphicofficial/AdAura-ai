@@ -32,7 +32,7 @@ export function DecisionForms({ campaignId, version, fingerprint, approveKey, re
   );
 
   return (
-    <div className="grid w-full justify-items-end gap-3 sm:w-auto">
+    <div className="grid min-w-0 gap-3">
       <div aria-live="polite" className="empty:hidden">
         {failure && (
           <FormMessage tone="error" role="alert">
@@ -43,22 +43,22 @@ export function DecisionForms({ campaignId, version, fingerprint, approveKey, re
           </FormMessage>
         )}
       </div>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button asChild variant="secondary" className="bg-white/10 text-white hover:bg-white/15">
+      <div className="grid gap-2 [&_button]:w-full">
+        <Button asChild variant="outline">
           <Link href={`/campaigns/${campaignId}`}>Back to editing</Link>
         </Button>
         <form action={approveAction}>
           {hidden}
           <input type="hidden" name="idempotency_key" value={approveState.nextKey ?? approveKey} />
           <input type="hidden" name="decision" value="approved" />
-          <Button type="submit" variant="inverse" disabled={rejecting} loading={approving} loadingText="Approving…">
+          <Button type="submit" variant="default" disabled={rejecting} loading={approving} loadingText="Approving…">
             <CheckIcon strokeWidth={2.2} />
             Approve plan
           </Button>
         </form>
       </div>
-      <details className="group w-full sm:w-[28rem]">
-        <summary className="flex cursor-pointer list-none items-center justify-end gap-1.5 text-sm font-bold text-panel-muted hover:text-white [&::-webkit-details-marker]:hidden">
+      <details className="group w-full min-w-0">
+        <summary className="flex cursor-pointer list-none items-center justify-center gap-1.5 text-sm font-medium text-foreground hover:text-rusty-spice [&::-webkit-details-marker]:hidden">
           <FeedbackIcon className="size-4" />
           Ask for changes
         </summary>

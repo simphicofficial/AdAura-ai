@@ -14,10 +14,10 @@ export function OverviewHero({ current, category, canCreate }: { current: Campai
   return (
     <section
       aria-labelledby="hero-title"
-      className="grid overflow-hidden rounded-[22px] border border-border bg-[linear-gradient(110deg,white,var(--seashell)_54%)] shadow-card @3xl:grid-cols-[54%_46%]"
+      className="grid overflow-hidden rounded-[22px] border border-border bg-[linear-gradient(110deg,white,var(--seashell)_54%)] shadow-card @sm:grid-cols-[54%_46%]"
     >
-      <div className="self-center p-6 md:p-10">
-        <h2 id="hero-title" className="text-[clamp(2rem,3.5cqw,3.25rem)] leading-[1.05] font-semibold tracking-tight break-words">
+      <div className="self-center p-6 md:p-6">
+        <h2 id="hero-title" className="text-[clamp(2rem,4.5cqw,2.5rem)] leading-[1.05] font-semibold tracking-tight break-words">
           {current ? (
             current.name
           ) : (
@@ -55,7 +55,7 @@ export function OverviewHero({ current, category, canCreate }: { current: Campai
             ))}
         </div>
       </div>
-      <div className="relative order-first h-48 @3xl:order-none @3xl:h-auto @3xl:min-h-80">
+      <div className="relative order-first h-48 @sm:order-none @sm:h-auto @sm:min-h-64">
         <Image src={`/landing/${art.image}.webp`} alt="" fill sizes="(min-width: 1024px) 40vw, 100vw" className="object-cover" style={{ objectPosition: art.position }} priority />
         <span className="absolute right-5 bottom-4 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium">Example · {category}</span>
       </div>

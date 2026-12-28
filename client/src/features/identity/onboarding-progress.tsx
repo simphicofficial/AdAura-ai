@@ -10,12 +10,17 @@ const steps: { id: OnboardingStep; label: string; detail: string }[] = [
 ];
 
 /** Where a new merchant is in setting up: account, business, brand profile. */
-export function OnboardingProgress({ current }: { current: OnboardingStep }) {
+export function OnboardingProgress({ current, urdu = false }: { current: OnboardingStep; urdu?: boolean }) {
+  const labels = urdu ? [
+    { id: "account", label: "Aap ka account", detail: "Email aur password" },
+    { id: "business", label: "Aap ka business", detail: "Team ka workspace" },
+    { id: "brand", label: "Brand profile", detail: "Workspace mein" },
+  ] : steps;
   const currentIndex = steps.findIndex((item) => item.id === current);
   return (
     <nav className="mb-8" aria-label="Setup progress">
       <ol className="grid grid-cols-3 gap-2">
-        {steps.map((item, index) => {
+        {labels.map((item, index) => {
           const state = index < currentIndex ? "done" : index === currentIndex ? "current" : "next";
           return (
             <li

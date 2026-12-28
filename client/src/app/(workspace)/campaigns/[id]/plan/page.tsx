@@ -70,7 +70,7 @@ export default async function PlanPage({ params, searchParams }: { params: Param
       <CampaignHeader
         campaign={c}
         active="plan"
-        title="Review your campaign plan"
+        title={<>Campaign <em>plan.</em></>}
         actions={
           <Button asChild variant="outline">
             <Link href={`/campaigns/${c.id}`}>
@@ -99,51 +99,45 @@ export default async function PlanPage({ params, searchParams }: { params: Param
           </EmptyContent>
         </Empty>
       ) : (
-        <div className="grid gap-6">
+        <div className="grid min-w-0 gap-5 [overflow-wrap:anywhere]">
           {shown.version !== newest && (
             <FormMessage tone="info" role="note">
               This is an earlier version. <Link href={`/campaigns/${c.id}/plan`}>See the latest plan</Link>.
             </FormMessage>
           )}
-          <PlanView campaign={c} plan={shown} />
-          <Card
-            aria-label="Plan decision"
-            role="region"
-            className={
-              "bg-panel text-panel-foreground [&_h2]:text-panel-foreground" +
-              (shown.version === newest && c.stage === "plan_review" && c.can_edit
-                ? " sticky bottom-4 z-10 shadow-[0_-8px_30px_rgb(29_27_31/0.18)]"
-                : "")
-            }
-          >
-            <CardContent className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-sun text-foreground" aria-hidden="true">
-                  <ApproveIcon className="size-5" />
-                </span>
-                <div className="space-y-1">
-                  <SectionTitle>Campaign plan</SectionTitle>
-                  <p className="text-sm text-panel-muted">{c.guide.next_action}</p>
-                </div>
-              </div>
-              {shown.version === newest && c.stage === "plan_review" ? (
-                c.can_edit ? (
-                  <DecisionForms
-                    campaignId={c.id}
-                    version={shown.version}
-                    fingerprint={shown.fingerprint}
-                    approveKey={newIdempotencyKey()}
-                    rejectKey={newIdempotencyKey()}
-                  />
-                ) : (
-                  <FormMessage tone="info" role="note">
-                    Only an Owner or Editor can approve this plan.
-                  </FormMessage>
-                )
-              ) : null}
-            </CardContent>
-          </Card>
-          <PlanHistory campaignId={c.id} plans={plans.data} shown={shown.version} />
+          <PlanView key={shown.version} campaign={c} plan={shown}>
+            <div className="grid min-w-0 gap-5">
+              <Card aria-label="Plan decision" role="region" className="bg-linear-to-br from-seashell to-card">
+                <CardContent className="grid min-w-0 gap-4">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-rusty-spice" aria-hidden="true">
+                      <ApproveIcon className="size-5" />
+                    </span>
+                    <div className="space-y-1">
+                      <SectionTitle>Campaign plan</SectionTitle>
+                      <p className="text-sm text-muted-foreground">{c.guide.next_action}</p>
+                    </div>
+                  </div>
+                  {shown.version === newest && c.stage === "plan_review" ? (
+                    c.can_edit ? (
+                      <DecisionForms
+                        campaignId={c.id}
+                        version={shown.version}
+                        fingerprint={shown.fingerprint}
+                        approveKey={newIdempotencyKey()}
+                        rejectKey={newIdempotencyKey()}
+                      />
+                    ) : (
+                      <FormMessage tone="info" role="note">
+                        Only an Owner or Editor can approve this plan.
+                      </FormMessage>
+                    )
+                  ) : null}
+                </CardContent>
+              </Card>
+              <PlanHistory campaignId={c.id} plans={plans.data} shown={shown.version} />
+            </div>
+          </PlanView>
         </div>
       )}
     </>

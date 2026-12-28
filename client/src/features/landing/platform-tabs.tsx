@@ -17,7 +17,15 @@ export function PlatformTabs() {
   useShow((detail) => detail.tab && setTab(detail.tab));
   return (
     <Tabs.Root value={tab} onValueChange={setTab}>
-      <Tabs.List className="platform-tabs" aria-label="Explore AdAura">
+      <Tabs.List
+        className="platform-tabs"
+        aria-label="Explore AdAura"
+        onPointerDownCapture={(event) => event.currentTarget.setAttribute("data-pointer", "")}
+        onKeyDownCapture={(event) => event.currentTarget.removeAttribute("data-pointer")}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.removeAttribute("data-pointer");
+        }}
+      >
         {tabs.map((each) => (
           <Tabs.Trigger key={each.id} value={each.id}>
             {each.label}

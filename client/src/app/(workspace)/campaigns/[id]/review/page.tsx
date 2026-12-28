@@ -20,15 +20,16 @@ export default async function ReviewPage({ params, searchParams }: { params: Par
   const current = state === "blocked" || state === "approved" ? state : "ready";
   return (
     <>
-      <CampaignHeader campaign={c} active="review" title={c.name} section="Content review" />
-      <PreviewNotice
-        current={current}
-        states={[
-          { id: "ready", label: "Ready to approve", href: base },
-          { id: "blocked", label: "Blocked", href: `${base}?state=blocked` },
-          { id: "approved", label: "Approved", href: `${base}?state=approved` },
-        ]}
-      />
+      <CampaignHeader campaign={c} active="review" title={<>Review <em>ad.</em></>} actions={
+        <PreviewNotice className="mb-0"
+          current={current}
+          states={[
+            { id: "ready", label: "Ready to approve", href: base },
+            { id: "blocked", label: "Blocked", href: `${base}?state=blocked` },
+            { id: "approved", label: "Approved", href: `${base}?state=approved` },
+          ]}
+        />
+      } />
       <ContentReview
         key={current}
         campaignId={c.id}

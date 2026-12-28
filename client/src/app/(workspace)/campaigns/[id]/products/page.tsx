@@ -26,23 +26,24 @@ export default async function ProductsPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <CampaignHeader campaign={c} active="creative" title={c.name} />
-      <PreviewNotice
-        current={empty ? "empty" : "images"}
-        states={[
-          { id: "images", label: "Two images", href: base },
-          { id: "empty", label: "No images yet", href: `${base}?state=empty` },
-        ]}
-      />
+      <CampaignHeader campaign={c} active="creative" title={<>Photos <em>&amp; ads.</em></>} actions={
+        <PreviewNotice className="mb-0"
+          current={empty ? "empty" : "images"}
+          states={[
+            { id: "images", label: "Two images", href: base },
+            { id: "empty", label: "No images yet", href: `${base}?state=empty` },
+          ]}
+        />
+      } />
       <CreativeSteps campaignId={c.id} onModel={modelLed} current="products" />
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <ProductImages key={state ?? "images"} initial={empty ? [] : productImages} canEdit={c.can_edit} />
-        <DecisionPanel aria-labelledby="next-title" className="xl:sticky xl:top-24">
-          <Eyebrow className="text-panel-muted">What happens next</Eyebrow>
+      <div className="grid items-start gap-[22px] min-[1171px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
+        <ProductImages key={state ?? "images"} initial={empty ? [] : productImages} canEdit={c.can_edit}>
+        <DecisionPanel light aria-labelledby="next-title" className="xl:sticky xl:top-6">
+          <Eyebrow className="text-muted-foreground">What happens next</Eyebrow>
           <h2 id="next-title" className="text-xl font-extrabold">
             {modelLed ? "Choose a fashion model, then fit your product" : "Generate visuals and copy from your main image"}
           </h2>
-          <p className="text-sm text-panel-muted">
+          <p className="text-sm text-muted-foreground">
             {modelLed
               ? "Your brief shows the product on a model. Pick or create a model, and AdAura fits your main image onto them before the studio."
               : "Your brief shows the product on its own, so the model steps are skipped. The studio builds every visual from your main image."}
@@ -51,17 +52,18 @@ export default async function ProductsPage({ params, searchParams }: { params: P
             {(modelLed ? ["Fashion model", "Product fitting", "Creative studio", "Review and approve"] : ["Creative studio", "Review and approve"]).map(
               (label, i) => (
                 <li key={label} className="flex items-center gap-3">
-                  <span className="grid size-6 place-items-center rounded-full bg-white/10 text-xs font-bold">{i + 1}</span>
+                  <span className="grid size-6 place-items-center rounded-full bg-white text-xs font-bold">{i + 1}</span>
                   {label}
                 </li>
               ),
             )}
           </ol>
-          <p className="flex items-start gap-2.5 rounded-xl bg-white/[0.07] px-3.5 py-3 text-sm text-panel-muted">
+          <p className="flex items-start gap-2.5 rounded-xl bg-card px-3.5 py-3 text-sm text-muted-foreground">
             <SparkleIcon className="mt-0.5 size-4 shrink-0 text-sun" />
             Nothing is generated until you ask, and every price is shown first.
           </p>
         </DecisionPanel>
+        </ProductImages>
       </div>
       <StepFooter
         back={{ href: `/campaigns/${c.id}/plan`, label: "Back to plan" }}

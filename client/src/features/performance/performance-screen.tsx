@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { DateRange } from "react-day-picker";
 import { FormMessage } from "@/components/app/page";
-import { DeltaPill, SectionCard, StatCard, type Delta } from "@/components/app/surface";
+import { DeltaPill, SectionCard, type Delta } from "@/components/app/surface";
 import { IconTile } from "@/components/app/sunny";
 import { BudgetIcon, ChartIcon, CheckIcon, ObjectiveIcon, SparkleIcon, TimingIcon, VisualsIcon, WarningIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
@@ -486,27 +486,17 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
         onCampaign={setCampaign}
       />
 
-      <ul className="grid grid-cols-1 gap-4 @md:grid-cols-2 @3xl:grid-cols-3 @7xl:grid-cols-6" aria-label={`Key results, ${periodLabel}`}>
-        {kpiDefs.map((k, i) => {
+      <ul className="grid grid-cols-2 gap-2 rounded-[20px] bg-card p-2 shadow-card @2xl:grid-cols-3 @5xl:grid-cols-6" aria-label={"Key results, " + periodLabel}>
+        {kpiDefs.map((k) => {
           const now = value(view.totals, k.key);
           const before = value(view.prevTotals, k.key);
+          const delta = compare && change(now, before, k.good);
           return (
-            <li key={k.key}>
-              <StatCard
-                icon={k.icon}
-                label={k.label}
-                value={k.format(now)}
-                delta={compare ? change(now, before, k.good) : undefined}
-                hint={compare ? `vs ${k.format(before)} the ${length} days before` : periodLabel}
-                className="h-full"
-              >
-                <Sparkline
-                  id={`kpi-${i}`}
-                  values={view.current.map((row) =>
-                    k.key === "ctr" ? (row.impressions ? row.clicks / row.impressions : 0) : k.key === "cpc" ? (row.clicks ? row.spend / row.clicks : 0) : row[k.key],
-                  )}
-                />
-              </StatCard>
+            <li key={k.key} className={cn("grid min-w-0 content-start gap-2 rounded-xl p-3 [overflow-wrap:anywhere]", metric === k.key && "bg-seashell text-rusty-spice")}>
+              <span className="text-xs text-muted-foreground">{k.label}</span>
+              <strong className="text-xl font-semibold tracking-tight tabular-nums">{k.format(now)}</strong>
+              {delta && <DeltaPill delta={delta} className="justify-self-start" />}
+              <span className="text-xs text-muted-foreground">{compare ? "vs " + k.format(before) + " the " + length + " days before" : periodLabel}</span>
             </li>
           );
         })}

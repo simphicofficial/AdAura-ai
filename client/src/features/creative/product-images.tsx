@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { FormMessage, SectionTitle } from "@/components/app/page";
 import { IconTile } from "@/components/app/sunny";
 import { CameraIcon, CheckIcon, UploadIcon, WarningIcon } from "@/components/icons";
@@ -17,7 +17,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
  * Product images for the campaign (FR-040): up to five checked JPG or PNG files, one marked as the main
  * image. Preview only: added files stay in this browser tab.
  */
-export function ProductImages({ initial, canEdit }: { initial: ProductImage[]; canEdit: boolean }) {
+export function ProductImages({ initial, canEdit, children }: { initial: ProductImage[]; canEdit: boolean; children?: ReactNode }) {
   const [images, setImages] = useState(initial);
   const [main, setMain] = useState(initial[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +54,9 @@ export function ProductImages({ initial, canEdit }: { initial: ProductImage[]; c
     if (main === id) setMain(next[0]?.id ?? "");
   }
 
+  const selected = images.find(image => image.id === main);
   return (
+    <>
     <Card role="region" aria-labelledby="images-title">
       <CardHeader className="flex flex-wrap items-start gap-3">
         <IconTile icon={CameraIcon} tone="creative" />
@@ -77,11 +79,11 @@ export function ProductImages({ initial, canEdit }: { initial: ProductImage[]; c
         {images.length > 0 && (
           <fieldset>
             <legend className="sr-only">Main image</legend>
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
               {images.map((image) => {
                 const isMain = image.id === main;
                 return (
-                  <li key={image.id} className={cn("overflow-hidden rounded-2xl bg-muted ring-2", isMain ? "ring-foreground" : "ring-transparent")}>
+                  <li key={image.id} className={cn("overflow-hidden rounded-2xl bg-muted ring-2", isMain ? "ring-crimson-carrot" : "ring-transparent")}>
                     <div className="relative aspect-[4/5]">
                       <Image src={image.src} alt={image.name} fill sizes="(max-width: 640px) 50vw, 240px" className="object-cover" unoptimized={image.id.startsWith("local-")} />
                       {isMain && (
@@ -95,7 +97,7 @@ export function ProductImages({ initial, canEdit }: { initial: ProductImage[]; c
                       <p className="truncate text-xs font-semibold" title={image.name}>
                         {image.name}
                       </p>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <label className="flex items-center gap-2 text-sm font-medium">
                           <input
                             type="radio"
@@ -104,7 +106,7 @@ export function ProductImages({ initial, canEdit }: { initial: ProductImage[]; c
                             checked={isMain}
                             onChange={() => setMain(image.id)}
                             disabled={!canEdit}
-                            className="size-4 accent-foreground"
+                            className="size-4 accent-rusty-spice"
                           />
                           Main
                         </label>
@@ -174,5 +176,18 @@ export function ProductImages({ initial, canEdit }: { initial: ProductImage[]; c
         </p>
       </CardContent>
     </Card>
+    <div className="grid min-w-0 gap-5">
+      {selected && (
+        <section className="grid gap-4 rounded-[20px] bg-linear-to-br from-seashell to-card p-5 shadow-card" aria-label="Image preview">
+          <h2 className="text-xl font-semibold tracking-tight">Image preview</h2>
+          <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-white">
+            <Image src={selected.src} alt={selected.name} fill sizes="(min-width:1171px) 340px, 75vw" className="object-contain" unoptimized />
+          </div>
+          <p aria-live="polite" className="truncate text-sm text-muted-foreground">{selected.name}</p>
+        </section>
+      )}
+      {children}
+    </div>
+    </>
   );
 }

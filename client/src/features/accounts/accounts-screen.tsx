@@ -4,8 +4,8 @@ import { Link2Off, RefreshCw, RotateCcw, Save, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { FormMessage } from "@/components/app/page";
-import { AutoGrid, SectionCard, StatCard } from "@/components/app/surface";
-import { BusinessIcon, ConnectionIcon, LockIcon, PlusIcon, ShieldIcon, TeamIcon, WarningIcon } from "@/components/icons";
+import { AutoGrid, SectionCard } from "@/components/app/surface";
+import { ConnectionIcon, LockIcon, PlusIcon, ShieldIcon, TeamIcon, WarningIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -108,18 +108,6 @@ export function AccountsScreen({ canManage, limitReached }: { canManage: boolean
           </div>
         )}
 
-        <AutoGrid min="13rem" fit>
-          <StatCard icon={ConnectionIcon} tone="live" label="Connected" value={`${connected} of ${limit}`} hint={`Allowed on the ${billing.plan.name} plan`} />
-          <StatCard icon={WarningIcon} tone="approval" label="Need attention" value={accounts.filter((a) => a.status === "expired").length} hint="Expired authorizations" />
-          <StatCard
-            icon={BusinessIcon}
-            tone="brief"
-            label="Facebook Pages"
-            value={new Set(accounts.filter((a) => a.status !== "disconnected").map((a) => a.page)).size}
-            hint="One Page per account, Feed only"
-          />
-        </AutoGrid>
-
         <div aria-live="polite" className="empty:hidden">
           {notice && <FormMessage tone="success">{notice}</FormMessage>}
         </div>
@@ -128,6 +116,7 @@ export function AccountsScreen({ canManage, limitReached }: { canManage: boolean
           icon={ConnectionIcon}
           tone="brief"
           title="Meta ad accounts"
+          description={<>{connected} of {limit} connected on the {billing.plan.name} plan</>}
           titleId="accounts-title"
           flush
           action={

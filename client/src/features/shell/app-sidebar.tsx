@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 import { NavLabel, NavLink, UserRow } from "@/components/app/nav";
 import { TwinLogo } from "@/components/brand/twin-logo";
-import { BellIcon, BusinessIcon, ChartIcon, ConnectionIcon, HangerIcon, OccasionIcon, SwatchIcon, type AppIcon } from "@/components/icons";
+import { OverviewIcon, BellIcon, BusinessIcon, ChartIcon, ConnectionIcon, HangerIcon, OccasionIcon, SwatchIcon, type AppIcon } from "@/components/icons";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { BusinessSwitcher, roleName } from "@/features/organization/business-switcher";
@@ -15,6 +15,7 @@ import { notices } from "@/features/preview/sample";
 type Item = { href: string; label: string; icon: AppIcon; count?: number };
 
 const main: Item[] = [
+  { href: "/desk", label: "Overview", icon: OverviewIcon },
   // The unread count is sample data until notifications are wired.
   { href: "/notifications", label: "Notifications", icon: BellIcon, count: notices.filter((n) => n.unread).length },
   { href: "/campaigns", label: "Campaigns", icon: HangerIcon },
@@ -52,7 +53,7 @@ export function AppSidebar({ credits }: { credits: ReactNode }) {
     items.map((item) => <NavLink key={item.href} {...item} current={pathname === item.href || pathname.startsWith(`${item.href}/`)} />);
 
   return (
-    <Sidebar variant="inset" aria-label="Workspace navigation" className="px-2 py-4">
+    <Sidebar variant="inset" aria-label="Workspace navigation" className="px-3 pt-4 pb-2">
       <SidebarHeader className="gap-6 p-0 px-1">
         <TwinLogo href="/desk" className="self-start px-2" />
         <BusinessSwitcher />

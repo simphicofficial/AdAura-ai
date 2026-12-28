@@ -1,3 +1,4 @@
+import { SettingsLinks } from "@/features/organization/settings-links";
 import type { Metadata } from "next";
 import { PageHeader, PageTitle } from "@/components/app/page";
 import { BillingScreen } from "@/features/billing/billing-screen";
@@ -42,7 +43,8 @@ export default async function BillingPage() {
 
   return (
     <>
-      <PageHeader title="Billing" />
+      <PageHeader eyebrow="Workspace settings" className="mb-2" title={<>Billing <em>&amp; plans.</em></>} />
+      <SettingsLinks active="/billing" />
       <BillingScreen plans={plans.data.plans} usage={usage.data} rates={rates.data.rates} canManage={me.data.role === "owner"} />
     </>
   );

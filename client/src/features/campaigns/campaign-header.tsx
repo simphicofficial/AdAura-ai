@@ -59,16 +59,16 @@ function CampaignNav({ id, active, guide }: { id: string; active: string; guide:
 /** Guided mode (FR-031): what to do next, and on request every stage with what it needs. */
 function CampaignGuide({ guide }: { guide: Guide }) {
   return (
-    <details className="group/guide rounded-[14px] bg-seashell text-sm">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] px-4 py-3 [&::-webkit-details-marker]:hidden">
+    <details className="group/guide relative min-w-0 max-w-full text-xs">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg py-1 text-muted-foreground [&::-webkit-details-marker]:hidden">
         <SparkleIcon className="size-4 shrink-0 text-rusty-spice" />
-        <span className="min-w-0 flex-1 font-medium">{guide.next_action}</span>
-        <span className="inline-flex items-center gap-1 text-[13px] font-medium text-rusty-spice max-sm:ml-7">
+        <span className="min-w-0 max-w-[12rem] [overflow-wrap:anywhere]">{guide.next_action}</span>
+        <span className="inline-flex items-center gap-1 text-[13px] font-medium text-rusty-spice shrink-0">
           See every step
           <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open/guide:rotate-180" />
         </span>
       </summary>
-      <ol aria-label="Campaign steps" className="grid gap-x-8 gap-y-4 border-t border-accent-line px-4 py-4 md:grid-cols-2 xl:grid-cols-3">
+      <ol aria-label="Campaign steps" className="absolute right-0 top-full z-30 mt-2 grid max-h-[55vh] w-[min(26rem,82vw)] gap-4 overflow-y-auto rounded-2xl border bg-card p-5 shadow-xl max-xl:static max-xl:w-full">
         {guide.stages.map((stage, index) => (
           <li key={stage.key} aria-current={stage.state === "current" ? "step" : undefined} className="flex gap-3">
             <span
@@ -109,19 +109,19 @@ export function CampaignHeader({
 }) {
   const path = section ? [{ label: campaign.name, href: `/campaigns/${campaign.id}` }, { label: section }] : [{ label: campaign.name }];
   return (
-    <section aria-label="Campaign" className="mb-6 grid gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
+    <section aria-label="Campaign" className="campaign-heading mb-[22px] grid min-w-0 gap-5">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
         <div className="min-w-0 space-y-1.5">
           <Crumbs items={[{ label: "Campaigns", href: "/campaigns" }, ...path]} />
           <PageTitle>{title}</PageTitle>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
+          <CampaignGuide guide={campaign.guide} />
           <StageChip family={stageFamily(campaign.stage)} />
           {actions}
         </div>
       </header>
       <CampaignNav id={campaign.id} active={active} guide={campaign.guide} />
-      <CampaignGuide guide={campaign.guide} />
     </section>
   );
 }

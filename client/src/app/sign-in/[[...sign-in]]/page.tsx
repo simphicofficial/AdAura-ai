@@ -11,6 +11,15 @@ export default function SignInPage() {
     <AccountShell
       title="Welcome back"
       lead="Sign in to your AdAura workspace."
+      romanUrdu={{
+        title: "Khush aamdeed",
+        lead: "Apne AdAura workspace mein sign in karein.",
+        after: (
+          <p className="account-after">
+            AdAura par naye hain? <Link href="/sign-up">Account banayein</Link>
+          </p>
+        ),
+      }}
       after={
         <p className="account-after">
           New to AdAura? <Link href="/sign-up">Create an account</Link>

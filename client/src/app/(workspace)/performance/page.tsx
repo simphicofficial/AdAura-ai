@@ -22,7 +22,8 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader
-        title="Performance"
+        eyebrow="Analytics / Sample data"
+        title={<>Campaign <em>performance.</em></>}
         actions={
           <>
             {current !== "empty" && (

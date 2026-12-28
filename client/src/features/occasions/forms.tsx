@@ -36,7 +36,7 @@ export function OverrideForm({ occasion }: { occasion: OccurrenceOut }) {
   const [state, formAction, pending] = useActionState(setOverride, { status: "idle" });
   const error = state.fieldErrors?.date;
   return (
-    <form action={formAction} className="grid gap-3 rounded-lg bg-white/[0.05] p-4 ring-1 ring-panel-border">
+    <form action={formAction} className="grid gap-3 rounded-lg bg-card p-4 ring-1 ring-border">
       <input type="hidden" name="occasion_id" value={occasion.occasion_id} />
       <input type="hidden" name="occurrence" value={occasion.occurrence} />
       <Message state={state} />
@@ -54,12 +54,12 @@ export function OverrideForm({ occasion }: { occasion: OccurrenceOut }) {
           aria-describedby="override-hint"
           className="text-foreground"
         />
-        <p className="text-xs text-panel-muted" id="override-hint">
+        <p className="text-xs text-muted-foreground" id="override-hint">
           Move it up to 3 days from the estimate to match your local announcement. Other businesses keep their own date.
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" name="intent" value="set" variant="inverse" size="sm" disabled={pending}>
+        <Button type="submit" name="intent" value="set" variant="default" size="sm" disabled={pending}>
           <CalendarCheck />
           Save date
         </Button>
@@ -70,7 +70,7 @@ export function OverrideForm({ occasion }: { occasion: OccurrenceOut }) {
             value="clear"
             variant="ghost"
             size="sm"
-            className="text-panel-foreground hover:bg-white/10 hover:text-panel-foreground"
+            className="text-foreground hover:bg-card hover:text-foreground"
             disabled={pending}
             formNoValidate
           >
@@ -93,7 +93,7 @@ export function RemoveOccasionForm({ occasionId }: { occasionId: string }) {
         type="submit"
         variant="ghost"
         size="sm"
-        className="justify-self-start text-panel-muted hover:bg-white/10 hover:text-panel-foreground"
+        className="justify-self-start text-muted-foreground hover:bg-card hover:text-foreground"
         loading={pending}
         loadingText="Removing…"
       >

@@ -85,11 +85,12 @@ export default async function OccasionsPage({ searchParams }: { searchParams: Se
   return (
     <>
       <PageHeader
-        title="Occasion calendar"
+        eyebrow="Marketing workspace"
+        title={<>Occasion <em>calendar</em></>}
         actions={canEdit && <AddOccasionForm idempotencyKey={newIdempotencyKey()} />}
       />
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
         <div className="grid min-w-0 gap-6">
           <Card role="region" aria-labelledby="month-title" className="min-w-0">
             <CardContent className="grid gap-4">
@@ -121,7 +122,7 @@ export default async function OccasionsPage({ searchParams }: { searchParams: Se
           </Card>
           <OccasionList occasions={occasions} hrefFor={hrefFor} selected={selected ? refOf(selected) : undefined} />
         </div>
-        <div className="grid min-w-0 gap-6 xl:sticky xl:top-20">
+        <div className="grid min-w-0 gap-6 xl:sticky xl:top-5">
           <TimingPanel occasion={selected} region={shownRegion} canEdit={canEdit} />
           <section aria-label="Occasion reminders" className="flex gap-3 rounded-xl border border-info/15 bg-info-soft px-4 py-3.5 text-sm text-muted-foreground">
             <BellIcon className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />

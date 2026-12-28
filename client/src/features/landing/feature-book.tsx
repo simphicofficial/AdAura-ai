@@ -170,7 +170,17 @@ export function FeatureBook() {
   return (
     <div className="eco-book">
       {features.map((feature, i) => (
-        <article key={feature.title} className="eco-panel" data-active={i === active}>
+        <article
+          key={feature.title}
+          className="eco-panel"
+          data-active={i === active}
+          onPointerMove={(event) => {
+            // Only follow deliberate pointer movement, not panels sliding under a stationary cursor.
+            if (i !== active && event.pointerType === "mouse" && window.matchMedia("(min-width: 901px)").matches) {
+              setActive(i);
+            }
+          }}
+        >
           <button ref={(node) => { buttons.current[i] = node; }} type="button" aria-expanded={i === active} aria-controls={`eco-detail-${i}`} onClick={() => select(i)} onKeyDown={(event) => onKeyDown(event, i)}>
             <span className="eco-count" aria-hidden="true">
               0{i + 1}

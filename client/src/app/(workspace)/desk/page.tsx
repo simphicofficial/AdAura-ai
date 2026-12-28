@@ -1,3 +1,5 @@
+import { campaignState } from "@/features/campaigns/stages";
+import { OverviewMonth } from "@/features/overview/summary";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cache, Suspense } from "react";
@@ -61,9 +63,9 @@ export default async function DeskPage({ searchParams }: { searchParams: SearchP
 
   return (
     <div className="@container grid gap-6 *:min-w-0">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="grid min-w-0 gap-1.5">
-          <p className="text-[11px] font-semibold tracking-[0.14em] text-rusty-spice uppercase">Workspace overview</p>
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-rusty-spice uppercase">Marketing workspace</p>
           <div className="desk-heading flex min-w-0 flex-wrap items-center gap-3">
             <PageTitle>
               Welcome to <em className="display-accent">{business.name}.</em>
@@ -141,6 +143,7 @@ async function Overview({ canCreate, brandOutcome }: { canCreate: boolean; brand
   );
   // The one to pick up: a plan waiting for approval first, then a brief waiting for a plan, then the newest.
   const current = everything?.find((c) => c.stage === "plan_review") ?? everything?.find((c) => c.stage === "brief") ?? everything?.[0] ?? null;
+  const states = everything?.map(campaignState);
   const category = categoryFor(brand.data?.fields.fashion_category);
 
   return (
@@ -149,7 +152,27 @@ async function Overview({ canCreate, brandOutcome }: { canCreate: boolean; brand
       {/* A brand profile that cannot be read is left out: it must not block the rest of the desk. */}
       {brand.data && !brand.data.is_complete && <SetupCard brand={brand.data} />}
 
-      {everything && <OverviewHero current={current} category={category} canCreate={canCreate} />}
+      {states && (
+        <section aria-label="Campaign summary" className="grid gap-2">
+          {campaigns.data?.next_cursor && <span className="text-xs text-muted-foreground">Showing the latest {states.length} campaigns</span>}
+          <dl className="grid grid-cols-2 gap-y-4 rounded-[20px] bg-card py-5 shadow-card @2xl:grid-cols-4">
+            {([["draft", "Drafts"], ["approval", "In review"], ["scheduled", "Scheduled"], ["live", "Live"]] as const).map(([key, label]) => (
+              <div key={key} className="grid gap-1 px-5 even:border-l @2xl:not-first:border-l">
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="text-2xl font-semibold tabular-nums">{states.filter(s => s === key).length}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      {everything && (
+        <div className={cn("grid min-w-0 gap-5", occasions.data && "@2xl:grid-cols-[minmax(0,1.85fr)_minmax(16rem,1fr)]")}>
+          <div className="@container grid min-w-0">
+            <OverviewHero current={current} category={category} canCreate={canCreate} />
+          </div>
+          {occasions.data && <OverviewMonth today={occasions.data.today} dates={occasions.data.occasions.map(o => o.date)} />}
+        </div>
+      )}
       <OverviewTools studioHref={!canCreate ? undefined : current?.stage === "creative_input" ? `/campaigns/${current.id}/products` : "/campaigns/new"} upcoming={upcoming} />
       <div className={cn("grid gap-4", everything && "@4xl:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]")}>
         {everything && <GettingStarted brandComplete={Boolean(brand.data?.is_complete)} campaigns={everything} canCreate={canCreate} />}

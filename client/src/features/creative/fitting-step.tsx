@@ -48,7 +48,7 @@ export function FittingStep({ campaignId, canEdit, failed }: { campaignId: strin
 
   return (
     <>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
+      <div className="grid items-start gap-[22px] min-[1171px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
         <Card role="region" aria-labelledby="inputs-title">
           <CardHeader className="flex items-start gap-3">
             <IconTile icon={HangerIcon} tone="creative" />
@@ -93,7 +93,7 @@ export function FittingStep({ campaignId, canEdit, failed }: { campaignId: strin
           </CardContent>
         </Card>
 
-        <DecisionPanel aria-labelledby="fitting-title" className="xl:sticky xl:top-24">
+        <DecisionPanel light aria-labelledby="fitting-title" className="xl:sticky xl:top-6">
           <div className="flex items-center justify-between gap-3">
             <h2 id="fitting-title" className="text-xl font-extrabold">
               Fitting preview
@@ -103,16 +103,16 @@ export function FittingStep({ campaignId, canEdit, failed }: { campaignId: strin
               {showImage && ` · v${version}`}
             </Badge>
           </div>
-          <div className="relative grid aspect-[4/5] place-items-center overflow-hidden rounded-2xl bg-white/[0.06]" aria-live="polite">
+          <div className="relative grid aspect-[4/5] place-items-center overflow-hidden rounded-2xl bg-card" aria-live="polite">
             {showImage ? (
               <Image src={sampleImages.editorial} alt={`Fitting version ${version}: the emerald suit on Areeba`} fill sizes="420px" className="object-contain" />
             ) : status === "generating" ? (
-              <span className="grid justify-items-center gap-3 text-sm text-panel-muted">
-                <span className="size-10 animate-spin rounded-full border-4 border-white/15 border-t-sun" aria-hidden="true" />
+              <span className="grid justify-items-center gap-3 text-sm text-muted-foreground">
+                <span className="size-10 animate-spin rounded-full border-4 border-input border-t-sun" aria-hidden="true" />
                 Fitting the product on the model…
               </span>
             ) : (
-              <span className="text-sm text-panel-muted">No fitting yet.</span>
+              <span className="text-sm text-muted-foreground">No fitting yet.</span>
             )}
           </div>
           {status === "failed" && (
@@ -123,7 +123,7 @@ export function FittingStep({ campaignId, canEdit, failed }: { campaignId: strin
           {showImage && (
             <>
               <div>
-                <Eyebrow className="text-panel-muted">Check the fit before continuing</Eyebrow>
+                <Eyebrow className="text-muted-foreground">Check the fit before continuing</Eyebrow>
                 <ul className="mt-2 grid gap-2 text-sm">
                   {checks.map((check) => (
                     <li key={check} className="flex items-center gap-2.5">
@@ -135,11 +135,11 @@ export function FittingStep({ campaignId, canEdit, failed }: { campaignId: strin
               </div>
               {canEdit && (
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="inverse" onClick={() => setStatus("accepted")} disabled={status === "accepted"}>
+                  <Button variant="default" onClick={() => setStatus("accepted")} disabled={status === "accepted"}>
                     <CheckIcon strokeWidth={2.4} />
                     {status === "accepted" ? "Fitting accepted" : "Accept this fitting"}
                   </Button>
-                  <Button variant="secondary" className="bg-white/10 text-white hover:bg-white/15" onClick={() => setStatus("rejected")} disabled={status === "rejected"}>
+                  <Button variant="secondary" className="bg-white text-foreground hover:bg-muted" onClick={() => setStatus("rejected")} disabled={status === "rejected"}>
                     Reject
                   </Button>
                 </div>
@@ -148,10 +148,10 @@ export function FittingStep({ campaignId, canEdit, failed }: { campaignId: strin
           )}
           {history.length > 0 && (
             <div>
-              <Eyebrow className="text-panel-muted">Earlier fittings</Eyebrow>
+              <Eyebrow className="text-muted-foreground">Earlier fittings</Eyebrow>
               <ul className="mt-2 flex gap-2">
                 {history.map((fit) => (
-                  <li key={fit.id} className="grid w-16 gap-1 text-center text-[0.6875rem] text-panel-muted">
+                  <li key={fit.id} className="grid w-16 gap-1 text-center text-[0.6875rem] text-muted-foreground">
                     <span className="relative block aspect-[4/5] overflow-hidden rounded-lg opacity-70">
                       <Image src={fit.src} alt={`Fitting version ${fit.version}, ${fit.status}`} fill sizes="64px" className="object-cover" />
                     </span>

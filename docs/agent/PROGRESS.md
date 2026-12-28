@@ -43,11 +43,39 @@ Use **Planned**, **In progress**, **Blocked**, **Implemented** or **Verified**. 
 | Clerk and Supabase | 2026-12-04: roles `org:owner`/`org:editor`/`org:viewer` created (D13); session token v2 `o.rol` claim, server-side membership lookup, signed webhook replay and RLS under the `adaura_api` pool verified on `AdAura`. | Webhook delivery from Clerk to a public URL, private Storage and restore access. |
 | Generation and pricing policy | Gemini text/image families specified. Final provider model IDs and commercial values unverified. | Configure a tested model pair, allowed operations, rate card and sandbox catalog. Compare a fitted garment with its source, check brand language and review cost per deliverable. Confirm operating defaults before production use. |
 
+## Frontend layout review
+
+- Scope across frontend phases 3-9. Compared the local AdAura-Prototype-Reference with Next.js using development Clerk and fixture data. Updated client/src/app, components and features for shell spacing, brand and settings, dashboard summary, campaign guide and phase budget, creative previews, approvals, publishing, occasions, billing, inbox and analytics. Adjusted heading expectations in client/tests/e2e/{p2-journey,plan-approval,preview-screens}.spec.ts.
+- From client, Next production build, ESLint over src and those three specs with --max-warnings 0, and `node scripts/generate-api-types.mjs --check` passed. Local Playwright screenshot pass at 1440, 1366, 1024 and 390 by 900 checked page width, with captures in client/test-results/frontend/final-layout at all except 1366. Checked calendar navigation, guide disclosure, phase selection, image switching and initial approval gating. The business picker was reviewed separately in its initial state. This was a visual smoke test with a sample owner, not full release verification.
+
+### Landing interaction check (5.1)
+
+Updated client/src/features/landing/landing.css and platform-tabs.tsx. Next production build passed. Chromium at localhost:3121 confirmed all four selected tabs have no mouse outline or underline, ArrowLeft shows a focus underline, and the hovered wordmark stroke is white over the hero and #16161a over the white header. Next check touch and keyboard behaviour in other browsers.
+
+### Landing pricing (5.1)
+
+Adjusted client/src/features/landing/landing.css for the two active plans. Next production build passed. Chromium compared card sizes at 1600, 1024 and 390px with the reference (387x445, 297x399 and 351x397 respectively, rounded). At 1600, 1440, 1024, 981, 980, 390 and 320px the note gap measured 30px with no section overflow. Keep the two-plan catalogue and include pricing in the next cross-browser check.
+
+### Account layout review (5.2 and 5.3)
+
+Updated client/src/app/sign-in, sign-up and features/identity (account-shell, account-frame, account.css, campaign-showcase, onboarding-progress). The reference links sign-up to onboarding, so the registration form reuses sign-in styling and retains setup progress. English and Roman Urdu switch AdAura content only. Clerk remains mounted and controls its own language and authentication.
+Next production build and targeted ESLint passed. Playwright in Chromium compared sign-in with pages/sign-in.html and inspected registration at 1440, 1024, 800, 390 and 320 by 900. Chart and story geometry matched, with zero horizontal page overflow. Clerk and footer content leave an 8-17px sign-in title offset. Switched slides, languages and routes, verifying an unsubmitted test email survived language changes. Local screenshots in client/test-results/frontend/auth-check.
+
+### Inside AdAura hover (5.1)
+
+Updated client/src/features/landing/feature-book.tsx to expand desktop panels on mouse movement. Production build passed. Chromium at localhost:3121/#studio verified hover on all six panels at 1440px, ArrowRight selection and an emulated 390px tap. Include this section in the cross-browser follow-up.
+
 ## Open follow-ups
 
 Everything that was left for later, in one place. **Update this list at every handoff:** add what a slice left open, and remove an item only when its evidence is in the log below. Last updated 25 December 2026 (plan switching released and checked live).
 
 ### Frontend redesign (28 December 2026, branch `frontend-redesign`)
+
+- Account layout 5.2-5.3. Check other browser engines and verify recovery, errors, sign-up completion and the shared business picker with Clerk test identities after the shell update. No forms submitted in this visual pass.
+
+- Landing 5.1. Repeat the feature panel hover, pricing, platform tab and wordmark checks in WebKit and Firefox and on touch hardware when available.
+
+- Layout review follow-up. Compare remaining state differences with matched test data, including the Clerk picker before organization selection, sign-in steps, onboarding, separate fitting stages, occasions and preview-only pages. Recheck the brief after parallel edits settle. Run the complete E2E suite with configured Clerk fixtures for keyboard, errors/loading, role and billing restrictions, organization changes, locked links and approval boundaries. Live provider effects were outside this visual pass.
 
 | Item | What is needed |
 | --- | --- |

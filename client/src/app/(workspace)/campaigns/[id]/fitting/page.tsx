@@ -21,14 +21,15 @@ export default async function FittingPage({ params, searchParams }: { params: Pa
   const base = `/campaigns/${c.id}/fitting`;
   return (
     <>
-      <CampaignHeader campaign={c} active="creative" title={c.name} />
-      <PreviewNotice
-        current={state === "failed" ? "failed" : "ready"}
-        states={[
-          { id: "ready", label: "Fitting ready", href: base },
-          { id: "failed", label: "Fitting failed", href: `${base}?state=failed` },
-        ]}
-      />
+      <CampaignHeader campaign={c} active="creative" title={<>Virtual <em>fitting.</em></>} actions={
+        <PreviewNotice className="mb-0"
+          current={state === "failed" ? "failed" : "ready"}
+          states={[
+            { id: "ready", label: "Fitting ready", href: base },
+            { id: "failed", label: "Fitting failed", href: `${base}?state=failed` },
+          ]}
+        />
+      } />
       <CreativeSteps campaignId={c.id} onModel={onModel(c)} current="fitting" />
       {onModel(c) ? (
         <FittingStep key={state ?? "ready"} campaignId={c.id} canEdit={c.can_edit} failed={state === "failed"} />

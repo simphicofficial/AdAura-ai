@@ -47,7 +47,7 @@ export function BrandPreview({ draft, onEditStyle }: { draft: PreviewDraft; onEd
             <p className="text-xs text-muted-foreground">Sponsored</p>
           </div>
         </div>
-        <div className="relative aspect-square max-h-[38vh] w-full overflow-hidden bg-seashell">
+        <div className="relative aspect-square w-full overflow-hidden bg-seashell">
           <Image src={image.src} alt="" fill sizes="(min-width: 1024px) 30vw, 100vw" className={"zoom" in image ? "scale-[1.8] object-cover" : "object-cover"} style={{ objectPosition: image.position, transformOrigin: image.position }} />
         </div>
         <p className="p-4 text-sm leading-relaxed" lang={htmlLang[language]} dir="auto">

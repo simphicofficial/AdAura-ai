@@ -41,7 +41,7 @@ export default async function CampaignsPage() {
 
   return (
     <div className="grid gap-5 *:min-w-0">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="grid gap-1.5">
           <p className="text-[11px] font-semibold tracking-[0.14em] text-rusty-spice uppercase">Marketing workspace</p>
           <PageTitle>

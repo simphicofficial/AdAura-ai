@@ -21,15 +21,16 @@ export default async function StudioPage({ params, searchParams }: { params: Par
   const current = state === "empty" || state === "approved" ? state : "set";
   return (
     <>
-      <CampaignHeader campaign={c} active="creative" title={c.name} />
-      <PreviewNotice
-        current={current}
-        states={[
-          { id: "empty", label: "No set yet", href: `${base}?state=empty` },
-          { id: "set", label: "Set ready", href: base },
-          { id: "approved", label: "Already approved", href: `${base}?state=approved` },
-        ]}
-      />
+      <CampaignHeader campaign={c} active="creative" title={<>Ad <em>studio.</em></>} actions={
+        <PreviewNotice className="mb-0"
+          current={current}
+          states={[
+            { id: "empty", label: "No set yet", href: `${base}?state=empty` },
+            { id: "set", label: "Set ready", href: base },
+            { id: "approved", label: "Already approved", href: `${base}?state=approved` },
+          ]}
+        />
+      } />
       <CreativeSteps campaignId={c.id} onModel={onModel(c)} current="studio" />
       <Studio key={current} campaignId={c.id} canEdit={c.can_edit} startEmpty={current === "empty"} approved={current === "approved"} />
     </>
