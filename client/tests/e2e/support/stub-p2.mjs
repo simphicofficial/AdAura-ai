@@ -92,6 +92,8 @@ export function resetP2(options = {}) {
     overrides: new Map(),
     settings: { region: "PK", timezone: "Asia/Karachi", revision: 1, saved: true },
     failNextPlan: false,
+    planStarts: [],
+    refusePlan: false,
     failing: null,
     slowMs: 0,
   };
@@ -399,6 +401,11 @@ function answer(method, path, query, body, headers, ctx) {
       return { status: 200, body: detail(campaign) };
     }
     if (rest === "/plans" && method === "POST") return idem(headers, body, () => {
+      if (state.refusePlan) {
+        state.refusePlan = false;
+        return err(409, "insufficient_credits", "You have no credits left.");
+      }
+      state.planStarts.push(body);
       if (campaign.stage === "planning") return err(409, "plan_in_progress", "A plan is already being drafted for this campaign.");
       if (campaign.stage !== "brief") return err(409, "not_plannable", "This campaign's stage does not allow a new plan.");
       const job = startDraft(campaign, body);
@@ -492,6 +499,10 @@ export function controlP2(method, path, body) {
     resetP2(body);
     return { status: 200, body: { ok: true } };
   }
+  if (method === "POST" && path === "/__stub/refuse-plan") {
+    state.refusePlan = true;
+    return { status: 200, body: { ok: true } };
+  }
   if (method === "POST" && path === "/__stub/campaign-trouble") {
     state.failing = body.fail ?? null;
     state.slowMs = body.slowMs ?? 0;
@@ -516,7 +527,7 @@ export function controlP2(method, path, body) {
     return { status: 200, body: { version: latest(campaign).version } };
   }
   if (method === "GET" && path === "/__stub/campaigns") {
-    return { status: 200, body: { count: state.campaigns.length, campaigns: state.campaigns.map(summary) } };
+    return { status: 200, body: { count: state.campaigns.length, campaigns: state.campaigns.map(summary), planStarts: state.planStarts } };
   }
   return null;
 }

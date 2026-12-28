@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { planHints } from "@/features/planning/hints";
 import { type ActionState, idempotencyKeyFrom, refused, requireSession, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 import type { CampaignDetail, PlanOut } from "@/features/shared/api-types";
@@ -13,33 +14,62 @@ function typed(form: FormData): Record<string, string> {
   return Object.fromEntries(CAMPAIGN_FIELDS.map((name) => [name, String(form.get(name) ?? "").trim()]));
 }
 
-/** Creates a draft from the complete brand (FR-024). One key per rendered form makes a repeat harmless. */
-export async function createCampaign(_previous: ActionState, form: FormData): Promise<ActionState> {
+export type CreateState = ActionState & {
+  /** Set once the draft is saved, when the plan asked for with it was refused. */
+  campaignId?: string;
+  nextPlanKey?: string;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Saves a new campaign from the brief (FR-024) and, when asked, requests its plan with the planning fields
+ * (FR-025). One key per rendered form makes a repeat harmless. A refused plan keeps the saved draft, and the
+ * next try asks only for the plan.
+ */
+export async function createCampaign(_previous: CreateState, form: FormData): Promise<CreateState> {
   await requireSession();
   const values = typed(form);
-  let id: string | null = null;
+  const carried = String(form.get("campaign_id") ?? "");
+  let id = UUID.test(carried) ? carried : null;
+  let jobId: string | null = null;
   try {
     const client = await getAuthorizedApiClient();
-    const { data, error, response } = await client.POST("/v1/campaigns", {
-      headers: { "Idempotency-Key": idempotencyKeyFrom(form) },
-      body: {
-        name: values.name,
-        objective: values.objective as never,
-        product_name: values.product_name,
-        product_description: values.product_description || null,
-        presentation_mode: values.presentation_mode as never,
-      },
-    });
-    if (error || !response.ok || !data) return { ...refused(error, "The campaign could not be created."), values };
-    id = data.id;
+    if (!id) {
+      const { data, error, response } = await client.POST("/v1/campaigns", {
+        headers: { "Idempotency-Key": idempotencyKeyFrom(form) },
+        body: {
+          name: values.name,
+          objective: values.objective as never,
+          product_name: values.product_name,
+          product_description: values.product_description || null,
+          presentation_mode: values.presentation_mode as never,
+        },
+      });
+      if (error || !response.ok || !data) return { ...refused(error, "The campaign could not be created."), values };
+      id = data.id;
+      revalidatePath("/desk");
+      revalidatePath("/campaigns");
+    }
+    if (form.get("intent") === "plan") {
+      const { data, error, response } = await client.POST("/v1/campaigns/{campaign_id}/plans", {
+        params: { path: { campaign_id: id } },
+        headers: { "Idempotency-Key": idempotencyKeyFrom(form, "plan_idempotency_key") },
+        body: planHints(form),
+      });
+      if (error || !response.ok || !data) {
+        const refusal = refused(error, "The plan could not be requested.");
+        return { status: "error", code: refusal.code, message: refusal.message, campaignId: id, nextPlanKey: refusal.nextKey };
+      }
+      jobId = data.job_id;
+    }
   } catch {
-    return { ...unavailable, values };
+    return { ...unavailable, values, campaignId: id ?? undefined };
   }
-  revalidatePath("/desk");
-  revalidatePath("/campaigns");
-  // An occasion chosen on the calendar travels on to the brief, where the plan is requested.
+  // An occasion chosen but not yet planned for travels on to the brief, where the plan is requested.
   const occasion = String(form.get("occasion") ?? "");
-  redirect(occasion ? `/campaigns/${id}?occasion=${encodeURIComponent(occasion)}` : `/campaigns/${id}`);
+  const query = jobId ? `?job=${jobId}` : occasion ? `?occasion=${encodeURIComponent(occasion)}` : "";
+  redirect(`/campaigns/${id}${query}`);
 }
 
 /**

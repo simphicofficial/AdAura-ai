@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
-import { choose } from "./support/select";
 
 // The technical plan's P2 acceptance: new and returning members reach G1 through distinct
 // journeys (FR-031 guided, FR-032 fast launch), and the screens work from the keyboard.
@@ -52,9 +51,9 @@ test("a first-time member reaches G1 through the guided journey", async ({ page,
   await page.getByRole("link", { name: "Create campaign" }).first().click();
   await expect(page.getByText("From your last campaign")).toHaveCount(0);
   await page.getByLabel("Campaign name").fill("Lawn launch");
-  await choose(page.getByLabel("Campaign objective"), "Traffic");
+  await page.getByRole("radio", { name: /^Traffic/ }).check();
   await page.getByLabel("Product or collection").fill("Printed lawn");
-  await page.getByRole("button", { name: "Create draft" }).click();
+  await page.getByRole("button", { name: "Save draft" }).last().click();
   await expect(page.getByRole("list", { name: "Campaign steps" })).toBeVisible();
   await draftAndApprove(page);
 });
@@ -63,10 +62,11 @@ test("a returning member reaches G1 through fast launch from the calendar", asyn
   await request.post(`${stubApi}/__stub/p2-reset`, { data: { campaigns: 3, brandComplete: true } });
   await page.goto(`${origin}/occasions`);
   await page.getByRole("link", { name: "Plan this campaign" }).click();
-  await expect(page.getByText("Planning for Autumn edit launch.")).toBeVisible();
+  await expect(page).toHaveURL(/\/campaigns\/new\?occasion=/);
+  await expect(page.getByLabel("Occasion", { exact: true })).toContainText("Autumn edit launch · 30 Oct 2026");
   await expect(page.getByText("From your last campaign").first()).toBeVisible();
   await page.getByLabel("Campaign name").fill("Autumn launch push");
-  await page.getByRole("button", { name: "Create draft" }).click();
+  await page.getByRole("button", { name: "Save draft" }).last().click();
   // The occasion chosen on the calendar is preselected for the planner.
   const occasion = page.getByRole("region", { name: "Your proposed campaign" }).getByLabel("Occasion");
   await expect(occasion).toContainText("Autumn edit launch · 30 Oct 2026");
@@ -81,18 +81,17 @@ test("keyboard only: create a campaign and approve its plan", async ({ page, req
   await page.getByLabel("Campaign name").focus();
   await page.keyboard.type("Keyboard edit");
   await page.keyboard.press("Tab");
-  await expect(page.getByLabel("Campaign objective")).toBeFocused();
-  // The themed dropdown: arrow opens it, arrow moves past the placeholder, Enter picks and closes.
-  await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("option", { name: "Select…" })).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("option", { name: "Awareness" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByLabel("Campaign objective")).toBeFocused();
-  await expect(page.getByLabel("Campaign objective")).toHaveText("Awareness");
-  await page.keyboard.press("Tab");
   await expect(page.getByLabel("Product or collection")).toBeFocused();
   await page.keyboard.type("Chiffon dupattas");
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Product description")).toBeFocused();
+  await page.keyboard.press("Tab");
+  // The objective is a radio group: an arrow moves to the next choice and picks it.
+  await expect(page.getByRole("radio", { name: /^Sales/ })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("radio", { name: /^Traffic/ })).toBeChecked();
+  await page.getByLabel("Campaign name").focus();
+  // Enter saves a draft: it never spends a credit.
   await page.keyboard.press("Enter");
   await expect(page.getByRole("list", { name: "Campaign steps" })).toBeVisible();
 

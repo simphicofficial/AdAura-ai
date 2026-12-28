@@ -65,7 +65,7 @@ export function newIdempotencyKey(): string {
 }
 
 /** The key the form carried, or a fresh one if a crafted request left it out. */
-export function idempotencyKeyFrom(form: FormData): string {
-  const value = String(form.get("idempotency_key") ?? "");
+export function idempotencyKeyFrom(form: FormData, field = "idempotency_key"): string {
+  const value = String(form.get(field) ?? "");
   return /^[0-9a-f-]{36}$/i.test(value) ? value : randomUUID();
 }

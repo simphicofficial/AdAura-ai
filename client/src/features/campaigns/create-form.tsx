@@ -1,98 +1,130 @@
 "use client";
 
-import { FilePlus2 } from "lucide-react";
-import { useActionState } from "react";
-import { FormMessage } from "@/components/app/page";
-import { ChoiceGroup, FormField } from "@/components/app/form";
-import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
+import { FormMessage, PageTitle } from "@/components/app/page";
+import { ArrowIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
-import type { PrefillOut } from "@/features/shared/api-types";
-import { objectiveLabels, PLACEMENT, presentationLabels } from "@/features/shared/format";
-import { createCampaign } from "./actions";
-
-const sourceText: Record<string, string> = {
-  history: "From your last campaign",
-  brand: "From your brand profile",
-};
+import type { Category } from "@/features/overview/categories";
+import type { OccurrenceOut, PrefillOut } from "@/features/shared/api-types";
+import { createCampaign, type CreateState } from "./actions";
+import type { Brief, BriefField } from "./brief";
+import { CampaignSections, PlanningSection } from "./brief-sections";
+import { BriefSummary } from "./brief-summary";
 
 type Props = {
   prefill: PrefillOut;
   idempotencyKey: string;
-  /** `occasion_id|occurrence` chosen on the calendar, carried to the brief. */
+  planIdempotencyKey: string;
+  occasions: OccurrenceOut[];
+  /** `occasion_id|occurrence` chosen on the calendar. */
   occasion?: string;
-  occasionName?: string;
+  category: Category;
 };
 
-/** New campaign with fast-launch values the member can confirm or change (FR-024, FR-032). */
-export function CreateCampaignForm({ prefill, idempotencyKey, occasion, occasionName }: Props) {
-  const [state, formAction, pending] = useActionState(createCampaign, { status: "idle" });
-  const value = (name: "name" | "objective" | "product_name" | "product_description" | "presentation_mode") =>
-    state.values?.[name] ?? prefill[name] ?? "";
-  const hint = (name: string) => {
-    const source = prefill.sources[name];
-    return source ? sourceText[source] ?? source : undefined;
-  };
-  const error = (name: string) => state.fieldErrors?.[name];
-  const invalid = (name: string) => (state.fieldErrors?.[name] ? { "aria-invalid": true, "aria-describedby": `${name}-error` } : {});
+export function NewCampaignHeading() {
+  return (
+    <div className="grid gap-1.5">
+      <Link href="/campaigns" className="text-[13px] text-muted-foreground hover:text-rusty-spice">
+        ← Campaigns
+      </Link>
+      <PageTitle>
+        New <em className="display-accent">campaign.</em>
+      </PageTitle>
+    </div>
+  );
+}
+
+/** The new campaign brief: fast-launch values to confirm, a live summary, then save or draft the plan (FR-032). */
+export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, occasions, occasion = "", category }: Props) {
+  const [state, formAction, pending] = useActionState<CreateState, FormData>(createCampaign, { status: "idle" });
+  const [sent, setSent] = useState("");
+  const [brief, setBrief] = useState<Brief>(() => ({
+    name: prefill.name ?? "",
+    objective: prefill.objective ?? "",
+    product_name: prefill.product_name ?? "",
+    product_description: prefill.product_description ?? "",
+    presentation_mode: prefill.presentation_mode ?? "on_model",
+    occasion,
+    starts_on: "",
+    budget_kind: "lifetime",
+    budget: "",
+    currency: "PKR",
+    notes: "",
+  }));
+  const set = (field: BriefField, value: string) => setBrief((now) => ({ ...now, [field]: value }));
+  const saved = state.campaignId;
+
+  // The buttons sit below a long form, so bring a refusal to the member.
+  const message = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (state.status === "error") message.current?.scrollIntoView({ block: "center" });
+  }, [state]);
+
+  // Sent by hand so that React does not reset the fields after the action.
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const data = new FormData(event.currentTarget, submitter);
+    setSent(String(data.get("intent") ?? "save"));
+    startTransition(() => formAction(data));
+  }
+
+  const saveButton = (variant: "outline" | "ghost") => (
+    <Button type="submit" name="intent" value="save" variant={variant} disabled={pending} loading={pending && sent === "save"} loadingText="Saving…">
+      Save draft
+    </Button>
+  );
 
   return (
-    <form action={formAction} className="grid gap-5">
+    <form action={formAction} onSubmit={submit} className="@container grid gap-6">
       <input type="hidden" name="idempotency_key" value={state.nextKey ?? idempotencyKey} />
-      {occasion && <input type="hidden" name="occasion" value={occasion} />}
-      <div aria-live="polite" className="empty:hidden">
+      <input type="hidden" name="plan_idempotency_key" value={state.nextPlanKey ?? planIdempotencyKey} />
+      {saved && <input type="hidden" name="campaign_id" value={saved} />}
+
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
+        <NewCampaignHeading />
+        {!saved && saveButton("outline")}
+      </header>
+
+      <div ref={message} aria-live="polite" className="empty:hidden">
         {state.status === "error" && (
           <FormMessage tone="error" role="alert">
-            {state.message}
+            {saved ? (
+              <>
+                Your draft is saved. The plan could not be requested: {state.message}{" "}
+                <Link href={`/campaigns/${saved}`} className="font-semibold underline">
+                  Open your draft
+                </Link>
+              </>
+            ) : (
+              state.message
+            )}
           </FormMessage>
         )}
       </div>
-      {occasionName && <FormMessage tone="info">Planning for {occasionName}. You choose the dates on the next step.</FormMessage>}
 
-      <FormField label="Campaign name" htmlFor="name" error={error("name")} errorId="name-error">
-        <Input id="name" name="name" type="text" required maxLength={120} defaultValue={value("name")} {...invalid("name")} />
-      </FormField>
-      <FormField label="Campaign objective" htmlFor="objective" hint={hint("objective")} error={error("objective")} errorId="objective-error">
-        <NativeSelect id="objective" name="objective" required key={value("objective")} defaultValue={value("objective")} {...invalid("objective")}>
-          <NativeSelectOption value="">Select…</NativeSelectOption>
-          {Object.entries(objectiveLabels).map(([key, label]) => (
-            <NativeSelectOption key={key} value={key}>
-              {label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </FormField>
-      <FormField label="Product or collection" htmlFor="product_name" hint={hint("product_name")} error={error("product_name")} errorId="product_name-error">
-        <Input id="product_name" name="product_name" type="text" required maxLength={120} defaultValue={value("product_name")} {...invalid("product_name")} />
-      </FormField>
-      <FormField label="Product description" htmlFor="product_description" optional hint={hint("product_description")}>
-        <Textarea id="product_description" name="product_description" rows={3} maxLength={2000} defaultValue={value("product_description")} />
-      </FormField>
-      <ChoiceGroup
-        legend="How should the product appear?"
-        name="presentation_mode"
-        required
-        defaultValue={value("presentation_mode")}
-        hint={hint("presentation_mode")}
-        error={error("presentation_mode")}
-        options={Object.entries(presentationLabels).map(([key, label]) => ({
-          value: key,
-          label,
-          description: key === "on_model" ? "Your garment worn by a model" : "Your product on its own",
-        }))}
-      />
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-5">
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span className="text-xs font-medium tracking-wide uppercase">Placement</span>
-          <Badge variant="outline">{PLACEMENT}</Badge>
-        </p>
-        <Button type="submit" size="lg" loading={pending} loadingText="Creating…">
-          <FilePlus2 />
-          Create draft
-        </Button>
+      <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
+        <div className="grid min-w-0 content-start gap-5">
+          <CampaignSections brief={brief} set={set} errors={state.fieldErrors} disabled={Boolean(saved)} sources={prefill.sources} category={category} />
+          <PlanningSection brief={brief} set={set} occasions={occasions} note="Optional, and used only to draft the plan. Save draft does not keep these." />
+        </div>
+        <BriefSummary brief={brief} occasions={occasions} category={category} />
       </div>
+
+      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">
+        <div>
+          <p className="text-sm font-semibold">Next up: Campaign plan</p>
+          <p className="text-sm text-muted-foreground">Review the suggested strategy before creating your ads.</p>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          {!saved && saveButton("ghost")}
+          <Button type="submit" name="intent" value="plan" disabled={pending} loading={pending && sent === "plan"} loadingText="Requesting…">
+            {saved ? "Try the plan again" : "Draft plan"} · 1 credit
+            <ArrowIcon />
+          </Button>
+        </div>
+      </footer>
     </form>
   );
 }

@@ -5,9 +5,7 @@ import { redirect } from "next/navigation";
 import { toMinor } from "@/features/shared/format";
 import { type ActionState, idempotencyKeyFrom, refused, requireSession, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const CURRENCIES = new Set(["PKR", "INR", "BDT", "USD"]);
+import { formDay, planHints } from "./hints";
 
 function snapshot(form: FormData): Record<string, string> {
   const values: Record<string, string> = {};
@@ -15,34 +13,17 @@ function snapshot(form: FormData): Record<string, string> {
   return values;
 }
 
-function day(form: FormData, name: string): string | null {
-  const value = String(form.get(name) ?? "");
-  return DAY.test(value) ? value : null;
-}
-
 /** Asks the planner for a draft (FR-025–028). Every hint is optional; one credit is held. */
 export async function requestPlan(_previous: ActionState, form: FormData): Promise<ActionState> {
   await requireSession();
   const campaignId = String(form.get("campaign_id") ?? "");
-  const [occasionId, occurrence] = String(form.get("occasion") ?? "").split("|");
-  const currency = String(form.get("currency") ?? "");
-  const kind = String(form.get("budget_kind") ?? "");
-  const notes = String(form.get("notes") ?? "").trim();
   let jobId: string;
   try {
     const client = await getAuthorizedApiClient();
     const { data, error, response } = await client.POST("/v1/campaigns/{campaign_id}/plans", {
       params: { path: { campaign_id: campaignId } },
       headers: { "Idempotency-Key": idempotencyKeyFrom(form) },
-      body: {
-        occasion_id: occasionId || null,
-        occurrence: occasionId ? occurrence || null : null,
-        starts_on: day(form, "starts_on"),
-        budget_minor: toMinor(form.get("budget")),
-        budget_kind: kind === "daily" || kind === "lifetime" ? kind : null,
-        currency: CURRENCIES.has(currency) ? (currency as "PKR") : null,
-        notes: notes || null,
-      },
+      body: planHints(form),
     });
     if (error || !response.ok || !data) return { ...refused(error, "The plan could not be requested."), values: snapshot(form) };
     jobId = data.job_id;
@@ -63,8 +44,8 @@ export async function editPlan(_previous: ActionState, form: FormData): Promise<
   const count = Math.min(Number(form.get("phase_count")) || 0, 12);
   const phases = Array.from({ length: count }, (_, i) => ({
     name: String(form.get(`phases.${i}.name`) ?? "").trim(),
-    starts_on: day(form, `phases.${i}.starts_on`) ?? "",
-    ends_on: day(form, `phases.${i}.ends_on`) ?? "",
+    starts_on: formDay(form, `phases.${i}.starts_on`) ?? "",
+    ends_on: formDay(form, `phases.${i}.ends_on`) ?? "",
     ads_per_week: Number(form.get(`phases.${i}.ads_per_week`)),
     allocation_minor: toMinor(form.get(`phases.${i}.allocation`)) ?? 0,
     focus: String(form.get(`phases.${i}.focus`) ?? "").trim(),
@@ -84,8 +65,8 @@ export async function editPlan(_previous: ActionState, form: FormData): Promise<
         audience: String(form.get("audience") ?? "").trim(),
         key_message: String(form.get("key_message") ?? "").trim(),
         tone: String(form.get("tone") ?? "").trim(),
-        starts_on: day(form, "starts_on"),
-        ends_on: day(form, "ends_on"),
+        starts_on: formDay(form, "starts_on"),
+        ends_on: formDay(form, "ends_on"),
         budget: budget ? { amount_minor: budget, currency: currency as "PKR", kind } : null,
         phases,
         hashtags,
