@@ -182,9 +182,10 @@ export function seedCampaign(campaign, step) {
 export function controlModels(method, path, body, { campaign: find }) {
   if (path !== "/__stub/creative") return null;
   if (method === "GET") return { status: 200, body: { credits: wallet.credits, held: wallet.held, models: models.length, fittings: [...fittings.values()].flat().map((f) => f.status) } };
-  const { seed, campaignId, touch, productOnly, ...rest } = body;
+  const { seed, campaignId, touch, productOnly, clearModel, ...rest } = body;
   Object.assign(wallet, rest);
   if (seed) seedCampaign(find(campaignId), seed);
+  if (clearModel) Object.assign(find(campaignId), { model_id: null, revision: find(campaignId).revision + 1 });
   if (productOnly) find(campaignId).presentation_mode = "product_only";
   // A teammate changes the campaign first.
   if (touch) find(campaignId).revision += 1;

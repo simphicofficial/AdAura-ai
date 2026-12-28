@@ -21,9 +21,6 @@
 .creative-tabs.compact a { flex:none; padding:0 3px 12px; color:var(--muted-foreground); border-radius:0; }
 .creative-tabs.compact a[aria-current] { background:none; color:var(--rusty-spice); box-shadow:0 2px var(--crimson-carrot); }
 .fitting-comparison { display:grid;grid-template-columns:minmax(0,2fr) minmax(130px,1fr);gap:16px;align-items:start; }
-.fitting-comparison figure figcaption { padding:8px 0; }
-.fitting-comparison figure figcaption span:not(:first-child) { display:none; }
-.fitting-comparison figure figcaption a { font-size:12px; font-weight:500; color:var(--rusty-spice); }
 @media(min-width:1171px){
  .studio-board { grid-template-columns:104px minmax(0,1fr); align-items:start; gap:14px; }
  .studio-board [aria-labelledby="visuals-title"] { padding:8px; gap:10px; }
@@ -47,5 +44,5 @@
  .creative-tabs a{font-size:13px}
  .campaign-workspace [data-slot="button"]{max-width:100%;white-space:normal;height:auto;}
  .fitting-comparison{grid-template-columns:1fr}
- .fitting-comparison>div:last-child{grid-template-columns:1fr 1fr}
+ .fitting-inputs{grid-template-columns:1fr 1fr}
 }

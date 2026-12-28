@@ -164,3 +164,4 @@ From client/ run `pnpm install --frozen-lockfile` only when needed after task 0.
 - **Restyled to the prototype:** `ui/{button,input,textarea,select,input-group,label,checkbox,radio-group,switch,tabs,badge,avatar,dialog,dropdown-menu,sheet}`, `app/{form,page,surface,sunny}`, `ds/{card,stat,table}`, `campaign-header`, `creative-steps`, `job-watcher`.
 - **Created:** `brand/{twin-a,twin-paths,twin-logo,twin-loader}`, `app/{inputs,confirm-dialog,layout,nav,stepper,data,chart-card,state-panel,offline-notice,task-progress}`.
 - **Not yet used by any screen:** `twin-logo`, `layout`, `nav`, `data`, `chart-card`, `state-panel`, `offline-notice`. Phases 5–9 adopt them.
+| 8.3 Fitting | Done, awaiting owner approval | `features/creative/fitting-step`; FR-042 | `creative-fitting.spec` 5 passed on the stub API; looked at 1440, 1024 and 390 px | Not run against the real image provider |

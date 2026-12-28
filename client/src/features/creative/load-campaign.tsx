@@ -52,3 +52,6 @@ export const contentEditable = (campaign: CampaignDetail) => campaign.can_edit &
 
 /** The photos and ads steps open once the plan is approved, also from a direct link (FR-031). */
 export const planApproved = (campaign: CampaignDetail) => !["brief", "planning", "plan_review"].includes(campaign.stage);
+
+/** Ads were already asked for, so a change to their photos or fitting sets them aside. */
+export const hasAds = (campaign: CampaignDetail) => ["generating", "content_review", "content_approved"].includes(campaign.stage);

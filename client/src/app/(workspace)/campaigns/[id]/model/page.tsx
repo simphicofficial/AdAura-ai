@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { CampaignHeader } from "@/features/campaigns/campaign-header";
 import { CreativeSteps } from "@/features/creative/creative-steps";
-import { contentEditable, loadCampaign, onModel, planApproved } from "@/features/creative/load-campaign";
+import { contentEditable, hasAds, loadCampaign, onModel, planApproved } from "@/features/creative/load-campaign";
 import { loadFittings, loadModels, loadQuote, MODELS_SHOWN, pictureLinks, read } from "@/features/creative/load-creative";
 import { LockedStep } from "@/features/creative/locked-step";
 import { type Fit, ModelStep } from "@/features/creative/model-step";
@@ -59,7 +59,7 @@ async function Models({ campaign: c, all }: { campaign: CampaignDetail; all: boo
       revision={revision}
       mainPhoto={photo ? { id: photo, src: pictures[photo] } : null}
       fit={fitOf(fittings.data)}
-      hasAds={["generating", "content_review", "content_approved"].includes(c.stage)}
+      hasAds={hasAds(c)}
       canEdit={canEdit && library.data.canEdit && contentEditable(c)}
       consent={consent.data ?? null}
       quotes={{ model, fitting }}

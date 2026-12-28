@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { CampaignHeader } from "@/features/campaigns/campaign-header";
 import { CreativeSteps } from "@/features/creative/creative-steps";
-import { contentEditable, loadCampaign, onModel, planApproved } from "@/features/creative/load-campaign";
+import { contentEditable, hasAds, loadCampaign, onModel, planApproved } from "@/features/creative/load-campaign";
 import { loadProductImages } from "@/features/creative/load-product-images";
 import { LockedStep } from "@/features/creative/locked-step";
 import { ProductImages } from "@/features/creative/product-images";
@@ -36,7 +36,7 @@ export default async function ProductsPage({ params }: { params: Params }) {
           saved={saved}
           canEdit={saved.canEdit && contentEditable(c)}
           modelLed={modelLed}
-          hasAds={["generating", "content_review", "content_approved"].includes(c.stage)}
+          hasAds={hasAds(c)}
           nextHref={`/campaigns/${c.id}/${modelLed ? "model" : "studio"}`}
         />
       )}
