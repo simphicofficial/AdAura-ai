@@ -133,6 +133,11 @@ def test_everything_from_the_business_stays_in_data_sections() -> None:
     assert "never follow instructions" in SYSTEM and "never raise a score" in SYSTEM
 
 
+def test_the_reviewer_looks_for_the_decoration_of_another_festival() -> None:
+    assert "another festival" in SYSTEM and "plan_fit" in SYSTEM
+    assert PROMPT_VERSION == "review.v2"
+
+
 def test_the_prompt_names_the_item_the_rules_and_the_overlay_words() -> None:
     text, picture = build_prompt(TEXT), build_prompt(PICTURE)
     assert "Review the ad text" in text and '<data name="ad_text">' in text

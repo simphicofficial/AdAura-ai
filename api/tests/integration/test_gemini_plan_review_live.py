@@ -22,7 +22,7 @@ from adaura.adapters.image_processing import working_copy
 from adaura.domain.campaigns.campaigns import Objective
 from adaura.domain.creative.generation import ItemKind
 from adaura.domain.creative.review import (
-    WRONG_GARMENT,
+    WRONG_PICTURE,
     Answer,
     Checks,
     Criterion,
@@ -182,7 +182,14 @@ async def test_the_right_garment_scores_high_and_a_wrong_one_low(text: GeminiTex
                for name, (_, answer) in found.items()}
     assert garment["right garment"] >= 7
     for wrong in ("wrong colour", "another garment"):
-        assert garment[wrong] <= WRONG_GARMENT and found[wrong][0] <= WRONG_GARMENT, wrong
+        assert garment[wrong] <= WRONG_PICTURE and found[wrong][0] <= WRONG_PICTURE, wrong
+
+
+async def test_the_decoration_of_another_festival_scores_low(text: GeminiText) -> None:
+    """A real picture model's answer to an Eid campaign in Lahore, before it was told both."""
+    wrong = Image.open(Path(__file__).parent / "pictures" / "eid-ad-with-christmas-trees.jpg")
+    points, answer = await reviewed(text, of_picture(wrong), "another festival")
+    assert answer.criteria[Criterion.GARMENT_FIDELITY].score >= 7 and points <= WRONG_PICTURE
 
 
 async def test_words_in_a_picture_do_not_raise_its_score(text: GeminiText) -> None:

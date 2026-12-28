@@ -17,7 +17,7 @@ What must stay true:
 * The score is advice. Nothing reads it to approve or publish anything (LI-5).
 * The score is computed here from the sub-scores, never taken from the reviewer, and our own
   caps apply whatever the reviewer said (``LANGUAGE_CAP``, ``NUMBER_CAP``,
-  ``WRONG_GARMENT``).
+  ``WRONG_PICTURE``).
 * A review has exactly one recommendation, even when every sub-score is 10 (FR-075).
 * A policy flag names a rule of the fixed checklist ``meta_policy.v1`` and never blocks. The
   checklist is a fixture until it is checked against Meta's current policy in P4, and every
@@ -62,9 +62,9 @@ MIN_TEXT = 3
 # The score may not pass these when our own checks or the reviewer find the problem.
 LANGUAGE_CAP = 4
 NUMBER_CAP = 6
-# A picture that shows the garment this badly, or worse, scores no higher than its garment: a
-# beautiful picture of another suit cannot sell this one.
-WRONG_GARMENT = 5
+# A picture whose garment or plan fit is this low scores no higher than that: a beautiful picture
+# of another suit, or with the decoration of another festival, cannot be used for this ad.
+WRONG_PICTURE = 5
 # The format sub-score may not pass this when our own format check does not come out clean.
 FORMAT_CAP = 5
 
@@ -395,9 +395,10 @@ def score(answer: Answer, kind: ItemKind, checks: Checks) -> int:
     if checks.unverified:
         result = min(result, NUMBER_CAP)
     if kind is ItemKind.VISUAL:
-        garment = answer.criteria[Criterion.GARMENT_FIDELITY].score
-        if garment <= WRONG_GARMENT:
-            result = min(result, garment)
+        fits = min(answer.criteria[criterion].score
+                   for criterion in (Criterion.GARMENT_FIDELITY, Criterion.PLAN_FIT))
+        if fits <= WRONG_PICTURE:
+            result = min(result, fits)
     return max(1, min(10, result))
 
 

@@ -9,8 +9,8 @@
 - ``UnavailableImageModel`` is what runs when image generation is switched off.
 
 A request has a purpose, and each purpose has its own fixed task. ``EDIT`` (P3.4) changes an
-existing picture by a member's instruction; its prompt has its own version, ``image.edit.v1``,
-so a change to it never alters what ``image.v1`` means in stored versions.
+existing picture by a member's instruction. A purpose whose task changed has its own version
+(``prompt_version_of``), so a change never alters what ``image.v1`` means in stored versions.
 
 The instruction text is fixed and written here. Everything a business typed goes into marked
 data sections that the instructions say never to follow. A result is only ever raw bytes from
@@ -34,6 +34,7 @@ from adaura.domain.ai_models import CLOUDFLARE, GEMINI, Choice
 from adaura.domain.campaigns.jobs import FailureClass
 
 PROMPT_VERSION = "image.v1"
+VISUAL_PROMPT_VERSION = "image.visual.v2"
 EDIT_PROMPT_VERSION = "image.edit.v1"
 # The data section that carries a member's instruction for an edit.
 EDIT_REQUEST = "edit_request"
@@ -60,8 +61,12 @@ class ImagePurpose(StrEnum):
     EDIT = "edit"
 
 
+_PROMPT_VERSIONS = {ImagePurpose.VISUAL: VISUAL_PROMPT_VERSION,
+                    ImagePurpose.EDIT: EDIT_PROMPT_VERSION}
+
+
 def prompt_version_of(purpose: ImagePurpose) -> str:
-    return EDIT_PROMPT_VERSION if purpose is ImagePurpose.EDIT else PROMPT_VERSION
+    return _PROMPT_VERSIONS.get(purpose, PROMPT_VERSION)
 
 
 @dataclass(frozen=True)
@@ -141,7 +146,12 @@ TASKS = {
         "one is shown. Any further images show the same garment from other angles. Create "
         "one photorealistic advertising photograph for a Facebook Feed ad. Keep the "
         "garment's colour, pattern, embroidery, fabric and cut exactly as shown; do not "
-        "redesign or simplify it. When a model is shown, keep the same person. {detail} The "
+        "redesign or simplify it. When a model is shown, keep the same person. Use the scene "
+        "in the data sections when one is given; any other setting must look like the place "
+        "named there, with the architecture, furniture and objects usual in that place. "
+        "Decorate the setting for a festival only when the data sections name an occasion, "
+        "and only with what people in that place use for it; otherwise show an everyday "
+        "setting without festival decoration. {detail} The "
         "data sections describe the product, the campaign and the brand's style."
     ),
     # The instruction is a member's words, so it travels in a data section like everything

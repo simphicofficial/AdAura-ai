@@ -162,6 +162,7 @@ class State:
         self.charges: dict[str, int] = {}
         self.brand: dict[str, Any] = {"brand_name": "Zara Studio", "fashion_category": "Pret",
                                       "brand_voice": "Calm", "accent_color": "#B5179E"}
+        self.occasion: Any = None  # what the plan is for, by name
         self.references: tuple[str, ...] = ()
         self.files: dict[UUID, StoredFiles] = {
             PRODUCT: StoredFiles(PRODUCT, ContentType.PNG, PRODUCT_KEY, None, None, False)}
@@ -340,7 +341,7 @@ def install(s: State, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: C901, P
         brief = SimpleNamespace(audience="women who dress for summer", tone="warm",
                                 key_message="Light and hand finished.",
                                 rationale="Summer is when lawn sells.",
-                                hashtags=("#SummerLawn",), occasion=None)
+                                hashtags=("#SummerLawn",), occasion=s.occasion)
         return SetWork(found, Objective.SALES, "Lawn suit", "Three piece, embroidered.",
                        brief, dict(s.brand), s.references, PRODUCT, ())  # type: ignore[arg-type]
 

@@ -42,7 +42,7 @@ from adaura.domain.creative.review import (
     WEIGHTS,
 )
 
-PROMPT_VERSION = "review.v1"
+PROMPT_VERSION = "review.v2"
 FIXTURE_MODEL = "fixture-review-v1"
 FIXTURE_PROVIDER = "fixture"
 # A review should be the same when asked twice.
@@ -220,7 +220,9 @@ SYSTEM = (
     "JSON that matches the schema. Give every criterion a whole score from 1 (poor) to 10 "
     "(excellent) and one short, concrete suggestion that would improve that criterion. "
     "garment_fidelity is how faithfully the picture shows the product in the product "
-    "description. language, tone and visual_style say whether the item matches the brand's "
+    "description. plan_fit of a picture is 3 or lower when it shows the decoration or symbols "
+    "of another festival, religion or country than the plan and the brand's market. language, "
+    "tone and visual_style say whether the item matches the brand's "
     "language, the requested tone and the brand's visual style. suitability says whether the "
     "item suits Facebook Feed. policy_flags lists elements that an advertising policy review "
     "would likely object to, using only the listed rules; return an empty list when there are "

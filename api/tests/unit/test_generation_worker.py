@@ -4,6 +4,7 @@ image work, the format rules and the fixture models run for real."""
 
 import io
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
@@ -141,7 +142,17 @@ async def test_the_model_gets_a_reduced_product_picture_and_text_only_as_data(
     assert studio.data["brand_colour"] == "#B5179E"
     assert "scene" not in studio.data  # the member's scene is for lifestyle visuals
     assert lifestyle.data["scene"] == "A rooftop at dusk"
+    assert "occasion" not in lifestyle.data
     assert state.storage.files[PRODUCT_KEY] == product_photo()  # the upload is never changed
+
+
+async def test_a_picture_is_told_the_place_and_the_occasion(state: State) -> None:
+    """Without them a real model put Christmas trees in an advertisement for Eid in Lahore."""
+    state.brand["primary_market"], state.occasion = "Lahore", SimpleNamespace(name="Eid-ul-Fitr")
+    await run(state)
+    for slot in (1, 2, 3):
+        data = state.image_model.requests[(slot, 1)].data
+        assert (data["place"], data["occasion"]) == ("Lahore", "Eid-ul-Fitr")
 
 
 async def test_every_model_call_writes_one_usage_row_and_progress_is_reported(

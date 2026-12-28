@@ -28,7 +28,7 @@ from adaura.domain.creative.review import (
     RISKY_PHRASES,
     RUBRIC,
     WEIGHTS,
-    WRONG_GARMENT,
+    WRONG_PICTURE,
     Checks,
     Criterion,
     PolicyFlag,
@@ -268,12 +268,14 @@ def test_our_caps_apply_whatever_the_reviewer_said() -> None:
     assert score(worst, COPY, Checks(wrong_script=True, unverified=("50",))) == 2
 
 
-@pytest.mark.parametrize("garment", range(1, 11))
-def test_a_picture_of_the_wrong_garment_scores_no_higher_than_its_garment(garment: int) -> None:
-    beautiful = judged(VISUAL, {**{c.value: 10 for c in WEIGHTS[VISUAL]},
-                                "garment_fidelity": garment})
-    found = score(beautiful, VISUAL, Checks())
-    assert found == garment if garment <= WRONG_GARMENT else found > WRONG_GARMENT
+@pytest.mark.parametrize("wrong", ["garment_fidelity", "plan_fit"])
+@pytest.mark.parametrize("value", range(1, 11))
+def test_a_beautiful_picture_of_the_wrong_thing_scores_no_higher_than_that(
+        wrong: str, value: int) -> None:
+    """Another garment, or the decoration of another festival."""
+    found = score(judged(VISUAL, {**{c.value: 10 for c in WEIGHTS[VISUAL]}, wrong: value}),
+                  VISUAL, Checks())
+    assert found == value if value <= WRONG_PICTURE else found > WRONG_PICTURE
 
 
 def test_a_format_problem_we_found_limits_the_format_sub_score() -> None:

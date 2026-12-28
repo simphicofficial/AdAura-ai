@@ -344,6 +344,9 @@ def image_data(work: SetWork, item: Item) -> dict[str, str]:
         "product_description": work.product_description,
         "key_message": brief.key_message,
         "audience": brief.audience,
+        # What a setting and its decoration must belong to.
+        "place": brand.get("primary_market"),
+        "occasion": brief.occasion.name if brief.occasion else None,
         "brand_category": brand.get("fashion_category"),
         "brand_voice": brand.get("brand_voice"),
         "brand_colour": brand.get("accent_color"),
