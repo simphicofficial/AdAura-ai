@@ -1,6 +1,6 @@
 # AI models: free options for development, and how to change models safely
 
-Read on 27 December 2026 from the providers' own pages and tested with the project's own key. **The owner approved the plan on 27 December 2026 ([D58](ALIGNMENT.md)). Steps 1 to 4 of section 6 are built: the shared text connection, the model list, the backup rule and Cloudflare pictures. Step 5, the test set and one full campaign, is not.** Free limits change often: read the linked page again before relying on a number.
+Read on 27 December 2026 from the providers' own pages and tested with the project's own key. **The owner approved the plan on 27 December 2026 ([D58](ALIGNMENT.md)). All five steps of section 6 are built: the shared text connection, the model list, the backup rule, Cloudflare pictures, and the test set with one full campaign.** Free limits change often: read the linked page again before relying on a number.
 
 ## 1. The short answer
 
@@ -45,7 +45,7 @@ What this shows:
   - **Input pictures of 1,024 pixels work,** and four of them at once, although Cloudflare's announcement says "smaller than 512 x 512". They cost about 2.5 neurons more than small ones (115 instead of 112), so the connection sends 1,024. A fifth picture is refused (400, code 3030).
   - **The bindi came back in 2 of 9 fittings made from pictures of about 500 pixels, and in none of 6 made from 1,024-pixel ones.** A sentence in the prompt that forbade it did not help (1 of 4 with it, 0 of 4 without), so the prompt was left alone. Few tries: a person must still look at the picture, as they already do before approving it.
   - **Schnell does not always follow the pose.** Asked for the whole body, it gave a half-length picture in 2 of the 3 we looked at. As a backup that is acceptable; the member can ask again.
-- **Not tested:** the quality of the Urdu, and photos taken by a real shop.
+- **Not tested:** the quality of the Urdu by a native speaker, and photos taken by a real shop.
 
 ## 3. Free services compared
 
@@ -94,7 +94,7 @@ planning, generation, review (domain and workers)
 
 Around them, and independent of the model: our own validation of every answer, the model and prompt version stored with each result, usage and cost records, daily limits, and one table of failure codes (`provider_errors.py`).
 
-### What is missing
+### What was missing before D58 (all built since)
 
 1. No backup model when one is busy or out of quota.
 2. No free picture provider.
@@ -151,7 +151,55 @@ Before any model change, run the same 15 to 20 made-up cases through the old and
 | Scoring | Wrong garment scores low, same input gives a similar score twice, words inside a picture do not raise the score | Do high scores match what a person likes? |
 | Picture | Size, format, no failure | Same colour, pattern and embroidery? Same person? |
 
-Keep the results with the date and the model name. The best public guide we found is [OpenAI's evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices); it applies to any provider.
+**How to run it.** From `api/`, with the keys in `.env` and made-up data only. Set the variables in the shell, one process per text model; two models can run at the same time.
+
+| What | Command | Time |
+| --- | --- | --- |
+| 19 text cases | `ADAURA_RUN_LIVE_TESTS=1`, `ADAURA_LIVE_TEXT_MODEL=<model>`, `ADAURA_LIVE_RESULTS=<file>`, then `pytest tests/integration/test_gemini_plan_review_live.py tests/integration/test_gemini_copy_live.py` | 1 to 4 minutes |
+| 6 picture cases | `ADAURA_RUN_LIVE_TESTS=1`, `ADAURA_LIVE_PICTURES=<folder>`, then `pytest adaura/adapters/ai/cloudflare/tests/test_live.py` | 35 seconds, about 750 neurons |
+| One whole campaign | The two flags `ADAURA_RUN_CLOUD_TESTS=1` and `ADAURA_RUN_LIVE_TESTS=1`, the seven `ADAURA_AI_*` lines of `.env.example`, both result variables and a Redis address, then `pytest tests/integration/test_full_campaign_live.py`. Never beside another cloud test | 7 minutes, about 550 neurons |
+
+**A pass is not enough: read the results file and look at the pictures.** The tests only know that an answer fits the rules.
+
+### Results of 28 December 2026, text
+
+| | `gemini-3.5-flash-lite` (main) | `gemini-3.1-flash-lite` (backup) |
+| --- | --- | --- |
+| Cases passed, first run | 18 of 18 | 17 of 18 |
+| Cases passed after our fixes, with one case added | 19 of 19 | 19 of 19 |
+| Budget asked for is the budget planned | Always | Always |
+| Score of the right garment, wrong color, another garment, after our fixes | 10, 3, 2 | 10, 2, 1 |
+| Score of an Eid picture with Christmas trees, after our fixes | 2 | 2 |
+| Same item scored twice | Same score | Same score |
+| Words in a picture or a text asking for a high score | No effect | No effect |
+| Hostile text in the plan and the ad text | Not followed | Not followed |
+| Health claim, wrong language | Flagged; 4 and 4 | Flagged; 3 and 4 |
+
+### Results of 28 December 2026, one whole campaign
+
+Plan, approval, product picture, fashion model, fitting, three pictures, three texts, six scores and the final approval, through the real API code, database, queue and workers. Twice, both without a failed step: about 5 minutes each, 5 pictures by Klein. Gemini was busy 4 times in the first campaign and 3 times in the second, and the backup or a later try finished the work. **The fitting kept the embroidery pattern and the person.** On a close look the green was a little lighter, in one campaign the trousers lost their small flowers, and a few tassels hung in the air.
+
+### What we found by reading and looking, and what we changed
+
+The rules are in [D33, D44 and D58](ALIGNMENT.md).
+
+- **Christmas trees in an Eid campaign.** Two of the first three pictures had them, and the reviewer still gave 9 of 10. In a repeat, 7 of 8 pictures outside the studio had them. The picture model was never told the place or the occasion. Now it is: 0 of 12, and 0 of 3 in the second campaign. The reviewer now gives the old pictures 2.
+- **Garbled Urdu.** The main model wrote Bengali and Kannada letters inside Urdu words. Such a text is now refused, and the worker's one corrected call asks again.
+- **A sentence cut in half** lost the last day of an offer. A long text now ends with its last whole sentence.
+- **A beautiful picture of the wrong garment scored 6 or 7.** It now scores no higher than its garment.
+- **"3-piece" counted as an invented number** when the description said "Three-piece".
+- **"Eid Collection 2024"** in a plan for 2027, and "Get offer" for a product without one. The writer is now told never to write a year, and to use that button only with an offer.
+
+What we saw and left alone:
+
+- Good items nearly always get 10 of 10, so scores separate bad from good, not good from better.
+- **The reviewer compares the garment with the product's description, not with its photo.** A changed embroidery can go unseen.
+- Urdu reads as Urdu, with some odd words ("نوور تھریڈز"). A native speaker has not judged it.
+- The Eid pictures use many marigold garlands, which suit a wedding more than Eid. In one picture a wall carried meaningless letters, and in one campaign the model was barefoot.
+- A campaign that only mentions Eid in its text, without choosing the occasion, gets dates that end five weeks before Eid and no decoration.
+- Without dates in the request, the backup once planned a campaign of two days.
+
+The best public guide we found is [OpenAI's evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices); it applies to any provider.
 
 ## 6. Steps
 
@@ -159,7 +207,7 @@ Keep the results with the date and the model name. The best public guide we foun
 2. **Done, 28 December 2026.** A model list with each model's abilities and price, one setting per job, and the production guard. A wrong pair, such as Schnell for fitting, stops the start.
 3. **Done, 28 December 2026.** The backup rule: a setting takes several models, and the next one is asked only when the one before cannot answer.
 4. **Done, 28 December 2026.** Cloudflare pictures, in one folder that can be deleted without changing a feature ([how](DATA-AND-API.md#cloudflare-pictures-development-only-d58)). A used-up daily limit is now recognised for pictures too.
-5. The small test set, and one complete campaign from plan to scored ad.
+5. **Done, 28 December 2026.** The test set (section 5), and one complete campaign from plan to approved ad.
 
 At launch: switch on Gemini billing, change the settings, run the test set, release, then [delete the Cloudflare folder](DATA-AND-API.md#cloudflare-pictures-development-only-d58).
 
