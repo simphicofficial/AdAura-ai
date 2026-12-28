@@ -6,8 +6,9 @@ Because the checked address is the one connected to, a DNS answer that changes a
 save cannot redirect the worker to a private network.
 
 A body is read up to its limit and the rest is left unread, so a very large page still gives
-its first part and never more memory than the batch worker has (D57). The site's robots.txt is
-found through its redirects and read first (RFC 9309).
+its first part and never more memory than the batch worker has (D57). Every address on the way
+to the page is checked first against the robots.txt of its own site, which is found through its
+redirects (RFC 9309).
 """
 
 import asyncio
@@ -139,6 +140,15 @@ def _charset(content_type: str) -> str:
     return "utf-8"
 
 
+def _robots_url(url: str) -> str:
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}/robots.txt"
+
+
+# The rules of each site met on the way to one page, by the address of its robots.txt.
+Rules = dict[str, RobotFileParser]
+
+
 class PublicWebFetcher:
     def __init__(self, backend: httpcore.AsyncNetworkBackend | None = None) -> None:
         self._backend = backend or PublicOnlyBackend()
@@ -156,10 +166,14 @@ class PublicWebFetcher:
         async with httpcore.AsyncConnectionPool(
             network_backend=self._backend, max_connections=2, retries=0
         ) as pool:
-            if not await self._robots_allow(pool, url):
-                raise _Failed(FailureReason.ROBOTS_DISALLOWED)
+            rules: Rules = {}
+
+            async def allowed(address: str) -> None:
+                if not await self._robots_allow(pool, rules, address):
+                    raise _Failed(FailureReason.ROBOTS_DISALLOWED)
+
             final_url, status, headers, body = await self._follow(
-                pool, url, MAX_BYTES, MAX_REDIRECTS
+                pool, url, MAX_BYTES, MAX_REDIRECTS, before=allowed
             )
             if status >= 400:
                 raise _Failed(FailureReason.HTTP_ERROR)
@@ -182,11 +196,14 @@ class PublicWebFetcher:
             )
 
     async def _follow(
-        self, pool: httpcore.AsyncConnectionPool, url: str, limit: int, redirects: int
+        self, pool: httpcore.AsyncConnectionPool, url: str, limit: int, redirects: int,
+        before: Callable[[str], Awaitable[None]] | None = None,
     ) -> tuple[str, int, Headers, bytes]:
         """The first answer that is not a redirect, with the address that gave it. Every
-        address on the way must be one a member could have entered."""
+        address on the way must be one a member could have entered, and passes ``before``."""
         for _ in range(redirects + 1):
+            if before is not None:
+                await before(url)
             status, headers, body = await self._get(pool, url, limit)
             if status not in REDIRECTS:
                 return url, status, headers, body
@@ -231,23 +248,37 @@ class PublicWebFetcher:
         except httpcore.ProtocolError as error:
             raise _Failed(FailureReason.HTTP_ERROR) from error
 
-    async def _robots_allow(self, pool: httpcore.AsyncConnectionPool, url: str) -> bool:
-        parts = urlsplit(url)
-        robots_url = f"{parts.scheme}://{parts.netloc}/robots.txt"
+    async def _robots_allow(
+        self, pool: httpcore.AsyncConnectionPool, rules: Rules, url: str
+    ) -> bool:
+        """Whether the rules of this address's own site let us read it. Each site is asked
+        once, and a file that lives on another site answers for that site too."""
+        site = _robots_url(url)
+        if site not in rules:
+            found_at, rules[site] = await self._read_robots(pool, site)
+            rules.setdefault(found_at, rules[site])
+        parser = rules[site]
+        return parser.can_fetch(USER_AGENT, url)
+
+    async def _read_robots(
+        self, pool: httpcore.AsyncConnectionPool, robots_url: str
+    ) -> tuple[str, RobotFileParser]:
+        """The rules, with the address that gave them."""
+        parser = RobotFileParser()
+        parser.parse([])  # Without a file, everything is allowed.
         try:
-            _, status, _, body = await self._follow(
+            found_at, status, _, body = await self._follow(
                 pool, robots_url, MAX_ROBOTS_BYTES, MAX_ROBOTS_REDIRECTS
             )
         except _Failed as failed:
             if failed.reason is not FailureReason.HTTP_ERROR:
                 raise
-            return True  # Redirects without an end count as a file that is not there.
+            return robots_url, parser  # Redirects without an end count as no file.
         if status == 429 or status >= 500:
             raise _Failed(FailureReason.HTTP_ERROR)  # The rules exist but are unknown for now.
         if status in (401, 403):
-            return False  # robots.txt convention: an access-controlled file disallows all.
-        if status >= 300:
-            return True
-        parser = RobotFileParser()
-        parser.parse(body.decode("utf-8", errors="replace").splitlines())
-        return parser.can_fetch(USER_AGENT, url)
+            # The convention for an access-controlled file.
+            parser.parse(["User-agent: *", "Disallow: /"])
+        elif status < 300:
+            parser.parse(body.decode("utf-8", errors="replace").splitlines())
+        return found_at, parser

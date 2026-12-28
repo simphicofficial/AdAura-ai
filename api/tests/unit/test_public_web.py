@@ -102,10 +102,11 @@ def test_a_redirect_to_a_private_address_is_blocked() -> None:
     assert fetch(fetcher(scripted)).failure is FailureReason.BLOCKED_ADDRESS
 
 
+SHOP_MOVED = response(301, b"", extra=["Location: https://www.example.com/shop"])
+
+
 def test_a_public_redirect_is_followed() -> None:
-    scripted = Scripted(
-        NO_ROBOTS, response(301, b"", extra=["Location: https://www.example.com/shop"]), response()
-    )
+    scripted = Scripted(NO_ROBOTS, SHOP_MOVED, NO_ROBOTS, response())
     outcome = fetch(fetcher(scripted))
     assert outcome.ok and outcome.final_url == "https://www.example.com/shop"
 
@@ -130,6 +131,27 @@ def test_robots_disallow_is_honoured(answers: tuple[bytes, ...]) -> None:
     scripted = Scripted(*answers, response())
     assert fetch(fetcher(scripted)).failure is FailureReason.ROBOTS_DISALLOWED
     assert len(scripted.connected) == len(answers)
+
+
+def test_the_rules_of_a_second_site_are_read_before_its_page() -> None:
+    scripted = Scripted(NO_ROBOTS, SHOP_MOVED, DISALLOW, response())
+    assert fetch(fetcher(scripted)).failure is FailureReason.ROBOTS_DISALLOWED
+    assert len(scripted.connected) == 3  # the page itself was never asked for
+
+
+def test_the_rules_also_cover_the_page_a_redirect_leads_to() -> None:
+    private = response(200, b"User-agent: *\nDisallow: /private\n", "text/plain")
+    moved = response(302, b"", extra=["Location: /private/page"])
+    scripted = Scripted(private, moved, response())
+    assert fetch(fetcher(scripted)).failure is FailureReason.ROBOTS_DISALLOWED
+    assert len(scripted.connected) == 2
+
+
+def test_rules_found_through_a_redirect_are_not_read_twice() -> None:
+    # The usual move from example.com to www.example.com costs no request more than before.
+    scripted = Scripted(ROBOTS_MOVED, NO_ROBOTS, SHOP_MOVED, response())
+    assert fetch(fetcher(scripted)).ok
+    assert len(scripted.connected) == 4
 
 
 @pytest.mark.parametrize("status", [429, 500, 503])
