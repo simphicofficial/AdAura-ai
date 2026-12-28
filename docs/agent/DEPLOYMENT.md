@@ -291,12 +291,15 @@ Alerts email the owner once when they fire and once when they resolve. They are 
 | Alert | Fires when |
 |---|---|
 | `scheduler-silent` | No heartbeat for 15 minutes |
-| `queue-not-draining` | A pool had messages waiting on 3 or more heartbeats in a row |
+| `queue-not-draining` | A pool had messages waiting on 3 or more heartbeats in a row, or the scheduler logged `relay pass failed` or `tick_failed` 3 or more times in 15 minutes: work is then stuck in Postgres and waits in no pool. A failed sweep is tried again after 3 minutes |
 | `vm-memory` | A VM used more than 85% of its memory on 3 or more minutes |
 | `supabase-storage` | Supabase files above 700 MB, 70% of the free 1 GB (checked hourly over a day) |
-| `billing-inbox` | An email could not be sent (see Email), or the batch worker or scheduler logged `paddle_event_failed`, `paddle_event_unmatched` or `paddle_event_conflict` in the last 30 minutes (wider than the 15-minute check, so a late line is not missed): a Paddle event did not reach a business. Run the billing health check. A sandbox simulation (`ntfsimevt_` IDs) has no AdAura checkout and also ends `unmatched` |
+| `api-errors` | The API answered 500 or above 3 or more times in 15 minutes. Read those `http_request` lines; `database_unavailable` lines name the cause when it was the database |
+| `billing-inbox` | `work_lost`: work was given up for good (`adaura.dead_letters` has the row and its reason; the member was told). Or an email could not be sent (see Email), or the batch worker or scheduler logged `paddle_event_failed`, `paddle_event_unmatched` or `paddle_event_conflict` in the last 30 minutes (wider than the 15-minute check, so a late line is not missed): a Paddle event did not reach a business. Run the billing health check. A sandbox simulation (`ntfsimevt_` IDs) has no AdAura checkout and also ends `unmatched` |
 | Budget | 50% and 100% of $6 a month |
 | Uptime monitor (external) | `/health` or `/ready` fails |
+
+**The alerts read words in log lines.** `api/tests/unit/test_alerts.py` fails when the code no longer writes a word an alert waits for. `api-errors`, `work_lost` and the scheduler failures are in Terraform since 28 December 2026 and work after the next `terraform apply`.
 
 **Worker lines were missing until the 25 December 2026 fix.** `ship-logs.sh` called Compose without `--env-file /etc/adaura/image.env`. The Compose file refuses to load without the image name, so only `vm` and `backup` lines reached Azure: `scheduler-silent` stayed fired from 10 December, and `queue-not-draining` and `billing-inbox` could not fire. `api/tests/unit/test_vm_scripts.py` guards it. A VM built before the fix needs it once, on **both** VMs (it changes the one script, restarts nothing, and the timer uses it the next minute):
 

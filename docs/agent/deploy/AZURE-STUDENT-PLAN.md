@@ -24,7 +24,7 @@ The owner asked for two things:
 - **Container Apps:** 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests free every month (always free). Health-probe requests are not billed.
 - **Container Registry:** one Standard registry free for 12 months.
 - **Public IPv4:** not free. Avoided; see the next section.
-- **Container Apps ingress** closes requests idle for 4 minutes. Our SSE stream sends a keep-alive every 15 s and ends itself after 900 s (`api/adaura/api/routes/events.py:39-42`), so streams are not cut. *Verify with a 15-minute stream.*
+- **Container Apps ingress** closes requests idle for 4 minutes. Our SSE stream sends a keep-alive every 15 s and ends itself after 225 s (`ADAURA_STREAM_MAX_SECONDS`; 900 s before 28 December 2026), so streams are not cut.
 
 **Decisions carried over:**
 - Terraform for all infrastructure.
@@ -128,7 +128,7 @@ There is no Azure connector in this session. I work through the Azure CLI (`az`)
 | Free VMs: 750 h each size for 12 months; free disks not confirmed on Microsoft's pages | Disks may be billed | Exactly two VMs with no data disks. The OS disk is a 64 GB P6 if the Free services blade lists it, otherwise a 32 GB Standard SSD. The type is pinned in Terraform. |
 | 1 GiB RAM per VM | OOM kills | A 1.5 GB swap file on each VM; memory limits per container; `ADAURA_IMAGE_CONCURRENCY=1` and `ADAURA_CREATIVE_SLOT_CONCURRENCY=1`; a memory and swap log every minute with an alert at 85%. |
 | Public IPv4 is not free | About $3.65 per address per month | No public IPs. The subnet's default outbound access is set explicitly, and the NSG denies all inbound. |
-| Container Apps free grant | Open SSE streams keep the API active | `maxReplicas=1`, concurrency 40, 0.5 vCPU / 1 GiB. Streams end after 900 s, and the frontend reconnects only while a job runs (frontend follow-up). `ADAURA_STREAM_MAX_SECONDS` becomes a setting. |
+| Container Apps free grant | Open SSE streams keep the API active | `maxReplicas=1`, concurrency 40, 0.5 vCPU / 1 GiB. Streams end after 225 s, and the frontend reconnects only while a job runs (frontend follow-up). `ADAURA_STREAM_MAX_SECONDS` becomes a setting. |
 | Container Registry Standard, 12 months | A paid registry in year 2 | Retention policy keeps the last 3 images. Year 2 fallback: GitHub Container Registry from GitHub Pro (Student Pack, 2 GB). |
 | Log Analytics free ingestion (*verify*, commonly 5 GB/month) | Verbose logs cost money | Daily cap of 0.15 GB on the workspace; INFO level; no request bodies. |
 | Supabase Free: 500 MB database, **1 GB storage**, **no backups**, pauses after 7 idle days | Storage fills after about 100 sets; nothing to restore | A daily size log with an alert at 70%; our own nightly backups to Azure Blob; the scheduler's queries keep the project active (verify after a quiet week). |
@@ -263,7 +263,7 @@ There is no Azure connector in this session. I work through the Azure CLI (`az`)
    - A fixture set end to end, with reviews finished and credits settled once.
    - Restart VM-B mid-set, and the set resumes.
    - Stop VM-A's Redis for a minute, and the API stays up and the queues recover.
-   - A 15-minute SSE stream survives ingress.
+   - A full-length SSE stream (225 s) survives ingress and reconnects.
    - Backup, then a restore test.
    - Trigger each alert once.
 6. **After one week:** Cost Management shows **≤ $1** of credit used, memory and swap are under limits, and Supabase is still active. Record the evidence in PROGRESS and DEPLOYMENT.md.
