@@ -16,7 +16,14 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
 from adaura.adapters.tenancy import Member, tenant_transaction
-from adaura.domain.campaigns.jobs import NO_RETRY, JobStatus, QueuePool, RetryPolicy, operation_key
+from adaura.domain.campaigns.jobs import (
+    GAVE_UP_MESSAGE,
+    NO_RETRY,
+    JobStatus,
+    QueuePool,
+    RetryPolicy,
+    operation_key,
+)
 
 DEFAULT_LEASE = timedelta(minutes=5)
 
@@ -201,11 +208,11 @@ async def requeue_stalled(conn: AsyncConnection, job_id: UUID, generation: str) 
         await conn.execute(
             "update adaura.jobs set status = 'failed', finished_at = now(),"
             " last_error_code = 'attempts_exhausted', lease_owner = null, lease_token = null,"
-            " lease_expires_at = null, updated_at = now(),"
-            " user_message = coalesce(user_message, 'The task stopped and could not be resumed.')"
+            " lease_expires_at = null, updated_at = now(), user_message = %s"
             " where id = %s",
-            (job_id,),
+            (GAVE_UP_MESSAGE, job_id),  # an earlier "we will try again" is no longer true
         )
+        await dead_letter_job(conn, job_id, "attempts_exhausted", "the worker stopped")
         await record_progress(conn, job_id, "job.finished", outcome=JobStatus.FAILED.value)
         return "failed"
     await conn.execute(
@@ -221,14 +228,15 @@ async def requeue_stalled(conn: AsyncConnection, job_id: UUID, generation: str) 
 
 
 async def dead_letter_job(
-    conn: AsyncConnection, claim: Claim, task_name: str, reason: str, detail: str | None
+    conn: AsyncConnection, job_id: UUID, reason: str, detail: str | None
 ) -> None:
+    """Keep a job that no attempt will finish, for an operator to look at."""
     await conn.execute(
         "insert into adaura.dead_letters"
         " (business_id, job_id, task_name, operation_key, attempts, reason_code, safe_detail)"
-        " select business_id, id, %s, operation_key, attempt, %s, %s"
+        " select business_id, id, coalesce(task_name, kind), operation_key, attempt, %s, %s"
         " from adaura.jobs where id = %s",
-        (task_name, reason, (detail or "")[:500] or None, claim.job_id),
+        (reason, (detail or "")[:500] or None, job_id),
     )
 
 

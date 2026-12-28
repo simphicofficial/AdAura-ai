@@ -51,6 +51,7 @@ from adaura.adapters.billing_events import PostgresBillingEvents
 from adaura.adapters.email_deliveries import queue_due
 from adaura.adapters.generations import purge_history
 from adaura.adapters.jobs import requeue_stalled
+from adaura.adapters.notifications import notify_job_outcome
 from adaura.adapters.paddle import PaddleBilling, PaddleHttp
 from adaura.adapters.postgres import database_pool
 from adaura.adapters.storage import ObjectStore, make_storage
@@ -58,7 +59,7 @@ from adaura.adapters.tenancy import business_transaction
 from adaura.workers import billing
 from adaura.workers.assets import sweep_uploads
 from adaura.workers.creative import purge_archived_models, reconcile_reservations
-from adaura.workers.health import heartbeat
+from adaura.workers.health import heartbeat, report_lost_work
 from adaura.workers.occasion_emails import Site, scan_occasion_emails
 from adaura.workers.occasions import scan_occasion_alerts
 from adaura.workers.relay import BATCH_SIZE, PostgresOutbox, relay_once, taskiq_sender
@@ -88,6 +89,19 @@ async def release_lease(pool: AsyncConnectionPool, holder: str) -> None:
         await conn.execute("select adaura.release_lease(%s, %s)", (LEASE_NAME, holder))
 
 
+async def recover_job(pool: AsyncConnectionPool, business_id: UUID, job_id: UUID,
+                      generation: str) -> str:
+    """Queue one stalled job again. When no attempt is left, the member is told that it failed
+    and the owner is alerted, as after a last attempt that ended by itself."""
+    async with business_transaction(pool, business_id) as conn:
+        result = await requeue_stalled(conn, job_id, generation)
+        if result == "failed":
+            await notify_job_outcome(conn, job_id)
+    if result == "failed":
+        report_lost_work("worker_stopped", "job", job_id)
+    return result
+
+
 async def reconcile_jobs(pool: AsyncConnectionPool, limit: int = 100) -> dict[str, int]:
     """Requeue or fail stalled jobs. Each job is handled in its own business context."""
     async with pool.connection() as conn, conn.transaction():
@@ -98,8 +112,7 @@ async def reconcile_jobs(pool: AsyncConnectionPool, limit: int = 100) -> dict[st
     counts: dict[str, int] = {}
     for business_id, job_id in stalled:
         try:
-            async with business_transaction(pool, business_id) as conn:
-                result = await requeue_stalled(conn, job_id, generation)
+            result = await recover_job(pool, business_id, job_id, generation)
         except Exception as error:  # noqa: BLE001 -- one bad job must not stop the sweep
             log.warning("reconcile of job %s failed: %s", job_id, type(error).__name__)
             result = "error"

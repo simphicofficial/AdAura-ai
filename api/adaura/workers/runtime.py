@@ -43,6 +43,7 @@ from adaura.adapters.jobs import (
 from adaura.adapters.notifications import notify_job_outcome
 from adaura.adapters.tenancy import business_transaction
 from adaura.domain.campaigns.jobs import (
+    GAVE_UP_MESSAGE,
     FailureClass,
     JobFailure,
     JobStatus,
@@ -50,11 +51,11 @@ from adaura.domain.campaigns.jobs import (
     next_delay,
     should_retry,
 )
+from adaura.workers.health import report_lost_work
 
 log = logging.getLogger(__name__)
 WORKER_ID = f"{socket.gethostname()}:{os.getpid()}"
 UNEXPECTED_MESSAGE = "Something went wrong. We will try again."
-GAVE_UP_MESSAGE = "This could not be finished. Please try again later."
 
 
 class LeaseLost(Exception):
@@ -206,7 +207,9 @@ async def _handle_failure(
         final_message = GAVE_UP_MESSAGE if exhausted and code == "unexpected_error" else message
         await ctx.fail(conn, final_message, code)
         if exhausted:
-            await dead_letter_job(conn, ctx.claim, task_name, "attempts_exhausted", code)
+            await dead_letter_job(conn, ctx.claim.job_id, "attempts_exhausted", code)
+    if exhausted:
+        report_lost_work(code, task_name, ctx.claim.job_id)
     return "failed"
 
 

@@ -36,9 +36,10 @@ from adaura.adapters.tenancy import (
 )
 from adaura.domain.billing.credits import InsufficientCredits, NoCapacity
 from adaura.domain.billing.entitlements import EntitlementSource, SlotKind
-from adaura.domain.campaigns.jobs import JobStatus
+from adaura.domain.campaigns.jobs import GAVE_UP_MESSAGE, JobStatus
 from adaura.domain.idempotency import Decision
 from adaura.settings import ApiSettings, WorkerSettings
+from adaura.workers.scheduler import recover_job
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
 
 pytestmark = pytest.mark.integration
@@ -253,6 +254,30 @@ def test_a_live_lease_blocks_redelivery_and_an_expired_one_is_reclaimed(
         async with business_transaction(worker, business) as conn:
             owner = await finish_job(conn, job_id, JobStatus.SUCCEEDED, None, token=second.token)
         assert not stale and owner
+
+    run(urls, scenario, tenants)
+
+
+def test_work_whose_worker_died_on_its_last_attempt_is_told_and_kept(
+    urls: tuple[str, str], tenants: Tenants
+) -> None:
+    async def scenario(api: AsyncConnectionPool, worker: AsyncConnectionPool, t: Tenants) -> None:
+        member = await member_of(api, t, "a", "u1")
+        job_id = await insert_job(worker, member.business_id, max_attempts=1)
+        async with business_transaction(worker, member.business_id) as conn:
+            await conn.execute("update adaura.jobs set user_message = 'We will try again.'"
+                               " where id = %s", (job_id,))
+            assert await start_job(conn, job_id, "w1", timedelta(0)) is not None
+        assert await recover_job(worker, member.business_id, job_id, "g1") == "failed"
+        assert await recover_job(worker, member.business_id, job_id, "g2") == "skipped"
+        async with business_transaction(worker, member.business_id) as conn:
+            cursor = await conn.execute(
+                "select reason_code, attempts from adaura.dead_letters where job_id = %s",
+                (job_id,))
+            assert await cursor.fetchall() == [("attempts_exhausted", 1)]
+            cursor = await conn.execute(
+                "select user_message from adaura.jobs where id = %s", (job_id,))
+            assert await cursor.fetchone() == (GAVE_UP_MESSAGE,)
 
     run(urls, scenario, tenants)
 

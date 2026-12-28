@@ -126,11 +126,21 @@ locals {
       KQL
     }
     "billing-inbox" = {
-      description = "A Paddle event ended failed, unmatched or conflict: a payment may not have reached its business. Run api/scripts/billing_health.sql. Or an email could not be sent (email_failed, email_misconfigured): see DEPLOYMENT.md, Email."
+      description = "A Paddle event ended failed, unmatched or conflict: a payment may not have reached its business. Run api/scripts/billing_health.sql. Or an email could not be sent (email_failed, email_misconfigured), or a piece of work was given up for good (work_lost): see DEPLOYMENT.md, Alerts."
       query       = <<-KQL
         AdauraVm_CL
-        | where TimeGenerated > ago(30m) and Service in ("batch", "scheduler")
-        | where RawData has_any ("paddle_event_failed", "paddle_event_unmatched", "paddle_event_conflict", "email_failed", "email_misconfigured")
+        | where TimeGenerated > ago(30m) and Service in ("batch", "scheduler", "interactive", "publish")
+        | where RawData has_any ("paddle_event_failed", "paddle_event_unmatched", "paddle_event_conflict", "email_failed", "email_misconfigured", "work_lost")
+      KQL
+    }
+    "api-errors" = {
+      description = "The API failed on three or more requests within 15 minutes. Read the request lines with status 500 and above in the API's log."
+      query       = <<-KQL
+        ContainerAppConsoleLogs_CL
+        | where TimeGenerated > ago(15m) and Log_s has "http_request"
+        | where toint(parse_json(Log_s).status) >= 500
+        | summarize failures = count()
+        | where failures >= 3
       KQL
     }
     "supabase-storage" = {

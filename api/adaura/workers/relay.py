@@ -34,6 +34,7 @@ from adaura.adapters.postgres import database_pool
 from adaura.adapters.references import RETRIEVE_TASK
 from adaura.adapters.reviews import REVIEW_TASK
 from adaura.adapters.studio import GENERATE_TASK, RENDER_TASK
+from adaura.workers.health import report_lost_work
 
 log = logging.getLogger("adaura.relay")
 
@@ -125,8 +126,8 @@ async def relay_once(outbox: Outbox, send: Send, limit: int = BATCH_SIZE) -> int
     sent: list[UUID] = []
     for row in rows:
         if ROUTES.get(row.task_name) != row.pool:
-            log.error("outbox %s has unknown task %s on %s", row.id, row.task_name, row.pool)
             await outbox.failed(row.id, "unknown_task", f"{row.task_name} on {row.pool}")
+            report_lost_work("unknown_task", f"{row.task_name} on {row.pool}", row.id)
             continue
         try:
             await send(row)
@@ -134,6 +135,8 @@ async def relay_once(outbox: Outbox, send: Send, limit: int = BATCH_SIZE) -> int
             dead = await outbox.failed(row.id, "send_failed", type(error).__name__)
             log.warning("outbox %s not sent (attempt %s, dead-lettered=%s): %s",
                         row.id, row.attempts, dead, type(error).__name__)
+            if dead:
+                report_lost_work("send_failed", row.task_name, row.id)
             continue
         sent.append(row.id)
     if sent:

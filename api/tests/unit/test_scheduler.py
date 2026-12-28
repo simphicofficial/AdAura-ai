@@ -1,9 +1,11 @@
 """Scheduler ticks run when due, survive a failing tick and never run early."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+import contextlib
+from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import timedelta
 from typing import Any
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -55,6 +57,30 @@ async def test_an_interrupted_tick_is_due_again_at_once() -> None:
     with pytest.raises(asyncio.CancelledError):
         await round_
     assert ticks[0].due == 50.0
+
+
+@pytest.mark.parametrize(("result", "told"), [("failed", 1), ("requeued", 0), ("skipped", 0)])
+async def test_work_whose_worker_died_for_good_is_reported(
+        monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, result: str,
+        told: int) -> None:
+    notified: list[UUID] = []
+
+    @contextlib.asynccontextmanager
+    async def transaction(pool: Any, business_id: UUID) -> AsyncIterator[object]:
+        yield object()
+
+    async def requeue(conn: Any, job_id: UUID, generation: str) -> str:
+        return result
+
+    async def notify(conn: Any, job_id: UUID) -> None:
+        notified.append(job_id)
+
+    monkeypatch.setattr(scheduler, "business_transaction", transaction)
+    monkeypatch.setattr(scheduler, "requeue_stalled", requeue)
+    monkeypatch.setattr(scheduler, "notify_job_outcome", notify)
+    job = uuid4()
+    assert await scheduler.recover_job(None, uuid4(), job, "g1") == result  # type: ignore[arg-type]
+    assert notified == [job] * told and caplog.text.count("work_lost") == told
 
 
 def test_default_ticks_cover_reconcile_purge_and_occasion_alerts() -> None:

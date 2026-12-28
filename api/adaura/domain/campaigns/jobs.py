@@ -17,6 +17,8 @@ class JobStatus(StrEnum):
 
 
 TERMINAL = frozenset({JobStatus.SUCCEEDED, JobStatus.FAILED})
+# What a member reads when every attempt was used up without a better reason.
+GAVE_UP_MESSAGE = "This could not be finished. Please try again later."
 
 
 class QueuePool(StrEnum):

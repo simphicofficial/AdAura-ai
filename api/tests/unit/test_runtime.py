@@ -65,7 +65,7 @@ def job(monkeypatch: pytest.MonkeyPatch) -> FakeJob:
         state.retries.append((delay, code))
         return state.lease_alive
 
-    async def dead_letter_job(conn: Any, claim: Claim, task: str, reason: str,
+    async def dead_letter_job(conn: Any, job_id: UUID, reason: str,
                               detail: str | None) -> None:
         state.dead_letters.append(reason)
 
@@ -144,7 +144,8 @@ async def test_rate_limits_honour_retry_after(job: FakeJob) -> None:
     assert job.retries[0][0] >= timedelta(seconds=7)
 
 
-async def test_the_last_attempt_fails_and_writes_a_dead_letter(job: FakeJob) -> None:
+async def test_the_last_attempt_fails_and_writes_a_dead_letter(
+        job: FakeJob, caplog: pytest.LogCaptureFixture) -> None:
     job.attempt = POLICY.max_attempts
 
     async def body(ctx: TaskContext) -> None:
@@ -152,14 +153,17 @@ async def test_the_last_attempt_fails_and_writes_a_dead_letter(job: FakeJob) -> 
 
     assert await run(job, body) == "failed"
     assert job.status is JobStatus.FAILED and job.dead_letters == ["attempts_exhausted"]
+    assert "work_lost" in caplog.text and "test.task" in caplog.text
 
 
-async def test_invalid_input_is_final_without_a_dead_letter(job: FakeJob) -> None:
+async def test_invalid_input_is_final_without_a_dead_letter(
+        job: FakeJob, caplog: pytest.LogCaptureFixture) -> None:
     async def body(ctx: TaskContext) -> None:
         raise JobFailure(FailureClass.INVALID_INPUT, "bad_brief", "Fix the brief.")
 
     assert await run(job, body) == "failed"
     assert job.error_code == "bad_brief" and not job.retries and not job.dead_letters
+    assert "work_lost" not in caplog.text  # the member can fix it; nothing is broken
 
 
 async def test_a_lost_lease_cancels_the_body(job: FakeJob) -> None:
