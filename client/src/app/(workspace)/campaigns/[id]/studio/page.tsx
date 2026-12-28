@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { CampaignHeader } from "@/features/campaigns/campaign-header";
-import { CreativeSteps } from "@/features/creative/creative-steps";
-import { loadCampaign, onModel } from "@/features/creative/load-campaign";
+import { loadCampaign } from "@/features/creative/load-campaign";
 import { Studio } from "@/features/creative/studio";
 import { PreviewNotice } from "@/features/preview/preview-notice";
 
@@ -21,7 +20,7 @@ export default async function StudioPage({ params, searchParams }: { params: Par
   const current = state === "empty" || state === "approved" ? state : "set";
   return (
     <>
-      <CampaignHeader campaign={c} active="creative" title={<>Ad <em>studio.</em></>} actions={
+      <CampaignHeader campaign={c} active="ads" title={<>Ad <em>studio.</em></>} actions={
         <PreviewNotice className="mb-0"
           current={current}
           states={[
@@ -31,7 +30,6 @@ export default async function StudioPage({ params, searchParams }: { params: Par
           ]}
         />
       } />
-      <CreativeSteps campaignId={c.id} onModel={onModel(c)} current="studio" />
       <Studio key={current} campaignId={c.id} canEdit={c.can_edit} startEmpty={current === "empty"} approved={current === "approved"} />
     </>
   );

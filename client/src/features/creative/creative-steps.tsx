@@ -1,34 +1,25 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowIcon, BackIcon, CameraIcon, HangerIcon, TeamIcon, VisualsIcon } from "@/components/icons";
-
+import { ArrowIcon, BackIcon, CameraIcon, HangerIcon, TeamIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
-export type CreativeStep = "products" | "model" | "fitting" | "studio";
+export type CreativeStep = "products" | "model" | "fitting";
 
-/** The Photos & ads sub-steps. A product-only campaign skips the model and fitting (UI contract 06a). */
-export function creativeSteps(campaignId: string, onModel: boolean) {
-  const all = [
-    { id: "products" as const, label: "Product images", icon: CameraIcon, href: `/campaigns/${campaignId}/products` },
-    { id: "model" as const, label: "Fashion model", icon: TeamIcon, href: `/campaigns/${campaignId}/model` },
-    { id: "fitting" as const, label: "Product fitting", icon: HangerIcon, href: `/campaigns/${campaignId}/fitting` },
-    { id: "studio" as const, label: "Creative studio", icon: VisualsIcon, href: `/campaigns/${campaignId}/studio` },
-  ];
-  return onModel ? all : all.filter((step) => step.id === "products" || step.id === "studio");
-}
+const steps = [
+  { id: "products", label: "Product", icon: CameraIcon },
+  { id: "model", label: "Model", icon: TeamIcon },
+  { id: "fitting", label: "Fitting", icon: HangerIcon },
+] as const;
 
+/** The parts of the Photos step. A product-only campaign has just its photos, so it needs no tabs (UI contract 06a). */
 export function CreativeSteps({ campaignId, onModel, current }: { campaignId: string; onModel: boolean; current: CreativeStep }) {
-  const steps = creativeSteps(campaignId, onModel);
-  const overview = current === "products" || current === "studio";
-  const visible = overview ? steps.filter(step => step.id === "products" || step.id === "studio")
-    : steps.filter(step => step.id !== "studio");
+  if (!onModel) return null;
   return (
-    <nav aria-label="Photos and ads steps" className={overview ? "creative-tabs" : "creative-tabs compact"}>
-      {visible.map(({ id, href, icon: Icon }) => (
-        <Link key={id} href={href} aria-current={current === id ? "step" : undefined}>
-          {overview ? (id === "products" ? "01  Image" : "02  Content") : (
-            <><Icon className="size-4" />{{products:"Product",model:"Model",fitting:"Fitting",studio:"Studio"}[id]}</>
-          )}
+    <nav aria-label="Photo steps" className="creative-tabs compact">
+      {steps.map(({ id, label, icon: Icon }) => (
+        <Link key={id} href={`/campaigns/${campaignId}/${id}`} aria-current={current === id ? "step" : undefined}>
+          <Icon className="size-4" />
+          {label}
         </Link>
       ))}
     </nav>

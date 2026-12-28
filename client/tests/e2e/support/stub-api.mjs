@@ -3,6 +3,7 @@
 // POST /__stub/pending switches it back.
 // Playwright cannot intercept /v1/me because the Next.js server calls it, not the page.
 import { createServer } from "node:http";
+import { resetAssets, routeAssets, serveStorage } from "./stub-assets.mjs";
 import { createTeam } from "./stub-team.mjs";
 import { controlP2, events, routeP2 } from "./stub-p2.mjs";
 
@@ -166,6 +167,7 @@ async function handleP2(request, response, url) {
   if (control) {
     if (url.pathname === "/__stub/p2-reset") {
       setRole(body.role ?? "owner");
+      resetAssets();
       if (body.brandComplete === true) brand = { fields: { ...completeBrand }, setup_state: "complete", return_step: null, revision: 1, version: 1 };
       if (body.brandComplete === false) brand = emptyBrand();
     }
@@ -175,7 +177,9 @@ async function handleP2(request, response, url) {
     return send(response, 409, { code: "membership_pending", message: "Your access to this business is still being set up.", request_id: "stub" });
   }
   const ctx = { brandComplete: () => brand.setup_state === "complete" };
-  const result = routeP2(method, url.pathname, url.searchParams, body, request.headers, ctx);
+  const result =
+    routeAssets(method, url.pathname, body, me.role, `http://${request.headers.host}`, url.searchParams) ??
+    routeP2(method, url.pathname, url.searchParams, body, request.headers, ctx);
   if (!result) return send(response, 404, { code: "not_found", message: "Not found.", request_id: "stub" });
   if (result.status === 204) {
     response.writeHead(204);
@@ -189,6 +193,7 @@ async function handleP2(request, response, url) {
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://stub");
   const path = url.pathname;
+  if (serveStorage(request, response, path)) return;
   if (path === "/health") return send(response, 200, { status: "ok", service: "adaura-api" });
   if (request.method === "POST" && path === "/__stub/pending") {
     pending = true;

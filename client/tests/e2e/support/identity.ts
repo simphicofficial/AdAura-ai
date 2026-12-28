@@ -44,6 +44,12 @@ export async function continueWithCode(page: Page) {
   await page.keyboard.type(testCode);
 }
 
+/** Opens a page and waits until its code runs, so the first click or chosen file is not lost. */
+export async function openReady(page: Page, url: string) {
+  await page.goto(url);
+  await clerk.loaded({ page });
+}
+
 export { setupClerkTestingToken };
 
 /** Signs out by dropping the cookies. An open page would let Clerk's script write them back, so leave it first. */

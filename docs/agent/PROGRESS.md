@@ -108,6 +108,12 @@ Matched AdAura-Prototype-Reference/pages/inbox.html in the notifications route, 
 - From client, Next production build and targeted ESLint with --max-warnings 0 passed. Playwright brand.spec.ts and references.spec.ts passed 9/9 with a local fixture API on 8119 and isolated app on 3121 (test config port overrides). Covered setup drafts, repeat saves, browser-only values, website statuses, retries, validation, incomplete setup and Viewer access. Compared the three tabs at 1440, 1024 and 390 pixels against AdAura-Prototype-Reference using different sample business values. This is visual review, not pixel equality.
 - Next action is backend review of the Brand contract and regression testing with a provisioned test organization.
 
+### Photos and ads on the API (FR-040 to FR-077, 28 December 2026)
+
+The photo and ad screens move from sample data to the API, one task of `ADAURA-FRONTEND-TODOS.md` at a time. All evidence below is against the stub API; none is from the real API, storage or image provider.
+
+- **Product photos (8.1, FR-040).** `features/creative/{product-images,use-image-uploads,image-actions,load-product-images,step-rail,locked-step,creative-steps}` and the six-step `campaign-header`. The upload code and its stub come from `main` (`ec82c4b`); the screen follows `product.html`. Photos stay closed until the plan is approved, also from a direct link. Checks: `product-images.spec` (8 tests: upload, check, save, damaged file, broken upload, wrong type, sixth file, change made elsewhere, closed step, Viewer), `campaign-brief`, `preview-screens`, build, types and lint.
+
 ## Open follow-ups
 
 - Brand FR-017 to FR-023: resolve [Product only, competitor names and preview defaults](CONFLICTS.md) with the API team. With an integrated fixture verify business switching, concurrent edits, billing locks, server errors/loading, campaign inheritance, locked campaign deep links and retrieval in generation. Complete a keyboard-only and screen-reader walkthrough and compare populated reference rows with matching business data. Local UI checks do not establish live provider behavior.

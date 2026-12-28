@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Crumbs } from "@/components/app/layout";
 import { PageTitle } from "@/components/app/page";
 import { StageChip, stageFamily } from "@/components/app/sunny";
-import { ApproveIcon, BriefIcon, CameraIcon, PlanIcon, PublishIcon } from "@/components/icons";
+import { ApproveIcon, BriefIcon, CameraIcon, PlanIcon, PublishIcon, VisualsIcon } from "@/components/icons";
 import type { CampaignDetail } from "@/features/shared/api-types";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
 const screens = [
   { id: "brief", label: "Brief", icon: BriefIcon, path: "", stages: ["brief"] },
   { id: "plan", label: "Plan", icon: PlanIcon, path: "/plan", stages: ["planning", "plan_review"] },
-  { id: "creative", label: "Photos & ads", icon: CameraIcon, path: "/products", stages: ["creative_input"] },
+  { id: "creative", label: "Photos", icon: CameraIcon, path: "/products", stages: ["creative_input"] },
+  { id: "ads", label: "Ads", icon: VisualsIcon, path: "/studio", stages: ["content_review"] },
   { id: "review", label: "Review", icon: ApproveIcon, path: "/review", stages: ["content_review"] },
   { id: "publish", label: "Publish", icon: PublishIcon, path: "/publish", stages: ["publish"] },
 ] as const;
@@ -29,7 +30,7 @@ function CampaignNav({ id, active, guide }: { id: string; active: string; guide:
           const complete = done(screen.stages);
           const Icon = complete && !current ? Check : screen.icon;
           return (
-            <li key={screen.id} className={cn("flex min-w-0 items-center gap-1.5 @xl/nav:flex-1", index < 3 ? "col-span-2" : "col-span-3")}>
+            <li key={screen.id} className={"col-span-2 flex min-w-0 items-center gap-1.5 @xl/nav:flex-1"}>
               {index > 0 && <span aria-hidden="true" className={cn("hidden h-0.5 w-4 shrink-0 rounded-full @3xl/nav:block",done(screens[index - 1].stages) ? "bg-crimson-carrot/60" : "bg-border")} />}
               <Link
                 href={`/campaigns/${id}${screen.path}`}
@@ -91,7 +92,7 @@ function CampaignGuide({ guide }: { guide: Guide }) {
   );
 }
 
-/** The top of every campaign screen: where you are, the title, the five screens and the next action. */
+/** The top of every campaign screen: where you are, the title, the six screens and the next action. */
 export function CampaignHeader({
   campaign,
   active,
