@@ -151,3 +151,16 @@ export async function readHistory(item: Omit<Item, "version">): Promise<HistoryV
     copy: version.copy_text,
   }));
 }
+
+export type TextEdit = { headline: string; primary_text: string; description: string; hashtags: string[]; cta: string };
+
+/** Free: stores the member's own words as a new version of the text. */
+export async function editText(key: string, item: Item, text: TextEdit): Promise<CommandResult> {
+  return command(item.campaignId, key, "The text could not be saved.", (client, headers) =>
+    client.POST("/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/edit", {
+      params: itemPath(item),
+      headers,
+      body: { expected_version: item.version, ...text },
+    }),
+  );
+}

@@ -32,6 +32,7 @@ const busy = (item: ItemOut | undefined) => item?.operation?.status === "running
 /** The ads of a campaign (FR-041 to FR-064): look through the pictures and texts, and choose one of each. */
 export function AdsBoard({
   campaignId,
+  objective,
   revision,
   ads,
   pictures,
@@ -41,6 +42,7 @@ export function AdsBoard({
   canEdit,
 }: {
   campaignId: string;
+  objective: string;
   revision: number;
   ads: Ads & { set: NonNullable<Ads["set"]> };
   pictures: Record<string, string>;
@@ -159,7 +161,7 @@ export function AdsBoard({
               <Tabs value={text?.id} onValueChange={setTextId}>
                 <TabsList aria-label="Texts">
                   {texts.map((item) => (
-                    <TabsTrigger key={item.id} value={item.id} aria-controls="ad-text-panel">
+                    <TabsTrigger key={item.id} value={item.id} aria-controls={`panel-${item.id}`}>
                       {item.selected && <CheckIcon className="text-rusty-spice" strokeWidth={2.4} aria-hidden={false} aria-label="Chosen" />}
                       {itemName(item)}
                     </TabsTrigger>
@@ -167,9 +169,19 @@ export function AdsBoard({
                 </TabsList>
               </Tabs>
             </div>
-            <div id="ad-text-panel" role="tabpanel" aria-label={text && itemName(text)}>
-              {text && <AdText key={text.id} item={text} notes={<ReviewNotes key={text.version?.id} campaignId={campaignId} item={text} review={reviewOf(text)} quotes={itemQuotes} canEdit={editable} />} />}
-            </div>
+            {/* Every text stays mounted, so words that are not saved yet survive a look at another text. */}
+            {texts.map((item) => (
+              <div key={item.id} id={`panel-${item.id}`} role="tabpanel" aria-label={itemName(item)} hidden={item.id !== text?.id}>
+                <AdText
+                  {...{ campaignId, objective, item }}
+                  setId={set.id}
+                  quote={itemQuotes["creative.copy_regenerate"]}
+                  canEdit={editable && !busy(item)}
+                  approvalNote={selection.approved && item.selected ? "This text is part of the approved ad. A new version withdraws the approval." : null}
+                  notes={<ReviewNotes key={item.version?.id} campaignId={campaignId} item={item} review={reviewOf(item)} quotes={itemQuotes} canEdit={editable} />}
+                />
+              </div>
+            ))}
           </section>
           {sets.length > 1 && (
             <nav aria-label="All ads" className="flex flex-wrap items-center gap-2 border-t pt-5 text-sm">

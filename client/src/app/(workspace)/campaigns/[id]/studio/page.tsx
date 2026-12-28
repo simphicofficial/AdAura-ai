@@ -52,5 +52,5 @@ async function Studio({ campaign: c, wanted }: { campaign: CampaignDetail; wante
       />
     );
   const pictures = await pictureLinks([...set.items, ads.data!.chosen.picture].map((item) => item?.version?.asset_id));
-  return <AdsBoard key={set.id} {...shared} ads={ads.data as Ads & { set: typeof set }} pictures={pictures} setQuotes={setQuotes} itemQuotes={itemQuotes} />;
+  return <AdsBoard key={set.id} {...shared} objective={c.objective} ads={ads.data as Ads & { set: typeof set }} pictures={pictures} setQuotes={setQuotes} itemQuotes={itemQuotes} />;
 }

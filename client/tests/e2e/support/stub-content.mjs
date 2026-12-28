@@ -425,5 +425,12 @@ export function controlContent(method, path, body, query, deps) {
     finishReview(item, shown(item).review);
     syncContent(campaign, deps);
   }
+  if (body.touchText) {
+    const desk = deskOf(campaign);
+    const item = desk.sets[0].items.find((each) => each.kind === "copy");
+    addVersion(desk, item, { origin: "edited", copy: { ...shown(item).copy, headline: REWRITES[language][0] } });
+    finishReview(item, shown(item).review);
+    syncContent(campaign, deps);
+  }
   return { status: 200, body: { ok: true } };
 }
