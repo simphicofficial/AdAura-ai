@@ -716,7 +716,7 @@ Cloudflare's own error number decides, because one HTTP status can mean two thin
 
 **To remove it:** follow the four steps at the top of the folder's `__init__.py`. `test_removable.py` keeps that possible: it fails if any other module, test or migration names Cloudflare, or if the API or the workers cannot load without the folder. Tests outside the folder that need a free provider use the made-up one, `trial`, in `tests/unit/conftest.py`.
 
-**A package may hold its own tests** in a folder named `tests`. pytest, Ruff and the coverage count know that name, and the Docker image leaves it out.
+**A package may hold its own tests** in a folder named `tests`. pytest, Ruff, the coverage count and the import rules know that name, and the Docker image leaves it out. Only tests in such a folder may import the workers from an adapter.
 
 ### Backup models (D58)
 

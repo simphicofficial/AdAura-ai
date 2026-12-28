@@ -114,6 +114,9 @@ name = "Adapters never depend on the HTTP layer or worker processes"
 type = "forbidden"
 source_modules = ["adaura.adapters"]
 forbidden_modules = ["adaura.api", "adaura.workers"]
+# A package's own tests may use the workers. No alert when no such folder is left.
+ignore_imports = ["adaura.adapters.**.tests.* -> adaura.workers.**"]
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 name = "Only adapters reach the network directly"
