@@ -21,7 +21,8 @@ class Note(BaseModel):
 
 
 def app_with(error: Exception | None = None) -> FastAPI:
-    app = create_app(ApiSettings(_env_file=None))  # type: ignore[call-arg]
+    app = create_app(ApiSettings(  # type: ignore[call-arg]
+        _env_file=None, clerk_authorized_parties=["https://website.test"]))
 
     @app.get("/test/fails")
     async def fails() -> None:
@@ -59,12 +60,22 @@ def test_a_database_that_does_not_answer_asks_to_try_again(
     assert type(error).__name__ in caplog.text  # an operator can see which it was
 
 
-def test_an_unexpected_error_has_the_usual_shape_and_tells_nothing_internal() -> None:
-    answer = call(app_with(RuntimeError("secret detail")), "GET", "/test/fails")
+def test_an_unexpected_error_has_the_usual_shape_and_tells_nothing_internal(
+        caplog: pytest.LogCaptureFixture) -> None:
+    app = app_with(RuntimeError("secret detail"))
+    site = "https://website.test"
+    answer = call(app, "GET", "/test/fails", headers={"Origin": site})
     assert answer.status_code == 500
     body = answer.json()
     assert set(body) == {"code", "message", "request_id"} and body["code"] == "unexpected_error"
     assert "secret" not in answer.text
+    # The same headers as any other answer: without them a browser hides the message.
+    assert body["request_id"] == answer.headers["X-Request-ID"]
+    assert answer.headers["Access-Control-Allow-Origin"] == site
+    assert answer.headers["X-Content-Type-Options"] == "nosniff"
+    # The log has the cause, and the request line says 500.
+    failed = next(r for r in caplog.records if r.getMessage() == "unexpected_error")
+    assert failed.exc_info is not None and failed.name == "adaura.api"
 
 
 def test_an_address_that_does_not_exist_has_the_usual_shape() -> None:

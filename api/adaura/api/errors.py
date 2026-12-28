@@ -1,7 +1,7 @@
 """Stable error envelope: {"code", "message", "request_id"} on every handled failure."""
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 from uuid import uuid4
 
@@ -110,7 +110,8 @@ async def handle_database_unavailable(request: Request, error: Exception) -> JSO
 
 
 async def handle_unexpected_error(request: Request, error: Exception) -> JSONResponse:
-    """The answer to a fault of ours. The server logs the error itself with its traceback."""
+    """The answer to a fault of ours. Only the log holds what it was."""
+    logger.error("unexpected_error", exc_info=error)
     return await handle_api_error(request, ApiError(
         500, "unexpected_error", "Something went wrong. Try again in a moment."))
 
@@ -138,6 +139,17 @@ async def handle_client_disconnect(request: Request, error: Exception) -> Respon
     return Response(status_code=CLIENT_CLOSED_REQUEST)
 
 
+async def answer_unexpected_errors(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """The framework answers an unknown error outside every other middleware, so its answer would
+    lack the headers a browser needs to show the message. Install this one innermost."""
+    try:
+        return await call_next(request)
+    except Exception as error:  # noqa: BLE001 -- the last stop for any fault of a route
+        return await handle_unexpected_error(request, error)
+
+
 def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ApiError, handle_api_error)
     app.add_exception_handler(BillingError, handle_billing_error)
@@ -146,4 +158,4 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, handle_http_error)
     app.add_exception_handler(PoolTimeout, handle_database_unavailable)
     app.add_exception_handler(OperationalError, handle_database_unavailable)
-    app.add_exception_handler(Exception, handle_unexpected_error)
+    app.middleware("http")(answer_unexpected_errors)

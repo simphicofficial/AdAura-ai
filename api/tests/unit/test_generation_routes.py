@@ -406,8 +406,8 @@ def test_the_databases_own_refusals_read_as_refusals(state: str, status: int,
 def test_an_unknown_database_error_is_not_hidden() -> None:
     client, store = build()
     store.database_error = DatabaseRefusal("XX000")
-    with pytest.raises(psycopg.errors.Error):
-        ask(client, "boom")
+    answer = ask(client, "boom")  # our fault, so never a 4xx that blames the member
+    assert (answer.status_code, answer.json()["code"]) == (500, "unexpected_error")
 
 
 def test_the_routes_answer_503_without_their_store_or_caps() -> None:

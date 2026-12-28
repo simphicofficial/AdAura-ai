@@ -347,8 +347,8 @@ def test_an_unexpected_database_error_is_not_hidden() -> None:
     client, assets = build(MemberRole.OWNER)
     ready = assets.ready()
     assets.database_error = Coded("57014")
-    with pytest.raises(psycopg.errors.Error):
-        save(client, [ready], ready, 0)
+    answer = save(client, [ready], ready, 0)  # our fault, so never a 4xx
+    assert (answer.status_code, answer.json()["code"]) == (500, "unexpected_error")
 
 
 def test_a_model_photo_is_its_own_kind_of_upload() -> None:

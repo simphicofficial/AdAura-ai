@@ -286,10 +286,10 @@ def test_the_databases_own_refusals_read_as_conflicts(state: str, code: str) -> 
 def test_an_unknown_database_error_is_not_hidden() -> None:
     client, store = prepared()
     store.database_error = DatabaseRefusal("XX000")
-    with pytest.raises(psycopg.errors.Error):
-        ask(client, "boom")
-    with pytest.raises(psycopg.errors.Error):
-        client.put(f"{BASE}/model", json={"model_id": None, "expected_revision": 1})
+    # Our fault, so a 500 and never a 4xx that blames the member.
+    changed = client.put(f"{BASE}/model", json={"model_id": None, "expected_revision": 1})
+    for answer in (ask(client, "boom"), changed):
+        assert (answer.status_code, answer.json()["code"]) == (500, "unexpected_error")
 
 
 def test_the_routes_answer_503_without_their_store() -> None:
