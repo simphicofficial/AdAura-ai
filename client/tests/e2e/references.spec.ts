@@ -17,15 +17,22 @@ test.beforeEach(async ({ page, request }) => {
   await signInTo(page, owner.email, businessA.id, origin);
 });
 
+async function add(page: import("@playwright/test").Page, value: string) {
+  await page.getByRole("button", { name: "Add competitor" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Brand or website").fill(value);
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+}
+
 test("saves zero and three references and shows each status", async ({ page }) => {
   await page.goto(`${origin}/brand?tab=competitors`);
   const panel = page.getByRole("region", { name: "Competitor references" });
-  await expect(panel.getByText("No competitor references yet.")).toBeVisible();
-  for (const [i, url] of ["https://a.example", "https://b.example", "https://c.example"].entries())
-    await panel.getByLabel(`Competitor website ${i + 1}`).fill(url);
-  await panel.getByRole("button", { name: "Save references" }).click();
-  await expect(panel.getByText("Reading", { exact: true })).toHaveCount(3);
-  await expect(panel.getByLabel("Competitor website 4")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Remove" })).toHaveCount(0);
+  for (const url of ["https://a.example", "https://b.example", "https://c.example"]) {
+    await add(page, url);
+    await expect(page.getByRole("dialog")).toBeHidden();
+  }
+  await expect(panel.getByRole("button", { name: "Remove" })).toHaveCount(3);
   // The background read finishes and the page refreshes to show each one as ready.
   await expect(panel.getByText("Ready", { exact: true })).toHaveCount(3);
 });
@@ -33,8 +40,7 @@ test("saves zero and three references and shows each status", async ({ page }) =
 test("a failed reference shows its reason, offers retry and does not block planning", async ({ page }) => {
   await page.goto(`${origin}/brand?tab=competitors`);
   const panel = page.getByRole("region", { name: "Competitor references" });
-  await panel.getByLabel("Competitor website 1").fill("https://unreachable.example");
-  await panel.getByRole("button", { name: "Save references" }).click();
+  await add(page, "https://unreachable.example");
   await expect(panel.getByText("Could not read")).toBeVisible();
   await expect(panel.getByText("The site could not be reached.")).toBeVisible();
   await expect(panel.getByText("Campaigns can still be planned without it.")).toBeVisible();
@@ -45,9 +51,8 @@ test("a failed reference shows its reason, offers retry and does not block plann
 test("an invalid address shows the field error under that input", async ({ page }) => {
   await page.goto(`${origin}/brand?tab=competitors`);
   const panel = page.getByRole("region", { name: "Competitor references" });
-  await panel.getByLabel("Competitor website 2").fill("http://localhost");
-  await panel.getByRole("button", { name: "Save references" }).click();
-  await expect(panel.getByLabel("Competitor website 2")).toHaveAttribute("aria-invalid", "true");
+  await add(page, "http://localhost");
+  await expect(panel.getByLabel("Brand or website")).toHaveAttribute("aria-invalid", "true");
   await expect(panel.getByText("Enter a public website address.").first()).toBeVisible();
 });
 
@@ -62,5 +67,5 @@ test("a Viewer sees the references without inputs", async ({ page, request }) =>
   await page.goto(`${origin}/brand?tab=competitors`);
   const panel = page.getByRole("region", { name: "Competitor references" });
   await expect(panel).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Save references" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Add competitor" })).toHaveCount(0);
 });

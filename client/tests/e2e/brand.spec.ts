@@ -56,14 +56,34 @@ test("a completed profile is edited on Brand profile and saves with confirmation
   await expect(page.getByRole("complementary", { name: "Sample advertisement" }).getByText("Noor Threads")).toBeVisible();
   await page.getByRole("tab", { name: "Ad style" }).click();
   await expect(page.getByRole("tab", { name: "Ad style" })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("radio", { name: /^Minimal & understated/ }).check();
+  await page.getByRole("radio", { name: /^Minimal/ }).check();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Brand profile saved" })).toBeVisible();
 
   // A second save must not be reported as stale: the page took the new revision.
-  await page.getByRole("radio", { name: /^Elegant & warm/ }).check();
+  await page.getByRole("radio", { name: /^Elegant and warm/ }).check();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Brand profile saved" })).toBeVisible();
   // The choice stays selected after saving.
-  await expect(page.getByRole("radio", { name: /^Elegant & warm/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^Elegant and warm/ })).toBeChecked();
+});
+
+test("Product only and competitor names survive a reload locally", async ({ page, request }) => {
+  await request.post(`${stubApi}/__stub/p2-reset`, { data: { brandComplete: true } });
+  await page.goto(`${origin}/brand?tab=creative`);
+  const product = page.getByRole("radio", { name: /Product only/ });
+  await product.check();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText(/Product only on this browser/)).toBeVisible();
+  await page.reload();
+  await expect(product).toBeChecked();
+  await page.goto(`${origin}/brand?tab=planning`);
+  await page.getByRole("button", { name: "Add competitor" }).click();
+  await page.getByLabel("Brand or website").fill("Local label");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Local label")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Local label")).toBeVisible();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByText("Local label")).toHaveCount(0);
 });
