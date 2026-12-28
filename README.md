@@ -155,7 +155,7 @@ The API verifies Clerk session tokens offline and enables sign-in only when both
 | `POST /v1/billing/portal` | Owner | A short-lived link to Paddle's portal for the payment method, invoices and cancellation. |
 | `POST /v1/webhooks/paddle` | Paddle (signed) | Verifies `Paddle-Signature`, saves the event and queues it for the batch worker. |
 | `GET /v1/notifications`; `PATCH /v1/notifications/{id}` | Recipient | Your own notices about finished background work. Mark one read with `{"read": true}`. |
-| `GET /v1/events` | Any member | Server-sent progress events for the active business. Replays from `Last-Event-ID` and sends `reset` past the end. Each user may have up to 5 streams, and a stream closes after 15 minutes so the client can reconnect. |
+| `GET /v1/events` | Any member | Server-sent progress events for the active business. Replays from `Last-Event-ID` and sends `reset` past the end. Each user may have up to 5 streams, and a stream closes after 225 seconds so the client can reconnect. |
 
 Every route checks the session, the rate limit (429 `rate_limited`), the role (403 `forbidden`) and, for writes, billing read-only mode (403 `read_only`) before it reads data. Responses carry `X-Request-ID`, `no-store` caching and hardening headers. Logs are JSON lines with credentials, signed URLs and emails redacted. Set `ADAURA_TELEMETRY=console` to print OpenTelemetry spans locally. The [threat model](docs/agent/THREAT-MODEL.md) lists each control and the test that proves it.
 
