@@ -6,7 +6,8 @@ from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from starlette.requests import ClientDisconnect
 
 from adaura.domain.billing.credits import (
     BillingError,
@@ -15,6 +16,10 @@ from adaura.domain.billing.credits import (
     ReadOnly,
     UnpricedOperation,
 )
+
+
+# What web servers log when the caller hung up first. It is not in the HTTP standard.
+CLIENT_CLOSED_REQUEST = 499
 
 
 class ApiError(Exception):
@@ -91,7 +96,15 @@ async def handle_billing_error(request: Request, error: Exception) -> JSONRespon
     return await handle_api_error(request, ApiError(status, error.code, message))
 
 
+async def handle_client_disconnect(request: Request, error: Exception) -> Response:
+    """The caller hung up before its body was read, mostly a webhook sent while the API was
+    waking up. Nothing was saved and nobody reads this answer; the status keeps it out of the
+    server errors in the request log, and says "not received" to anything in between."""
+    return Response(status_code=CLIENT_CLOSED_REQUEST)
+
+
 def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ApiError, handle_api_error)
     app.add_exception_handler(BillingError, handle_billing_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
+    app.add_exception_handler(ClientDisconnect, handle_client_disconnect)
