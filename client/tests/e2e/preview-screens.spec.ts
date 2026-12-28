@@ -64,18 +64,19 @@ test("the sidebar reaches performance, accounts, billing and notifications", asy
 test("billing shows the real plan and turns read-only after a failed renewal", async ({ page, request }) => {
   await request.post(`${stubApi}/__stub/billing?state=active`);
   await page.goto(`${origin}/billing`);
-  await expect(page.getByRole("list", { name: "Billing summary" })).toContainText("Starter");
-  await expect(page.getByRole("list", { name: "Billing summary" })).toContainText("112");
+  await expect(page.getByRole("region", { name: "Billing summary" })).toContainText("Starter");
+  await expect(page.getByRole("region", { name: "Billing summary" })).toContainText("112");
+  await page.locator("#credits summary").click();
   // Prices come from GET /v1/billing/rates, not from sample data.
   const prices = page.getByRole("table", { name: "Credit cost of each action" });
   await expect(prices.getByRole("row", { name: /Regenerate a visual/ })).toContainText("2");
   await expect(prices.getByRole("row", { name: /Replacement for a declining ad/ })).toContainText("3");
-  await page.getByRole("tab", { name: "Explore plans" }).click();
-  await expect(page.getByRole("listitem", { name: "Growth plan" })).toContainText("$49.00");
+  await page.getByRole("button", { name: "Compare plans" }).click();
+  await expect(page.getByRole("article", { name: "Growth plan" })).toContainText("$49.00");
   // A cancel scheduled in the Paddle portal: the plan ends, it does not renew.
   await request.post(`${stubApi}/__stub/billing?state=canceling`);
   await page.goto(`${origin}/billing`);
-  const summary = page.getByRole("list", { name: "Billing summary" });
+  const summary = page.getByRole("region", { name: "Billing summary" });
   await expect(summary).toContainText("Ends 15 Jan 2027");
   await expect(summary).not.toContainText("Renews");
   await expect(page.getByText("Unused credits expire 15 Jan 2027")).toBeVisible();
@@ -92,12 +93,12 @@ test("billing shows the real plan and turns read-only after a failed renewal", a
 test("the Owner upgrades, moves down at the renewal and undoes it", async ({ page, request }) => {
   await request.post(`${stubApi}/__stub/billing?state=declined`);
   await page.goto(`${origin}/billing`);
-  const summary = page.getByRole("list", { name: "Billing summary" });
+  const summary = page.getByRole("region", { name: "Billing summary" });
   const dialog = page.getByRole("dialog");
 
   // A declined card changes nothing and points to the payment method.
-  await page.getByRole("tab", { name: "Explore plans" }).click();
-  await page.getByRole("button", { name: "Upgrade to Growth" }).click();
+  await page.getByRole("button", { name: "Compare plans" }).click();
+  await page.getByRole("button", { name: "Choose Growth" }).click();
   await expect(dialog).toContainText("$15.00");
   await expect(dialog).toContainText("150");
   await expect(dialog).toContainText("$49.00 and 400 credits a month");
@@ -107,16 +108,17 @@ test("the Owner upgrades, moves down at the renewal and undoes it", async ({ pag
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
   await request.post(`${stubApi}/__stub/billing?state=active`);
-  await page.getByRole("button", { name: "Upgrade to Growth" }).click();
+  await page.getByRole("button", { name: "Choose Growth" }).click();
   await dialog.getByRole("button", { name: "Pay $15.00 and upgrade" }).click();
   await expect(page.getByText("Payment confirmed.")).toBeVisible();
   await expect(summary).toContainText("Growth");
+  await page.locator("#credits summary").click();
   // Used is measured against the 250 credits this month was given, not Growth's 400.
   await expect(page.getByRole("meter", { name: "Monthly credits used" })).toHaveAttribute("aria-valuemax", "250");
 
   // Down: Growth stays until the renewal, with a warning about the limits in use.
-  await page.getByRole("tab", { name: "Explore plans" }).click();
-  await page.getByRole("button", { name: "Switch to Starter" }).click();
+  await page.getByRole("button", { name: "Compare plans" }).click();
+  await page.getByRole("button", { name: "Choose Starter" }).click();
   await expect(dialog).toContainText("You keep Growth");
   await expect(dialog).toContainText("You use more campaign slots than Starter includes.");
   await dialog.getByRole("button", { name: "Switch to Starter" }).click();
@@ -189,4 +191,30 @@ test("performance filters update the chart, calculator and exported rows", async
   await expect(page.getByRole("button", { name: /Export CSV/ })).toBeDisabled();
   await page.getByRole("button", { name: /Explore sample campaigns/ }).click();
   await expect(page.getByRole("heading", { name: "Performance trend" })).toBeVisible();
+});
+
+test("Ad accounts groups channels, supports demo edits and respects preview restrictions", async ({ page }) => {
+  await page.goto(origin + "/accounts");
+  const main = page.getByRole("region", { name: "Noor Threads, Main" });
+  const bridal = page.getByRole("region", { name: "Noor Bridal" });
+  await expect(main.getByRole("article")).toHaveCount(2);
+  await expect(bridal.getByText("Expired", {exact:true})).toHaveCount(2);
+  await page.getByRole("alert").getByRole("button", { name: "Reconnect" }).click();
+  await expect(bridal.getByText("Connected", {exact:true})).toHaveCount(2);
+  await main.getByRole("button", {name:"Edit profile"}).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Instagram profile").fill("@sample");
+  await dialog.getByRole("button", {name:"Save changes"}).click();
+  await expect(main.getByText("@sample")).toBeVisible();
+  await main.getByRole("button", {name:"Manage account"}).click();
+  await dialog.getByRole("button", {name:"Disconnect"}).click();
+  await dialog.getByRole("button", {name:/Disconnect Noor/}).click();
+  await expect(page.getByText("1 of 3 slots used")).toBeVisible();
+  await page.goto(origin + "/accounts?state=limit");
+  await page.getByRole("button", {name:"Connect account",exact:true}).click();
+  await expect(dialog.getByRole("link")).toHaveAttribute("href", "/billing");
+  await page.keyboard.press("Escape");
+  await page.goto(origin + "/accounts?state=viewer");
+  await expect(main.getByRole("button", {name:"View account"})).toBeVisible();
+  await expect(page.getByRole("button", {name:/Reconnect|Edit page|Edit profile|Connect account/})).toHaveCount(0);
 });

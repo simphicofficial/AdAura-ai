@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import "./settings.css";
 import Link from "next/link";
 import { useState } from "react";
-import { FormMessage, PageTitle } from "@/components/app/page";
+import { FormMessage } from "@/components/app/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { RoleName } from "@/features/identity/role-badge";
 import { BusinessProfile, type BusinessSettings } from "./business-profile";
@@ -40,6 +41,7 @@ export function OrganizationSettings({
   const router = useRouter();
   const requested = params.get("tab") ?? "general";
   const tab = oldTabs[requested] ?? requested;
+  const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const canManage = role === "owner";
   const [message, setMessage] = useState<string | null>(null);
   useBusinessChange(() => setMessage(null));
@@ -51,35 +53,39 @@ export function OrganizationSettings({
         setMessage(null);
         router.replace(`/organization?tab=${next}`, { scroll: false });
       }}
-      className="gap-6"
+      className="workspace-settings biz-settings bs-d"
     >
       <header className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
-        <div className="grid gap-1.5">
-          <p className="text-[11px] font-semibold tracking-[0.14em] text-rusty-spice uppercase">Workspace settings</p>
-          <PageTitle>
+        <div>
+          <small>Workspace settings</small>
+          <h1>
             {title} <em className="display-accent">{accent}</em>
-          </PageTitle>
+          </h1>
         </div>
+        {tab !== "team" && <div ref={setActions} />}
         {tab === "team" && <InviteMember key={businessId} canManage={canManage} onInvited={setMessage} />}
       </header>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border">
+      <div className="bs-nav">
         <TabsList variant="line" aria-label="Business settings sections" className="border-0">
           {sections.map(([value, label]) => (
-            <TabsTrigger key={value} value={value} className="flex-none">
+            <TabsTrigger key={value} value={value} className="bs-navlink flex-none">
               {label}
             </TabsTrigger>
           ))}
         </TabsList>
         {[["/accounts", "Ad accounts"], ["/billing", "Billing"]].map(([href, label]) => (
-          <Link key={href} href={href} className="px-1 text-sm leading-10 font-medium text-muted-foreground hover:text-rusty-spice">
+          <Link key={href} href={href} className="bs-navlink">
             {label}
           </Link>
         ))}
       </div>
       <TabsContent value="general">
         <BusinessProfile
+          actions={actions}
+          key={businessId + userId}
           settings={settings}
           canManage={canManage}
+          teammates={(members ?? []).filter(m => m.state === "active" && m.role !== "owner").map(m => m.display_name ?? m.email ?? "Member")}
           owners={(members ?? []).filter((m) => m.state === "active" && m.role === "owner").map((m) => m.display_name ?? m.email ?? "Owner")}
         />
       </TabsContent>

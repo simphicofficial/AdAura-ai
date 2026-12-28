@@ -1,3 +1,4 @@
+import "./settings.css";
 import Link from "next/link";
 
 const links = [
@@ -9,10 +10,10 @@ const links = [
 
 export function SettingsLinks({ active }: { active: "/accounts" | "/billing" }) {
   return (
-    <nav aria-label="Workspace settings" className="mb-6 flex flex-wrap gap-x-4 border-b">
+    <nav aria-label="Workspace settings" className="bs-nav">
       {links.map(([href, label]) => (
         <Link key={href} href={href} aria-current={active === href ? "page" : undefined}
-          className="border-b-2 border-transparent px-3 py-3 text-sm font-medium text-muted-foreground hover:text-rusty-spice aria-[current=page]:border-crimson-carrot aria-[current=page]:text-rusty-spice">
+          className="bs-navlink">
           {label}
         </Link>
       ))}

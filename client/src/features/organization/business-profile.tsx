@@ -1,23 +1,20 @@
 "use client";
 
 import { useOrganization, useUser } from "@clerk/nextjs";
-import { Copy, ImageUp, LogOut, Trash2, UserRoundX } from "lucide-react";
+import { Bell, Globe, LogOut, Mail, ShieldCheck } from "lucide-react";
+import { createPortal } from "react-dom";
+import { remember, useLocalValue } from "../brand/brand-local";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
-import { FormField } from "@/components/app/form";
+import { useRef, useState } from "react";
 import { FormMessage } from "@/components/app/page";
-import { IconTile } from "@/components/app/sunny";
-import { BusinessIcon, CheckIcon, OccasionIcon, ShieldIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { saveBusinessSettings } from "@/features/occasions/actions";
 import { regionNames } from "@/features/occasions/month";
 import type { components } from "@/server/api-schema";
-import { BusinessMark } from "./business-switcher";
 import { useBusinessChange } from "./use-business-change";
 import { whileOnline } from "./while-online";
 
@@ -30,7 +27,7 @@ const timezones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedV
  * The business's own details. Name and logo belong to Clerk's organization; region and time zone to
  * /v1/business. One "Save changes" covers the fields that were edited.
  */
-export function BusinessProfile({ settings, canManage, owners }: { settings: BusinessSettings | null; canManage: boolean; owners: string[] }) {
+export function BusinessProfile({ settings, canManage, owners, teammates, actions }: { teammates: string[]; actions: HTMLDivElement | null; settings: BusinessSettings | null; canManage: boolean; owners: string[] }) {
   const { organization, membership, isLoaded } = useOrganization();
   const { user } = useUser();
   const router = useRouter();
@@ -39,12 +36,20 @@ export function BusinessProfile({ settings, canManage, owners }: { settings: Bus
   const [busy, setBusy] = useState<"save" | "logo" | "leave" | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
   const [timezoneError, setTimezoneError] = useState<string>();
-  const [copied, setCopied] = useState(false);
+  const key = "adaura-settings:" + user?.id + ":" + organization?.id;
+  const raw = useLocalValue(key);
+  const defaults = { email:"", phone:"", website:"", country:"", currency:"PKR", week:"Monday", approvals:true, performance:true, billing:false };
+  let saved = defaults;
+  try { saved = { ...defaults, ...JSON.parse(raw || "{}") }; } catch { /* Keep defaults. */ }
+  const [patch, setPatch] = useState<Partial<typeof defaults>>({});
+  const local = { ...saved, ...patch };
+  const [transfer, setTransfer] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Edits belong to the business they were typed for: switching business drops them.
   useBusinessChange(() => {
+    setPatch({});
     setDraft({ name: null, region: null, timezone: null });
     setMessage(null);
     setTimezoneError(undefined);
@@ -66,10 +71,14 @@ export function BusinessProfile({ settings, canManage, owners }: { settings: Bus
   const timezone = draft.timezone ?? settings?.timezone ?? "";
   const nameChanged = name.trim() !== organization.name;
   const settingsChanged = Boolean(settings) && (region !== settings!.region || timezone.trim() !== settings!.timezone);
-  const dirty = nameChanged || settingsChanged;
+  const dirty = nameChanged || settingsChanged || JSON.stringify(local) !== JSON.stringify(saved);
+  const countries = { ...regionNames, AE:"United Arab Emirates", GB:"United Kingdom", US:"United States" } as Record<string,string>;
+  const country = local.country || region;
+  const disabled = !canManage || !!busy;
   const isOwner = membership?.role === "org:owner" || membership?.role === "org:admin";
 
   const discard = () => {
+    setPatch({});
     setDraft({ name: null, region: null, timezone: null });
     setMessage(null);
     setTimezoneError(undefined);
@@ -93,6 +102,11 @@ export function BusinessProfile({ settings, canManage, owners }: { settings: Bus
           return;
         }
       }
+      if (!remember(key, JSON.stringify(local))) {
+        setMessage({tone:"error", text:"Browser preferences could not be saved."});
+        return;
+      }
+      setPatch({});
       setDraft({ name: null, region: null, timezone: null });
       setMessage({ tone: "success", text: "Business settings saved." });
       router.refresh();
@@ -117,163 +131,69 @@ export function BusinessProfile({ settings, canManage, owners }: { settings: Bus
     }
   };
 
+  const submit = <button type="submit" form="business-profile" className="cm-primary" disabled={disabled || !dirty}>{busy === "save" ? "Saving..." : "Save changes"}</button>;
+  const heading = (Icon: typeof Mail, title: string) => <div className="bs-heading"><span className="bs-icon"><Icon size={20} /></span><h2>{title}</h2></div>;
+  const contact = (field: "email" | "phone" | "website", label:string, type:string, hint:string) =>
+    <label className="bs-field">{label}<input type={type} placeholder={hint} value={local[field]} disabled={disabled} onChange={e=>setPatch({...patch,[field]:e.target.value})}/></label>;
   return (
-    <form
-      className="@container grid gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
-    >
-      <div aria-live="polite" className="grid gap-3 empty:hidden">
-        {message && (
-          <FormMessage tone={message.tone} role={message.tone === "error" ? "alert" : "status"}>
-            {message.text}
-          </FormMessage>
-        )}
-        {!canManage && (
-          <FormMessage tone="info" role="note">
-            View only. An Owner can change the business settings.
-          </FormMessage>
-        )}
-      </div>
-
-      <section aria-label="Business profile" className="flex flex-wrap items-center gap-4 rounded-[20px] border border-border bg-card p-5 shadow-card">
-        <BusinessMark name={organization.name} imageUrl={organization.imageUrl} className="size-16 rounded-2xl text-2xl" />
-        <div className="grid min-w-[12rem] flex-1 gap-1">
-          <p className="text-xs text-muted-foreground">Business profile</p>
-          <p className="text-lg font-semibold break-words">{organization.name}</p>
-          {settings && (
-            <p className="text-sm text-muted-foreground">
-              {regionNames[settings.region] ?? settings.region} · {settings.timezone}
-            </p>
-          )}
+    <form id="business-profile" className="bs-form" onSubmit={e=>{e.preventDefault(); if (!disabled && dirty && name.trim()) void save();}}>
+      {actions && createPortal(<div className="bs-actions">
+        <p role="status">{!canManage ? "View only" : dirty ? "Unsaved changes" : "Saved"}</p>
+        {dirty && <button type="button" className="cm-link" disabled={!!busy} onClick={discard}>Discard</button>}
+        {canManage && submit}
+      </div>,actions)}
+      {message && <FormMessage tone={message.tone} role={message.tone==="error"?"alert":"status"}>{message.text}</FormMessage>}
+      {!settings && <p role="alert">Regional settings are unavailable. Reload to try again.</p>}
+      <section className="bs-hero">
+        <div className="bs-brand">
+          <div className="bs-logo">{organization.hasImage ? <Image unoptimized width={104} height={104} className="bs-img" src={organization.imageUrl} alt="" /> : name.trim().charAt(0).toUpperCase()}</div>
+          <div className="bs-copy"><small>Business profile</small><strong>{name.trim() || "Your business"}</strong><strong>{local.email || "No contact email"}</strong></div>
         </div>
-        {canManage && (
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" className="rounded-full" loading={busy === "logo"} loadingText="Uploading…" onClick={() => fileRef.current?.click()}>
-              <ImageUp />
-              {organization.hasImage ? "Replace logo" : "Upload logo"}
-            </Button>
-            {organization.hasImage && (
-              <Button type="button" variant="ghost" size="sm" disabled={busy !== null} onClick={() => void setLogo(null)}>
-                <Trash2 />
-                Remove
-              </Button>
-            )}
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden="true"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void setLogo(file);
-              }}
-            />
-          </div>
-        )}
+        <div className="bs-pills">{[countries[country], local.currency, timezone].map((x,i)=><strong key={i}>{x}</strong>)}</div>
+        {canManage && <div className="bs-tools">
+          <input ref={fileRef} type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0]; if(file) void setLogo(file); e.target.value="";}}/>
+          <button type="button" className="bs-btn" disabled={disabled} onClick={()=>fileRef.current?.click()}>{organization.hasImage?"Change logo":"Upload logo"}</button>
+          {organization.hasImage && <button type="button" className="cm-link" disabled={disabled} onClick={()=>void setLogo(null)}>Remove</button>}
+        </div>}
       </section>
-
-      <div className="grid items-start gap-4 @3xl:grid-cols-2">
-        <Card icon={<IconTile icon={BusinessIcon} tone="brief" />} title="Business details" id="details-title">
-          <FormField label="Business name" htmlFor="org-name" required hint="Also shown in the sidebar and in invitations to your team.">
-            <Input id="org-name" value={name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} minLength={2} maxLength={80} required disabled={!canManage} autoComplete="organization" />
-          </FormField>
-        </Card>
-
-        <Card icon={<IconTile icon={OccasionIcon} tone="brief" />} title="Regional preferences" id="region-title">
-          {settings ? (
-            <>
-              <FormField label="Business region" htmlFor="settings-region">
-                <NativeSelect id="settings-region" value={region} disabled={!canManage} onChange={(event) => setDraft({ ...draft, region: event.target.value })}>
-                  {Object.entries(regionNames).map(([code, label]) => (
-                    <NativeSelectOption key={code} value={code}>
-                      {label}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </FormField>
-              <FormField label="Time zone" htmlFor="settings-timezone" error={timezoneError} errorId="settings-timezone-error">
-                <Input
-                  id="settings-timezone"
-                  list="timezones"
-                  value={timezone}
-                  disabled={!canManage}
-                  required
-                  aria-invalid={timezoneError ? true : undefined}
-                  aria-describedby={timezoneError ? "settings-timezone-error" : undefined}
-                  onChange={(event) => setDraft({ ...draft, timezone: event.target.value })}
-                />
-              </FormField>
-              <datalist id="timezones">
-                {timezones.map((zone) => (
-                  <option key={zone} value={zone} />
-                ))}
-              </datalist>
-              <p className="text-xs text-muted-foreground">These decide which occasions appear and what day it is. Campaign budgets and posting times stay unchanged.</p>
-            </>
-          ) : (
-            <FormMessage tone="error" role="alert">
-              The region and time zone are not available right now. Reload to try again.
-            </FormMessage>
-          )}
-        </Card>
+      <div className="bs-grid">
+        <section className="bs-card">{heading(Mail,"Contact details")}
+          <div className="bs-fields">
+            <label className="bs-field">Business name<input required pattern=".*\S.*" maxLength={256} disabled={disabled} value={name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label>
+            {contact("email","Business email","email","hello@example.com")}
+            {contact("phone","Phone number","tel","+92 300 0000000")}
+            {contact("website","Website","url","https://example.com")}
+          </div><p>Your business name also appears in the sidebar and brand profile.</p>
+        </section>
+        <section className="bs-card">{heading(Globe,"Regional preferences")}
+          <div className="bs-fields">
+            <label className="bs-field">Country<select disabled={disabled || !settings} value={country} onChange={e=>{
+              const code=e.target.value, supported=Object.hasOwn(regionNames,code);
+              setPatch({...patch,country:supported?"":code});setDraft({...draft,region:supported?code:null});
+            }}>{Object.entries(countries).map(([code,label])=><option value={code} key={code}>{label}</option>)}</select></label>
+            <label className="bs-field">Currency<select value={local.currency} disabled={disabled} onChange={e=>setPatch({...patch,currency:e.target.value})}>{["PKR","INR","BDT","AED","GBP","USD","EUR"].map(v=><option key={v}>{v}</option>)}</select></label>
+            <label className="bs-field">Time zone<select disabled={disabled || !settings} value={timezone} onChange={e=>setDraft({...draft,timezone:e.target.value})}>{Array.from(new Set([settings?.timezone ?? "", "Asia/Karachi","Asia/Kolkata","Asia/Dhaka","Asia/Dubai","Europe/London","America/New_York","UTC",...timezones])).map(v=><option key={v}>{v}</option>)}</select>{timezoneError}</label>
+            <label className="bs-field">Week starts on<select value={local.week} disabled={disabled} onChange={e=>setPatch({...patch,week:e.target.value})}>{["Monday","Sunday","Saturday"].map(v=><option key={v}>{v}</option>)}</select></label>
+          </div><p>These preferences don’t change campaign budgets or posting times.</p>
+        </section>
       </div>
-
-      {canManage && (
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {dirty && (
-            <Button type="button" variant="ghost" onClick={discard} disabled={busy !== null}>
-              Discard
-            </Button>
-          )}
-          <Button type="submit" size="lg" className="rounded-full" loading={busy === "save"} loadingText="Saving…" disabled={!dirty || name.trim().length < 2}>
-            Save changes
-          </Button>
-        </div>
-      )}
-
-      <Card icon={<IconTile icon={ShieldIcon} tone="brief" />} title="Workspace access" id="access-title">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="font-semibold">{owners.join(", ") || "Owner"}</p>
-            <p className="text-sm text-muted-foreground">{owners.length > 1 ? "Business owners" : "Business owner"}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Link href="/organization?tab=members" className="text-sm font-medium text-rusty-spice hover:underline">
-              Manage team →
-            </Link>
-            {!isOwner && (
-              <Button type="button" variant="outline" className="rounded-full text-danger" onClick={() => setLeaving(true)}>
-                <UserRoundX />
-                Leave {organization.name}
-              </Button>
-            )}
+      <section className="bs-card">{heading(Bell,"Email notifications")}
+        <div>{([["approvals","Approvals","Plans, creative reviews and publishing requests"],["performance","Performance","Campaign results and drops in clicks"],["billing","Accounts and billing","Expired connections and payment updates"]] as const).map(([id,title,info])=>
+          <label className="bs-pref" key={id}><span className="bs-copy"><strong>{title}</strong><span className="text-[13px] text-muted-foreground">{info}</span></span><input type="checkbox" role="switch" aria-label={title} checked={local[id]} disabled={disabled} onChange={e=>setPatch({...patch,[id]:e.target.checked})}/></label>)}</div>
+      </section>
+      <section className="bs-card">{heading(ShieldCheck,"Workspace access")}
+        <div className="bs-row"><div className="bs-copy"><strong>{owners.join(", ") || "Unavailable"}</strong><p>Business owner</p></div>
+          <div className="bs-tools"><Link href="/organization?tab=team" className="cm-link">Manage team →</Link>
+            {canManage && <button type="button" className="bs-btn" onClick={()=>setTransfer(true)}>Transfer ownership</button>}
+            <button className="bs-btn" type="button" onClick={()=>isOwner || canManage ? setMessage({tone:"error",text:"Assign another owner and change your role before leaving."}):setLeaving(true)}>Leave business</button>
           </div>
         </div>
-        {isOwner && <p className="text-xs text-muted-foreground">An Owner can’t leave. Make another member Owner in Team, then change your own role.</p>}
-        <div className="flex items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-          <span>Business ID, to quote to support:</span>
-          <code className="min-w-0 truncate font-mono">{organization.id}</code>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={copied ? "Copied" : "Copy business ID"}
-            onClick={async () => {
-              await navigator.clipboard.writeText(organization.id);
-              setCopied(true);
-              window.setTimeout(() => setCopied(false), 1500);
-            }}
-          >
-            {copied ? <CheckIcon className="size-4" /> : <Copy className="size-4" />}
-          </Button>
-        </div>
-      </Card>
-
+      </section>
+      <footer className="bs-footer"><p>Contact, currency, week start, extra countries and email preferences stay in this browser. No emails are sent.</p>{canManage && submit}</footer>
+      <Dialog open={transfer} onOpenChange={setTransfer}><DialogContent><DialogHeader><DialogTitle>Transfer ownership</DialogTitle><DialogDescription>{teammates.length ? "Preview only. Choose a teammate to see the proposed owner. Access will stay unchanged." : "Invite a teammate before transferring ownership."}</DialogDescription></DialogHeader>
+        {!!teammates.length && <label className="bs-field">New owner<select>{teammates.map((v,i)=><option key={i}>{v}</option>)}</select></label>}
+        <DialogFooter><Button type="button" onClick={()=>setTransfer(false)}>Close</Button></DialogFooter>
+      </DialogContent></Dialog>
       <Dialog open={leaving} onOpenChange={setLeaving}>
         <DialogContent className="rounded-3xl sm:max-w-md">
           <DialogHeader>
@@ -309,19 +229,5 @@ export function BusinessProfile({ settings, canManage, owners }: { settings: Bus
         </DialogContent>
       </Dialog>
     </form>
-  );
-}
-
-function Card({ icon, title, id, children }: { icon: ReactNode; title: string; id: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="grid content-start gap-4 rounded-[20px] border border-border bg-card p-5 shadow-card">
-      <div className="flex items-center gap-3">
-        {icon}
-        <h2 id={id} className="text-lg font-semibold tracking-tight">
-          {title}
-        </h2>
-      </div>
-      {children}
-    </section>
   );
 }

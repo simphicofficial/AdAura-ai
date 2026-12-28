@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useRef, useState } from "react";
 import { FormMessage } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { RoleBadge, roleLabel, type RoleName } from "@/features/identity/role-ba
 import { PersonDialog } from "./team-dialogs";
 import { PersonIdentity, PersonStatus, type Person } from "./team-person";
 
-const columns = "@2xl:grid-cols-[minmax(0,2.25fr)_1fr_1fr_2rem]";
+const columns = "@2xl:grid-cols-[minmax(0,2.25fr)_1fr_1fr_1.1fr_2rem]";
 
 function count(number: number, one: string) {
   return `${number} ${one}${number === 1 ? "" : "s"}`;
@@ -66,7 +66,7 @@ export function TeamDirectory({
       </div>
 
       <section aria-labelledby="team-title" className="@container rounded-[20px] border border-border bg-card px-4 pb-2 shadow-elevation sm:px-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 py-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 py-[22px]">
           <div className="grid gap-0.5">
             <h2 id="team-title" className="text-lg font-semibold tracking-[-0.02em]">
               Team members
@@ -76,10 +76,9 @@ export function TeamDirectory({
               {canManage && ` · ${count(shown.length - joined, "pending invitation")}`}
             </p>
           </div>
-          <div className="flex w-full flex-wrap gap-2 @2xl:w-auto">
+          <div className="team-filters">
             <div className="relative min-w-0 flex-1 basis-56">
-              <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input type="search" aria-label="Search name or email" placeholder="Search name or email" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+              <Input type="search" aria-label="Search name or email" placeholder="Search name or email" value={search} onChange={(e) => setSearch(e.target.value)} className="px-3" />
             </div>
             <NativeSelect aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)} className="w-36">
               <NativeSelectOption value="all">All roles</NativeSelectOption>
@@ -102,7 +101,7 @@ export function TeamDirectory({
             <div aria-hidden="true" className={`hidden gap-4 rounded-xl bg-bright-snow px-3 py-3 text-[11px] font-semibold tracking-[0.065em] text-muted-foreground uppercase @2xl:grid ${columns}`}>
               <span>Member</span>
               <span>Role</span>
-              <span>Status</span>
+              <span>Status</span><span>Last active</span>
             </div>
             <ul aria-label="Team members">
               {shown.map((person) => (
@@ -119,13 +118,14 @@ export function TeamDirectory({
                     className={`group grid w-full grid-cols-[minmax(0,1fr)_2rem] items-center gap-x-4 gap-y-2 rounded-xl px-3 py-4 text-left hover:bg-bright-snow focus-visible:outline-2 focus-visible:outline-rusty-spice ${columns}`}
                   >
                     <PersonIdentity person={person} />
-                    <span id={`${person.id}-about`} className="col-start-1 row-start-2 flex items-center gap-4 pl-14 @2xl:contents">
+                    <span id={`${person.id}-about`} className="col-start-1 row-start-2 flex flex-wrap items-center gap-2 pl-14 @2xl:contents">
                       <span>
                         <RoleBadge role={person.role} />
                       </span>
                       <PersonStatus person={person} />
+                      <span className={person.kind==="invited" ? "hidden text-xs text-muted-foreground @2xl:block" : "w-full text-xs text-muted-foreground"}><span className="@2xl:hidden">Last active · </span>{person.kind === "invited" ? "Not joined" : person.you ? "Now" : "Unavailable"}</span>
                     </span>
-                    <span aria-hidden="true" className="col-start-2 row-start-1 grid size-8 place-items-center rounded-full border border-border bg-card group-hover:border-seashell group-hover:bg-seashell group-hover:text-rusty-spice @2xl:col-start-4">
+                    <span aria-hidden="true" className="col-start-2 row-start-1 grid size-8 place-items-center rounded-full border border-border bg-card group-hover:border-seashell group-hover:bg-seashell group-hover:text-rusty-spice @2xl:col-start-5">
                       <ChevronRight className="size-4" />
                     </span>
                   </button>

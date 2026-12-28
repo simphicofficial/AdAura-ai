@@ -38,3 +38,26 @@ The approved reference is AdAura-Prototype-Reference. Keep its three tabs and co
 - See [three-step onboarding](ONBOARDING-BACKEND-UPGRADE.md). Saved values take priority. Browser onboarding defaults are suggestions for missing fields. Agree a mapping from multiple product categories to the primary fashion category.
 - The preview uses sample photography, captions and a brand initial. The brand response does not supply a preview logo. Define the approved business-logo source if the prototype avatar should follow uploaded branding. Agree mappings for legacy free-text voices outside the three presets. Keep existing values when no replacement was chosen.
 - Verify switching organizations isolates defaults and assets. Once the API supports the missing values, migrate local choices with user confirmation and remove the browser overrides.
+
+## Workspace settings
+
+### Business (/organization)
+
+- Clerk owns the organization name and logo. The business API currently saves region and time zone with an expected revision. Logo changes still apply immediately through Clerk. The prototype stages the logo until Save and mirrors the name to Brand. Decide whether the business and brand names should be synchronized before changing that behavior.
+- Business email, phone, website, currency, first weekday and countries outside PK/IN/BD are browser preferences scoped to the user and organization. They cannot affect billing, campaign currency, scheduling or other members. Extend GET and PUT /v1/business with validated fields, supported regions and explicit locale semantics. Reject stale or unauthorized writes and preserve existing campaign snapshots.
+- Approvals, Performance and Accounts and billing email switches are local previews. No mail is sent. Define business versus per-member ownership and delivery defaults. Support opt-out, permission checks, retries and deduplication before switching on delivery.
+- Ownership transfer previews a member selection only. A real transfer needs a server operation that validates both active memberships, prevents loss of the last owner, reconciles Clerk roles and records an audit event. Owner exit remains guarded. Verify revoked membership during transfer, duplicate submits and two concurrent owners.
+
+### Team (/organization?tab=team)
+
+- Memberships and invitations provide identity, role and state. The directory uses initials, Now for the current member, Not joined for invitations and Unavailable for missing activity. Provide authorized avatar and last_active_at fields, define how activity is recorded and restrict it to the selected business. Verify that another tenant cannot see either field.
+
+### Ad accounts (/accounts)
+
+- The prototype shows paired Facebook Page and Instagram profile cards, slot usage, defaults and reconnect actions. The frontend now shows those cards using sample data. Editing page or profile labels and changing connection state only updates component state. Reload restores the examples. Connect account explains the unavailable Meta login or links to Billing at the slot limit. The preview role switch is a visual fixture and cannot authorize real changes. No live connection, sync times or provider permissions are established by it. Confirm which profile metadata is in scope under the single Meta integration and Facebook Feed publishing requirement. Do not infer Instagram publishing from the design.
+- Before any real use, provide business-scoped connection, expiry, access checks and profile data, enforce plan limits and owner authorization, and test disconnect and reconnect with sandbox accounts.
+
+### Billing (/billing)
+
+- The prototype shows sample PKR prices, a Pro tier, payment method and invoices. Use the actual catalog, usage, rates and Paddle sandbox state for purchases. Scale is an inquiry preview only. Agree the third plan, currency, limits and prices before provisioning it. A local business currency selection must never change checkout amounts.
+- Payments currently opens the Paddle portal for eligible owners. To render payment history inline, supply authorized masked method details and paginated receipts. Never expose full payment credentials. Verify cancellation dates, failed renewals and entitlement changes after a verified webhook.

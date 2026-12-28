@@ -150,7 +150,7 @@ test("unsaved business details are dropped on switching business", async ({ page
   await page.getByRole("tab", { name: "Business" }).click();
   const zone = page.getByLabel("Time zone");
   const saved = await zone.inputValue();
-  await zone.fill("Asia/Dubai");
+  await zone.selectOption("Asia/Dubai");
   await page.evaluate((organization) => window.Clerk!.setActive({ organization }), businessB.id);
   await expect(zone).toHaveValue(saved);
 });
@@ -201,4 +201,22 @@ test("keyboard: a row opens its details and Escape returns to the row", async ({
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(row).toBeFocused();
+});
+
+test("browser preferences persist without changing the business identity", async ({page}) => {
+  await page.getByRole("tab", {name:"Business"}).click();
+  const email = page.getByLabel("Business email");
+  const approvals = page.getByRole("switch", {name:"Approvals"});
+  await email.fill("store@example.com");
+  await approvals.uncheck();
+  await page.getByLabel("Currency").selectOption("EUR");
+  await page.getByRole("button", {name:"Save changes"}).first().click();
+  await expect(page.getByText("Business settings saved.")).toBeVisible();
+  await page.reload();
+  await expect(email).toHaveValue("store@example.com");
+  await expect(approvals).not.toBeChecked();
+  await expect(page.getByLabel("Currency")).toHaveValue("EUR");
+  await email.fill("other@example.com");
+  await page.getByRole("button", {name:"Discard"}).click();
+  await expect(email).toHaveValue("store@example.com");
 });

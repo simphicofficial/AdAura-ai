@@ -1,13 +1,7 @@
 "use client";
 
-import { ArrowUpRight, Mail, RefreshCw } from "lucide-react";
-import { SectionCard } from "@/components/app/surface";
-import { BudgetIcon, CheckIcon, LockIcon } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ArrowRight, Zap, Megaphone, IdCard } from "lucide-react";
 import { formatDay } from "@/features/shared/format";
-import { cn } from "@/lib/utils";
 import type { components } from "@/server/api-schema";
 
 export type CatalogPlan = components["schemas"]["CatalogPlanOut"];
@@ -100,163 +94,23 @@ type Props = {
 /** The catalog as cards and a comparison (UI contract 15; FR-128, FR-139, D49). */
 export function PlanCards({ plans, currentCode, waitingPlan, subscribed, canManage, canCheckout, busy, onSubscribe, onSwitch, onContact }: Props) {
   const shown = cards(plans);
-  const currentRank = shown.find((c) => c.code === currentCode)?.rank ?? 0;
-  const compare: { label: string; values: (string | boolean)[] }[] = [
-    { label: "Credits each month", values: shown.map((c) => c.credits) },
-    { label: "Campaign slots", values: shown.map((c) => c.slots) },
-    { label: "Meta ad accounts", values: shown.map((c) => c.accounts) },
-    { label: "Credit top-ups that never expire", values: shown.map(() => true) },
-    { label: "Approvals for plan, content, publishing and changes", values: shown.map(() => true) },
-    { label: "Team roles", values: shown.map(() => true) },
-    { label: "Setup help for each label", values: shown.map((c) => Boolean(c.custom)) },
-  ];
-
-  return (
-    <>
-      <div className="grid justify-items-center gap-2 pt-2 text-center">
-        <h2 className="text-3xl font-extrabold tracking-tight">Plans that grow with your label</h2>
-        <p className="text-sm text-muted-foreground">Prices are placeholders for testing and will change.</p>
-      </div>
-
-      <ul className="grid items-stretch gap-5 pt-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]" aria-label="Plans">
-        {shown.map((p) => {
-          const current = p.code === currentCode;
-          const muted = p.featured ? "text-panel-muted" : "text-muted-foreground";
-          return (
-            <li
-              key={p.code}
-              aria-label={`${p.name} plan`}
-              className={cn(
-                "relative flex flex-col gap-5 rounded-3xl border p-6",
-                p.featured ? "border-panel-border bg-panel text-panel-foreground shadow-pop" : "border-border bg-card shadow-card",
-              )}
-            >
-              {p.featured && (
-                <span className="absolute -top-3 left-6 rounded-full bg-sun px-3 py-1 text-[0.7rem] font-extrabold tracking-wide text-foreground uppercase shadow-card">
-                  Most popular
-                </span>
-              )}
-              <div className="grid gap-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xl font-extrabold">{p.name}</p>
-                  {current && <Badge variant="default">Current plan</Badge>}
-                  {p.custom && <Badge variant="muted">Preview</Badge>}
-                </div>
-                <p className={cn("text-sm", muted)}>{p.blurb}</p>
-              </div>
-              <div>
-                <p className="text-4xl font-extrabold tracking-tight">{p.price}</p>
-                <p className={cn("text-xs", muted)}>{p.priceNote}</p>
-              </div>
-              <dl className="grid grid-cols-3 gap-2 text-center">
-                {(
-                  [
-                    ["Credits", p.credits],
-                    ["Slots", p.slots],
-                    ["Accounts", p.accounts],
-                  ] as const
-                ).map(([k, v]) => (
-                  <div key={k} className={cn("flex flex-col-reverse rounded-xl px-2 py-2.5", p.featured ? "bg-white/8" : "bg-muted")}>
-                    <dt className={cn("text-[0.7rem] font-semibold", muted)}>{k}</dt>
-                    <dd className="text-lg font-extrabold tabular-nums">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              <ul className="grid gap-2 text-sm">
-                {p.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2.5">
-                    <span
-                      className={cn("mt-0.5 grid size-[1.125rem] shrink-0 place-items-center rounded-full", p.featured ? "bg-sun text-foreground" : "bg-success-soft text-success")}
-                      aria-hidden="true"
-                    >
-                      <CheckIcon className="size-3" strokeWidth={2.6} />
-                    </span>
-                    {f}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-auto">
-                {current && !(waitingPlan && canManage) ? (
-                  <Button variant={p.featured ? "panel-outline" : "outline"} className="w-full" disabled>
-                    <CheckIcon />
-                    Your current plan
-                  </Button>
-                ) : p.custom ? (
-                  <Button variant="outline" className="w-full" onClick={onContact}>
-                    <Mail />
-                    Talk to us
-                  </Button>
-                ) : p.code === waitingPlan?.code ? (
-                  <Button variant="outline" className="w-full" disabled>
-                    <CheckIcon />
-                    {waitingPlan.starts_at ? `Starts ${formatDay(waitingPlan.starts_at)}` : "Starts at your renewal"}
-                  </Button>
-                ) : !(subscribed ? canManage : canCheckout) ? (
-                  <Button variant="outline" className="w-full" disabled>
-                    <LockIcon />
-                    Owner only
-                  </Button>
-                ) : subscribed ? (
-                  <Button variant={p.featured ? "default" : "outline"} className="w-full" onClick={() => onSwitch(p.code)} loading={busy === p.code} loadingText="Checking…" disabled={busy !== null}>
-                    <ArrowUpRight />
-                    {current ? "Keep" : p.rank > currentRank ? "Upgrade to" : "Switch to"} {p.name}
-                  </Button>
-                ) : (
-                  <Button
-                    variant={p.featured ? "default" : "outline"}
-                    className="w-full"
-                    onClick={() => onSubscribe(p.code)}
-                    loading={busy === p.code}
-                    loadingText="Opening checkout…"
-                    disabled={busy !== null}
-                  >
-                    <RefreshCw />
-                    Choose {p.name}
-                  </Button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-
-      <SectionCard icon={BudgetIcon} tone="neutral" title="Compare plans" titleId="compare-title" flush>
-        <Table className="min-w-[40rem]">
-          <caption className="sr-only">Plan comparison</caption>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="w-2/5">Feature</TableHead>
-              {shown.map((p) => (
-                <TableHead key={p.code} className={cn("text-center", p.featured && "bg-sun-soft text-foreground")}>
-                  {p.name}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {compare.map((row) => (
-              <TableRow key={row.label}>
-                <TableCell className="font-semibold whitespace-normal">{row.label}</TableCell>
-                {row.values.map((v, i) => (
-                  <TableCell key={shown[i].code} className={cn("text-center", shown[i].featured && "bg-sun-soft/50")}>
-                    {typeof v === "boolean" ? (
-                      v ? (
-                        <CheckIcon className="mx-auto size-[1.125rem] text-success" strokeWidth={2.4} aria-label="Included" role="img" />
-                      ) : (
-                        <span className="text-muted-foreground" aria-label="Not included" role="img">
-                          —
-                        </span>
-                      )
-                    ) : (
-                      <span className="font-bold tabular-nums">{v}</span>
-                    )}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </SectionCard>
-    </>
-  );
+  return <div className="bl-three">
+    {shown.map((p,i)=>{
+      const active = currentCode === p.code;
+      const pending = waitingPlan?.code === p.code;
+      const locked = busy!==null || !!pending || (active && !waitingPlan) || !(subscribed?canManage:canCheckout);
+      return <article aria-label={p.name+" plan"} key={p.code} className={"settings-plan"+(active?" chosen":"")}>
+        <svg viewBox="0 0 230 110" aria-hidden="true">
+          {Array.from({length:26},(_,n)=><path key={n} d={`M ${12+n*5} -6 C ${62+i*35} ${103-n*4} ${154+n*2} ${n*4-53} 236 ${24+n*3.1}`}/>)}
+        </svg>
+        <h3>{p.name} {active && <small>Current</small>}{p.custom && <small>Preview</small>}</h3>
+        <p>{p.blurb}</p><div className="bl-number">{p.price} {!p.custom && <span className="text-xs tracking-normal">/ month</span>}</div>
+        <button className="bs-btn" disabled={!p.custom && locked} onClick={()=>p.custom?onContact():subscribed?onSwitch(p.code):onSubscribe(p.code)}>
+          {p.custom?"Talk to us":pending ? waitingPlan?.starts_at ? "Starts "+formatDay(waitingPlan.starts_at) : "At renewal" :active ? waitingPlan?"Cancel change":"Current plan":!canManage?"Owner only":"Choose "+p.name}
+          {!locked && !p.custom && <ArrowRight size={16}/>}
+        </button>
+        <ul>{[Zap,Megaphone,IdCard].map((Icon,n)=><li key={n}><Icon size={16}/>{["Monthly credits","Campaigns","Ad accounts"][n]}<strong>{[p.credits,p.slots,p.accounts][n]}</strong></li>)}</ul>
+      </article>;
+    })}
+  </div>;
 }

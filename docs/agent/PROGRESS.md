@@ -121,7 +121,25 @@ The photo and ad screens move from sample data to the API, one task of `ADAURA-F
 - **Review and approval, G2 (8.7, FR-066 to FR-077).** `features/creative/review-ad` on the reviews, selection and `decisions` (`gate: g2`) routes. A decision sends the selection's revision and fingerprint that were on the screen. The tick is bound to the fingerprint. The page ignores every query parameter. Checks: `creative-review.spec` (9 tests: approve, address cannot approve, change made elsewhere, withdrawn approval, changes asked, advice followed, failed review, lost answer, missing choice or plan and Viewer).
 - **Whole suite after joining the Calendar, Performance and Brand commits (28 December 2026).** Types, lint, generated-type check and production build are clean. Every browser spec passed on the stub API, run in parts. `identity` and `system-status` need an API behind the main test server: they failed without one and passed (11 tests) with `ADAURA_API_ORIGIN` set to the stub. Three parts at once overloaded the computer and Clerk's development instance; use two.
 
+### Workspace settings frontend (FR-004, FR-005, FR-006 review, FR-128 to FR-140)
+
+- Updated client/src/features/organization, client/src/features/billing, the billing page, team.spec.ts, preview-screens.spec.ts, design.md and README. Business uses the reference profile layout. Team shows activity availability. Billing uses four disclosures. See [Settings conflicts](CONFLICTS.md#workspace-settings) for the browser-only fields, transfer preview and provider gaps.
+- Next production build, targeted ESLint and git diff --check passed. Compared Business, Team, Ad accounts and Billing at 1440, 1024 and 390 px. Sample content differs. Ran Playwright team.spec.ts plus selected preview-screens.spec.ts scenarios against the local 8119 stub and app on 3121. Navigation and Team passed. The first Billing run exposed a missing unused-credit expiry date. Restored it and verified both billing tests, local preference persistence and keyboard focus in a targeted rerun. These are frontend fixture results only.
+- Next step is contract review with the backend team.
+
+### Ad accounts visual alignment (FR-006 to FR-014, frontend preview)
+
+- The owner requested the reference design again. Updated client/src/app/(workspace)/accounts/page.tsx, the accounts screen and CSS, shared settings links, preview-screens.spec.ts, README, design.md and the [conflicts register](CONFLICTS.md#workspace-settings). Two channel cards per sample account replace the table. Preview controls and permission settings are available through Manage account. No provider or backend changes.
+- Next production build, targeted ESLint and two Playwright tests passed against localhost:3121 and the fixture API on 8119. Checked sidebar navigation, two cards, reconnect, editing a profile label, disconnect, account limit and Viewer preview. Compared the reference at 1440, 1024 and 390 pixels. No horizontal overflow. The workspace identity and minor spacing differ.
+- Next action is contract review before actual Meta connection work.
+
 ## Open follow-ups
+
+- Ad accounts: verify server membership, billing enforcement, account switching, loading and failure states and provider permissions once a connection API and authorized sandbox are available. No Meta effects, cross-tenant access tests, complete keyboard or screen reader walkthrough or locked campaign deep link check in this UI pass.
+
+
+- Settings: Resolve [Settings conflicts](CONFLICTS.md#workspace-settings) before synchronizing extra fields, member activity or transfer. Check actual Clerk logo, name, membership and leave effects in a designated test organization. Verify billing against Paddle sandbox callbacks, payment history and restricted roles. No provider payment or live Meta operation was exercised. Complete matching-data pixel comparisons, screen-reader review, offline and loading checks across all tabs and the locked campaign deep link regression in the full integration suite.
+
 
 - Brand FR-017 to FR-023: resolve [Product only, competitor names and preview defaults](CONFLICTS.md) with the API team. With an integrated fixture verify business switching, concurrent edits, billing locks, server errors/loading, campaign inheritance, locked campaign deep links and retrieval in generation. Complete a keyboard-only and screen-reader walkthrough and compare populated reference rows with matching business data. Local UI checks do not establish live provider behavior.
 
