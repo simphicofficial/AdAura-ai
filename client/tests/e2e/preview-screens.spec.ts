@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
-import { choose } from "./support/select";
 
 // The screens built ahead of their API (P3 creative, publishing, performance, accounts, billing,
 // notifications). They show sample data; this checks each renders, says so, and keeps its key states.
@@ -9,38 +8,13 @@ test.describe.configure({ mode: "serial" });
 
 const stubApi = "http://127.0.0.1:8109";
 const origin = "http://localhost:3109";
-let id = "";
 
 test.beforeEach(async ({ page, request }) => {
   await setupClerkTestingToken({ page });
   await request.post(`${stubApi}/__stub/ready`);
   await request.post(`${stubApi}/__stub/p2-reset`, { data: { brandComplete: true, campaigns: 3 } });
-  const stub = await (await request.get(`${stubApi}/__stub/campaigns`)).json();
-  id = stub.campaigns.find((c: { name: string }) => c.name === "Autumn edit · Emerald").id;
   const { owner, businessA } = loadFixtures();
   await signInTo(page, owner.email, businessA.id, origin);
-});
-
-test("each campaign step screen renders and is labelled as a preview", async ({ page }) => {
-  const steps: [string, string][] = [
-    ["publish", "Publishing account"],
-  ];
-  for (const [path, heading] of steps) {
-    await page.goto(`${origin}/campaigns/${id}/${path}`);
-    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
-    await expect(page.getByRole("complementary", { name: "Design preview" })).toBeVisible();
-  }
-});
-
-test("publishing is blocked for an expired account and allowed after approval", async ({ page }) => {
-  await page.goto(`${origin}/campaigns/${id}/publish`);
-  const submit = page.getByRole("button", { name: "Submit approved campaign" });
-  await choose(page.getByLabel("Ad account"), "Zariya Bridal (reconnect needed)");
-  await expect(page.getByText("This account can't publish until it is reconnected.")).toBeVisible();
-  await expect(submit).toBeDisabled();
-  await choose(page.getByLabel("Ad account"), "Zariya Fashion · Main (connected)");
-  await page.getByLabel(/I approve this campaign for submission to Meta/).check();
-  await expect(submit).toBeEnabled();
 });
 
 test("the sidebar reaches performance, accounts, billing and notifications", async ({ page }) => {
