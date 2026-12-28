@@ -17,7 +17,6 @@ from adaura.domain.billing.credits import (
     UnpricedOperation,
 )
 
-
 # What web servers log when the caller hung up first. It is not in the HTTP standard.
 CLIENT_CLOSED_REQUEST = 499
 

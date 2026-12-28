@@ -106,15 +106,15 @@ async def refresh(events: BillingEvents, paddle: PaddleBilling, subscription_id:
 
 
 async def paid_period(events: BillingEvents, paddle: PaddleBilling, work: PaidPeriod) -> Result:
+    """Paddle does not promise an order, so a payment can arrive before the event that created
+    the subscription or changed its plan. Read the subscription first: the month is then opened
+    at the plan it was paid for. A known business that has paid is granted its credits even when
+    the readback says nothing new; a price AdAura does not sell is reported by its own event."""
+    outcome, found, note = await refresh(events, paddle, work.subscription_id)
     business = await events.business_for_subscription(work.subscription_id)
     if business is None:
-        # The payment arrived before the subscription: record the subscription first.
-        outcome, business, note = await refresh(events, paddle, work.subscription_id)
-        if outcome in ("unmatched", "conflict"):
-            return outcome, business, note
-        business = await events.business_for_subscription(work.subscription_id)
-        if business is None:
-            return "unmatched", None, f"subscription {work.subscription_id}"
+        outcome = outcome if outcome in ("unmatched", "conflict") else "unmatched"
+        return outcome, found, note or f"subscription {work.subscription_id}"
     granted = await events.apply_period(business, work)
     if work.hint is not None and work.hint.business_id == business:
         await events.complete_session(business, work.hint.checkout_id, work.transaction_id)

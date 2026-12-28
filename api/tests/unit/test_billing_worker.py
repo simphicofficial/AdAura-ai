@@ -106,14 +106,50 @@ async def test_renewals_grant_per_transaction_and_ignore_proration() -> None:
     events, paddle = FakeEvents(), FakePaddle()
     checkout = subscribed(events, paddle)
     await run(events, paddle, first_payment(checkout))
-    renewal = p.event("transaction.completed", p.transaction(
-        txn_id="txn_02", origin="subscription_recurring", starts_at="2027-01-15T10:00:00Z",
-        ends_at="2027-02-15T10:00:00Z"), event_id="evt_renew")
-    assert await run(events, paddle, renewal) == "applied"
+    assert await run(events, paddle, renewal()) == "applied"
     proration = p.event("transaction.completed", p.transaction(
         txn_id="txn_03", origin="subscription_update"), event_id="evt_prorate")
     assert await run(events, paddle, proration) == "ignored"
     assert set(events.periods) == {"txn_01a", "txn_02"}
+
+
+def renewal() -> dict[str, object]:
+    return p.event("transaction.completed", p.transaction(
+        txn_id="txn_02", origin="subscription_recurring", starts_at="2027-01-15T10:00:00Z",
+        ends_at="2027-02-15T10:00:00Z"), event_id="evt_renew")
+
+
+async def test_a_renewal_is_granted_at_the_plan_it_was_paid_for() -> None:
+    # Paddle does not promise an order: the renewal can arrive before the change of plan.
+    events, paddle = FakeEvents(), FakePaddle()
+    checkout = subscribed(events, paddle, price=p.PRICE_GROWTH)
+    await run(events, paddle, first_payment(checkout))
+    assert events.credits(BUSINESS) == 400
+    subscribed(events, paddle, price=p.PRICE_STARTER, updated_at="2027-01-15T10:00:00Z")
+    assert await run(events, paddle, renewal()) == "applied"
+    assert events.credits(BUSINESS) == 400 + 100
+
+
+async def test_a_renewal_waits_while_the_plan_cannot_be_read() -> None:
+    events, paddle = FakeEvents(), FakePaddle()
+    checkout = subscribed(events, paddle)
+    await run(events, paddle, first_payment(checkout))
+    paddle.down = True
+    assert await run(events, paddle, renewal()) == "retry"
+    assert events.credits(BUSINESS) == 100
+    paddle.down = False
+    assert await run(events, paddle, renewal()) == "applied"
+    assert events.credits(BUSINESS) == 200
+
+
+async def test_a_paid_renewal_is_granted_even_when_the_new_price_is_unknown() -> None:
+    # The change of plan itself is reported as unmatched; the customer has paid and can work.
+    events, paddle = FakeEvents(), FakePaddle()
+    checkout = subscribed(events, paddle)
+    await run(events, paddle, first_payment(checkout))
+    subscribed(events, paddle, price="pri_elsewhere", updated_at="2027-01-15T10:00:00Z")
+    assert await run(events, paddle, renewal()) == "applied"
+    assert events.credits(BUSINESS) == 200
 
 
 async def test_a_top_up_needs_a_matching_top_up_checkout() -> None:
