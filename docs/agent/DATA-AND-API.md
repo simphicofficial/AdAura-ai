@@ -557,14 +557,24 @@ Set detail (`GET …/generations/{set}`) now carries a compact `review {id, stat
 
 | Stored | How it is decided |
 | --- | --- |
-| `score` | Weighted sub-scores, rounded halves up (D44). Visual: garment fidelity 35, brand fit 25, plan fit 20, format fit 10, clarity 10. Text: brand fit 30, plan fit 30, clarity 25, format fit 15. Caps apply whatever the reviewer said: a language mismatch 4, an unverified number 6; a picture whose garment fidelity or plan fit is 5 or lower scores no higher than that sub-score (`rubric.v2`); a format problem our own check found caps the format sub-score at 5 |
+| `score` | Weighted sub-scores, rounded halves up (D44). Visual: garment fidelity 35, brand fit 25, plan fit 20, format fit 10, clarity 10. Text: brand fit 30, plan fit 30, clarity 25, format fit 15. Caps apply whatever the reviewer said: a language mismatch 4, an unverified number 6; a picture whose garment fidelity or plan fit is 5 or lower scores no higher than that sub-score; the differences from the real photos limit the sub-scores first (table below, `rubric.v3`); a format problem our own check found caps the format sub-score at 5 |
 | Recommendation | The suggestion of the lowest sub-score; a tie follows the weight order, so garment fidelity wins on a visual. Always exactly one, even when every sub-score is 10 (FR-075). Kind: `regenerate` when a visual's lowest is garment fidelity, otherwise `instruct`; `rewrite` for a text |
 | `brand_findings` | `language`, `tone` and, for a visual, `visual_style`: `match` or `mismatch` (FR-070) |
 | `channel_findings` | `suitability` (the reviewer's judgement for Facebook Feed) and `compatibility` (our own format check: ratio, size, overlay area, text limits) (FR-071) |
 | `policy_flags` | Up to 5, each with a rule of the fixed checklist `meta_policy.v1`, the element and the concern. Unknown rules are dropped. Our code adds flags for listed risky phrases. Always shown with "AdAura advice, not Meta's review decision"; a flag never blocks (FR-072) |
 | `unverified_number` | Any number, percentage or price in a text that appears nowhere in the product description, key message, plan or overlays (LI-4). An English number word from one to ten in those sources counts as its digit, so "Three-piece" makes "3-piece" known |
 
-An answer that cannot be read (bad JSON, a sub-score outside 1 to 10, a missing criterion, a link, hidden characters) gets one corrected call and is then stored as `review_failed` with `review_invalid`. The rubric (`rubric.v2`), the prompt (`review.v2`) and the checklist version are stored with every review.
+An answer that cannot be read (bad JSON, a sub-score outside 1 to 10, a missing criterion, a link, hidden characters) gets one corrected call and is then stored as `review_failed` with `review_invalid`. The rubric (`rubric.v3`), the prompt (`review.v3`) and the checklist version are stored with every review.
+
+**What a picture is compared with (D60).** The reviewer gets previews of three pictures, in this order: the ad picture, the approved fitting (only when a model wears the product) and the main product photo. A photo that was removed is left out, and what it would show is not compared. For each aspect the answer holds `seen`, `expected` and `level` (`none`, `small`, `clear`). They are stored in `criteria.comparison` and returned with the review.
+
+| Aspects | Limits | One small | Several small | Clear |
+| --- | --- | --- | --- | --- |
+| `garment_colour`, `garment_pattern`, `garment_shape`, `garment_pieces` (need the product photo); `face`, `skin_tone`, `body` (need the fitting) | Garment fidelity | 8 | 7 | 4, so the score is at most 4 |
+| `setting` | Plan fit | 8 | 7 | 4, so the score is at most 4 |
+| `writing`, `realism` | Clarity | 8 | 7 | 4, and the score is at most 6 |
+
+**To add an aspect:** a value in `Aspect`, its line in `LIMITS` and `_ADVICE` (`domain/creative/review.py`), and what to look at in `_LOOK_AT` (`adapters/ai/reviewer.py`). Raise both versions, then run the test set.
 
 **How a review is queued.** One path (`queue_review` under the campaign lock), used by four callers:
 

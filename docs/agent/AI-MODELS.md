@@ -155,7 +155,7 @@ Before any model change, run the same 15 to 20 made-up cases through the old and
 
 | What | Command | Time |
 | --- | --- | --- |
-| 19 text cases | `ADAURA_RUN_LIVE_TESTS=1`, `ADAURA_LIVE_TEXT_MODEL=<model>`, `ADAURA_LIVE_RESULTS=<file>`, then `pytest tests/integration/test_gemini_plan_review_live.py tests/integration/test_gemini_copy_live.py` | 1 to 4 minutes |
+| 23 text and scoring cases | `ADAURA_RUN_LIVE_TESTS=1`, `ADAURA_LIVE_TEXT_MODEL=<model>`, `ADAURA_LIVE_RESULTS=<file>`, then `pytest tests/integration/test_gemini_plan_review_live.py tests/integration/test_gemini_copy_live.py` | 1 to 4 minutes |
 | 6 picture cases | `ADAURA_RUN_LIVE_TESTS=1`, `ADAURA_LIVE_PICTURES=<folder>`, then `pytest adaura/adapters/ai/cloudflare/tests/test_live.py` | 35 seconds, about 750 neurons |
 | One whole campaign | The two flags `ADAURA_RUN_CLOUD_TESTS=1` and `ADAURA_RUN_LIVE_TESTS=1`, the seven `ADAURA_AI_*` lines of `.env.example`, both result variables and a Redis address, then `pytest tests/integration/test_full_campaign_live.py`. Never beside another cloud test | 7 minutes, about 550 neurons |
 
@@ -193,11 +193,42 @@ The rules are in [D33, D44 and D58](ALIGNMENT.md).
 What we saw and left alone:
 
 - Good items nearly always get 10 of 10, so scores separate bad from good, not good from better.
-- **The reviewer compares the garment with the product's description, not with its photo.** A changed embroidery can go unseen.
+- **The reviewer compared the garment with the product's description, not with its photo.** *Changed the same day, see below.*
 - Urdu reads as Urdu, with some odd words ("نوور تھریڈز"). A native speaker has not judged it.
 - The Eid pictures use many marigold garlands, which suit a wedding more than Eid. In one picture a wall carried meaningless letters, and in one campaign the model was barefoot.
 - A campaign that only mentions Eid in its text, without choosing the occasion, gets dates that end five weeks before Eid and no decoration.
 - Without dates in the request, the backup once planned a campaign of two days.
+
+### Results of 28 December 2026, better prompts and a stricter score (D60)
+
+The owner compared the pictures and found three kinds of differences: the person, the fitted clothes and the background. We made 47 trial pictures with Klein, 2 to 10 for each wording, and looked at every one. All prompts are in [PROMPTS](PROMPTS.md).
+
+| What was wrong | What we changed | What the trials showed |
+| --- | --- | --- |
+| The shirt ended at the thigh instead of the knee | Name what must stay: length, width, cut, every piece | Knee length. A long, detailed list of the garment's parts was worse |
+| Trousers lost their embroidery | "every piece, down to the lowest hem" | Kept in 5 of 5 |
+| The dark green became lighter and bluer (lightness 27; the photo has 19) | The measured color code, "a deep dark shade", and a light grey background instead of off-white | 23 to 25 |
+| A new model could come from anywhere | South Asian, from the brand's market, for its audience | 10 of 10. A described dark skin, curly hair and hijab were followed. Models for different cities look alike |
+| Marigold garlands, trees and letters | One setting per occasion, written by us; no "do not" sentences | 8 pictures: lanterns and a crescent moon for Eid, local courtyards on ordinary days, no letters |
+| The face changed between fitting and ads | "exactly the same face, skin tone, hair, body shape and shoes" first | The same woman in 7 of 8. One had loose hair and no shoes |
+
+**The score** was tested with eight pictures, three good and five with something wrong, on both models. In the last round all 16 judgements were right:
+
+| Picture | Main | Backup |
+| --- | --- | --- |
+| Good: studio, ordinary day, Eid | 10, 10, 10 | 10, 10, 10 |
+| Loose hair and no shoes | 6 | 6 |
+| Unreadable letters on a wall | 6 | 6 |
+| Another person | 4 | 4 |
+| Christmas trees for Eid | 3 | 3 |
+| Another color | 2 | 2 |
+
+What still needs an eye:
+
+- Scores move between runs: the picture with loose hair got 6 and 4. The backup once called a good picture another person.
+- Trousers come out a little narrower than in the photo.
+- Klein drew an unasked bindi for Chennai and Colombo.
+- **The last wording was not tried on new pictures.** The day's free amount was used up. Not tried at all: a product without a model, and the new edit wording.
 
 The best public guide we found is [OpenAI's evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices); it applies to any provider.
 

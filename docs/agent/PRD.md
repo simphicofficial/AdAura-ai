@@ -1,6 +1,6 @@
 # AdAura product requirements
 
-AdAura helps small and medium fashion businesses in Pakistan take a product photograph from campaign idea to a reviewed, scheduled single-image ad on Facebook Feed. A merchant can then see what happened, understand a decline and approve a specific change. The release succeeds when an authorized team can complete that journey in one desktop or laptop workspace, recover from interruptions and explain every charge, approval and external change.
+AdAura helps small and medium fashion businesses in South Asia ([D60](ALIGNMENT.md)) take a product photograph from campaign idea to a reviewed, scheduled single-image ad on Facebook Feed. A merchant can then see what happened, understand a decline and approve a specific change. The release succeeds when an authorized team can complete that journey in one desktop or laptop workspace, recover from interruptions and explain every charge, approval and external change.
 
 The normative requirement identifiers come from [FRS v2.3](../AdAura_FRS_v2_3_Final%28withRevision%29.docx). The owner’s Facebook Feed placement decision and conditional fitting decision apply across all 140 requirements. See [source alignment](ALIGNMENT.md), [individual acceptance cases](REQUIREMENTS-TRACEABILITY.md) and the [screen contract](UI-CONTRACT.md).
 
