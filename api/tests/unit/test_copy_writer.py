@@ -194,11 +194,16 @@ async def test_an_unusable_answer_is_a_copy_error(step: Any, failure: FailureCla
         assert (refused.value.input_tokens, refused.value.output_tokens) == TOKENS
 
 
+def test_the_writer_is_told_what_real_models_got_wrong() -> None:
+    """One wrote "Eid Collection 2024" for 2027, one "Get offer" for a product without one."""
+    assert "Never write a year." in SYSTEM and "GET_OFFER only when" in SYSTEM
+
+
 # Rewriting one text (P3.4) -----------------------------------------------------------------
 
 
 async def test_a_request_without_a_rewrite_builds_the_same_prompt_as_before() -> None:
-    assert REQUEST.prompt_version == PROMPT_VERSION == "copy.v1"
+    assert REQUEST.prompt_version == PROMPT_VERSION == "copy.v2"
     prompt = build_prompt(REQUEST)
     for marker in ("current_text", "other_variants", "guidance", "This is a rewrite"):
         assert marker not in prompt
@@ -211,7 +216,7 @@ async def test_a_rewrite_keeps_the_text_its_siblings_and_the_guidance_in_data_se
                       siblings=("Another variant",), guidance=attack)
     prompt = build_prompt(request)
     head = prompt.split("<data", 1)[0]
-    assert request.prompt_version == REVISE_PROMPT_VERSION == "copy.revise.v1"
+    assert request.prompt_version == REVISE_PROMPT_VERSION == "copy.revise.v2"
     assert attack not in head and "Write 1 variants in English." in head
     for name in ("current_text", "other_variants", "guidance"):
         assert f'<data name="{name}">' in prompt

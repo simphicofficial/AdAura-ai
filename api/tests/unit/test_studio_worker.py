@@ -505,7 +505,7 @@ async def test_a_rewritten_text_differs_from_every_variant_and_costs_one(
     written = Copy.from_document(version.copy or {})
     assert written.text not in taken and written.tone == "bold"
     assert (version.origin, version.parent_version_id) == ("regenerated", before.id)
-    assert version.prompt_version == "copy.revise.v1" and version.asset_id is None
+    assert version.prompt_version == "copy.revise.v2" and version.asset_id is None
     assert s.charges[operation_key(job)] == 1
     row = s.usage[-1]
     assert (row.capability, row.operation_key) == ("copy", operation_key(job))

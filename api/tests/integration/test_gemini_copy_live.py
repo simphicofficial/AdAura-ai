@@ -96,7 +96,7 @@ async def test_the_model_writes_variants_that_fit_the_feed(
     wanted = request(language)
     texts, model, prompt_version, reason = await written(writer, meter, wanted, language)
     assert len(texts) >= MIN_COPY, reason
-    assert model == writer.model and prompt_version == "copy.v1"
+    assert model == writer.model and prompt_version == "copy.v2"
     for text in texts:
         copy = text.copy
         assert check_copy(copy, Objective.SALES) == []
@@ -139,6 +139,8 @@ async def test_no_number_is_made_up(writer: ModelCopyWriter, name: str,
     made_up = {number for text in texts
                for number in unverified_numbers(text.copy.text, known)}
     assert not made_up
+    if name == "no price given":
+        assert "GET_OFFER" not in {text.copy.cta for text in texts}
 
 
 async def test_a_rewrite_follows_the_suggestion_and_keeps_the_language(
@@ -150,7 +152,7 @@ async def test_a_rewrite_follows_the_suggestion_and_keeps_the_language(
                      guidance="Mention the hand embroidery on the neckline.")
     result = await patiently(lambda: writer.write(wanted))
     keep("copy rewrite", result.model, texts=result.variants)
-    assert result.prompt_version == "copy.revise.v1" and len(result.variants) == 1
+    assert result.prompt_version == "copy.revise.v2" and len(result.variants) == 1
     new = str(result.variants[0]["primary_text"])
     assert new != now["primary_text"] and not ARABIC_SCRIPT.search(new)
     assert re.search("embroider|kadhai|karhai|neck|gala", new, re.IGNORECASE)
