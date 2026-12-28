@@ -3,6 +3,9 @@
 x-worker: &worker
   image: ${ADAURA_IMAGE:?deploy.sh writes the image}
   restart: unless-stopped
+  # The image checks a web server, which a worker does not run: without this line Docker calls
+  # every healthy worker "unhealthy" and starts a Python process every 30 seconds.
+  healthcheck: {disable: true}
   env_file: [/etc/adaura/config.env, /run/adaura/env]
   # Running work is resumed after its lease if it does not finish in time (D45 reliability).
   stop_grace_period: 20s
