@@ -205,7 +205,7 @@ def test_the_library_lists_and_reads_models_and_hides_archived_ones() -> None:
     everything = client.get("/v1/models", params={"include_archived": "true"}).json()
     assert len(everything["models"]) == 3
     one = client.get(f"/v1/models/{failed.id}").json()
-    assert one["usable"] is False and "declined" in one["failure_message"]
+    assert one["usable"] is False and "Change the description" in one["failure_message"]
     assert client.get(f"/v1/models/{archived.id}").json()["usable"] is False
     missing = client.get(f"/v1/models/{uuid4()}")
     assert missing.status_code == 404 and missing.json()["code"] == "not_found"
