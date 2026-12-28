@@ -1,19 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FormMessage, PageTitle, SectionTitle } from "@/components/app/page";
+import { FormMessage, PageTitle } from "@/components/app/page";
 import { HangerIllustration } from "@/components/app/sunny";
-import { ApproveIcon, EditIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { CampaignHeader } from "@/features/campaigns/campaign-header";
 import { NotFound } from "@/features/campaigns/not-found";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
-import { DecisionForms } from "@/features/planning/decision-forms";
 import { DraftProgress } from "@/features/planning/draft-progress";
+import { PlanDecision } from "@/features/planning/plan-decision";
 import { PlanHistory, PlanView } from "@/features/planning/plan-view";
-import { newIdempotencyKey } from "@/server/actions";
+import { formatDay } from "@/features/shared/format";
 import { getAuthorizedApiClient, toFailure } from "@/server/api";
 
 export const dynamic = "force-dynamic";
@@ -73,12 +71,11 @@ export default async function PlanPage({ params, searchParams }: { params: Param
         active="plan"
         title={<>Campaign <em>plan.</em></>}
         actions={
-          <Button asChild variant="outline">
-            <Link href={`/campaigns/${c.id}`}>
-              <EditIcon />
-              Edit campaign inputs
-            </Link>
-          </Button>
+          shown && (
+            <span className="text-[13px] text-muted-foreground max-sm:hidden">
+              Version {shown.version}, {shown.source === "edited" ? "edited" : "drafted"} {formatDay(shown.created_at)}
+            </span>
+          )
         }
       />
 
@@ -107,38 +104,9 @@ export default async function PlanPage({ params, searchParams }: { params: Param
               This is an earlier version. <Link href={`/campaigns/${c.id}/plan`}>See the latest plan</Link>.
             </FormMessage>
           )}
-          <PlanView key={shown.version} campaign={c} plan={shown}>
-            <div className="grid min-w-0 gap-5">
-              <Card aria-label="Plan decision" role="region" className="bg-linear-to-br from-seashell to-card">
-                <CardContent className="grid min-w-0 gap-4">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-rusty-spice" aria-hidden="true">
-                      <ApproveIcon className="size-5" />
-                    </span>
-                    <div className="space-y-1">
-                      <SectionTitle>Campaign plan</SectionTitle>
-                      <p className="text-sm text-muted-foreground">{c.guide.next_action}</p>
-                    </div>
-                  </div>
-                  {shown.version === newest && c.stage === "plan_review" ? (
-                    c.can_edit ? (
-                      <DecisionForms
-                        campaignId={c.id}
-                        version={shown.version}
-                        fingerprint={shown.fingerprint}
-                        approveKey={newIdempotencyKey()}
-                        rejectKey={newIdempotencyKey()}
-                      />
-                    ) : (
-                      <FormMessage tone="info" role="note">
-                        Only an Owner or Editor can approve this plan.
-                      </FormMessage>
-                    )
-                  ) : null}
-                </CardContent>
-              </Card>
-              <PlanHistory campaignId={c.id} plans={plans.data} shown={shown.version} />
-            </div>
+          <PlanView key={`${shown.version}-${c.stage}`} campaign={c} plan={shown}>
+            {shown.version === newest && c.stage !== "planning" && <PlanDecision campaign={c} plans={plans.data} plan={shown} />}
+            <PlanHistory campaignId={c.id} plans={plans.data} shown={shown.version} />
           </PlanView>
         </div>
       )}

@@ -7,15 +7,17 @@ import { BriefForm } from "@/features/campaigns/brief-form";
 import { BriefSection } from "@/features/campaigns/brief-sections";
 import { BriefSummary } from "@/features/campaigns/brief-summary";
 import { CampaignHeader } from "@/features/campaigns/campaign-header";
+import { Button } from "@/components/ui/button";
 import { NotFound } from "@/features/campaigns/not-found";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { categoryFor } from "@/features/overview/categories";
+import { BudgetHero } from "@/features/planning/budget-hero";
 import { DraftProgress } from "@/features/planning/draft-progress";
 import { ProposalForm } from "@/features/planning/proposal-form";
 import { ProposalSummary } from "@/features/planning/proposal-summary";
 import type { ApprovalOut } from "@/features/shared/api-types";
-import { objectiveLabels, presentationLabels } from "@/features/shared/format";
+import { objectiveLabels, PLACEMENT, presentationLabels } from "@/features/shared/format";
 import { newIdempotencyKey } from "@/server/actions";
 import { getAuthorizedApiClient, toFailure } from "@/server/api";
 
@@ -158,7 +160,24 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
         >
           {reviewing && (
             <ProposalSection>
-              <ProposalForm key={latest.version} campaignId={c.id} plan={latest} />
+              <div className="grid gap-4">
+                <BudgetHero plan={latest} amountMinor={latest.brief.total_minor}>
+                  <p className="mt-1 text-xs text-panel-muted">
+                    {PLACEMENT} · {latest.brief.budget.kind === "daily" ? "daily budget" : "lifetime budget"} · version {latest.version}
+                  </p>
+                </BudgetHero>
+                <ProposalForm
+                  key={latest.version}
+                  campaignId={c.id}
+                  plan={latest}
+                  submitLabel="Save and review plan"
+                  secondary={
+                    <Button asChild variant="outline">
+                      <Link href={`/campaigns/${c.id}/plan`}>Review full plan</Link>
+                    </Button>
+                  }
+                />
+              </div>
             </ProposalSection>
           )}
           {settled && (

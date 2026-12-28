@@ -289,6 +289,12 @@ Tests: `api/tests/unit/test_paddle_*.py`, `test_billing_worker.py`, `test_billin
 - **Fallback.** Without a stream the page checks every 2 seconds, every 10 after 90 seconds, and stops after 15 minutes with **Check again**. With a stream it also checks every 15 seconds.
 - **The campaign decides.** Drafting is over when the campaign has left the `planning` stage, not when the job in the address has ended, because that job may be missing or older.
 
+**D54 · Editing and approving a plan in the browser · Working default, 28 December 2026 · FR-027 to FR-030.** The plan screen has the prototype's three actions.
+- **Approve** asks for confirmation first and says that nothing is published or spent. The confirmation opens on Cancel.
+- **Edit plan** opens the same form as the campaign brief (`ProposalForm`), in a dialog. The number of phases stays as drafted; to change it, ask for a new draft.
+- **Fit phases to dates and budget** gives each phase its share of the days and of the money in the saved plan, at least one day each, in whole currency units where the total allows (`features/planning/split.ts`). It changes the form only; the API still checks every rule when the plan is saved.
+- **Ask for a new draft** names its price, 1 credit, because the API holds one for every redraft.
+
 **D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
 
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.

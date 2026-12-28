@@ -206,11 +206,13 @@ function draftBrief(start) {
   };
 }
 
+const fingerprintOf = (brief) => createHash("sha256").update(JSON.stringify(brief)).digest("hex");
+
 function storeVersion(campaign, brief, source = "fixture") {
   const versions = state.plans.get(campaign.id);
   const version = {
     id: randomUUID(), version: versions.length + 1, source,
-    fingerprint: createHash("sha256").update(JSON.stringify(brief)).digest("hex"),
+    fingerprint: fingerprintOf(brief),
     model: source === "fixture" ? "fixture-planner" : null, prompt_version: "plan-v1", created_by: "usr_stub",
     created_at: now(), brief, input_refs: { brand_version: campaign.brand_version },
   };
@@ -473,7 +475,9 @@ function answer(method, path, query, body, headers, ctx) {
         brief.total_minor = totalOf(brief.budget, brief.days);
         const sum = brief.phases.reduce((n, p) => n + p.allocation_minor, 0);
         if (sum !== brief.total_minor) return err(422, "invalid_plan", "The plan breaks one or more rules.", { field_errors: { phases: "The phase budgets must add up to the total budget." } });
-        return { status: 200, body: storeVersion(campaign, brief, "edit") };
+        // As the API: an unchanged result is the current version, not a new one.
+        if (fingerprintOf(brief) === version.fingerprint) return { status: 200, body: version };
+        return { status: 200, body: storeVersion(campaign, brief, "edited") };
       }
     }
     if (rest === "/decisions" && method === "POST") return idem(headers, body, () => {
@@ -584,7 +588,7 @@ export function controlP2(method, path, body) {
   }
   if (method === "POST" && path === "/__stub/edit-plan-elsewhere") {
     const campaign = state.campaigns.find((c) => c.id === body.campaignId);
-    storeVersion(campaign, { ...latest(campaign).brief, tone: "Bold and bright" }, "edit");
+    storeVersion(campaign, { ...latest(campaign).brief, tone: "Bold and bright" }, "edited");
     return { status: 200, body: { version: latest(campaign).version } };
   }
   if (method === "GET" && path === "/__stub/campaigns") {

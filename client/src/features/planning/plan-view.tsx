@@ -1,65 +1,64 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Eyebrow, Facts, SectionTitle, StatusBadge } from "@/components/app/page";
-import { IconTile } from "@/components/app/sunny";
-import { HistoryIcon } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import type { ApprovalOut, CampaignDetail, PlanList, PlanOut } from "@/features/shared/api-types";
-import { formatDay, formatMoney, objectiveLabels, PLACEMENT } from "@/features/shared/format";
+import { formatDay, formatMoney, formatRange, objectiveLabels, PLACEMENT } from "@/features/shared/format";
 import { PhaseBreakdown } from "./phase-breakdown";
 
+/** One plan version: the idea and its figures, then timeline, budget and audience. `children` sit under the budget. */
 export function PlanView({ campaign, plan, children }: { campaign: CampaignDetail; plan: PlanOut; children: ReactNode }) {
   const b = plan.brief;
-  const budget = b.budget;
-  const daily = budget.kind === "daily";
-  const total = budget.amount_minor * (daily ? b.days : 1);
-  const money = (amount: number) => formatMoney(amount, budget.currency);
-  const dates = formatDay(b.starts_on) + " - " + formatDay(b.ends_on);
+  const objective = objectiveLabels[b.objective] ?? b.objective;
+  const money = (amount: number) => formatMoney(amount, b.budget.currency);
   const metrics = [
-    ["Objective", objectiveLabels[b.objective] ?? b.objective, PLACEMENT],
-    ["Duration", b.days + " days", dates],
-    ["Planned spend", money(total), daily ? "Daily budget" : "Lifetime budget"],
-    ["Daily average", money(Math.round(total / Math.max(b.days, 1))), b.phases.length + " campaign phases"],
+    ["Objective", objective, "Facebook Feed"],
+    ["Duration", `${b.days} ${b.days === 1 ? "day" : "days"}`, formatRange(b.starts_on, b.ends_on)],
+    ["Planned spend", money(b.total_minor), b.budget.kind === "daily" ? "Daily budget" : "Lifetime budget"],
+    ["Daily average", money(Math.round(b.total_minor / Math.max(b.days, 1))), `${b.phases.length} campaign ${b.phases.length === 1 ? "phase" : "phases"}`],
   ];
   return (
-    <>
+    <div className="@container grid min-w-0 gap-5">
       <Card role="region" aria-labelledby="idea-title">
-        <CardContent className="grid min-w-0 gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Eyebrow>{campaign.product_name} / {metrics[0][1]}</Eyebrow>
-            <Badge variant="secondary">Version {plan.version}</Badge>
-          </div>
-          <h2 id="idea-title" className="text-2xl font-semibold tracking-tight">{b.key_message}</h2>
-          <p className="leading-relaxed text-muted-foreground">{b.rationale}</p>
-          <dl className="mt-2 grid gap-y-4 border-t pt-5 sm:grid-cols-2 xl:grid-cols-4">
+        <CardContent className="grid min-w-0 gap-2.5">
+          <Eyebrow>{campaign.product_name} / {objective}</Eyebrow>
+          <h2 id="idea-title" className="text-[22px] leading-tight font-semibold tracking-tight @3xl:text-[25px]">{b.key_message}</h2>
+          {b.rationale && <p className="leading-relaxed text-muted-foreground">{b.rationale}</p>}
+          <dl className="mt-2.5 grid grid-cols-2 gap-y-4 border-t pt-[18px] @3xl:grid-cols-4">
             {metrics.map(([label, value, note], i) => (
-              <div key={label} className="grid min-w-0 content-start gap-2 pr-3 sm:even:border-l sm:even:pl-5 xl:not-first:border-l xl:not-first:pl-5">
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd className={"text-[clamp(21px,1.9vw,28px)] font-semibold tracking-tight " + (i === 0 ? "text-rusty-spice" : "")}>{value}</dd>
-                <dd className="text-xs text-muted-foreground">{note}</dd>
+              <div key={label} className="grid min-w-0 content-start gap-1 pr-3 even:border-l even:pl-3.5 @3xl:not-first:border-l @3xl:not-first:pl-6">
+                <dt className="text-[13px] text-muted-foreground">{label}</dt>
+                <dd className={`text-[19px] font-semibold tracking-tight @3xl:text-[27px] ${i === 0 ? "text-rusty-spice" : ""}`}>{value}</dd>
+                <dd className="text-[13px] text-muted-foreground">{note}</dd>
               </div>
             ))}
           </dl>
         </CardContent>
       </Card>
-      <PhaseBreakdown phases={b.phases} total={total} currency={budget.currency} dates={dates}>
+
+      <div className="grid min-w-0 gap-5 @3xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
+        <PhaseBreakdown brief={b} />
         <Card role="region" aria-labelledby="audience-title">
-          <CardHeader><SectionTitle id="audience-title">Audience and placement</SectionTitle></CardHeader>
-          <CardContent className="grid gap-4">
-            <Facts items={[
-              { label: "Audience", value: b.audience },
-              { label: "Tone", value: b.tone },
-              { label: "Placement", value: PLACEMENT },
-              ...(b.occasion ? [{ label: "Occasion", value: b.occasion.name + " / " + formatDay(b.occasion.date) }] : []),
-              ...(b.hashtags.length ? [{ label: "Hashtags", value: b.hashtags.join(" ") }] : []),
-            ]} />
-            <p className="border-t pt-4 text-sm text-muted-foreground">Brand version v{campaign.brand_version} informed this plan.</p>
+          <CardHeader>
+            <SectionTitle id="audience-title">Audience and placement</SectionTitle>
+          </CardHeader>
+          <CardContent className="flex flex-1 flex-col">
+            <Facts
+              className="flex-1 border-t [&>div]:items-center"
+              items={[
+                { label: "Audience", value: b.audience },
+                { label: "Appears in", value: PLACEMENT },
+                { label: "Tone", value: b.tone },
+                ...(b.occasion ? [{ label: "Occasion", value: `${b.occasion.name} · ${formatDay(b.occasion.date)}` }] : []),
+                { label: "Hashtags", value: b.hashtags.join(" ") || "None" },
+                { label: "Brand profile", value: `Version ${campaign.brand_version}` },
+              ]}
+            />
           </CardContent>
         </Card>
-        {children}
-      </PhaseBreakdown>
-    </>
+        <div className="flex min-w-0 flex-col gap-5">{children}</div>
+      </div>
+    </div>
   );
 }
 
@@ -71,40 +70,31 @@ export function PlanHistory({ campaignId, plans, shown }: { campaignId: string; 
   const decisions = plans.decisions.filter((d) => d.gate === "g1");
   return (
     <Card role="region" aria-labelledby="history-title">
-      <CardHeader className="flex items-center gap-3">
-        <IconTile icon={HistoryIcon} />
-        <SectionTitle id="history-title">Plan history</SectionTitle>
-      </CardHeader>
-      <CardContent>
-        <ol className="divide-y">
+      <CardContent className="grid gap-3">
+        <h2 id="history-title" className="text-[17px] font-semibold tracking-tight">Versions</h2>
+        <ol className="grid gap-3">
           {plans.versions.map((version) => (
-            <li key={version.id} className="grid gap-2 py-3 text-sm first:pt-0 last:pb-0">
-              <div>
+            <li key={version.id} className="grid gap-1.5">
+              <div className="flex items-baseline justify-between gap-4">
                 {version.version === shown ? (
-                  <strong className="font-semibold">Version {version.version} (shown)</strong>
+                  <span className="font-medium">Version {version.version}, shown</span>
                 ) : (
-                  <Link className="font-bold text-foreground underline underline-offset-2" href={`/campaigns/${campaignId}/plan?version=${version.version}`}>
+                  <Link className="font-medium text-rusty-spice underline-offset-4 hover:underline" href={`/campaigns/${campaignId}/plan?version=${version.version}`}>
                     Version {version.version}
                   </Link>
                 )}
-                <span className="text-muted-foreground">
-                  {" "}
-                  · {version.source === "edit" ? "edited" : "drafted"} {formatDay(version.created_at)}
+                <span className="text-right text-[13px] text-muted-foreground">
+                  {version.source === "edited" ? "Edited" : "Drafted"} {formatDay(version.created_at)}
                 </span>
               </div>
-              <ul className="grid gap-1.5">
-                {decisions
-                  .filter((d) => d.target_version === version.version)
-                  .map((d) => (
-                    <li key={d.id} className="flex flex-wrap items-center gap-2 text-muted-foreground">
-                      <StatusBadge status={d.decision}>{decisionLabel(d)}</StatusBadge>
-                      <span>
-                        by {d.role_at_decision} on {formatDay(d.decided_at)}
-                        {d.feedback && <span> · “{d.feedback}”</span>}
-                      </span>
-                    </li>
-                  ))}
-              </ul>
+              {decisions
+                .filter((d) => d.target_version === version.version)
+                .map((d) => (
+                  <div key={d.id} className="grid justify-items-start gap-1 text-[13px] text-muted-foreground">
+                    <StatusBadge status={d.decision}>{decisionLabel(d)}</StatusBadge>
+                    {d.feedback && <p>“{d.feedback}”</p>}
+                  </div>
+                ))}
             </li>
           ))}
         </ol>

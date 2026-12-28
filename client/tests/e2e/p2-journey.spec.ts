@@ -25,6 +25,7 @@ async function draftAndApprove(page: Page) {
   await page.getByRole("link", { name: "Review full plan" }).last().click();
   await expect(page.getByRole("heading", { level: 1, name: "Campaign plan." })).toBeVisible();
   await page.getByRole("button", { name: "Approve plan" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Approve plan" }).click();
   await expect(page.getByText("Plan approved.")).toBeVisible();
 }
 
@@ -107,6 +108,11 @@ test("keyboard only: create a campaign and approve its plan", async ({ page, req
   await page.getByRole("link", { name: "Review full plan" }).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Approve plan" }).focus();
+  await page.keyboard.press("Enter");
+  // The confirmation opens on Cancel, so a second Enter by mistake approves nothing.
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Approve plan" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Plan approved.")).toBeVisible();
 });

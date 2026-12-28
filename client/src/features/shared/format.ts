@@ -12,6 +12,13 @@ export function formatDay(iso: string): string {
   );
 }
 
+/** Two ISO dates as "14 Dec – 31 Dec 2026": the year once, or not at all, unless the dates are in different years. */
+export function formatRange(from: string, to: string, year = true): string {
+  const day = (iso: string, withYear: boolean) => (withYear ? formatDay(iso) : formatDay(iso).replace(/ \d{4}$/, ""));
+  if (from === to) return day(to, year);
+  return `${day(from, year && from.slice(0, 4) !== to.slice(0, 4))} – ${day(to, year)}`;
+}
+
 export function daysLabel(days: number): string {
   if (days === 0) return "Today";
   if (days === 1) return "Tomorrow";

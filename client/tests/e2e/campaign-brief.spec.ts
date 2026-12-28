@@ -103,7 +103,7 @@ test("drafting a plan shows progress and then the editable proposal", async ({ p
   await expect(page.getByLabel("Product or collection")).toBeDisabled();
   await expect(page.getByLabel("Campaign name")).toBeEnabled();
   const panel = proposal(page);
-  await expect(panel.getByText("PKR 60,000")).toBeVisible({ timeout: 20_000 });
+  await expect(panel.getByText("PKR 60,000").first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Your plan is ready.")).toBeVisible();
   await expect(panel.getByText("Facebook Feed · single image")).toBeVisible();
   await expect(panel.getByLabel("Audience")).toHaveValue("Women 22–45 · Pakistan");
@@ -205,7 +205,7 @@ test("a failed draft is tried again on the same campaign with the same guidance"
   await expect(page.getByText("The planner did not answer in time. No credit was used.")).toBeVisible();
   await expect(page.getByLabel("Budget amount")).toHaveValue("45000");
   await page.getByRole("button", { name: "Draft plan again" }).click();
-  await expect(proposal(page).getByText("PKR 45,000")).toBeVisible({ timeout: 20_000 });
+  await expect(proposal(page).getByText("PKR 45,000").first()).toBeVisible({ timeout: 20_000 });
   const after = await stubState(request);
   expect(after.count).toBe(3);
   expect(after.planStarts).toHaveLength(2);
@@ -215,9 +215,9 @@ test("a failed redraft after asking for changes says why and keeps the last plan
   const id = await campaignId(request, "Autumn edit · Emerald");
   await request.post(`${stubApi}/__stub/fail-next-plan`);
   await page.goto(`${origin}/campaigns/${id}/plan`);
-  await page.getByText("Ask for changes").click();
-  await page.getByLabel("What should change?").fill("Use a bolder tone.");
   await page.getByRole("button", { name: "Ask for a new draft" }).click();
+  await page.getByLabel("What should change?").fill("Use a bolder tone.");
+  await page.getByRole("button", { name: /^Draft again/ }).click();
   const panel = proposal(page);
   await expect(page.getByText("The plan could not be drafted.")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("The planner did not answer in time. No credit was used.")).toBeVisible();
