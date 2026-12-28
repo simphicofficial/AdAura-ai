@@ -1,5 +1,21 @@
 # Frontend and backend conflicts
 
+## Photos, ads and review (/campaigns/{id}/products to /review)
+
+The screens follow the API. Each point is something the prototype shows and the API does not do, or does differently. Each needs an owner decision before any backend work.
+
+- **Platform.** The prototype offers and previews Instagram. The product publishes to Facebook Feed only, so only that preview is shown.
+- **Scores.** The prototype shows 92 of 100. The API gives 1 to 10, and that is what is shown.
+- **Ad text.** The prototype has a destination link, an intent, a competitor name and an emphasis question. The copy contract has none of them; a request takes tones, a scene and the number of pictures. Language and tone of an existing text cannot be edited by hand.
+- **Text without pictures.** The prototype drafts text on its own. The API makes texts and pictures in one set. A single text can be rewritten alone, and that never touches a picture.
+- **Background.** The prototype has presets and an upload. The API takes a written scene only.
+- **Text on pictures.** The prototype places any text freely. The API has a discount, an offer and a call to action, each in a fixed place. One of them cannot be removed alone; restoring an earlier version removes it.
+- **Picture style.** The API gives each picture its style. A member cannot choose it per picture.
+- **Photos.** JPG and PNG only (the prototype also names WebP). The API stores no file names or thumbnails.
+- **Models and fittings.** Removing a model is final. An approved fitting cannot be withdrawn, only replaced by approving another.
+- **Team review.** The prototype has comments and "Send for approval". The API has only the decision of an Owner or Editor, with a written reason when changes are asked for.
+- **Publish.** The Publish preview still opens from a link before the ad is approved. Close it when its API is connected.
+
 ## Brand profile (/brand)
 
 The approved reference is AdAura-Prototype-Reference. Keep its three tabs and controls. The API remains authoritative for business membership, permissions, billing, revisions, campaign readiness and saved values.
