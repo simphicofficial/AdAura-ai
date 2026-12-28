@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatDay } from "@/features/shared/format";
 import type { OccurrenceOut } from "@/features/shared/api-types";
 import { requestPlan } from "./actions";
-import { currencies } from "./hints";
+import { currencies, MAX_BUDGET } from "./hints";
 import { SparkleIcon } from "@/components/icons";
 
 type Props = {
@@ -54,7 +54,7 @@ export function RequestPlanForm({ campaignId, occasions, occasion, idempotencyKe
       </FormField>
       <FieldRow>
         <FormField label="Budget" htmlFor="budget">
-          <Input id="budget" name="budget" type="number" min={1} step={1} inputMode="numeric" defaultValue={value("budget")} />
+          <Input id="budget" name="budget" type="number" min={1} max={MAX_BUDGET} step={1} inputMode="numeric" defaultValue={value("budget")} />
         </FormField>
         <FormField label="Currency" htmlFor="currency">
           <NativeSelect id="currency" name="currency" key={value("currency", "PKR")} defaultValue={value("currency", "PKR")}>

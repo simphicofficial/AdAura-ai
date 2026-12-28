@@ -4,6 +4,9 @@ import { toMinor } from "@/features/shared/format";
 
 export const currencies = ["PKR", "INR", "BDT", "USD"];
 
+/** The API's limit (10^12 minor units), in whole currency units. */
+export const MAX_BUDGET = 10_000_000_000;
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function formDay(form: FormData, name: string): string | null {

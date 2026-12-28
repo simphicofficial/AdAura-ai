@@ -56,8 +56,17 @@ export function refused(body: unknown, fallback: string): ActionState {
 export const unavailable: ActionState = {
   status: "error",
   code: "api_unavailable",
-  message: "The campaign API is unavailable. Try again.",
+  message: "AdAura could not be reached. Try again.",
 };
+
+/**
+ * The key for the next try. A definite refusal is stored as its key's answer, so a corrected form needs
+ * a new key. When the outcome is not known, the same key is kept so that a repeat cannot act twice.
+ */
+export function nextKeyAfter(key: string, status: number, code?: string): string {
+  const unknown = status >= 500 || status === 429 || code === "idempotency_in_progress";
+  return unknown ? key : randomUUID();
+}
 
 /** Generated once per rendered form, so a double click or resubmit reuses the same key. */
 export function newIdempotencyKey(): string {

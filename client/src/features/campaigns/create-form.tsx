@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { FormMessage, PageTitle } from "@/components/app/page";
 import { ArrowIcon } from "@/components/icons";
@@ -16,11 +17,14 @@ type Props = {
   prefill: PrefillOut;
   idempotencyKey: string;
   planIdempotencyKey: string;
-  occasions: OccurrenceOut[];
+  /** Null when they could not be read. */
+  occasions: OccurrenceOut[] | null;
   /** `occasion_id|occurrence` chosen on the calendar. */
   occasion?: string;
   category: Category;
 };
+
+const billingCodes = new Set(["no_capacity", "insufficient_credits"]);
 
 export function NewCampaignHeading() {
   return (
@@ -35,9 +39,31 @@ export function NewCampaignHeading() {
   );
 }
 
+/** The browser may not reach AdAura at all, for example offline. Then nothing typed is lost. */
+async function sendBrief(previous: CreateState, form: FormData): Promise<CreateState> {
+  try {
+    return await createCampaign(previous, form);
+  } catch (error) {
+    unstable_rethrow(error);
+    return {
+      status: "error",
+      code: "unreachable",
+      message: "AdAura could not be reached. Check your connection and try again.",
+      campaignId: previous.campaignId,
+      nextKey: String(form.get("idempotency_key")),
+      nextPlanKey: String(form.get("plan_idempotency_key")),
+    };
+  }
+}
+
 /** The new campaign brief: fast-launch values to confirm, a live summary, then save or draft the plan (FR-032). */
 export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, occasions, occasion = "", category }: Props) {
-  const [state, formAction, pending] = useActionState<CreateState, FormData>(createCampaign, { status: "idle" });
+  const [state, formAction, pending] = useActionState<CreateState, FormData>(sendBrief, {
+    status: "idle",
+    // Held here: saving refreshes the page, and new keys from it would break a safe repeat.
+    nextKey: idempotencyKey,
+    nextPlanKey: planIdempotencyKey,
+  });
   const [sent, setSent] = useState("");
   const [brief, setBrief] = useState<Brief>(() => ({
     name: prefill.name ?? "",
@@ -78,8 +104,8 @@ export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, o
 
   return (
     <form action={formAction} onSubmit={submit} className="@container grid gap-6">
-      <input type="hidden" name="idempotency_key" value={state.nextKey ?? idempotencyKey} />
-      <input type="hidden" name="plan_idempotency_key" value={state.nextPlanKey ?? planIdempotencyKey} />
+      <input type="hidden" name="idempotency_key" value={state.nextKey} />
+      <input type="hidden" name="plan_idempotency_key" value={state.nextPlanKey} />
       {saved && <input type="hidden" name="campaign_id" value={saved} />}
 
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
@@ -99,6 +125,11 @@ export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, o
               </>
             ) : (
               state.message
+            )}
+            {billingCodes.has(state.code ?? "") && (
+              <p>
+                <Link href="/billing">See plans and credits</Link>
+              </p>
             )}
           </FormMessage>
         )}

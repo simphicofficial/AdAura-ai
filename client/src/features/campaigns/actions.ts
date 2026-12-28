@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { planHints } from "@/features/planning/hints";
-import { type ActionState, idempotencyKeyFrom, refused, requireSession, unavailable } from "@/server/actions";
+import { type ActionState, idempotencyKeyFrom, nextKeyAfter, refused, requireSession, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 import type { CampaignDetail, PlanOut } from "@/features/shared/api-types";
 
@@ -21,23 +21,33 @@ export type CreateState = ActionState & {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REQUIRED: CampaignField[] = ["name", "objective", "product_name", "presentation_mode"];
 
 /**
  * Saves a new campaign from the brief (FR-024) and, when asked, requests its plan with the planning fields
- * (FR-025). One key per rendered form makes a repeat harmless. A refused plan keeps the saved draft, and the
- * next try asks only for the plan.
+ * (FR-025). A refused plan keeps the saved draft, and the next try asks only for the plan. Every error
+ * carries the keys for the next try, so a repeat after a lost answer cannot save or charge twice.
  */
 export async function createCampaign(_previous: CreateState, form: FormData): Promise<CreateState> {
   await requireSession();
   const values = typed(form);
+  const keys = { nextKey: idempotencyKeyFrom(form), nextPlanKey: idempotencyKeyFrom(form, "plan_idempotency_key") };
   const carried = String(form.get("campaign_id") ?? "");
   let id = UUID.test(carried) ? carried : null;
   let jobId: string | null = null;
+  if (!id) {
+    // The browser accepts spaces alone; the API does not, in words not meant for customers.
+    const blank = REQUIRED.filter((name) => !values[name]);
+    if (blank.length > 0) {
+      const fieldErrors = Object.fromEntries(blank.map((name) => [name, "This field is required."]));
+      return { status: "error", code: "required", message: "Check the highlighted fields and try again.", fieldErrors, ...keys };
+    }
+  }
   try {
     const client = await getAuthorizedApiClient();
     if (!id) {
       const { data, error, response } = await client.POST("/v1/campaigns", {
-        headers: { "Idempotency-Key": idempotencyKeyFrom(form) },
+        headers: { "Idempotency-Key": keys.nextKey },
         body: {
           name: values.name,
           objective: values.objective as never,
@@ -46,7 +56,13 @@ export async function createCampaign(_previous: CreateState, form: FormData): Pr
           presentation_mode: values.presentation_mode as never,
         },
       });
-      if (error || !response.ok || !data) return { ...refused(error, "The campaign could not be created."), values };
+      if (error || !response.ok || !data) {
+        const refusal = refused(error, "The campaign could not be created.");
+        if (refusal.code === "idempotency_conflict") {
+          refusal.message = "You already saved a campaign from this form. Look for it in Campaigns, or save again to create another.";
+        }
+        return { ...refusal, ...keys, nextKey: nextKeyAfter(keys.nextKey, response.status, refusal.code) };
+      }
       id = data.id;
       revalidatePath("/desk");
       revalidatePath("/campaigns");
@@ -54,17 +70,22 @@ export async function createCampaign(_previous: CreateState, form: FormData): Pr
     if (form.get("intent") === "plan") {
       const { data, error, response } = await client.POST("/v1/campaigns/{campaign_id}/plans", {
         params: { path: { campaign_id: id } },
-        headers: { "Idempotency-Key": idempotencyKeyFrom(form, "plan_idempotency_key") },
+        headers: { "Idempotency-Key": keys.nextPlanKey },
         body: planHints(form),
       });
       if (error || !response.ok || !data) {
-        const refusal = refused(error, "The plan could not be requested.");
-        return { status: "error", code: refusal.code, message: refusal.message, campaignId: id, nextPlanKey: refusal.nextKey };
+        const { code, message } = refused(error, "Try again.");
+        const words: Record<string, string> = {
+          idempotency_conflict: "You already asked for a plan with other details. Open your draft to see it.",
+          invalid_input: "Check the dates and budget and try again.",
+        };
+        const nextPlanKey = nextKeyAfter(keys.nextPlanKey, response.status, code);
+        return { status: "error", code, message: words[code ?? ""] ?? message, campaignId: id, ...keys, nextPlanKey };
       }
       jobId = data.job_id;
     }
   } catch {
-    return { ...unavailable, values, campaignId: id ?? undefined };
+    return { ...unavailable, campaignId: id ?? undefined, ...keys };
   }
   // An occasion chosen but not yet planned for travels on to the brief, where the plan is requested.
   const occasion = String(form.get("occasion") ?? "");
@@ -112,7 +133,7 @@ export type CampaignDetails =
 export async function readCampaignDetails(id: string): Promise<CampaignDetails> {
   await requireSession();
   // The id comes from the address.
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return { state: "not_found" };
+  if (!UUID.test(id)) return { state: "not_found" };
   try {
     const client = await getAuthorizedApiClient();
     const [selected, plans] = await Promise.all([

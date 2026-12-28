@@ -5,11 +5,11 @@ import { formatDay, formatMoney, objectiveLabels, PLACEMENT, presentationLabels,
 import { photoStyles, type Brief } from "./brief";
 
 /** The brief as it stands, beside the form. */
-export function BriefSummary({ brief, occasions, category }: { brief: Brief; occasions: OccurrenceOut[]; category: Category }) {
+export function BriefSummary({ brief, occasions, category }: { brief: Brief; occasions: OccurrenceOut[] | null; category: Category }) {
   const art = categories[category];
   const style = photoStyles.find((s) => s.value === brief.presentation_mode) ?? photoStyles[0];
   const amount = toMinor(brief.budget);
-  const occasion = occasions.find((o) => `${o.occasion_id}|${o.occurrence}` === brief.occasion);
+  const occasion = occasions?.find((o) => `${o.occasion_id}|${o.occurrence}` === brief.occasion);
   const rows: [string, string][] = [
     ["Goal", objectiveLabels[brief.objective] ?? "—"],
     ["Photo style", presentationLabels[brief.presentation_mode] ?? "—"],

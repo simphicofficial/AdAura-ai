@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
+import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo, dropSession } from "./support/identity";
 import { choose } from "./support/select";
 
 // FR-092, FR-093 and FR-095 on the campaign list, against the stub API.
@@ -205,7 +205,7 @@ test("signed out goes to sign-in, and an unreachable service says so", async ({ 
   // Cookies are shared across localhost ports; 3108 cannot reach the API.
   await page.goto("http://localhost:3108/campaigns");
   await expect(page.getByRole("alert").filter({ hasText: "Try again" })).toBeVisible();
-  await page.context().clearCookies();
+  await dropSession(page);
   await page.goto(`${origin}/campaigns`);
   await expect(page).toHaveURL(/\/sign-in/);
 });

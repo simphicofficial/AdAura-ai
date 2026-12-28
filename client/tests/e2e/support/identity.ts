@@ -45,3 +45,9 @@ export async function continueWithCode(page: Page) {
 }
 
 export { setupClerkTestingToken };
+
+/** Signs out by dropping the cookies. An open page would let Clerk's script write them back, so leave it first. */
+export async function dropSession(page: Page) {
+  await page.goto("about:blank");
+  await page.context().clearCookies();
+}

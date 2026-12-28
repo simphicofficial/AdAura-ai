@@ -93,7 +93,9 @@ export function resetP2(options = {}) {
     settings: { region: "PK", timezone: "Asia/Karachi", revision: 1, saved: true },
     failNextPlan: false,
     planStarts: [],
-    refusePlan: false,
+    // What happens to the next campaign create or plan request: a refusal code, or "lost" (done, answer never arrives).
+    nextWrite: { create: null, plan: null },
+    createKeys: [],
     failing: null,
     slowMs: 0,
   };
@@ -306,7 +308,32 @@ function campaignReadTrouble(method, path) {
   return { fail: state.failing === what, delayMs: state.slowMs };
 }
 
+// As api/errors.py and guards.py word them.
+const WRITE_REFUSALS = {
+  no_capacity: [409, "Your plan has no free slot for this. Free one or change plan."],
+  insufficient_credits: [402, "There are not enough credits for this. Add credits to continue."],
+  forbidden: [403, "Your role does not allow this."],
+  idempotency_in_progress: [409, "The same request is still being processed."],
+};
+
+/** A campaign create or plan request that a test asked to go wrong, or null. */
+function troubledWrite(method, path, query, body, headers, ctx) {
+  const what = method !== "POST" ? null : path === "/v1/campaigns" ? "create" : /^\/v1\/campaigns\/[^/]+\/plans$/.test(path) ? "plan" : null;
+  if (!what) return null;
+  if (what === "create") state.createKeys.push(headers["idempotency-key"]);
+  const how = state.nextWrite[what];
+  state.nextWrite[what] = null;
+  if (!how) return null;
+  if (how === "lost") return { ...answer(method, path, query, body, headers, ctx), drop: true };
+  const refusal = () => err(WRITE_REFUSALS[how][0], how, WRITE_REFUSALS[how][1]);
+  // Only a definite refusal is stored as the key's answer.
+  return how === "idempotency_in_progress" || how === "forbidden" ? refusal() : idem(headers, body, refusal);
+}
+
 export function routeP2(method, path, query, body, headers, ctx) {
+  const troubled = troubledWrite(method, path, query, body, headers, ctx);
+  if (troubled) return troubled;
+  if (state.failing === "occasions" && method === "GET" && path === "/v1/occasions") return err(500, "internal_error", "Something went wrong.");
   const trouble = campaignReadTrouble(method, path);
   if (trouble) {
     const result = trouble.fail ? err(500, "internal_error", "Something went wrong.") : answer(method, path, query, body, headers, ctx);
@@ -374,7 +401,7 @@ function answer(method, path, query, body, headers, ctx) {
   if (path === "/v1/campaigns" && method === "POST") return idem(headers, body, () => {
     if (!ctx.brandComplete()) return err(409, "brand_incomplete", "Complete the brand profile before creating a campaign.");
     const missing = ["name", "objective", "product_name", "presentation_mode"].filter((f) => !body[f]);
-    if (missing.length) return err(422, "required", "These fields cannot be empty.", { field_errors: Object.fromEntries(missing.map((f) => [f, "This field is required."])) });
+    if (missing.length) return err(422, "required", "These fields cannot be empty.", { field_errors: Object.fromEntries(missing.map((f) => [f, "String should have at least 1 character"])) });
     const campaign = newCampaign({ name: body.name, objective: body.objective, product_name: body.product_name, product_description: body.product_description ?? null, presentation_mode: body.presentation_mode });
     return { status: 201, body: detail(campaign) };
   });
@@ -401,10 +428,6 @@ function answer(method, path, query, body, headers, ctx) {
       return { status: 200, body: detail(campaign) };
     }
     if (rest === "/plans" && method === "POST") return idem(headers, body, () => {
-      if (state.refusePlan) {
-        state.refusePlan = false;
-        return err(409, "insufficient_credits", "You have no credits left.");
-      }
       state.planStarts.push(body);
       if (campaign.stage === "planning") return err(409, "plan_in_progress", "A plan is already being drafted for this campaign.");
       if (campaign.stage !== "brief") return err(409, "not_plannable", "This campaign's stage does not allow a new plan.");
@@ -499,8 +522,8 @@ export function controlP2(method, path, body) {
     resetP2(body);
     return { status: 200, body: { ok: true } };
   }
-  if (method === "POST" && path === "/__stub/refuse-plan") {
-    state.refusePlan = true;
+  if (method === "POST" && path === "/__stub/next-write") {
+    Object.assign(state.nextWrite, body);
     return { status: 200, body: { ok: true } };
   }
   if (method === "POST" && path === "/__stub/campaign-trouble") {
@@ -527,7 +550,7 @@ export function controlP2(method, path, body) {
     return { status: 200, body: { version: latest(campaign).version } };
   }
   if (method === "GET" && path === "/__stub/campaigns") {
-    return { status: 200, body: { count: state.campaigns.length, campaigns: state.campaigns.map(summary), planStarts: state.planStarts } };
+    return { status: 200, body: { count: state.campaigns.length, campaigns: state.campaigns.map(summary), planStarts: state.planStarts, createKeys: state.createKeys } };
   }
   return null;
 }

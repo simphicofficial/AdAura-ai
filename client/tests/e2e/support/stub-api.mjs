@@ -178,6 +178,7 @@ async function handleP2(request, response, url) {
     response.writeHead(204);
     return response.end();
   }
+  if (result.drop) return response.destroy();
   if (result.delayMs) await new Promise((done) => setTimeout(done, result.delayMs));
   return send(response, result.status, result.body);
 }

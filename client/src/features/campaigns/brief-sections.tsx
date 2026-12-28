@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { categories, type Category } from "@/features/overview/categories";
-import { currencies } from "@/features/planning/hints";
+import { currencies, MAX_BUDGET } from "@/features/planning/hints";
 import type { OccurrenceOut } from "@/features/shared/api-types";
 import { formatDay } from "@/features/shared/format";
 import { goals, photoStyles, type Brief, type BriefField } from "./brief";
@@ -116,16 +116,16 @@ export function CampaignSections({ brief, set, errors = {}, disabled, sources = 
 }
 
 /** Guidance for the plan draft only. The campaign does not store any of it. */
-export function PlanningSection({ brief, set, disabled, occasions, note }: BriefProps & { occasions: OccurrenceOut[]; note: string }) {
+export function PlanningSection({ brief, set, disabled, occasions, note }: BriefProps & { occasions: OccurrenceOut[] | null; note: string }) {
   return (
     <BriefSection number={4} title="Dates and budget">
       <p className="-mt-2 mb-5 text-sm text-muted-foreground">{note}</p>
       <div className="grid gap-5">
         <FieldRow>
-          <FormField label="Occasion" htmlFor="occasion">
+          <FormField label="Occasion" htmlFor="occasion" hint={occasions ? undefined : "Your occasions could not be loaded. Reload to choose one, or carry on without."}>
             <NativeSelect id="occasion" name="occasion" disabled={disabled} value={brief.occasion} onChange={(e) => set("occasion", e.target.value)}>
               <NativeSelectOption value="">No occasion</NativeSelectOption>
-              {occasions.map((o) => (
+              {occasions?.map((o) => (
                 <NativeSelectOption key={`${o.occasion_id}|${o.occurrence}`} value={`${o.occasion_id}|${o.occurrence}`}>
                   {o.name} · {formatDay(o.date)}
                 </NativeSelectOption>
@@ -144,7 +144,7 @@ export function PlanningSection({ brief, set, disabled, occasions, note }: Brief
             </NativeSelect>
           </FormField>
           <FormField label="Budget amount" htmlFor="budget">
-            <Input id="budget" name="budget" type="number" min={1} step={1} inputMode="numeric" disabled={disabled} value={brief.budget} onChange={(e) => set("budget", e.target.value)} />
+            <Input id="budget" name="budget" type="number" min={1} max={MAX_BUDGET} step={1} inputMode="numeric" disabled={disabled} value={brief.budget} onChange={(e) => set("budget", e.target.value)} />
           </FormField>
           <FormField label="Currency" htmlFor="currency">
             <NativeSelect id="currency" name="currency" disabled={disabled} value={brief.currency} onChange={(e) => set("currency", e.target.value)}>

@@ -1,3 +1,4 @@
+import { auth } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -75,14 +76,17 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
     );
   }
 
+  const { orgId } = await auth();
+  const upcoming = occasions.data?.occasions ?? null;
   return (
     <NewCampaignForm
+      // A brief typed for one business must not be saved in another.
+      key={orgId}
       prefill={prefill.data}
       idempotencyKey={newIdempotencyKey()}
       planIdempotencyKey={newIdempotencyKey()}
-      // Without the occasions the form still works; the plan can be asked for without one.
-      occasions={occasions.data?.occasions ?? []}
-      occasion={occasionRef}
+      occasions={upcoming}
+      occasion={upcoming?.some((o) => `${o.occasion_id}|${o.occurrence}` === occasionRef) ? occasionRef : undefined}
       category={categoryFor(brand.data?.fields.fashion_category)}
     />
   );
