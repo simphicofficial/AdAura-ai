@@ -5,34 +5,12 @@ import { redirect } from "next/navigation";
 import { toMinor } from "@/features/shared/format";
 import { type ActionState, idempotencyKeyFrom, refused, requireSession, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
-import { formDay, planHints } from "./hints";
+import { formDay } from "./hints";
 
 function snapshot(form: FormData): Record<string, string> {
   const values: Record<string, string> = {};
   for (const [key, value] of form.entries()) if (typeof value === "string" && !key.startsWith("$")) values[key] = value;
   return values;
-}
-
-/** Asks the planner for a draft (FR-025–028). Every hint is optional; one credit is held. */
-export async function requestPlan(_previous: ActionState, form: FormData): Promise<ActionState> {
-  await requireSession();
-  const campaignId = String(form.get("campaign_id") ?? "");
-  let jobId: string;
-  try {
-    const client = await getAuthorizedApiClient();
-    const { data, error, response } = await client.POST("/v1/campaigns/{campaign_id}/plans", {
-      params: { path: { campaign_id: campaignId } },
-      headers: { "Idempotency-Key": idempotencyKeyFrom(form) },
-      body: planHints(form),
-    });
-    if (error || !response.ok || !data) return { ...refused(error, "The plan could not be requested."), values: snapshot(form) };
-    jobId = data.job_id;
-  } catch {
-    return { ...unavailable, values: snapshot(form) };
-  }
-  revalidatePath("/desk");
-  revalidatePath("/campaigns");
-  redirect(`/campaigns/${campaignId}?job=${jobId}`);
 }
 
 /** Saves an edited proposal as a new plan version, then opens the full plan for G1 (FR-029). */

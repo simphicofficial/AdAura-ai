@@ -20,9 +20,9 @@ test.beforeEach(async ({ page, request }) => {
 
 async function draftAndApprove(page: Page) {
   const panel = page.getByRole("region", { name: "Your proposed campaign" });
-  await panel.getByRole("button", { name: "Draft the plan" }).click();
+  await page.getByRole("button", { name: /^Draft plan/ }).click();
   await expect(panel.getByLabel("Audience")).toBeVisible({ timeout: 20_000 });
-  await panel.getByRole("link", { name: "Review full plan" }).click();
+  await page.getByRole("link", { name: "Review full plan" }).last().click();
   await expect(page.getByRole("heading", { level: 1, name: "Review your campaign plan" })).toBeVisible();
   await page.getByRole("button", { name: "Approve plan" }).click();
   await expect(page.getByText("Plan approved.")).toBeVisible();
@@ -54,7 +54,7 @@ test("a first-time member reaches G1 through the guided journey", async ({ page,
   await page.getByRole("radio", { name: /^Traffic/ }).check();
   await page.getByLabel("Product or collection").fill("Printed lawn");
   await page.getByRole("button", { name: "Save draft" }).last().click();
-  await expect(page.getByRole("list", { name: "Campaign steps" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Campaign brief." })).toBeVisible();
   await draftAndApprove(page);
 });
 
@@ -68,7 +68,7 @@ test("a returning member reaches G1 through fast launch from the calendar", asyn
   await page.getByLabel("Campaign name").fill("Autumn launch push");
   await page.getByRole("button", { name: "Save draft" }).last().click();
   // The occasion chosen on the calendar is preselected for the planner.
-  const occasion = page.getByRole("region", { name: "Your proposed campaign" }).getByLabel("Occasion");
+  const occasion = page.getByLabel("Occasion", { exact: true });
   await expect(occasion).toContainText("Autumn edit launch · 30 Oct 2026");
   await draftAndApprove(page);
 });
@@ -93,9 +93,9 @@ test("keyboard only: create a campaign and approve its plan", async ({ page, req
   await page.getByLabel("Campaign name").focus();
   // Enter saves a draft: it never spends a credit.
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("list", { name: "Campaign steps" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Campaign brief." })).toBeVisible();
 
-  const draft = page.getByRole("button", { name: "Draft the plan" });
+  const draft = page.getByRole("button", { name: /^Draft plan/ });
   await draft.focus();
   // The shared focus outline: 2 px, solid, in the theme's --ring color.
   const focus = await draft.evaluate((el) => {

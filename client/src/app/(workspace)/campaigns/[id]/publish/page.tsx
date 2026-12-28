@@ -29,7 +29,7 @@ export default async function PublishPage({ params, searchParams }: { params: Pa
   const current = states.find((s) => s.id === state)?.id ?? "setup";
   return (
     <>
-      <CampaignHeader campaign={c} active="publish" title={c.name} eyebrow="Publish to Facebook Feed" />
+      <CampaignHeader campaign={c} active="publish" title={c.name} section="Publish to Facebook Feed" />
       <PreviewNotice current={current} states={states.map((s) => ({ ...s, href: s.id === "setup" ? base : `${base}?state=${s.id}` }))} />
       <PublishScreen key={current} campaignId={c.id} canPublish={c.can_edit} initial={current} />
     </>

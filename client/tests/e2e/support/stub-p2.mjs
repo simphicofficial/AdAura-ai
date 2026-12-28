@@ -157,10 +157,13 @@ const summary = (c) => ({
   status: c.status, stage: c.stage, revision: c.revision, updated_at: c.updated_at,
 });
 
+// As the API: everything before publishing, the name while live, nothing once finished.
+const editable = (c) => (c.status === "completed" ? [] : c.status === "active" || c.status === "paused" ? ["name"] : EDITABLE);
+
 const detail = (c) => ({
   ...summary(c), product_description: c.product_description ?? null, brand_version_id: c.brand_version_id,
   brand_version: c.brand_version, created_by: c.created_by, updated_by: c.updated_by, created_at: c.created_at,
-  editable_fields: EDITABLE, can_edit: state.role !== "viewer", status_history: c.history, guide: guide(c.stage, c.presentation_mode),
+  editable_fields: editable(c), can_edit: state.role !== "viewer", status_history: c.history, guide: guide(c.stage, c.presentation_mode),
 });
 
 function occurrenceDate(o) {
@@ -413,6 +416,7 @@ function answer(method, path, query, body, headers, ctx) {
     if (rest === "" && method === "PATCH") {
       if (body.expected_revision !== campaign.revision) return err(409, "stale_revision", "The campaign changed since you loaded it. Reload and try again.", { current_revision: campaign.revision });
       const changed = EDITABLE.filter((f) => f in body && (body[f] ?? null) !== (campaign[f] ?? null));
+      if (changed.some((f) => !editable(campaign).includes(f))) return err(409, "not_editable", "This campaign's status does not allow changing these fields.");
       const material = changed.some((f) => MATERIAL.includes(f));
       if (material && campaign.stage === "planning") return err(409, "plan_in_progress", "A plan is being drafted. Change these fields when it is ready.");
       for (const f of changed) campaign[f] = body[f];

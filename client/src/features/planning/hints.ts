@@ -1,4 +1,4 @@
-/** The planning fields of a form, as the API takes them (FR-025). Shared by the two forms that ask for a plan. */
+/** The planning fields of a form, as the API takes them (FR-025). Shared by the new and the existing campaign brief. */
 
 import { toMinor } from "@/features/shared/format";
 

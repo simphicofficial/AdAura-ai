@@ -1,21 +1,34 @@
 import Image from "next/image";
 import { categories, type Category } from "@/features/overview/categories";
-import type { OccurrenceOut } from "@/features/shared/api-types";
+import type { BriefOut, OccurrenceOut } from "@/features/shared/api-types";
 import { formatDay, formatMoney, objectiveLabels, PLACEMENT, presentationLabels, toMinor } from "@/features/shared/format";
-import { photoStyles, type Brief } from "./brief";
+import { occasionRef, photoStyles, type Brief } from "./brief";
+
+type Props = {
+  brief: Brief;
+  occasions: OccurrenceOut[] | null;
+  category: Category;
+  /** The campaign's current plan. Its dates and budget are shown in place of the planning fields. */
+  plan?: BriefOut;
+};
 
 /** The brief as it stands, beside the form. */
-export function BriefSummary({ brief, occasions, category }: { brief: Brief; occasions: OccurrenceOut[] | null; category: Category }) {
+export function BriefSummary({ brief, occasions, category, plan }: Props) {
   const art = categories[category];
   const style = photoStyles.find((s) => s.value === brief.presentation_mode) ?? photoStyles[0];
-  const amount = toMinor(brief.budget);
-  const occasion = occasions?.find((o) => `${o.occasion_id}|${o.occurrence}` === brief.occasion);
+  const amount = plan ? plan.budget.amount_minor : toMinor(brief.budget);
+  const currency = plan ? plan.budget.currency : brief.currency;
+  const daily = (plan ? plan.budget.kind : brief.budget_kind) === "daily";
+  const occasion = plan ? plan.occasion : occasions?.find((o) => occasionRef(o) === brief.occasion);
+  const starts = plan ? plan.starts_on : brief.starts_on;
   const rows: [string, string][] = [
     ["Goal", objectiveLabels[brief.objective] ?? "—"],
     ["Photo style", presentationLabels[brief.presentation_mode] ?? "—"],
     ["Platform", PLACEMENT],
     ["Occasion", occasion?.name ?? "—"],
-    ["Starts", brief.starts_on ? formatDay(brief.starts_on) : "—"],
+    ["Starts", starts ? formatDay(starts) : "—"],
+    ...(plan ? [["Duration", plan.days === 1 ? "1 day" : `${plan.days} days`] as [string, string]] : []),
+    ...(plan && daily ? [["Daily budget", formatMoney(plan.budget.amount_minor, currency)] as [string, string]] : []),
   ];
 
   return (
@@ -35,11 +48,11 @@ export function BriefSummary({ brief, occasions, category }: { brief: Brief; occ
           </div>
         ))}
         <div className="mt-2 flex items-baseline justify-between gap-4 border-t border-border pt-4">
-          <dt className="text-muted-foreground">{brief.budget_kind === "daily" ? "Daily budget" : "Lifetime budget"}</dt>
-          <dd className="text-right text-xl font-semibold tracking-tight text-rusty-spice tabular-nums">{amount ? formatMoney(amount, brief.currency) : "—"}</dd>
+          <dt className="text-muted-foreground">{plan ? "Total budget" : daily ? "Daily budget" : "Lifetime budget"}</dt>
+          <dd className="text-right text-xl font-semibold tracking-tight text-rusty-spice tabular-nums">{plan ? formatMoney(plan.total_minor, currency) : amount ? formatMoney(amount, currency) : "—"}</dd>
         </div>
       </dl>
-      <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">Drafting a plan uses 1 credit. No ads are published.</p>
+      <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">{plan ? "Looking at the plan is free. A new draft uses 1 credit." : "Drafting a plan uses 1 credit. No ads are published."}</p>
     </aside>
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { FormMessage } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
+import { offeredOccasion } from "@/features/campaigns/brief";
 import { briefCard } from "@/features/campaigns/brief-sections";
 import { NewCampaignForm, NewCampaignHeading } from "@/features/campaigns/create-form";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
@@ -29,7 +30,6 @@ function Blocked({ children }: { children: ReactNode }) {
 
 export default async function NewCampaignPage({ searchParams }: { searchParams: SearchParams }) {
   const { occasion } = await searchParams;
-  const occasionRef = occasion && /^[0-9a-f-]{36}\|[0-9A-Za-z-]{1,40}$/i.test(occasion) ? occasion : undefined;
 
   let loaded;
   try {
@@ -86,7 +86,7 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
       idempotencyKey={newIdempotencyKey()}
       planIdempotencyKey={newIdempotencyKey()}
       occasions={upcoming}
-      occasion={upcoming?.some((o) => `${o.occasion_id}|${o.occurrence}` === occasionRef) ? occasionRef : undefined}
+      occasion={offeredOccasion(upcoming, occasion)}
       category={categoryFor(brand.data?.fields.fashion_category)}
     />
   );

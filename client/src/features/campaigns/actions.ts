@@ -6,12 +6,10 @@ import { planHints } from "@/features/planning/hints";
 import { type ActionState, idempotencyKeyFrom, nextKeyAfter, refused, requireSession, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 import type { CampaignDetail, PlanOut } from "@/features/shared/api-types";
-
-const CAMPAIGN_FIELDS = ["name", "objective", "product_name", "product_description", "presentation_mode"] as const;
-type CampaignField = (typeof CAMPAIGN_FIELDS)[number];
+import { campaignFields, storedBrief, type CampaignField, type StoredBrief } from "./brief";
 
 function typed(form: FormData): Record<string, string> {
-  return Object.fromEntries(CAMPAIGN_FIELDS.map((name) => [name, String(form.get(name) ?? "").trim()]));
+  return Object.fromEntries(campaignFields.map((name) => [name, String(form.get(name) ?? "").trim()]));
 }
 
 export type CreateState = ActionState & {
@@ -22,6 +20,31 @@ export type CreateState = ActionState & {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REQUIRED: CampaignField[] = ["name", "objective", "product_name", "presentation_mode"];
+
+/** The browser accepts spaces alone; the API does not, in words not meant for customers. */
+function missing(values: Record<string, string>, fields = REQUIRED): ActionState | null {
+  const blank = fields.filter((name) => !values[name]);
+  if (blank.length === 0) return null;
+  const fieldErrors = Object.fromEntries(blank.map((name) => [name, "This field is required."]));
+  return { status: "error", code: "required", message: "Check the highlighted fields and try again.", fieldErrors };
+}
+
+/** Asks for a campaign's plan with the planning fields of the form (FR-025–028). One credit is held. */
+async function startPlan(campaignId: string, form: FormData, key: string): Promise<{ jobId: string } | { refusal: ActionState }> {
+  const client = await getAuthorizedApiClient();
+  const { data, error, response } = await client.POST("/v1/campaigns/{campaign_id}/plans", {
+    params: { path: { campaign_id: campaignId } },
+    headers: { "Idempotency-Key": key },
+    body: planHints(form),
+  });
+  if (data && response.ok) return { jobId: data.job_id };
+  const { code, message } = refused(error, "Try again.");
+  const words: Record<string, string> = {
+    idempotency_conflict: "You already asked for a plan with other details. Open your draft to see it.",
+    invalid_input: "Check the dates and budget and try again.",
+  };
+  return { refusal: { status: "error", code, message: words[code ?? ""] ?? message, nextKey: nextKeyAfter(key, response.status, code) } };
+}
 
 /**
  * Saves a new campaign from the brief (FR-024) and, when asked, requests its plan with the planning fields
@@ -36,12 +59,8 @@ export async function createCampaign(_previous: CreateState, form: FormData): Pr
   let id = UUID.test(carried) ? carried : null;
   let jobId: string | null = null;
   if (!id) {
-    // The browser accepts spaces alone; the API does not, in words not meant for customers.
-    const blank = REQUIRED.filter((name) => !values[name]);
-    if (blank.length > 0) {
-      const fieldErrors = Object.fromEntries(blank.map((name) => [name, "This field is required."]));
-      return { status: "error", code: "required", message: "Check the highlighted fields and try again.", fieldErrors, ...keys };
-    }
+    const problem = missing(values);
+    if (problem) return { ...problem, ...keys };
   }
   try {
     const client = await getAuthorizedApiClient();
@@ -68,21 +87,9 @@ export async function createCampaign(_previous: CreateState, form: FormData): Pr
       revalidatePath("/campaigns");
     }
     if (form.get("intent") === "plan") {
-      const { data, error, response } = await client.POST("/v1/campaigns/{campaign_id}/plans", {
-        params: { path: { campaign_id: id } },
-        headers: { "Idempotency-Key": keys.nextPlanKey },
-        body: planHints(form),
-      });
-      if (error || !response.ok || !data) {
-        const { code, message } = refused(error, "Try again.");
-        const words: Record<string, string> = {
-          idempotency_conflict: "You already asked for a plan with other details. Open your draft to see it.",
-          invalid_input: "Check the dates and budget and try again.",
-        };
-        const nextPlanKey = nextKeyAfter(keys.nextPlanKey, response.status, code);
-        return { status: "error", code, message: words[code ?? ""] ?? message, campaignId: id, ...keys, nextPlanKey };
-      }
-      jobId = data.job_id;
+      const plan = await startPlan(id, form, keys.nextPlanKey);
+      if ("refusal" in plan) return { ...plan.refusal, campaignId: id, ...keys, nextPlanKey: plan.refusal.nextKey };
+      jobId = plan.jobId;
     }
   } catch {
     return { ...unavailable, campaignId: id ?? undefined, ...keys };
@@ -93,35 +100,56 @@ export async function createCampaign(_previous: CreateState, form: FormData): Pr
   redirect(`/campaigns/${id}${query}`);
 }
 
+export type BriefState = ActionState & {
+  /** What the campaign holds after this save, so that the next one carries the right revision. */
+  saved?: StoredBrief;
+  /** The details were saved, or had not changed, but the plan asked for with them was refused. */
+  planRefused?: boolean;
+};
+
 /**
- * Changes the campaign's own fields (FR-095). Only fields that differ from what the page
- * showed are sent, with the revision it showed.
+ * Saves the details of an existing campaign (FR-095) and, when asked, requests its plan (FR-025). Only
+ * fields that differ from what the page showed are sent, with the revision it showed, so a change made
+ * elsewhere is never overwritten. A refused plan keeps the saved details, and `nextKey` makes a repeat safe.
  */
-export async function updateCampaign(_previous: ActionState, form: FormData): Promise<ActionState> {
+export async function saveBrief(_previous: BriefState, form: FormData): Promise<BriefState> {
   await requireSession();
   const campaignId = String(form.get("campaign_id") ?? "");
-  const expectedRevision = Number(form.get("expected_revision"));
+  const nextKey = idempotencyKeyFrom(form);
   const values = typed(form);
-  const body: Partial<Record<CampaignField, string | null>> = {};
-  for (const name of CAMPAIGN_FIELDS) {
-    if (!form.has(name)) continue;
-    if (values[name] !== String(form.get(`original_${name}`) ?? "")) body[name] = values[name] || (name === "product_description" ? "" : null);
-  }
-  if (Object.keys(body).length === 0) return { status: "saved", values };
+  // A field that cannot change now is disabled, and so is not in the form.
+  const changed = campaignFields.filter((name) => form.has(name) && values[name] !== String(form.get(`original_${name}`) ?? "").trim());
+  const problem = missing(values, REQUIRED.filter((name) => form.has(name)));
+  if (problem) return { ...problem, nextKey };
+  let saved: StoredBrief | undefined;
+  let jobId: string;
   try {
-    const client = await getAuthorizedApiClient();
-    const { error, response } = await client.PATCH("/v1/campaigns/{campaign_id}", {
-      params: { path: { campaign_id: campaignId } },
-      body: { ...body, expected_revision: expectedRevision } as never,
-    });
-    if (error || !response.ok) return { ...refused(error, "The campaign could not be saved."), values };
+    if (changed.length > 0) {
+      const client = await getAuthorizedApiClient();
+      const { data, error, response } = await client.PATCH("/v1/campaigns/{campaign_id}", {
+        params: { path: { campaign_id: campaignId } },
+        body: { ...Object.fromEntries(changed.map((name) => [name, values[name]])), expected_revision: Number(form.get("expected_revision")) } as never,
+      });
+      if (error || !response.ok || !data) return { ...refused(error, "The campaign could not be saved."), nextKey };
+      saved = storedBrief(data);
+      revalidatePath(`/campaigns/${campaignId}`);
+      revalidatePath("/desk");
+      revalidatePath("/campaigns");
+    }
+    if (form.get("intent") !== "plan") return { status: "saved", saved, nextKey };
+    const plan = await startPlan(campaignId, form, nextKey);
+    if ("refusal" in plan) {
+      // The campaign may have moved on, for example when a teammate asked for a plan first.
+      revalidatePath(`/campaigns/${campaignId}`);
+      return { ...plan.refusal, saved, planRefused: true };
+    }
+    jobId = plan.jobId;
   } catch {
-    return { ...unavailable, values };
+    return { ...unavailable, saved, nextKey, planRefused: Boolean(saved) };
   }
-  revalidatePath(`/campaigns/${campaignId}`);
   revalidatePath("/desk");
   revalidatePath("/campaigns");
-  return { status: "saved" };
+  redirect(`/campaigns/${campaignId}?job=${jobId}`);
 }
 
 export type CampaignDetails =

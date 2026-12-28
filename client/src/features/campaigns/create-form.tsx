@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import type { Category } from "@/features/overview/categories";
 import type { OccurrenceOut, PrefillOut } from "@/features/shared/api-types";
 import { createCampaign, type CreateState } from "./actions";
-import type { Brief, BriefField } from "./brief";
-import { CampaignSections, PlanningSection } from "./brief-sections";
+import { blankPlanning, campaignFields, type Brief, type BriefField } from "./brief";
+import { BillingHint, CampaignSections, PlanningSection } from "./brief-sections";
 import { BriefSummary } from "./brief-summary";
 
 type Props = {
@@ -23,8 +23,6 @@ type Props = {
   occasion?: string;
   category: Category;
 };
-
-const billingCodes = new Set(["no_capacity", "insufficient_credits"]);
 
 export function NewCampaignHeading() {
   return (
@@ -71,12 +69,8 @@ export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, o
     product_name: prefill.product_name ?? "",
     product_description: prefill.product_description ?? "",
     presentation_mode: prefill.presentation_mode ?? "on_model",
+    ...blankPlanning,
     occasion,
-    starts_on: "",
-    budget_kind: "lifetime",
-    budget: "",
-    currency: "PKR",
-    notes: "",
   }));
   const set = (field: BriefField, value: string) => setBrief((now) => ({ ...now, [field]: value }));
   const saved = state.campaignId;
@@ -126,18 +120,14 @@ export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, o
             ) : (
               state.message
             )}
-            {billingCodes.has(state.code ?? "") && (
-              <p>
-                <Link href="/billing">See plans and credits</Link>
-              </p>
-            )}
+            <BillingHint code={state.code} />
           </FormMessage>
         )}
       </div>
 
       <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
         <div className="grid min-w-0 content-start gap-5">
-          <CampaignSections brief={brief} set={set} errors={state.fieldErrors} disabled={Boolean(saved)} sources={prefill.sources} category={category} />
+          <CampaignSections brief={brief} set={set} errors={state.fieldErrors} locked={saved ? campaignFields : []} sources={prefill.sources} category={category} />
           <PlanningSection brief={brief} set={set} occasions={occasions} note="Optional, and used only to draft the plan. Save draft does not keep these." />
         </div>
         <BriefSummary brief={brief} occasions={occasions} category={category} />

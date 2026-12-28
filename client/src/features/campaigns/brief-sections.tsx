@@ -2,6 +2,7 @@
 
 import { Megaphone, MessageCircle, MousePointerClick, ShoppingCart } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChoiceGroup, FieldRow, FormField } from "@/components/app/form";
 import { Input } from "@/components/ui/input";
@@ -11,7 +12,7 @@ import { categories, type Category } from "@/features/overview/categories";
 import { currencies, MAX_BUDGET } from "@/features/planning/hints";
 import type { OccurrenceOut } from "@/features/shared/api-types";
 import { formatDay } from "@/features/shared/format";
-import { goals, photoStyles, type Brief, type BriefField } from "./brief";
+import { goals, occasionRef, photoStyles, type Brief, type BriefField } from "./brief";
 
 export const briefCard = "min-w-0 rounded-[20px] border border-border bg-card p-4 shadow-elevation sm:p-6";
 
@@ -28,7 +29,7 @@ export function BriefSection({ number, title, children }: { number: number; titl
   const id = `brief-${number}`;
   return (
     <section aria-labelledby={id} className={briefCard}>
-      <h2 id={id} className="mb-5 flex items-center gap-3 text-xl font-semibold tracking-tight">
+      <h2 id={id} className="mb-5 scroll-mt-6 flex items-center gap-3 text-xl font-semibold tracking-tight">
         <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-seashell text-[13px] text-rusty-spice">
           0{number}
         </span>
@@ -39,10 +40,10 @@ export function BriefSection({ number, title, children }: { number: number; titl
   );
 }
 
-/** What the campaign itself stores: name, product, objective and how the product is shown. */
-export function CampaignSections({ brief, set, errors = {}, disabled, sources = {}, category }: BriefProps & { sources?: Record<string, string>; category: Category }) {
+/** What the campaign itself stores: name, product, objective and how the product is shown. `locked` fields cannot change now. */
+export function CampaignSections({ brief, set, errors = {}, locked = [], sources = {}, category }: Omit<BriefProps, "disabled"> & { locked?: readonly string[]; sources?: Record<string, string>; category: Category }) {
   const described = (name: BriefField) => (errors[name] ? { "aria-invalid": true, "aria-describedby": `${name}-error` } : {});
-  const text = (name: BriefField) => ({ id: name, name, value: brief[name], disabled, onChange: (e: { target: { value: string } }) => set(name, e.target.value), ...described(name) });
+  const text = (name: BriefField) => ({ id: name, name, value: brief[name], disabled: locked.includes(name), onChange: (e: { target: { value: string } }) => set(name, e.target.value), ...described(name) });
   const source = (name: string) => (sources[name] === "history" ? "From your last campaign" : sources[name] === "brand" ? "From your brand profile" : undefined);
   const art = categories[category];
 
@@ -70,7 +71,7 @@ export function CampaignSections({ brief, set, errors = {}, disabled, sources = 
           legendHidden
           name="objective"
           required
-          disabled={disabled}
+          disabled={locked.includes("objective")}
           value={brief.objective}
           onValueChange={(value) => set("objective", value)}
           hint={source("objective")}
@@ -94,7 +95,7 @@ export function CampaignSections({ brief, set, errors = {}, disabled, sources = 
           legendHidden
           name="presentation_mode"
           required
-          disabled={disabled}
+          disabled={locked.includes("presentation_mode")}
           value={brief.presentation_mode}
           onValueChange={(value) => set("presentation_mode", value)}
           hint={source("presentation_mode")}
@@ -115,6 +116,18 @@ export function CampaignSections({ brief, set, errors = {}, disabled, sources = 
   );
 }
 
+const billingCodes = new Set(["no_capacity", "insufficient_credits"]);
+
+/** The way out when a refusal is about the plan's limits or credits. */
+export function BillingHint({ code }: { code?: string }) {
+  if (!billingCodes.has(code ?? "")) return null;
+  return (
+    <p>
+      <Link href="/billing">See plans and credits</Link>
+    </p>
+  );
+}
+
 /** Guidance for the plan draft only. The campaign does not store any of it. */
 export function PlanningSection({ brief, set, disabled, occasions, note }: BriefProps & { occasions: OccurrenceOut[] | null; note: string }) {
   return (
@@ -126,7 +139,7 @@ export function PlanningSection({ brief, set, disabled, occasions, note }: Brief
             <NativeSelect id="occasion" name="occasion" disabled={disabled} value={brief.occasion} onChange={(e) => set("occasion", e.target.value)}>
               <NativeSelectOption value="">No occasion</NativeSelectOption>
               {occasions?.map((o) => (
-                <NativeSelectOption key={`${o.occasion_id}|${o.occurrence}`} value={`${o.occasion_id}|${o.occurrence}`}>
+                <NativeSelectOption key={occasionRef(o)} value={occasionRef(o)}>
                   {o.name} · {formatDay(o.date)}
                 </NativeSelectOption>
               ))}

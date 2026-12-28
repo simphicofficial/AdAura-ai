@@ -71,11 +71,6 @@ export default async function PlanPage({ params, searchParams }: { params: Param
         campaign={c}
         active="plan"
         title="Review your campaign plan"
-        eyebrow={
-          <Link className="hover:text-foreground hover:underline" href={`/campaigns/${c.id}`}>
-            {c.name}
-          </Link>
-        }
         actions={
           <Button asChild variant="outline">
             <Link href={`/campaigns/${c.id}`}>
