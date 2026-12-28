@@ -659,7 +659,7 @@ A job sees one of these codes only after its backup models failed too ([below](#
 | Code (`provider_errors.py`) | Meaning | Failure class | What the workers do |
 | --- | --- | --- | --- |
 | `model_rate_limited` | 429, too many requests now | `rate_limited` | Retry with backoff |
-| `model_quota_exhausted` | 429 that names a per-day limit | `rate_limited` | Do not ask again today: a plan fails and releases its credits, ad text ends, a review waits for the reset |
+| `model_quota_exhausted` | 429 that names a per-day limit | `rate_limited` | Do not ask again today: a plan, a fashion model, a fitting or an edit fails and releases its credits, an ad picture or text of a set ends as failed and is not charged, a review waits for the reset |
 | `model_unavailable` | No answer in 60 seconds, a dropped connection, 408 or 5xx | `transient` | Retry with backoff |
 | `model_gone` | 404 | `invalid_input` | End |
 | `model_refused` | Any other 4xx, or an empty answer | `invalid_input` | End, or one more try where the job allows it |
@@ -694,7 +694,29 @@ A refused value is never repeated in the message, because it may be a key pasted
 
 **To add a model:** one entry, with its price read from the provider's page, and today's date in `PRICES_READ_ON`. **To retire one:** delete the entry; stored results and usage rows keep its name. **To add or remove a provider:** its line in `PROVIDERS` (keys, development only or not, when it gives its daily amount back, and whether all its models share that amount), its models, and its connection in `make_text_model` or `make_image_model`. **To add a job:** a value in `AiJob`, its line in `NEEDS` and a field in `Settings`; a test fails if the field is missing.
 
-An ad picture is made from up to 5 product photos, or from the fitting and those 5, so up to 6 pictures, main one first. Cloudflare Klein takes 4. Its connection (step 4) must send the first 4 only.
+An ad picture is made from up to 5 product photos, or from the fitting and those 5, so up to 6 pictures, main one first. Cloudflare Klein takes 4, so its connection sends the first 4.
+
+### Cloudflare pictures, development only (D58)
+
+`api/adaura/adapters/ai/cloudflare/` is the free picture service used until Gemini billing is on. The folder holds the connection, its two settings and its tests. Only two other files name it: `domain/ai_models.py` (the provider and its models) and `adapters/ai/image.py` (one branch in `make_image_model`).
+
+| Setting, read by the workers only | Value |
+| --- | --- |
+| `ADAURA_CLOUDFLARE_ACCOUNT_ID` | 32 characters, from the dashboard's Workers AI page |
+| `ADAURA_CLOUDFLARE_API_TOKEN` | A token with Workers AI permission and nothing else |
+
+A missing or malformed value stops the workers at start, by name, when a `cloudflare:` model is chosen. A wrong token is found by the check at start (`ai_model_unusable`).
+
+| Model | What is sent | Time limit |
+| --- | --- | --- |
+| `flux-2-klein-4b` | A form: `prompt`, `width`, `height` (about 1 megapixel in the asked shape), `seed`, and the first 4 pictures as JPEG, at most 1,024 pixels on the long side | 60 s |
+| `flux-1-schnell` | JSON: `prompt` and `steps` (4), nothing else. Always 1024 x 1024 | 30 s |
+
+Cloudflare's own error number decides, because one HTTP status can mean two things ([its list](https://developers.cloudflare.com/workers-ai/platform/errors/)): 3036 is `model_quota_exhausted`; 3040 is `model_rate_limited`; 3042, 5007, 5028 and 7000 are `model_gone`. Any other number is judged by its HTTP status, like every provider. Only the number is logged, never the message.
+
+**To remove it:** follow the four steps at the top of the folder's `__init__.py`. `test_removable.py` keeps that possible: it fails if any other module, test or migration names Cloudflare, or if the API or the workers cannot load without the folder. Tests outside the folder that need a free provider use the made-up one, `trial`, in `tests/unit/conftest.py`.
+
+**A package may hold its own tests** in a folder named `tests`. pytest, Ruff and the coverage count know that name, and the Docker image leaves it out.
 
 ### Backup models (D58)
 

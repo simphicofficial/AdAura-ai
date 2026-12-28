@@ -1,6 +1,6 @@
 # AI models: free options for development, and how to change models safely
 
-Read on 27 December 2026 from the providers' own pages and tested with the project's own key. **The owner approved the plan on 27 December 2026 ([D58](ALIGNMENT.md)). Steps 1 to 3 of section 6, the shared text connection, the model list and the backup rule, are built; the other steps are not.** Free limits change often: read the linked page again before relying on a number.
+Read on 27 December 2026 from the providers' own pages and tested with the project's own key. **The owner approved the plan on 27 December 2026 ([D58](ALIGNMENT.md)). Steps 1 to 4 of section 6 are built: the shared text connection, the model list, the backup rule and Cloudflare pictures. Step 5, the test set and one full campaign, is not.** Free limits change often: read the linked page again before relying on a number.
 
 ## 1. The short answer
 
@@ -37,10 +37,15 @@ What this shows:
 - The lite models invented small budgets (PKR 1,050 to 14,000) when none was given; `gemini-3.6-flash` proposed PKR 210,000. Give the planner a budget during tests.
 - **After step 1, through our own workers' code** (saved live tests, 27 December 2026, `gemini-3.5-flash-lite`): 8 of 8 passed. Ad text gave 3 usable variants of 3 in English, Roman Urdu and Urdu in one call each; one valid plan; garment match 6 for the right drawing and 1 for the wrong one. **It gave an ordinary text 10 of 10 on every point**, so its text scores may be too generous: check this with the test set.
 - **Cloudflare, called directly with made-up inputs (27 December 2026).** The owner's token works; it is a *user* token, so it is checked at `/user/tokens/verify`.
-  - **Klein 4B works.** A drawn red kurta with white buttons came back on a person in a courtyard, right colour and buttons, 896 x 1120, in 2.3 seconds for 108 neurons. A fashion model from words only took 5.4 seconds and 104 neurons. Pictures come as JPEG in `result.image` (base64). The person got a bindi nobody asked for, so the prompt must describe such details for this market.
+  - **Klein 4B works.** A drawn red kurta with white buttons came back on a person in a courtyard, right colour and buttons, 896 x 1120, in 2.3 seconds for 108 neurons. A fashion model from words only took 5.4 seconds and 104 neurons. Pictures come as JPEG in `result.image` (base64). The person got a bindi nobody asked for (see the next test).
   - **Schnell works, but not always.** On 27 December five requests got no answer in 45 to 90 seconds, for a reason we do not know. On 28 December a request identical to one of those was answered, and 5 of 5 valid requests came back in 2.4 to 3.2 seconds (the owner asked for the second try). It takes JSON with `prompt` and `steps` (at most 8) only: its [schema](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/schema-input.json) allows nothing else, so `seed`, `width` and `height` are refused with 400, code 5006, although the page's examples send `seed`.
   - **Schnell's pictures are 1024 x 1024 and cost more than Klein's:** 96 neurons with 2 steps, 173 with 4 and 326 with 8, against 104 for Klein at 896 x 1120. A square passes for a fashion model: our code checks the shape of ad pictures and edits only.
-- **Not tested:** the quality of the Urdu, and real garment photos.
+- **Cloudflare through our own connection (28 December 2026)**, with the prototype's own pictures of an emerald embroidered suit. Saved live tests: 6 of 6 passed.
+  - **Fittings, ad pictures and edits kept the garment** as far as we could see by looking at each one: colour, embroidery, neckline and dupatta. A picture took 3 to 8 seconds.
+  - **Input pictures of 1,024 pixels work,** and four of them at once, although Cloudflare's announcement says "smaller than 512 x 512". They cost about 2.5 neurons more than small ones (115 instead of 112), so the connection sends 1,024. A fifth picture is refused (400, code 3030).
+  - **The bindi came back in 2 of 9 fittings made from pictures of about 500 pixels, and in none of 6 made from 1,024-pixel ones.** A sentence in the prompt that forbade it did not help (1 of 4 with it, 0 of 4 without), so the prompt was left alone. Few tries: a person must still look at the picture, as they already do before approving it.
+  - **Schnell does not always follow the pose.** Asked for the whole body, it gave a half-length picture in 2 of the 3 we looked at. As a backup that is acceptable; the member can ask again.
+- **Not tested:** the quality of the Urdu, and photos taken by a real shop.
 
 ## 3. Free services compared
 
@@ -68,7 +73,7 @@ Our estimate from its price list, for one 1-megapixel picture made from two inpu
 ### Rules to respect
 
 1. **Never send real customer data or private photos to Gemini's free tier.** Google uses that content to improve its products and people may read it ([terms, "Unpaid Services"](https://ai.google.dev/gemini-api/terms#unpaid-services)). Use made-up brands and products. Cloudflare [says it does not train on it](https://developers.cloudflare.com/workers-ai/platform/data-usage/).
-2. **Cloudflare's input pictures must be [smaller than 512 x 512](https://developers.cloudflare.com/changelog/post/2026-01-15-flux-2-klein-4b-workers-ai/).** Fine embroidery will be lost. It proves that the whole flow works; it does not prove the garment quality we promise customers.
+2. **Cloudflare's input pictures are reduced to 1,024 pixels.** Its [announcement](https://developers.cloudflare.com/changelog/post/2026-01-15-flux-2-klein-4b-workers-ai/) asks for less than 512 x 512, but larger ones were accepted on 28 December 2026. If Cloudflare starts to refuse them, lower `INPUT_SIDE` in its folder. Good pictures here prove that the whole flow works; they do not prove the garment quality we promise customers.
 3. Free tiers have no promise of availability. None of them is for launch.
 
 ## 4. Changing models without touching the system
@@ -107,9 +112,9 @@ Planner, CopyWriter, ContentReviewer     (prompt + format + checks, written once
    GeminiText   |   OpenAICompatibleText   |   FixtureText
 ```
 
-One `OpenAICompatibleText` class would cover Groq, OpenRouter, Azure and [Cloudflare's text models](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/), because they accept the same request format. Even [Gemini offers it](https://ai.google.dev/gemini-api/docs/openai). Pictures have no such shared format, so `CloudflareImageModel` is one new file behind the existing `ImageModel` contract.
+One `OpenAICompatibleText` class would cover Groq, OpenRouter, Azure and [Cloudflare's text models](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/), because they accept the same request format. Even [Gemini offers it](https://ai.google.dev/gemini-api/docs/openai). Pictures have no such shared format, so `CloudflareImageModel` is a class of its own behind the existing `ImageModel` contract.
 
-**B. One setting per job, written `provider:model` (built).** The contract is in [DATA-AND-API](DATA-AND-API.md#model-list-and-settings-d58). These are the development lines. The first three work today; the four picture lines take `fixture` until step 4 is built.
+**B. One setting per job, written `provider:model` (built).** The contract is in [DATA-AND-API](DATA-AND-API.md#model-list-and-settings-d58). These are the development lines. The four picture lines also need `ADAURA_CLOUDFLARE_ACCOUNT_ID` and `ADAURA_CLOUDFLARE_API_TOKEN`, for the workers.
 
 ```
 ADAURA_AI_PLAN=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
@@ -153,10 +158,10 @@ Keep the results with the date and the model name. The best public guide we foun
 1. **Done, 27 December 2026.** One shared text connection for plans, ad text and scoring.
 2. **Done, 28 December 2026.** A model list with each model's abilities and price, one setting per job, and the production guard. A wrong pair, such as Schnell for fitting, stops the start.
 3. **Done, 28 December 2026.** The backup rule: a setting takes several models, and the next one is asked only when the one before cannot answer.
-4. Cloudflare pictures, in one folder that can be deleted without changing anything else. The owner's free account and token are ready (`ADAURA_CLOUDFLARE_ACCOUNT_ID` and `ADAURA_CLOUDFLARE_API_TOKEN` in `api/.env`; no code reads them yet).
+4. **Done, 28 December 2026.** Cloudflare pictures, in one folder that can be deleted without changing a feature ([how](DATA-AND-API.md#cloudflare-pictures-development-only-d58)). A used-up daily limit is now recognised for pictures too.
 5. The small test set, and one complete campaign from plan to scored ad.
 
-At launch: switch on Gemini billing, change the settings, run the test set, release, then delete the Cloudflare folder.
+At launch: switch on Gemini billing, change the settings, run the test set, release, then [delete the Cloudflare folder](DATA-AND-API.md#cloudflare-pictures-development-only-d58).
 
 ### Gemini models and prices, read on 28 December 2026
 
