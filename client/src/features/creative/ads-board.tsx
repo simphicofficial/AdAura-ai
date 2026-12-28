@@ -21,6 +21,7 @@ import { itemName, languages, pairName, setMark, setWorking } from "./ad-words";
 import { FeedPreview } from "./feed-preview";
 import type { Ads, ItemQuotes } from "./load-ads";
 import { type Missing, MoreAds } from "./new-ads";
+import { PictureTools } from "./picture-tools";
 import { credits, PriceNote } from "./price";
 import { ReviewNotes } from "./review-notes";
 import { StepFailure, StepRail } from "./step-rail";
@@ -60,6 +61,7 @@ export function AdsBoard({
   const srcOf = (item: ItemOut | null | undefined) => pictures[item?.version?.asset_id ?? ""];
   const editable = canEdit && set.can_edit && set.current && set.status !== "running";
   const mark = setMark(set);
+  const approvalNote = selection.approved && picture?.selected ? "This picture is part of the approved ad. A new version withdraws the approval." : null;
   const more = { campaignId, revision, quotes: setQuotes, missing, canEdit };
 
   return (
@@ -134,6 +136,9 @@ export function AdsBoard({
                     )}
                   </div>
                   {picture.operation?.status === "failed" && <FormMessage tone="error">{picture.operation.failure_message ?? "The change was not made."} This version stays, and nothing was charged.</FormMessage>}
+                  {picture.version && picture.status === "ready" && (
+                    <PictureTools key={picture.id} {...{ campaignId, approvalNote }} setId={set.id} item={{ ...picture, version: picture.version }} src={srcOf(picture)} quotes={itemQuotes} canEdit={editable && !busy(picture)} />
+                  )}
                 </div>
                 <div className="grid min-w-0 content-start gap-4">
                   <h2 className="text-[17px] font-semibold">

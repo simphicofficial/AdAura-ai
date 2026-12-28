@@ -1,10 +1,11 @@
 "use server";
 
+import type { AdTextOut } from "@/features/shared/api-types";
 import type { WorkStatus } from "@/features/shared/job-actions";
 import { requireSession } from "@/server/actions";
 import { setMark } from "./ad-words";
 import { command, type CommandResult } from "./command";
-import { read } from "./load-creative";
+import { pictureLinks, read } from "./load-creative";
 
 /** Paid: asks for a set of pictures and texts. The quote token refuses a price the member did not see. */
 export async function makeAds(key: string, campaignId: string, wanted: { visuals: number; tones: string[]; scene: string; token: string; revision: number }): Promise<CommandResult> {
@@ -62,4 +63,91 @@ export async function readAds(campaignId: string, setId: string, mark: string): 
   const { data, failure } = await read((client) => client.GET("/v1/campaigns/{campaign_id}/generations/{set_id}", { params: { path: { campaign_id: campaignId, set_id: setId } } }));
   if (failure) return failure.status < 500 && failure.status !== 429 ? "done" : null;
   return setMark(data) === mark ? "running" : "done";
+}
+
+type Item = { campaignId: string; setId: string; itemId: string; version: number };
+const itemPath = ({ campaignId, setId, itemId }: Item) => ({ path: { campaign_id: campaignId, set_id: setId, item_id: itemId } });
+
+/** Paid: a new picture, or a rewritten text in the given tone. */
+export async function makeAgain(key: string, item: Item, rateVersion: number, tone?: string): Promise<CommandResult> {
+  return command(item.campaignId, key, "The new version could not be started.", (client, headers) =>
+    client.POST("/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/regenerate", {
+      params: itemPath(item),
+      headers,
+      body: { expected_version: item.version, rate_version: rateVersion, tone: tone ?? null },
+    }),
+  );
+}
+
+/** Paid: changes a picture as the member describes. */
+export async function editWithWords(key: string, item: Item, instruction: string, rateVersion: number): Promise<CommandResult> {
+  return command(item.campaignId, key, "The change could not be started.", (client, headers) =>
+    client.POST("/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/instruct", {
+      params: itemPath(item),
+      headers,
+      body: { expected_version: item.version, instruction, rate_version: rateVersion },
+    }),
+  );
+}
+
+export async function cropPicture(key: string, item: Item, crop: { aspect: string; x: number; y: number }): Promise<CommandResult> {
+  return command(item.campaignId, key, "The picture could not be cropped.", (client, headers) =>
+    client.POST("/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/crop", {
+      params: itemPath(item),
+      headers,
+      body: { expected_version: item.version, aspect: crop.aspect, focus_x: crop.x, focus_y: crop.y },
+    }),
+  );
+}
+
+export async function addPictureText(key: string, item: Item, overlay: { kind: string; percent: number | null; text: string | null }): Promise<CommandResult> {
+  return command(item.campaignId, key, "The text could not be added.", (client, headers) =>
+    client.POST("/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/overlays", {
+      params: itemPath(item),
+      headers,
+      body: { expected_version: item.version, ...overlay },
+    }),
+  );
+}
+
+/** Shows an earlier version again, as a new version. */
+export async function restoreVersion(key: string, item: Item, versionId: string): Promise<CommandResult> {
+  return command(item.campaignId, key, "The version could not be restored.", (client, headers) =>
+    client.POST("/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/restore", {
+      params: itemPath(item),
+      headers,
+      body: { expected_version: item.version, version_id: versionId },
+    }),
+  );
+}
+
+export type HistoryVersion = { id: string; number: number; what: string; at: string; shown: boolean; src: string | null; square: boolean; copy: AdTextOut | null };
+
+const origins: Record<string, string> = {
+  generated: "Made with the set",
+  regenerated: "Made again",
+  instructed: "Edited with words",
+  recommendation: "AdAura's advice applied",
+  cropped: "Cropped",
+  overlay: "Text added",
+  restored: "Restored",
+  edited: "Edited by hand",
+};
+
+/** Every version of one picture or text, newest first, read when the member opens the history. */
+export async function readHistory(item: Omit<Item, "version">): Promise<HistoryVersion[] | null> {
+  await requireSession();
+  const { data } = await read((client) => client.GET("/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/history", { params: itemPath({ ...item, version: 0 }) }));
+  if (!data) return null;
+  const links = await pictureLinks(data.versions.map((entry) => entry.version.asset_id));
+  return data.versions.map(({ version, shown }) => ({
+    id: version.id,
+    number: version.number,
+    what: origins[version.origin] ?? "Changed",
+    at: version.created_at,
+    shown,
+    src: links[version.asset_id ?? ""] ?? null,
+    square: version.aspect === "1:1",
+    copy: version.copy_text,
+  }));
 }

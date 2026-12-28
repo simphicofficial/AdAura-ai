@@ -51,7 +51,7 @@ test("what could not be made is said, not charged, and made again on its own", a
   await expect(page.getByText("The result was too close to another image.")).toBeVisible();
   await page.getByRole("button", { name: "Try the missing parts again for 2 credits" }).click();
   await expect(page.getByText("AdAura could not make 1 picture.")).toHaveCount(0);
-  await expect(pictures().getByRole("button", { name: /Picture 4/ })).not.toHaveAccessibleName(/not made/);
+  await expect(pictures().getByRole("button", { name: /^Picture 4/ })).toHaveAccessibleName(/^Picture 4, lifestyle$/);
   expect((await creativeState(request)).credits).toBe(104);
 });
 
@@ -67,7 +67,7 @@ test("a set that delivers nothing costs nothing and can be asked for again", asy
 test("a picture and a text are chosen together and stay chosen", async ({ request }) => {
   const id = await seedAds(request, "ads");
   await open(id);
-  await pictures().getByRole("button", { name: /Picture 2/ }).click();
+  await pictures().getByRole("button", { name: /^Picture 2/ }).click();
   await page.getByRole("tab", { name: "Text 3" }).click();
   await expect(page.getByRole("figure", { name: "Facebook Feed preview" })).toContainText("Saadgi mein shaan.");
   await next().getByRole("button", { name: "Use Picture 2 with Text 3" }).click();
@@ -97,7 +97,7 @@ test("advice is applied for its price, or declined for free", async ({ request }
   await pictures().getByRole("button", { name: "Apply for 2 credits" }).click();
   await expect(page.getByRole("img", { name: "Picture 1, version 2" })).toBeVisible();
   expect((await creativeState(request)).credits).toBe(110);
-  await pictures().getByRole("button", { name: /Picture 2/ }).click();
+  await pictures().getByRole("button", { name: /^Picture 2/ }).click();
   await pictures().getByRole("button", { name: "Keep it as it is" }).click();
   await expect(pictures().getByText("You kept it as it is.")).toBeVisible();
   expect((await creativeState(request)).credits).toBe(110);
@@ -144,7 +144,7 @@ test("changed photos set the ads aside, and missing inputs lead to their step", 
 
 test("a Viewer looks through the ads and changes nothing", async ({ request }) => {
   await open(await seedAds(request, "selected", { role: "viewer" }));
-  await pictures().getByRole("button", { name: /Picture 2/ }).click();
+  await pictures().getByRole("button", { name: /^Picture 2/ }).click();
   await expect(page.getByRole("img", { name: "Picture 2, version 1" })).toBeVisible();
   for (const name of [/^Use Picture/, /^Apply/, "Make more ads"]) await expect(page.getByRole("button", { name })).toHaveCount(0);
 });
