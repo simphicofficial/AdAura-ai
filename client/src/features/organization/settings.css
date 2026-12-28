@@ -1,10 +1,11 @@
 
 .mx-auto:has(> .workspace-settings){max-width:calc(1142px + 2 * clamp(24px,3vw,44px))}
+.workspace-settings [role=tabpanel]{line-height:1.5}
 .workspace-settings{--elevation:var(--shadow-elevation,0 2px 5px #16161a05,0 14px 30px #16161a05);display:grid;grid-template-columns:minmax(0,1fr);gap:22px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .workspace-settings *{min-width:0}
 .workspace-settings [hidden]{display:none}
 .workspace-settings>header{display:flex;align-items:center;gap:14px;justify-content:space-between}
-.workspace-settings h1{font-size:clamp(32px,3vw,44px);letter-spacing:-.055em;line-height:1.15;font-weight:550;margin-top:6px}
+.workspace-settings h1{font-size:clamp(32px,3vw,44px);letter-spacing:-.045em;line-height:1.15;font-weight:650;margin-top:6px}
 .workspace-settings h1 em{font:italic 1.14em/1 var(--font-display);color:var(--rusty-spice);letter-spacing:-.025em}
 .workspace-settings h2{font-size:20px;letter-spacing:-.04em;line-height:1.25;font-weight:600}
 .workspace-settings small{font-size:11px;font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--rusty-spice)}
@@ -20,15 +21,16 @@
 .workspace-settings .bs-navlink:after{display:none}
 .workspace-settings .bs-nav [role=tablist]{gap:12px;overflow:visible}
 .workspace-settings [aria-labelledby=team-title]{padding:0 22px 10px}
-.workspace-settings>header>button[aria-haspopup=dialog]{border-radius:30px;align-self:center;width:fit-content;min-height:44px;padding-inline:20px}
+.workspace-settings>header>button[aria-haspopup=dialog]{border-radius:30px;align-self:center;width:fit-content;min-height:45px;padding-inline:20px;gap:0}
+@media(min-width:741px){.workspace-settings{margin-top:-2px}}
 .workspace-settings .bs-nav .bs-navlink[aria-selected=true]{color:var(--rusty-spice);border-color:var(--crimson-carrot)}
 .workspace-settings [aria-labelledby=team-title] li button{padding-block:17px}
 .workspace-settings .bs-form>.bs-grid>.bs-card{align-content:start}
 .workspace-settings #team-title{font-size:20px}
 .team-filters{display:flex;gap:12px;align-items:center}
-.team-filters>div:first-child{flex:1 1 235px}
-.team-filters [data-slot=native-select-wrapper]{width:auto;min-width:94px}
-.team-filters :is(input,button){height:42px;font-size:13px;border:1px solid #16161a36;border-radius:12px;box-shadow:none}
+.team-filters>div:first-child{flex:1 0 235px}
+.team-filters :is(input,select){height:42px;font-size:13px;border:1px solid #16161a36;border-radius:12px;box-shadow:none}
+.team-filters select{flex:none;padding:0 12px;background:white;cursor:pointer}
 @media(max-width:1120px){.team-filters{width:100%}}
 @media(max-width:740px){
  .team-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

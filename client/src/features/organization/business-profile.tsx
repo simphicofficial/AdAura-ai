@@ -1,7 +1,8 @@
 "use client";
 
 import { useOrganization, useUser } from "@clerk/nextjs";
-import { Bell, Globe, LogOut, Mail, ShieldCheck } from "lucide-react";
+import { LogOut } from "lucide-react";
+import { AccessIcon, AlertsIcon, type AppIcon, ContactIcon, RegionalIcon } from "@/components/icons";
 import { createPortal } from "react-dom";
 import { remember, useLocalValue } from "../brand/brand-local";
 import Image from "next/image";
@@ -132,7 +133,7 @@ export function BusinessProfile({ settings, canManage, owners, teammates, action
   };
 
   const submit = <button type="submit" form="business-profile" className="cm-primary" disabled={disabled || !dirty}>{busy === "save" ? "Saving..." : "Save changes"}</button>;
-  const heading = (Icon: typeof Mail, title: string) => <div className="bs-heading"><span className="bs-icon"><Icon size={20} /></span><h2>{title}</h2></div>;
+  const heading = (Icon: AppIcon, title: string) => <div className="bs-heading"><span className="bs-icon"><Icon size={19} /></span><h2>{title}</h2></div>;
   const contact = (field: "email" | "phone" | "website", label:string, type:string, hint:string) =>
     <label className="bs-field">{label}<input type={type} placeholder={hint} value={local[field]} disabled={disabled} onChange={e=>setPatch({...patch,[field]:e.target.value})}/></label>;
   return (
@@ -157,7 +158,7 @@ export function BusinessProfile({ settings, canManage, owners, teammates, action
         </div>}
       </section>
       <div className="bs-grid">
-        <section className="bs-card">{heading(Mail,"Contact details")}
+        <section className="bs-card">{heading(ContactIcon,"Contact details")}
           <div className="bs-fields">
             <label className="bs-field">Business name<input required pattern=".*\S.*" maxLength={256} disabled={disabled} value={name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label>
             {contact("email","Business email","email","hello@example.com")}
@@ -165,7 +166,7 @@ export function BusinessProfile({ settings, canManage, owners, teammates, action
             {contact("website","Website","url","https://example.com")}
           </div><p>Your business name also appears in the sidebar and brand profile.</p>
         </section>
-        <section className="bs-card">{heading(Globe,"Regional preferences")}
+        <section className="bs-card">{heading(RegionalIcon,"Regional preferences")}
           <div className="bs-fields">
             <label className="bs-field">Country<select disabled={disabled || !settings} value={country} onChange={e=>{
               const code=e.target.value, supported=Object.hasOwn(regionNames,code);
@@ -177,11 +178,11 @@ export function BusinessProfile({ settings, canManage, owners, teammates, action
           </div><p>These preferences don’t change campaign budgets or posting times.</p>
         </section>
       </div>
-      <section className="bs-card">{heading(Bell,"Email notifications")}
+      <section className="bs-card">{heading(AlertsIcon,"Email notifications")}
         <div>{([["approvals","Approvals","Plans, creative reviews and publishing requests"],["performance","Performance","Campaign results and drops in clicks"],["billing","Accounts and billing","Expired connections and payment updates"]] as const).map(([id,title,info])=>
           <label className="bs-pref" key={id}><span className="bs-copy"><strong>{title}</strong><span className="text-[13px] text-muted-foreground">{info}</span></span><input type="checkbox" role="switch" aria-label={title} checked={local[id]} disabled={disabled} onChange={e=>setPatch({...patch,[id]:e.target.checked})}/></label>)}</div>
       </section>
-      <section className="bs-card">{heading(ShieldCheck,"Workspace access")}
+      <section className="bs-card">{heading(AccessIcon,"Workspace access")}
         <div className="bs-row"><div className="bs-copy"><strong>{owners.join(", ") || "Unavailable"}</strong><p>Business owner</p></div>
           <div className="bs-tools"><Link href="/organization?tab=team" className="cm-link">Manage team →</Link>
             {canManage && <button type="button" className="bs-btn" onClick={()=>setTransfer(true)}>Transfer ownership</button>}

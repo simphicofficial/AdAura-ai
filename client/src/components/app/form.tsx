@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Check, CircleAlert } from "lucide-react";
+import { Check } from "lucide-react";
+import { WarningIcon } from "@/components/icons";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
@@ -45,7 +46,7 @@ export function FormField({
       )}
       {error && (
         <p className="flex items-center gap-1.5 text-sm font-medium text-danger" id={errorId}>
-          <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
+          <WarningIcon className="size-4 shrink-0" />
           {error}
         </p>
       )}

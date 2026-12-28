@@ -101,6 +101,8 @@ test("FR-004 org switch shows the other business and its role", async ({ page })
 test("FR-005 viewer does not see team management actions", async ({ page, request }) => {
   const { owner, businessA, businessB } = loadFixtures();
 
+  // Start as the owner, whatever role an earlier test left in the stub.
+  await request.post(`${stubApi}/__stub/p2-reset`, { data: {} });
   await signInTo(page, owner.email, businessA.id);
   await page.goto("/organization?tab=team");
   await expect(page.getByRole("button", { name: "Invite member" })).toBeVisible();

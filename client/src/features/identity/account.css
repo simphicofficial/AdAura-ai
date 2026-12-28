@@ -41,7 +41,17 @@
 .account .auth-form .clerk-input:not([type="checkbox"]) { min-height: 49px; border-radius: 12px; padding-inline: 14px; font-size: 14px; }
 .account .auth-form .clerk-primary, .account .auth-form .clerk-social { height: 49px; border-radius: 32px; font-size: 15px; font-weight: 600; }
 .account .auth-form .clerk-social span { font-weight: 600; }
-.account .auth-form .clerk-primary { background: var(--onyx); }
+.account .auth-form .clerk-primary { background: var(--onyx); box-shadow: none; }
+.account .auth-form .clerk-primary::after { display: none; }
+/* The prototype's arrow and eye in place of Clerk's own. */
+.account .auth-form .cl-buttonArrowIcon { display: none; }
+.account .auth-form span:has(> .cl-buttonArrowIcon) { display: inline-flex; align-items: center; gap: 11px; }
+.account .auth-form span:has(> .cl-buttonArrowIcon)::after { content: "→"; content: "→" / ""; font-size: 21px; line-height: 1; }
+.account .auth-form .cl-formFieldInputShowPasswordButton { inset: 0 5px 0 auto; width: 40px; height: 100%; }
+.account .auth-form .cl-formFieldInputShowPasswordButton svg { display: none; }
+.account .auth-form .cl-formFieldInputShowPasswordButton::before { content: ""; position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'/%3E%3C/svg%3E") center / contain no-repeat; }
+.account .auth-form .cl-formFieldInputShowPasswordButton[aria-label^="Hide"]::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M3 3L21 21'/%3E%3C/svg%3E"); }
+.account .auth-form .cl-dividerText { font-size: 12px; }
 .account .auth-form .clerk-primary:hover { background: var(--rusty-spice); }
 /* Later steps (password recovery, codes) use Clerk parts the appearance map does not name. */
 .account .auth-form input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; accent-color: var(--crimson-carrot); }
@@ -101,3 +111,6 @@
 .account-roles > div { display: grid; grid-template-columns: 5.5rem 1fr; align-items: baseline; gap: 12px; padding: 12px 16px; border: 1px solid #ffffff26; border-radius: 16px; background: #ffffff1a; backdrop-filter: blur(12px); font-size: 14px; }
 .account-roles dt { font-weight: 700; }
 .account-roles dd { color: #ffffffcc; }
+/* Clerk has one divider text for both forms; the prototype's sign-in form has its own. */
+.account .auth-form .cl-signIn-root .cl-dividerText { font-size: 0; }
+.account .auth-form .cl-signIn-root .cl-dividerText::after { content: "or sign in with email"; font-size: 12px; }

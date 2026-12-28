@@ -42,9 +42,9 @@ test("search and filters narrow the list and can be cleared", async ({ page }) =
   await search.fill("hina");
   await expect(rows(page)).toHaveCount(1);
   await search.fill("");
-  await choose(page.getByRole("combobox", { name: "Status" }), "Pending");
+  await page.getByRole("combobox", { name: "Status" }).selectOption({ label: "Pending" });
   await expect(rows(page)).toHaveCount(1);
-  await choose(page.getByRole("combobox", { name: "Role" }), "Viewer");
+  await page.getByRole("combobox", { name: "Role" }).selectOption({ label: "Viewer" });
   await expect(page.getByText("No matching members")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(rows(page)).toHaveCount(4);

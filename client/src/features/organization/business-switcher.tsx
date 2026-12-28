@@ -22,18 +22,13 @@ import { CreateBusinessDialog } from "./create-business-dialog";
 const roleNames: Record<string, string> = { "org:owner": "Owner", "org:editor": "Editor", "org:viewer": "Viewer", "org:admin": "Owner", "org:member": "Member" };
 export const roleName = (key?: string | null) => (key ? roleNames[key] ?? key.replace(/^org:/, "") : "");
 
-function initials(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  return (words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
-}
-
 export function BusinessMark({ name, imageUrl, className }: { name: string; imageUrl?: string | null; className?: string }) {
   return imageUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={imageUrl} alt="" className={cn("size-8 shrink-0 rounded-lg border border-border object-cover", className)} />
   ) : (
-    <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg bg-sun text-sm font-extrabold text-foreground", className)} aria-hidden="true">
-      {initials(name)}
+    <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg bg-onyx text-sm font-semibold text-white", className)} aria-hidden="true">
+      {name.trim().charAt(0).toUpperCase()}
     </span>
   );
 }

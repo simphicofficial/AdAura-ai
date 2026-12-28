@@ -20,7 +20,7 @@ export function CampaignOptions({ campaign }: { campaign: CampaignDetail }) {
   return (
     <>
       <button type="button" className="more-actions" aria-label="More actions" aria-haspopup="dialog" onClick={() => setOpen("menu")}>
-        <Ellipsis aria-hidden="true" className="size-[17px]" strokeWidth={2} />
+        <Ellipsis aria-hidden="true" className="size-[17px] [stroke-width:2]" />
       </button>
       {open === "menu" && (
         <AskDialog title="Campaign options" description={campaign.name} fields={[{ name: "option", label: "Action", options: offered }]} submit="Continue" onSubmit={({ option }) => setOpen(option as (typeof actions)[number])} onClose={close} />

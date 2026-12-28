@@ -14,7 +14,7 @@ export function FeedPreview({ business, src, square, copy }: { business?: string
     <figure className="mx-auto w-full max-w-[480px] overflow-hidden rounded-2xl border bg-white text-[#1c1e21] shadow-sm" aria-label="Facebook Feed preview">
       <div className="flex items-center gap-2.5 p-3">
         <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-foreground text-xs font-bold text-background">
-          {name.slice(0, 2).toUpperCase()}
+          {name.split(/\s+/).slice(0, 2).map((word) => word.charAt(0)).join("").toUpperCase()}
         </span>
         <div className="min-w-0 text-sm leading-tight">
           <p className="truncate font-bold">{name}</p>

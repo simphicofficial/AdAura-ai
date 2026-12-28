@@ -1,5 +1,6 @@
-import { Check, Clock, Hourglass, RotateCcw, TriangleAlert, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { Hourglass, RotateCcw } from "lucide-react";
+import type { ComponentType, ReactNode } from "react";
+import { CheckIcon, TimingIcon, WarningIcon } from "@/components/icons";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
@@ -10,15 +11,15 @@ import { cn } from "@/lib/utils";
  */
 export type TaskState = "queued" | "running" | "slow" | "retrying" | "waiting" | "partial" | "completed" | "failed";
 
-const states: Record<TaskState, { icon: LucideIcon | null; note: string | null; moving: boolean }> = {
+const states: Record<TaskState, { icon: ComponentType<{ className?: string }> | null; note: string | null; moving: boolean }> = {
   queued: { icon: Hourglass, note: "Waiting to start.", moving: false },
   running: { icon: null, note: null, moving: true },
-  slow: { icon: Clock, note: "This is taking longer than usual. It carries on if you leave this page.", moving: false },
+  slow: { icon: TimingIcon, note: "This is taking longer than usual. It carries on if you leave this page.", moving: false },
   retrying: { icon: RotateCcw, note: "That didn’t work the first time. Trying again.", moving: true },
-  waiting: { icon: Clock, note: "Waiting for your decision.", moving: false },
-  partial: { icon: TriangleAlert, note: "Some of it is ready. The rest didn’t finish.", moving: false },
-  completed: { icon: Check, note: "Done.", moving: false },
-  failed: { icon: TriangleAlert, note: "This didn’t finish.", moving: false },
+  waiting: { icon: TimingIcon, note: "Waiting for your decision.", moving: false },
+  partial: { icon: WarningIcon, note: "Some of it is ready. The rest didn’t finish.", moving: false },
+  completed: { icon: CheckIcon, note: "Done.", moving: false },
+  failed: { icon: WarningIcon, note: "This didn’t finish.", moving: false },
 };
 
 export function TaskProgress({

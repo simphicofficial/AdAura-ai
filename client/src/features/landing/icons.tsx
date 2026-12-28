@@ -1,4 +1,4 @@
-/** Line drawings used only on the landing page (from the prototype). */
+/** Line drawings used only on the landing page (from the prototype): 1.7 stroke in the menus, 1.8 for the arrows beside words. */
 export const paths = {
   camera: "M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
   person: "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a8 5 0 0 1 16 0v2",
@@ -14,7 +14,7 @@ export const paths = {
 
 export function Icon({ name, size }: { name: keyof typeof paths; size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={name === "arrow" ? 1.8 : 1.7} strokeLinecap="round" strokeLinejoin="round">
       <path d={paths[name]} />
     </svg>
   );

@@ -14,7 +14,7 @@ const styleKeys = ["copy_language", "brand_voice", "visual_treatment"];
 
 export function BrandHeading({ icon: Icon, title, detail }: { icon: LucideIcon; title: string; detail: string }) {
   return <div className="brand-heading">
-    <span><Icon size={20} strokeWidth={1.7} /></span>
+    <span><Icon size={21} strokeWidth={1.75} fill="currentColor" fillOpacity={0.16} /></span>
     <div><h2>{title}</h2><div>{detail}</div></div>
   </div>;
 }
@@ -115,12 +115,12 @@ export function BrandEditor({ values, revision, scope, canEdit, initialTab, refe
     return <div className="brand-field">
       <label htmlFor={key}>{label}</label>
       <div className="brand-control">
-        {Icon && <Icon size={17} aria-hidden strokeWidth={1.65} />}
+        {Icon && <Icon size={17} aria-hidden strokeWidth={1.75} />}
         {key === "fashion_category" ? <>
           <select {...props} onChange={e => change(key,e.target.value)}>
             {[...new Set([...categories, draft.fashion_category])].map(c => <option key={c}>{c}</option>)}
           </select>
-          <ChevronsUpDown size={16} aria-hidden />
+          <ChevronsUpDown size={16} strokeWidth={1.75} aria-hidden />
         </> : rows ? <textarea {...props} rows={rows} maxLength={2000} onChange={e => change(key,e.target.value)} /> :
           <input {...props} type="text" maxLength={key === "brand_name" ? 120 : 200} inputMode={key === "monthly_budget" ? "decimal" : "text"}
             onChange={e => change(key,e.target.value)} />}

@@ -16,7 +16,7 @@ export function CreativeSteps({ campaignId, onModel, current }: { campaignId: st
     <nav aria-label="Photo steps" className="creative-tabs">
       {steps.map(({ id, label, icon: Icon }) => (
         <Link key={id} href={`/campaigns/${campaignId}/${id}`} aria-current={current === id ? "step" : undefined}>
-          <Icon className="size-4" />
+          <Icon className="size-4" strokeWidth={1.75} />
           {label}
         </Link>
       ))}

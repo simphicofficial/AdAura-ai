@@ -1,6 +1,6 @@
-import { Check, Clock, Eye, Inbox, Lock, TriangleAlert, WifiOff, Zap, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { TwinLoader } from "@/components/brand/twin-loader";
+import { type AppIcon, CreditsSign, DoneSign, EmptySign, LockedSign, ProblemSign } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 /**
@@ -10,16 +10,16 @@ import { cn } from "@/lib/utils";
  */
 export type StateKind = "loading" | "success" | "empty" | "warning" | "error" | "offline" | "permission" | "session" | "read-only" | "credits";
 
-const icons: Record<Exclude<StateKind, "loading">, LucideIcon> = {
-  success: Check,
-  empty: Inbox,
-  warning: TriangleAlert,
-  error: TriangleAlert,
-  offline: WifiOff,
-  permission: Lock,
-  session: Clock,
-  "read-only": Eye,
-  credits: Zap,
+const icons: Record<Exclude<StateKind, "loading">, AppIcon> = {
+  success: DoneSign,
+  empty: EmptySign,
+  warning: ProblemSign,
+  error: ProblemSign,
+  offline: ProblemSign,
+  permission: LockedSign,
+  session: LockedSign,
+  "read-only": LockedSign,
+  credits: CreditsSign,
 };
 
 /** These interrupt what the person was doing, so screen readers announce them at once. */
@@ -60,7 +60,7 @@ export function StatePanel({
             kind === "success" ? "rounded-full bg-onyx text-white shadow-[0_0_0_7px_var(--seashell)]" : "rounded-[19px] bg-seashell text-rusty-spice",
           )}
         >
-          <Icon className="size-7" />
+          <Icon className="size-[30px]" />
         </span>
       ) : (
         // The heading below says what is loading, so the loader itself only draws.

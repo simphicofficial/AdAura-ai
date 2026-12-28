@@ -1,11 +1,10 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import { useRef, useState } from "react";
 import { FormMessage } from "@/components/app/page";
+import { OpenIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RoleBadge, roleLabel, type RoleName } from "@/features/identity/role-badge";
 import { PersonDialog } from "./team-dialogs";
 import { PersonIdentity, PersonStatus, type Person } from "./team-person";
@@ -80,18 +79,18 @@ export function TeamDirectory({
             <div className="relative min-w-0 flex-1 basis-56">
               <Input type="search" aria-label="Search name or email" placeholder="Search name or email" value={search} onChange={(e) => setSearch(e.target.value)} className="px-3" />
             </div>
-            <NativeSelect aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)} className="w-36">
-              <NativeSelectOption value="all">All roles</NativeSelectOption>
-              <NativeSelectOption value="owner">Owner</NativeSelectOption>
-              <NativeSelectOption value="editor">Editor</NativeSelectOption>
-              <NativeSelectOption value="viewer">Viewer</NativeSelectOption>
-            </NativeSelect>
+            <select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
+              <option value="all">All roles</option>
+              <option value="owner">Owner</option>
+              <option value="editor">Editor</option>
+              <option value="viewer">Viewer</option>
+            </select>
             {canManage && (
-              <NativeSelect aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className="w-40">
-                <NativeSelectOption value="all">All statuses</NativeSelectOption>
-                <NativeSelectOption value="joined">Joined</NativeSelectOption>
-                <NativeSelectOption value="pending">Pending</NativeSelectOption>
-              </NativeSelect>
+              <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+                <option value="all">All statuses</option>
+                <option value="joined">Joined</option>
+                <option value="pending">Pending</option>
+              </select>
             )}
           </div>
         </div>
@@ -126,7 +125,7 @@ export function TeamDirectory({
                       <span className={person.kind==="invited" ? "hidden text-xs text-muted-foreground @2xl:block" : "w-full text-xs text-muted-foreground"}><span className="@2xl:hidden">Last active · </span>{person.kind === "invited" ? "Not joined" : person.you ? "Now" : "Unavailable"}</span>
                     </span>
                     <span aria-hidden="true" className="col-start-2 row-start-1 grid size-8 place-items-center rounded-full border border-border bg-card group-hover:border-seashell group-hover:bg-seashell group-hover:text-rusty-spice @2xl:col-start-5">
-                      <ChevronRight className="size-4" />
+                      <OpenIcon className="size-4 text-muted-foreground group-hover:text-rusty-spice" />
                     </span>
                   </button>
                 </li>

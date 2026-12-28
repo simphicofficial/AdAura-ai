@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { Eye, EyeOff, Search } from "lucide-react";
+import { Search } from "lucide-react";
+import { EyeIcon, EyeOffIcon } from "@/components/icons";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 
 /** A password field with a show and hide button. */
@@ -12,7 +13,7 @@ export function PasswordInput(props: Omit<ComponentProps<"input">, "type">) {
       <InputGroupInput type={visible ? "text" : "password"} autoComplete="current-password" {...props} />
       <InputGroupAddon align="inline-end">
         <InputGroupButton size="icon-sm" aria-label={visible ? "Hide password" : "Show password"} aria-pressed={visible} onClick={() => setVisible(!visible)}>
-          {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+          {visible ? <EyeOffIcon className="size-5" /> : <EyeIcon className="size-5" />}
         </InputGroupButton>
       </InputGroupAddon>
     </InputGroup>

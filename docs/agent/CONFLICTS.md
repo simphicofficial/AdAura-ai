@@ -111,3 +111,9 @@ The approved reference is AdAura-Prototype-Reference. Keep its three tabs and co
 
 - The prototype shows sample PKR prices, a Pro tier, payment method and invoices. Use the actual catalog, usage, rates and Paddle sandbox state for purchases. Scale is an inquiry preview only. Agree the third plan, currency, limits and prices before provisioning it. A local business currency selection must never change checkout amounts.
 - Payments currently opens the Paddle portal for eligible owners. To render payment history inline, supply authorized masked method details and paginated receipts. Never expose full payment credentials. Verify cancellation dates, failed renewals and entitlement changes after a verified webhook.
+
+## Sign-in and landing page
+
+- The prototype asks for email and password on one form with **Remember me**. Clerk's hosted form asks for the email first and decides the next step itself, and shows "Secured by Clerk" (and "Development mode" on test keys). The frontend styles that form as the prototype. One combined form needs a custom Clerk flow and password sign-in enabled; removing the badge needs a paid Clerk plan.
+- The landing page canvas shows Instagram in the prototype and Facebook in the app, because AdAura publishes to Facebook Feed only. Decide whether the landing page should show Instagram.
+- The prototype lists three plans, including Pro. The checkout catalog has two. Add Pro to the catalog or drop it from the prototype.

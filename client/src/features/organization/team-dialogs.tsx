@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Minus, Plus, Trash2, UserCog } from "lucide-react";
+import { Check, Minus, Trash2, UserCog } from "lucide-react";
 import { useState } from "react";
 import { FormField } from "@/components/app/form";
 import { FormMessage } from "@/components/app/page";
@@ -95,7 +95,7 @@ export function InviteMember({ canManage, onInvited }: { canManage: boolean; onI
     >
       <DialogTrigger asChild>
         <Button>
-          <Plus />
+          <span aria-hidden="true">＋&nbsp;</span>
           Invite member
         </Button>
       </DialogTrigger>

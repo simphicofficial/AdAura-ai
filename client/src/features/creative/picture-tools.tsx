@@ -4,7 +4,7 @@ import { RefreshCw, WandSparkles } from "lucide-react";
 import Image from "next/image";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { ChoiceGroup, FormField } from "@/components/app/form";
-import { HistoryIcon, VisualsIcon } from "@/components/icons";
+import { CropIcon, HistoryIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -166,7 +166,7 @@ function Crop({ item, src, at, approvalNote }: { item: ItemOut & { version: NonN
   const [aspect, setAspect] = useState(other);
   const [part, setPart] = useState("0.5");
   return (
-    <Tool icon={<VisualsIcon />} label="Crop" title={`Crop ${itemName(item).toLowerCase()}`} description="Choose the shape Facebook Feed shows." notes={[approvalNote]} action="Crop" opened={() => setAspect(other)} send={(_, key) => cropPicture(key, at, { aspect, x: 0.5, y: aspect === "1:1" ? Number(part) : 0.5 })}>
+    <Tool icon={<CropIcon />} label="Crop" title={`Crop ${itemName(item).toLowerCase()}`} description="Choose the shape Facebook Feed shows." notes={[approvalNote]} action="Crop" opened={() => setAspect(other)} send={(_, key) => cropPicture(key, at, { aspect, x: 0.5, y: aspect === "1:1" ? Number(part) : 0.5 })}>
       <div className="grid grid-cols-[minmax(0,1fr)_120px] items-start gap-4">
         <div className="grid gap-4">
           <ChoiceGroup legend="Shape" name="aspect" value={aspect} onValueChange={setAspect} options={[{ value: "4:5", label: "Tall" }, { value: "1:1", label: "Square" }]} />

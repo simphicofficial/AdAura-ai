@@ -1,4 +1,3 @@
-import { Mail } from "lucide-react";
 import type { RoleName } from "@/features/identity/role-badge";
 import { cn } from "@/lib/utils";
 import type { components } from "@/server/api-schema";
@@ -41,7 +40,7 @@ export function PersonIdentity({ person, large }: { person: Person; large?: bool
           person.kind === "invited" ? "bg-seashell text-rusty-spice" : "bg-onyx text-white",
         )}
       >
-        {person.kind === "invited" ? <Mail className="size-4.5" /> : initials(person.name)}
+        {person.kind === "invited" ? <span className="text-lg">✉</span> : initials(person.name)}
       </span>
       <span className="grid min-w-0">
         <span className={cn("truncate font-semibold tracking-[-0.02em]", large ? "text-lg" : "text-[15px]")}>

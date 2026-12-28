@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Zap, Megaphone, IdCard } from "lucide-react";
+import { ChooseIcon, PlanAccountsIcon, PlanCampaignsIcon, PlanCreditsIcon } from "@/components/icons";
 import { formatDay } from "@/features/shared/format";
 import type { components } from "@/server/api-schema";
 
@@ -107,9 +107,9 @@ export function PlanCards({ plans, currentCode, waitingPlan, subscribed, canMana
         <p>{p.blurb}</p><div className="bl-number">{p.price} {!p.custom && <span className="text-xs tracking-normal">/ month</span>}</div>
         <button className="bs-btn" disabled={!p.custom && locked} onClick={()=>p.custom?onContact():subscribed?onSwitch(p.code):onSubscribe(p.code)}>
           {p.custom?"Talk to us":pending ? waitingPlan?.starts_at ? "Starts "+formatDay(waitingPlan.starts_at) : "At renewal" :active ? waitingPlan?"Cancel change":"Current plan":!canManage?"Owner only":"Choose "+p.name}
-          {!locked && !p.custom && <ArrowRight size={16}/>}
+          {!locked && !p.custom && <ChooseIcon size={18}/>}
         </button>
-        <ul>{[Zap,Megaphone,IdCard].map((Icon,n)=><li key={n}><Icon size={16}/>{["Monthly credits","Campaigns","Ad accounts"][n]}<strong>{[p.credits,p.slots,p.accounts][n]}</strong></li>)}</ul>
+        <ul>{[PlanCreditsIcon,PlanCampaignsIcon,PlanAccountsIcon].map((Icon,n)=><li key={n}><Icon size={18}/>{["Monthly credits","Campaigns","Ad accounts"][n]}<strong>{[p.credits,p.slots,p.accounts][n]}</strong></li>)}</ul>
       </article>;
     })}
   </div>;

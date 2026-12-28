@@ -1,12 +1,12 @@
 "use client";
 
-import { CreditCard, Plus, Layers, Zap, Wallet } from "lucide-react";
+import { CreditCard } from "lucide-react";
 import { SettingsLinks } from "../organization/settings-links";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FormMessage } from "@/components/app/page";
 import { SectionCard } from "@/components/app/surface";
-import { LockIcon, SparkleIcon, WarningIcon } from "@/components/icons";
+import { CreditsIcon, LockIcon, PaymentsIcon, PlansIcon, SparkleIcon, SubscriptionIcon, WarningIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { changePlan, openPortal, previewPlanChange, startCheckout } from "@/features/billing/actions";
@@ -173,7 +173,7 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
   return (
     <div className="workspace-settings biz-settings bl">
       <header><div><small>Workspace settings</small><h1>Billing <em>&amp; plans.</em></h1></div>
-        {canManage && <button className="cm-primary gap-2" onClick={()=>expand("credits")}><Plus size={16}/>Buy credits</button>}
+        {canManage && <button className="cm-primary" onClick={()=>expand("credits")}><span aria-hidden="true">＋&nbsp;</span>Buy credits</button>}
       </header>
       <SettingsLinks active="/billing"/>
       <div aria-live="polite" className="grid gap-3 empty:hidden">
@@ -240,7 +240,7 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
 
       <div className="bl-menu" role="region" aria-label="Billing summary">
         <details id="subscription" open>
-          <summary><span className="bl-icon"><Wallet size={20}/></span><strong>Subscription</strong><p>{usage.plan.name ?? "No plan"}{current && " \u00b7 "+price(current)+"/mo"}</p></summary>
+          <summary><span className="bl-icon"><SubscriptionIcon size={20}/></span><strong>Subscription</strong><p>{usage.plan.name ?? "No plan"}{current && " \u00b7 "+price(current)+"/mo"}</p></summary>
           <div className="bs-stack"><div className="bl-pair">
             <section className="bs-card bl-tint">
               <div className="bl-row"><small>Current plan</small><span className="bl-state">{readOnly?"Read-only":usage.plan.code?"Active":"No plan"}</span></div>
@@ -250,14 +250,14 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
               {ends && <p>Unused credits expire {formatDay(ends)}</p>}
               <button className="bs-btn" onClick={()=>expand("plans")}>Compare plans ↓</button>
             </section>
-            <section className="bs-card"><strong>Workspace limits</strong>
+            <section className="bs-card"><h2>Workspace limits</h2>
               <Meter label="Campaigns" used={usage.campaign_slots_used} total={usage.campaign_slots}/>
               <Meter label="Ad accounts" used={usage.connected_accounts_used} total={usage.connected_accounts}/>
             </section>
           </div></div>
         </details>
         <details id="credits">
-          <summary><span className="bl-icon"><Zap size={20}/></span><strong>Credits</strong><p>{left} available</p></summary>
+          <summary><span className="bl-icon"><CreditsIcon size={20}/></span><strong>Credits</strong><p>{left} available</p></summary>
           <div className="bs-stack">
             <div className="bl-pair">
               <section className="bs-card"><small>Available credits</small><div className="bl-number">{left}</div>
@@ -308,7 +308,7 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
           </div>
         </details>
         <details>
-          <summary><span className="bl-icon"><CreditCard size={20}/></span><strong>Payments</strong><p>Paddle sandbox</p></summary>
+          <summary><span className="bl-icon"><PaymentsIcon size={20}/></span><strong>Payments</strong><p>Paddle sandbox</p></summary>
           <div className="bs-stack"><section className="bs-card"><h2>Payment method and invoices</h2>
             <p>Manage payment details, billing history and cancellation in the Paddle test portal.</p>
             {subscribed && canManage ? <Button onClick={portal} loading={busy==="portal"} disabled={busy!==null}>Open billing portal</Button> :
@@ -316,7 +316,7 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
           </section></div>
         </details>
         <details id="plans" open={!usage.plan.code}>
-          <summary><span className="bl-icon"><Layers size={20}/></span><strong>Compare plans</strong><p>{subscriptions.length+1} plans</p></summary>
+          <summary><span className="bl-icon"><PlansIcon size={20}/></span><strong>Compare plans</strong><p>{subscriptions.length+1} plans</p></summary>
           <div className="bs-stack">
             {canManage && !checkoutConfigured && <p>Paddle checkout is not configured for this site yet.</p>}
           <PlanCards

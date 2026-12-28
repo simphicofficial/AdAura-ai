@@ -1,11 +1,11 @@
 "use client";
 
-import { CircleAlert, Plus, RotateCcw, Save } from "lucide-react";
+import { RotateCcw, Save } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { FormMessage } from "@/components/app/page";
 import { AutoGrid, SectionCard } from "@/components/app/surface";
-import { LockIcon, TeamIcon } from "@/components/icons";
+import { FacebookIcon, InstagramIcon, LockIcon, TeamIcon, WarningIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -116,8 +116,8 @@ export function AccountsScreen({ canManage, limitReached, preview }: {
               <div key={i} className={i < used ? "ac-filled" : ""} />)}</div>
             <p>{used} of {limit} slots used</p>
           </div>
-          {canManage && <button className="cm-primary gap-2" onClick={() => setPanel("connect")}>
-            <Plus size={16} />Connect account
+          {canManage && <button className="cm-primary" onClick={() => setPanel("connect")}>
+            <span aria-hidden="true">＋&nbsp;</span>Connect account
           </button>}
         </div>
       </header>
@@ -125,7 +125,7 @@ export function AccountsScreen({ canManage, limitReached, preview }: {
       <div className="ac-content">
         {!canManage && <p>Only the workspace owner can manage connections.</p>}
         {expired && <div role="alert" className="ac-alert">
-          <span className="ac-icon ac-warning"><CircleAlert size={19} /></span>
+          <span className="ac-icon ac-warning"><WarningIcon size={21} /></span>
           <div className="ac-copy">
             <strong>{expired.name} needs reconnecting</strong>
             <p>Meta access expired. Reconnect to publish new ads from this account.</p>
@@ -157,10 +157,7 @@ export function AccountsScreen({ canManage, limitReached, preview }: {
                   <div className="ac-row">
                     <div className="ac-inline">
                       <span aria-hidden className={fb ? "ac-icon ac-Facebook" : "ac-icon"}>
-                        {fb ? <b className="text-2xl">f</b> :
-                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                            <rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17" cy="7" r=".65" />
-                          </svg>}
+                        {fb ? <FacebookIcon size={21} /> : <InstagramIcon size={21} />}
                       </span>
                       <h2>{fb ? "Facebook" : "Instagram"}</h2>
                     </div>

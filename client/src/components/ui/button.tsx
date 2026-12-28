@@ -6,7 +6,7 @@ import { Spinner } from "@/components/ui/spinner"
 
 // Prototype `.b` buttons: 550 weight, a small press, and a trailing arrow that nudges on hover.
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-md border-0 text-sm leading-none font-[550] tracking-[-0.005em] whitespace-nowrap transition-[background-color,box-shadow,transform] select-none active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_[data-icon=inline-end]]:transition-transform hover:[&_[data-icon=inline-end]]:translate-x-[3px]",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-md border-0 text-sm leading-none font-[550] tracking-[-0.005em] whitespace-nowrap transition-[background-color,box-shadow,transform] select-none active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[17px] [&_svg]:[stroke-width:2] [&_[data-icon=inline-end]]:transition-transform hover:[&_[data-icon=inline-end]]:translate-x-[3px]",
   {
     variants: {
       variant: {
@@ -29,7 +29,7 @@ const buttonVariants = cva(
       size: {
         default: "h-10 gap-2 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
         xs: "h-6 gap-1 rounded-xs px-2 text-xs [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 rounded-sm px-3 text-[13px] [&_svg:not([class*='size-'])]:size-3.5",
+        sm: "h-8 gap-1.5 rounded-sm px-3 text-[13px] [&_svg:not([class*='size-'])]:size-[15px]",
         lg: "h-[46px] gap-2 rounded-lg px-5 text-[15px]",
         icon: "size-10",
         "icon-xs": "size-7 rounded-xs [&_svg:not([class*='size-'])]:size-3.5",

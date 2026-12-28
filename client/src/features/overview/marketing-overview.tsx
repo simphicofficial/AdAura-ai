@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
-import { OccasionIcon } from "@/components/icons";
+import { ArrowIcon, OccasionIcon } from "@/components/icons";
 import Link from "next/link";
 import Image from "next/image";
 import { useSyncExternalStore } from "react";
@@ -155,7 +154,7 @@ export function MarketingOverview({ name, storageKey, canCreate, brand, campaign
               <span>{daysLabel(upcoming.days_remaining)}</span>
             </div>
           </div>
-          <Link aria-label="View calendar" href="/occasions">Open calendar <ArrowRight aria-hidden="true" /></Link>
+          <Link aria-label="View calendar" href="/occasions">Open calendar <ArrowIcon /></Link>
         </section>
       )}
       {partial && <small>Showing the latest {campaigns.length} campaigns</small>}

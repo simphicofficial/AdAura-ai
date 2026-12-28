@@ -35,7 +35,7 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
           </Suspense>
         }
       />
-      <SidebarInset className="min-w-0 md:border md:border-border md:bg-card md:peer-data-[variant=inset]:m-3.5 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-[24px] md:shadow-card">
+      <SidebarInset className="min-w-0 md:border md:border-onyx/[0.09] md:bg-card md:peer-data-[variant=inset]:m-3.5 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-[24px] md:shadow-elevation">
         <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center justify-between bg-bright-snow px-5 md:hidden">
           <TwinLogo href="/desk" />
           <MenuButton />

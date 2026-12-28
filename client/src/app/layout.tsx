@@ -14,6 +14,7 @@ const urdu = Noto_Nastaliq_Urdu({ subsets: ["arabic"], weight: ["400", "600"], v
 
 // AdAura's customers have businesses, not "organizations" (Clerk's word).
 const clerkWording = {
+  dividerText: "or continue with email",
   taskChooseOrganization: {
     chooseOrganization: { action__createOrganization: "Create a new business" },
     createOrganization: {

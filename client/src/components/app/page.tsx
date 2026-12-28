@@ -1,5 +1,6 @@
-import { AlertCircle, CheckCircle2, Info, TriangleAlert } from "lucide-react";
+import { Info } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { ApproveIcon, WarningIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +53,7 @@ const toneStyles: Record<Tone, string> = {
   warning: "bg-warning-soft text-warning",
   info: "bg-muted text-muted-foreground",
 };
-const toneIcons = { error: AlertCircle, success: CheckCircle2, warning: TriangleAlert, info: Info };
+const toneIcons = { error: WarningIcon, success: ApproveIcon, warning: WarningIcon, info: Info };
 
 /** An inline outcome message. Pass `role` for live announcements (alert, status or note). */
 export function FormMessage({
