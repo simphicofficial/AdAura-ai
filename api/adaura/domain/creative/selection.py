@@ -1,8 +1,9 @@
 """Selection and content approval, G2 (FR-048, FR-064, FR-077, D42). Pure: no I/O.
 
 A campaign has at most one selection: one visual and one text, each the version its item
-shows. G2 is an Owner's or Editor's approval of exactly that pair. It is a database gate:
-the approval row and the stage change are one transaction, and no workflow thread waits.
+shows, and the page the ad opens. G2 is an Owner's or Editor's approval of exactly that ad. It
+is a database gate: the approval row and the stage change are one transaction, and no workflow
+thread waits.
 
 The database enforces these rules (migration ``content_review``); this module is the same
 rules in Python, for answers a member reads before they act, for the fakes, and for the
@@ -27,6 +28,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 from uuid import UUID
 
+from adaura.domain.creative.format_rules import is_hidden
 from adaura.domain.creative.generation import (
     STAGE_APPROVED,
     STAGE_INPUT,
@@ -35,8 +37,12 @@ from adaura.domain.creative.generation import (
     ItemStatus,
     SetStatus,
 )
+from adaura.domain.web_address import InvalidWebAddress, public_web_address
 
+# ``g2.v1`` names an ad without a website link, as every approval before D64 did; ``g2.v2``
+# also names the link. A new input gets a new recipe, so an earlier approval keeps standing.
 FINGERPRINT_RECIPE = "g2.v1"
+FINGERPRINT_RECIPE_LINK = "g2.v2"
 
 # Why G2 was withdrawn, as written to the audit log.
 WithdrawReason = Literal["item_changed", "selection_changed", "set_stale", "new_plan"]
@@ -51,7 +57,7 @@ ChoiceProblem = Literal["wrong_kind", "item_not_ready", "not_shown", "set_not_cu
 SelectionRefusal = Literal[
     "not_found", "forbidden", "content_locked", "generation_in_progress", "stale_revision",
     "selection_invalid", "stale_approval", "not_in_review", "already_approved",
-    "plan_not_approved", "gate_unavailable",
+    "plan_not_approved", "gate_unavailable", "invalid_link",
 ]
 
 
@@ -67,17 +73,20 @@ class SelectionRefused(Exception):
 
 def selection_fingerprint(campaign_id: UUID, visual_version_id: UUID | None,
                           copy_version_id: UUID | None, visual_review_id: UUID | None,
-                          copy_review_id: UUID | None,
-                          plan_version_id: UUID | None) -> str | None:
-    """What a G2 approval names: the campaign, both selected versions, the review of each and
-    the approved plan. ``None`` while any of them is missing, so nothing incomplete can be
-    approved. The order of the parts is part of the recipe: swapping the two versions gives
-    another value."""
+                          copy_review_id: UUID | None, plan_version_id: UUID | None,
+                          destination_url: str | None = None) -> str | None:
+    """What a G2 approval names: the campaign, both selected versions, the review of each, the
+    approved plan and the page the ad opens. ``None`` while a version, a review or the plan is
+    missing, so nothing incomplete can be approved. The order of the parts is part of the
+    recipe: swapping the two versions gives another value."""
     parts = (campaign_id, visual_version_id, copy_version_id, visual_review_id,
              copy_review_id, plan_version_id)
     if any(part is None for part in parts):
         return None
-    text = "|".join((FINGERPRINT_RECIPE, *(str(part) for part in parts)))
+    # The link comes last, so no character in it can be read as the end of another part.
+    text = "|".join((FINGERPRINT_RECIPE, *(str(part) for part in parts))
+                    if destination_url is None else
+                    (FINGERPRINT_RECIPE_LINK, *(str(part) for part in parts), destination_url))
     return hashlib.sha256(text.encode()).hexdigest()
 
 
@@ -178,6 +187,18 @@ def choice_problem(wanted: ItemKind, kind: ItemKind, status: ItemStatus, shown: 
     return None if shown else "not_shown"
 
 
+def destination_link(raw: str) -> str:
+    """The page the ad's button opens (FR-055), as it is stored and approved. AdAura never
+    opens it, so it is checked as text only."""
+    text = raw.strip()
+    if any(char.isspace() or is_hidden(char) for char in text):
+        raise SelectionRefused("invalid_link")
+    try:
+        return public_web_address(text)
+    except InvalidWebAddress as error:
+        raise SelectionRefused("invalid_link") from error
+
+
 @dataclass(frozen=True)
 class Selection:
     """A campaign's selection. ``revision`` rises with every real change; a G2 decision names
@@ -188,6 +209,9 @@ class Selection:
     copy_item_id: UUID | None = None
     copy_version_id: UUID | None = None
     revision: int = 0
+    # The page the ad's button opens. It belongs to the ad, so it stays when a picture or a
+    # text is replaced.
+    destination_url: str | None = None
 
     def _moved(self, changed: "Selection") -> "Selection":
         same = replace(changed, revision=self.revision) == self
@@ -200,6 +224,10 @@ class Selection:
             return self._moved(replace(self, visual_item_id=item_id,
                                        visual_version_id=version_id))
         return self._moved(replace(self, copy_item_id=item_id, copy_version_id=version_id))
+
+    def link_to(self, url: str) -> "Selection":
+        """A member names the page the ad opens. The same page again changes nothing."""
+        return self._moved(replace(self, destination_url=url))
 
     def follow(self, item_id: UUID, version_id: UUID) -> "Selection":
         """An item shows a new version: a side that selected the item moves to it. Another

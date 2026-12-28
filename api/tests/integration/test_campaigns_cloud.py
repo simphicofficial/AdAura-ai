@@ -10,6 +10,8 @@ URL on the test project; the tests skip without it. Tests never connect as ``pos
 import asyncio
 import os
 from collections.abc import Awaitable, Callable, Iterator
+from dataclasses import replace
+from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
@@ -173,6 +175,53 @@ def test_edits_compare_revisions_and_record_status_changes(
         history = await store.history(owner, created.id)
         assert [h.to_status for h in history] == [CampaignStatus.DRAFT, CampaignStatus.REVIEW]
         assert history[-1].changed_by == owner.user_id
+
+    run(urls, scenario, tenants)
+
+
+def test_the_briefs_wishes_are_stored_whole_and_stamped_by_the_database(
+    urls: tuple[str, str], tenants: Tenants
+) -> None:
+    """FR-025, D63: audience, dates and budget, shared with the whole team."""
+
+    async def scenario(pool: AsyncConnectionPool, t: Tenants) -> None:
+        owner, editor = await member_of(pool, t, "a", "u1"), await member_of(pool, t, "a", "u2")
+        grant_slots(urls[1], owner.business_id)
+        await complete_brand(pool, owner)
+        store = PostgresCampaignStore(pool)
+        plain = await store.create(owner, INPUTS)
+        assert plain.wishes_saved_at is None and plain.planned is None
+
+        wishes = replace(INPUTS, audience="Students", starts_on=date(2027, 1, 4), days=21,
+                         budget_minor=400_000, budget_kind="daily", currency="PKR")
+        made = await store.create(owner, wishes)
+        assert made.inputs == wishes and made.wishes_saved_at is not None
+        listed = {c.id: c for c in (await store.list(editor, None, None, 50)).campaigns}
+        shown = listed[made.id].planned
+        assert shown is not None and (shown.source, shown.total_minor) == ("brief", 8_400_000)
+        assert shown.ends_on == date(2027, 1, 24)
+
+        # A name is no wish, so the stamp stays; a new number of days moves it.
+        renamed = await store.update(
+            editor, made.id, plan_edit(made, {"name": "Eid 2"}, made.revision, editor.role),
+            made.revision)
+        assert renamed.wishes_saved_at == made.wishes_saved_at
+        longer = await store.update(
+            editor, made.id, plan_edit(renamed, {"days": 7}, renamed.revision, editor.role),
+            renamed.revision)
+        assert longer.wishes_saved_at is not None and longer.inputs.days == 7
+        assert longer.wishes_saved_at > made.wishes_saved_at
+
+        for statement, error in (
+            ("update adaura.campaigns set currency = null where id = %s",
+             pg_errors.CheckViolation),
+            ("update adaura.campaigns set days = 91 where id = %s", pg_errors.CheckViolation),
+            ("update adaura.campaigns set wishes_saved_at = now() where id = %s",
+             pg_errors.InsufficientPrivilege),
+        ):
+            with pytest.raises(error):
+                async with tenant_transaction(pool, owner) as conn:
+                    await conn.execute(statement, (made.id,))
 
     run(urls, scenario, tenants)
 

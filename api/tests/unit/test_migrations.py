@@ -47,6 +47,10 @@ APPLIED_CLOUD_VERSIONS = [
     "20261226143941",
     # A page with too little text is its own failure reason (D57), applied 2026-12-26 (UTC).
     "20261226212712",
+    # What a brief asks of its plan (D63) and the page an ad opens (D64), applied to the test
+    # project 2026-12-28 (UTC).
+    "20261228182527",
+    "20261228183248",
 ]
 
 

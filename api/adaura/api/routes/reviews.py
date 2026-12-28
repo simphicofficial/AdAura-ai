@@ -8,9 +8,9 @@
 * ``POST /v1/campaigns/{id}/reviews/{review_id}/recommendation``: accept (a paid action makes
   a new version, 202) or reject (nothing changes, 200).
 * ``GET`` and ``PUT /v1/campaigns/{id}/selection``: the one visual and one text the campaign
-  will run. The answer carries ``revision`` and ``fingerprint``: send both with the G2
-  decision (``POST /v1/campaigns/{id}/decisions``, gate ``g2``), so an approval can only name
-  what the member saw.
+  will run, and the page the ad opens. The answer carries ``revision`` and ``fingerprint``: send
+  both with the G2 decision (``POST /v1/campaigns/{id}/decisions``, gate ``g2``), so an approval
+  can only name what the member saw.
 
 A review is advice: a score never approves or blocks anything. What blocks an approval is in
 ``blockers``. Any change to a selected item withdraws a standing approval; the answer says so
@@ -46,8 +46,9 @@ from adaura.api.errors import ApiError
 from adaura.api.reviewed import ReviewOut, review_out
 from adaura.domain.creative.generation import GenerationRefused, ItemKind
 from adaura.domain.creative.review import prioritized
-from adaura.domain.creative.selection import SelectionRefused
+from adaura.domain.creative.selection import SelectionRefused, destination_link
 from adaura.domain.creative.studio import Action
+from adaura.domain.web_address import MAX_URL_LENGTH
 
 router = APIRouter(prefix="/v1", tags=["reviews"])
 
@@ -118,6 +119,8 @@ class SelectionOut(BaseModel):
     revision: int
     visual: SideOut
     copy_text: SideOut
+    # The page the ad's button opens (FR-055); null until a member has named one.
+    destination_url: str | None
     stage: str
     # What an approval would name now; null while a side or its review is missing.
     fingerprint: str | None
@@ -137,10 +140,12 @@ class SelectionChangedOut(SelectionOut):
 
 
 class SelectionRequest(BaseModel):
-    """A side left out keeps what it has."""
+    """What is left out keeps what it has."""
 
     visual_version_id: UUID | None = None
     copy_version_id: UUID | None = None
+    # A public http or https page. It is part of what a G2 decision approves.
+    destination_url: Annotated[str | None, Field(max_length=MAX_URL_LENGTH)] = None
     # The ``revision`` of the selection as loaded; 0 when nothing was selected yet.
     expected_revision: Annotated[int, Field(ge=0)]
 
@@ -178,6 +183,7 @@ def _selection(state: SelectionState) -> dict[str, Any]:
         "revision": choice.revision,
         "visual": _side(choice.visual_item_id, choice.visual_version_id, state.visual_review),
         "copy_text": _side(choice.copy_item_id, choice.copy_version_id, state.copy_review),
+        "destination_url": choice.destination_url,
         "stage": state.stage, "fingerprint": state.fingerprint,
         "blockers": list(state.blockers), "ready_for_approval": state.ready_for_approval,
         "approved": state.approved, "prioritized_review_id": prioritized(scored),
@@ -260,18 +266,22 @@ async def get_selection(request: Request, campaign_id: UUID,
 @router.put(SELECTION, response_model=SelectionChangedOut, dependencies=FREE_EDITS + EDITORS)
 async def put_selection(request: Request, campaign_id: UUID, wanted: SelectionRequest,
                         member: WritableMember) -> JSONResponse:
-    """Select a visual, a text or both: each the version its item shows now, from a set made
-    from the campaign as it stands. A selected version without a review gets one. Selecting
-    what is already selected changes nothing and leaves an approval standing."""
-    if wanted.visual_version_id is None and wanted.copy_version_id is None:
-        raise refused(GenerationRefused("invalid_request",
-                                        ("visual_version_id", "copy_version_id")))
+    """Select a visual, a text and the page the ad opens, together or one by one. A visual or
+    a text is the version its item shows now, from a set made from the campaign as it stands;
+    one without a review gets it. Selecting what is already selected changes nothing and
+    leaves an approval standing; any other change withdraws it."""
+    if (wanted.visual_version_id, wanted.copy_version_id,
+            wanted.destination_url) == (None, None, None):
+        raise refused(GenerationRefused(
+            "invalid_request", ("visual_version_id", "copy_version_id", "destination_url")))
     store = selection_store(request)
 
     async def handler() -> tuple[int, SelectionChangedOut]:
         try:
+            link = (None if wanted.destination_url is None
+                    else destination_link(wanted.destination_url))
             selected = await store.put(member, campaign_id, wanted.visual_version_id,
-                                       wanted.copy_version_id, wanted.expected_revision)
+                                       wanted.copy_version_id, wanted.expected_revision, link)
         except SelectionRefused as refusal:
             raise selection_refused(refusal) from refusal
         return 200, SelectionChangedOut(**_selection(selected.state),

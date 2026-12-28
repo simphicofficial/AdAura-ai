@@ -187,6 +187,11 @@ def test_g1_cycle_charges_per_plan_and_survives_a_restart(
         async with tenant_transaction(api, owner_b) as conn:
             assert await (await conn.execute(metered, (first,))).fetchall() == []
         [v1] = await plans.versions(owner, campaign) or []
+        # FR-092: the list shows the plan's own dates and spend from now on.
+        [row] = (await PostgresCampaignStore(api).list(viewer, None, None, 50)).campaigns
+        assert row.planned is not None and row.planned.source == "plan"
+        assert (row.planned.starts_on, row.planned.ends_on, row.planned.total_minor) == (
+            v1.brief.starts_on, v1.brief.ends_on, v1.brief.total_minor)
         assert (v1.version, v1.source, v1.model) == (1, "generated", "fixture-planner-v1")
         assert v1.brief.budget.amount_minor == 90_000 and v1.job_id == first
 

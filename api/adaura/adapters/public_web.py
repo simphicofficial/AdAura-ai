@@ -28,9 +28,9 @@ from adaura.domain.brand.references import (
     MIN_TEXT,
     FailureReason,
     InvalidReferenceUrl,
-    is_public_address,
     normalize_reference_url,
 )
+from adaura.domain.web_address import is_public_address
 
 # Recorded with every document. Raise it when the text a page gives would change.
 FETCHER_VERSION = "public-web/2"

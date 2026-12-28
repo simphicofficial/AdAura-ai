@@ -16,6 +16,7 @@ to its grants; and the lock order campaign, set, item, selection, approval survi
 
 import asyncio
 import time
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -324,6 +325,53 @@ def test_content_is_reviewed_selected_approved_and_every_change_withdraws_the_ap
         # recommendations; the action that failed stored nothing.
         assert history is not None and len(history.entries) == 11
         assert history.next_cursor is None
+
+    run(urls, scenario, tenants)
+
+
+def test_the_website_link_is_approved_with_the_ad_and_a_new_one_withdraws_it(
+    urls: tuple[str, str, str], tenants: Tenants  # noqa: F811
+) -> None:
+    """FR-055, FR-077, D64: the page the ad opens is part of what a G2 approval names."""
+
+    async def scenario(api: AsyncConnectionPool, wk: AsyncConnectionPool,
+                       storage: SupabaseStorage, t: Tenants) -> None:
+        owner, editor = [await member_of(api, t, "a", p) for p in ("u1", "u2")]
+        grant(urls[2], owner.business_id, 9)
+        d = await Desk(api, wk, storage, owner).deliver(urls[1])
+        plain = await d.reviewed_pair()
+        link, revision = "https://shop.example.com/lawn?size=m", plain.choice.revision
+
+        async def name(url: str, at: int) -> Any:
+            return await d.selections.put(editor, d.campaign, None, None, at, url)
+
+        # An approval without a link, as every one before D64, stands until a page is named.
+        await d.decide(owner)
+        assert (await d.sound()).approved
+        named = await name(link, revision)
+        assert named.approval_withdrawn and named.state.choice.revision == revision + 1
+        state = await d.sound()
+        assert not state.approved and state.fingerprint not in (None, plain.fingerprint)
+
+        await d.decide(owner)
+        same = await name(link, revision + 1)
+        assert not same.approval_withdrawn and (await d.sound()).approved
+        async with tenant_transaction(api, owner) as conn:
+            content = await approved_content(conn, owner.business_id, d.campaign)
+        assert content.destination_url == link
+
+        # The selected text changes: the selection follows it and keeps the page.
+        await d.do(editor, TEXT, 1, Action.EDIT, {"headline": "Lawn for every day"})
+        state = await d.sound()
+        assert not state.approved and state.choice.destination_url == link
+        assert await d.withdrawals() == ["selection_changed", "item_changed"]
+        for denied, code in (
+            (await as_member(api, owner, "update adaura.content_selections set"
+                             " destination_url = 'javascript:alert(1)'"), "23514"),
+            (await as_worker(wk, owner.business_id, "update adaura.content_selections set"
+                             " destination_url = null"), "42501"),
+        ):
+            assert denied == code
 
     run(urls, scenario, tenants)
 

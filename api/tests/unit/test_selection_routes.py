@@ -295,3 +295,36 @@ def test_every_selection_refusal_has_an_answer() -> None:
     assert set(SELECTION_REFUSALS) == set(get_args(SelectionRefusal))
     assert all(400 <= status < 500 and message
                for status, message in SELECTION_REFUSALS.values())
+
+
+# The website link (FR-055, FR-077, D64) --------------------------------------------------------
+
+LINK = "https://shop.example.com/lawn"
+
+
+def test_the_website_link_is_saved_with_the_ad_and_shown(reviewed: Desk) -> None:
+    assert reviewed.selection()["destination_url"] is None
+    body = reviewed.select(link=" shop.example.com/lawn ").json()
+    assert (body["destination_url"], body["revision"]) == (LINK, 1)
+    assert reviewed.selection()["destination_url"] == LINK
+    # A side or a link that is left out keeps what it has.
+    assert reviewed.select(VISUAL + 1, None).json()["destination_url"] == LINK
+
+
+def test_the_link_can_be_saved_alone_and_a_new_one_withdraws_the_approval(
+        reviewed: Desk) -> None:
+    reviewed.select(link=LINK)
+    first = reviewed.selection()["fingerprint"]
+    assert reviewed.decide().status_code == 202
+    same = reviewed.select(None, None, link=LINK).json()
+    assert (same["approved"], same["approval_withdrawn"]) == (True, False)
+    other = reviewed.select(None, None, link=LINK + "-new").json()
+    assert (other["approved"], other["approval_withdrawn"]) == (False, True)
+    assert other["fingerprint"] not in (None, first)
+
+
+def test_a_link_that_is_not_a_web_page_is_refused_and_changes_nothing(reviewed: Desk) -> None:
+    answer = reviewed.select(link="javascript:alert(1)")
+    assert (answer.status_code, answer.json()["code"]) == (422, "invalid_link")
+    assert "destination_url" in answer.json()["field_errors"]
+    assert reviewed.selection()["revision"] == 0

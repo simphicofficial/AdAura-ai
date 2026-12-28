@@ -916,9 +916,10 @@ export interface paths {
         get: operations["get_selection"];
         /**
          * Put Selection
-         * @description Select a visual, a text or both: each the version its item shows now, from a set made
-         *     from the campaign as it stands. A selected version without a review gets one. Selecting
-         *     what is already selected changes nothing and leaves an approval standing.
+         * @description Select a visual, a text and the page the ad opens, together or one by one. A visual or
+         *     a text is the version its item shows now, from a set made from the campaign as it stands;
+         *     one without a review gets it. Selecting what is already selected changes nothing and
+         *     leaves an approval standing; any other change withdraws it.
          */
         put: operations["put_selection"];
         post?: never;
@@ -1689,6 +1690,16 @@ export interface components {
         };
         /** CampaignCreate */
         CampaignCreate: {
+            /** Audience */
+            audience?: string | null;
+            /** Budget Kind */
+            budget_kind?: ("daily" | "lifetime") | null;
+            /** Budget Minor */
+            budget_minor?: number | null;
+            /** Currency */
+            currency?: ("PKR" | "INR" | "BDT" | "USD") | null;
+            /** Days */
+            days?: number | null;
             /** Name */
             name: string;
             objective: components["schemas"]["Objective"];
@@ -1697,9 +1708,13 @@ export interface components {
             product_description?: string | null;
             /** Product Name */
             product_name: string;
+            /** Starts On */
+            starts_on?: string | null;
         };
         /** CampaignDetail */
         CampaignDetail: {
+            /** Audience */
+            audience: string | null;
             /** Brand Version */
             brand_version: number;
             /**
@@ -1707,6 +1722,10 @@ export interface components {
              * Format: uuid
              */
             brand_version_id: string;
+            /** Budget Kind */
+            budget_kind: ("daily" | "lifetime") | null;
+            /** Budget Minor */
+            budget_minor: number | null;
             /** Can Edit */
             can_edit: boolean;
             /**
@@ -1719,6 +1738,10 @@ export interface components {
              * Format: uuid
              */
             created_by: string;
+            /** Currency */
+            currency: ("PKR" | "INR" | "BDT" | "USD") | null;
+            /** Days */
+            days: number | null;
             /** Editable Fields */
             editable_fields: string[];
             guide: components["schemas"]["GuideOut"];
@@ -1730,6 +1753,9 @@ export interface components {
             /** Name */
             name: string;
             objective: components["schemas"]["Objective"];
+            /** Picture Asset Id */
+            picture_asset_id: string | null;
+            planned: components["schemas"]["PlannedOut"] | null;
             presentation_mode: components["schemas"]["PresentationMode"];
             /** Product Description */
             product_description: string | null;
@@ -1739,6 +1765,8 @@ export interface components {
             revision: number;
             /** Stage */
             stage: string;
+            /** Starts On */
+            starts_on: string | null;
             status: components["schemas"]["CampaignStatus"];
             /** Status History */
             status_history: components["schemas"]["StatusChangeOut"][];
@@ -1749,12 +1777,24 @@ export interface components {
             updated_at: string;
             /** Updated By */
             updated_by: string | null;
+            /** Wishes Saved At */
+            wishes_saved_at: string | null;
         };
         /**
          * CampaignEdit
-         * @description Only the fields sent are changed. A blank description clears it.
+         * @description Only the fields sent are changed. A blank description or audience clears it.
          */
         CampaignEdit: {
+            /** Audience */
+            audience?: string | null;
+            /** Budget Kind */
+            budget_kind?: ("daily" | "lifetime") | null;
+            /** Budget Minor */
+            budget_minor?: number | null;
+            /** Currency */
+            currency?: ("PKR" | "INR" | "BDT" | "USD") | null;
+            /** Days */
+            days?: number | null;
             /** Expected Revision */
             expected_revision: number;
             /** Name */
@@ -1765,6 +1805,8 @@ export interface components {
             product_description?: string | null;
             /** Product Name */
             product_name?: string | null;
+            /** Starts On */
+            starts_on?: string | null;
         };
         /** CampaignPage */
         CampaignPage: {
@@ -1788,6 +1830,9 @@ export interface components {
             /** Name */
             name: string;
             objective: components["schemas"]["Objective"];
+            /** Picture Asset Id */
+            picture_asset_id: string | null;
+            planned: components["schemas"]["PlannedOut"] | null;
             presentation_mode: components["schemas"]["PresentationMode"];
             /** Product Name */
             product_name: string;
@@ -2901,15 +2946,20 @@ export interface components {
         };
         /**
          * PlanStart
-         * @description Every field is optional guidance for the draft.
+         * @description Every field is optional guidance for the draft. What is left out is taken from the
+         *     campaign's own brief.
          */
         PlanStart: {
+            /** Audience */
+            audience?: string | null;
             /** Budget Kind */
             budget_kind?: ("daily" | "lifetime") | null;
             /** Budget Minor */
             budget_minor?: number | null;
             /** Currency */
             currency?: ("PKR" | "INR" | "BDT" | "USD") | null;
+            /** Days */
+            days?: number | null;
             /** Notes */
             notes?: string | null;
             /** Occasion Id */
@@ -2939,6 +2989,26 @@ export interface components {
             source: string;
             /** Version */
             version: number;
+        };
+        /**
+         * PlannedOut
+         * @description Dates and total spend: the plan's once there is one, the brief's before that. What
+         *     neither says is null.
+         */
+        PlannedOut: {
+            /** Currency */
+            currency: string | null;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "plan" | "brief";
+            /** Starts On */
+            starts_on: string | null;
+            /** Total Minor */
+            total_minor: number | null;
         };
         /** PortalOut */
         PortalOut: {
@@ -3356,6 +3426,8 @@ export interface components {
             copy_text: components["schemas"]["SideOut"];
             /** Decisions */
             decisions: components["schemas"]["ApprovalOut"][];
+            /** Destination Url */
+            destination_url: string | null;
             /** Fingerprint */
             fingerprint: string | null;
             /** Id */
@@ -3384,6 +3456,8 @@ export interface components {
             copy_text: components["schemas"]["SideOut"];
             /** Decisions */
             decisions: components["schemas"]["ApprovalOut"][];
+            /** Destination Url */
+            destination_url: string | null;
             /** Fingerprint */
             fingerprint: string | null;
             /** Id */
@@ -3400,11 +3474,13 @@ export interface components {
         };
         /**
          * SelectionRequest
-         * @description A side left out keeps what it has.
+         * @description What is left out keeps what it has.
          */
         SelectionRequest: {
             /** Copy Version Id */
             copy_version_id?: string | null;
+            /** Destination Url */
+            destination_url?: string | null;
             /** Expected Revision */
             expected_revision: number;
             /** Visual Version Id */

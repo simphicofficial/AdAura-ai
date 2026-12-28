@@ -156,6 +156,15 @@ def test_a_plan_request_is_accepted_with_its_hints() -> None:
     assert again.status_code == 409 and again.json()["code"] == "plan_in_progress"
 
 
+def test_a_plan_request_carries_the_audience_and_the_number_of_days() -> None:
+    client, store = build()
+    assert client.post(PLANS, json={"audience": "Students", "days": 30},
+                       headers=key("n")).status_code == 202
+    assert store.requests == [PlanRequest(audience="Students", days=30)]
+    other, _ = build()
+    assert other.post(PLANS, json={"days": 91}, headers=key("o")).status_code == 422
+
+
 def test_plan_requests_need_a_key_valid_hints_and_credit() -> None:
     client, store = build()
     assert client.post(PLANS, json={}).status_code == 400

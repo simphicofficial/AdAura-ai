@@ -9,6 +9,7 @@ immutable columns and the lifecycle, and records status history.
 
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -22,13 +23,16 @@ from adaura.adapters.fittings import supersede_stale
 from adaura.adapters.tenancy import Member, tenant_transaction
 from adaura.domain.billing.entitlements import SlotKind
 from adaura.domain.campaigns.campaigns import (
+    EDITABLE_FIELDS,
     Campaign,
     CampaignInputs,
     CampaignRefused,
     Cursor,
     EditPlan,
     Objective,
+    Planned,
     PresentationMode,
+    total_spend,
 )
 from adaura.domain.campaigns.lifecycle import CampaignStatus
 
@@ -65,36 +69,75 @@ class CampaignStore(Protocol):
                      expected_revision: int) -> Campaign: ...
 
 
+# A member's own fields are named once, in the domain, and are columns of the same names.
+_ENUMS = {"objective": "adaura.campaign_objective",
+          "presentation_mode": "adaura.presentation_mode"}
+_PLACES = {name: f"%s::{_ENUMS[name]}" if name in _ENUMS else "%s" for name in EDITABLE_FIELDS}
+_COLUMNS = ", ".join(EDITABLE_FIELDS)
+_VALUES = ", ".join(_PLACES.values())
+_CHANGES = ", ".join(f"{name} = {place}" for name, place in _PLACES.items())
+_READ = ", ".join(f"c.{name}::text" if name in _ENUMS else f"c.{name}"
+                  for name in EDITABLE_FIELDS)
+
+# With each campaign: the newest plan once it is past drafting, and the picture to show, so a
+# list needs no further reads (FR-092, D65). Both come through an index on the campaign.
 _SELECT = (
-    "select c.id, c.name, c.objective::text, c.product_name, c.product_description,"
-    " c.presentation_mode::text, c.status::text, c.stage, c.revision, c.brand_version_id,"
-    " v.version, c.created_by, c.updated_by, c.created_at, c.updated_at"
+    "select c.id, c.status::text, c.stage, c.revision, c.brand_version_id, v.version,"  # noqa: S608 -- constant column names
+    " c.created_by, c.updated_by, c.created_at, c.updated_at, c.wishes_saved_at,"
+    " p.starts_on, p.ends_on, p.budget_kind, p.budget_minor, p.currency,"
+    f" coalesce(sv.asset_id, photo.asset_id), {_READ}"
     " from adaura.campaigns c"
     " join adaura.brand_versions v"
     "   on v.business_id = c.business_id and v.id = c.brand_version_id"
+    " left join lateral ("
+    "   select n.starts_on, n.ends_on, n.budget_kind, n.budget_minor, n.currency"
+    "   from adaura.plan_versions n"
+    "   where n.business_id = c.business_id and n.campaign_id = c.id"
+    "     and c.stage not in ('brief', 'planning')"
+    "   order by n.version desc limit 1) p on true"
+    " left join adaura.content_selections s"
+    "   on s.business_id = c.business_id and s.campaign_id = c.id"
+    " left join adaura.creative_versions sv"
+    "   on sv.business_id = s.business_id and sv.id = s.visual_version_id"
+    " left join adaura.campaign_creative_input_images photo"
+    "   on photo.business_id = c.business_id and photo.campaign_id = c.id and photo.is_primary"
 )
+_FIRST_INPUT = 17
+
+
+def _plan(starts_on: Any, ends_on: Any, kind: Any, amount: Any, currency: Any) -> Planned | None:
+    if starts_on is None:
+        return None
+    total = total_spend(kind, int(amount), (ends_on - starts_on).days + 1)
+    return Planned(starts_on, ends_on, total, currency, "plan")
 
 
 def _campaign(row: tuple[Any, ...]) -> Campaign:
+    typed = dict(zip(EDITABLE_FIELDS, row[_FIRST_INPUT:], strict=True))
+    typed["objective"] = Objective(typed["objective"])
+    typed["presentation_mode"] = PresentationMode(typed["presentation_mode"])
     return Campaign(
         id=row[0],
-        inputs=CampaignInputs(
-            name=row[1],
-            objective=Objective(row[2]),
-            product_name=row[3],
-            product_description=row[4],
-            presentation_mode=PresentationMode(row[5]),
-        ),
-        status=CampaignStatus(row[6]),
-        stage=row[7],
-        revision=int(row[8]),
-        brand_version_id=row[9],
-        brand_version=int(row[10]),
-        created_by=row[11],
-        updated_by=row[12],
-        created_at=row[13],
-        updated_at=row[14],
+        inputs=CampaignInputs(**typed),
+        status=CampaignStatus(row[1]),
+        stage=row[2],
+        revision=int(row[3]),
+        brand_version_id=row[4],
+        brand_version=int(row[5]),
+        created_by=row[6],
+        updated_by=row[7],
+        created_at=row[8],
+        updated_at=row[9],
+        wishes_saved_at=row[10],
+        plan=_plan(*row[11:16]),
+        picture_asset_id=row[16],
     )
+
+
+def _stored(inputs: CampaignInputs) -> tuple[Any, ...]:
+    """The values of a member's fields, in the order of ``EDITABLE_FIELDS``."""
+    return tuple(value.value if isinstance(value, StrEnum) else value
+                 for value in (getattr(inputs, name) for name in EDITABLE_FIELDS))
 
 
 async def _fetch(conn: AsyncConnection, campaign_id: UUID) -> Campaign | None:
@@ -148,13 +191,9 @@ class PostgresCampaignStore:
             # Serializes on the business's usage row: the last free slot goes to one request.
             await allocate_slot(conn, SlotKind.CAMPAIGN)
             cursor = await conn.execute(
-                "insert into adaura.campaigns (business_id, brand_version_id, name, objective,"
-                " product_name, product_description, presentation_mode)"
-                " values (%s, %s, %s, %s::adaura.campaign_objective, %s, %s,"
-                " %s::adaura.presentation_mode) returning id",
-                (member.business_id, brand[0], inputs.name, inputs.objective.value,
-                 inputs.product_name, inputs.product_description,
-                 inputs.presentation_mode.value),
+                f"insert into adaura.campaigns (business_id, brand_version_id, {_COLUMNS})"  # noqa: S608 -- constant column names, values bound
+                f" values (%s, %s, {_VALUES}) returning id",
+                (member.business_id, brand[0], *_stored(inputs)),
             )
             created = await cursor.fetchone()
             assert created is not None
@@ -216,14 +255,11 @@ class PostgresCampaignStore:
         async with tenant_transaction(self._pool, member) as conn:
             # Compare-and-set on the revision: a concurrent edit makes zero rows match.
             cursor = await conn.execute(
-                "update adaura.campaigns set name = %s,"
-                " objective = %s::adaura.campaign_objective, product_name = %s,"
-                " product_description = %s, presentation_mode = %s::adaura.presentation_mode,"
+                f"update adaura.campaigns set {_CHANGES},"  # noqa: S608 -- constant column names, values bound
                 " status = %s::adaura.campaign_status, stage = %s"
                 " where id = %s and revision = %s returning id",
-                (inputs.name, inputs.objective.value, inputs.product_name,
-                 inputs.product_description, inputs.presentation_mode.value, plan.status.value,
-                 plan.stage, campaign_id, expected_revision),
+                (*_stored(inputs), plan.status.value, plan.stage, campaign_id,
+                 expected_revision),
             )
             if await cursor.fetchone() is None:
                 raise CampaignRefused("stale_revision")

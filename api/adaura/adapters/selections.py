@@ -1,8 +1,8 @@
 """A campaign's selection and its approval, G2, through RLS (FR-048, FR-064, FR-077; D42).
 
-A campaign selects one visual and one text, each the version its item shows. An Owner or
-Editor approves exactly that pair. G2 is a database gate: the approval row and the stage
-change are one transaction here, and no workflow thread waits for it.
+A campaign selects one visual and one text, each the version its item shows, and names the
+page the ad opens. An Owner or Editor approves exactly that ad. G2 is a database gate: the
+approval row and the stage change are one transaction here, and no workflow thread waits for it.
 
 * ``PostgresSelectionStore.put`` selects; ``decide`` approves or rejects; ``get`` is what a
   member reads first: the selection with its revision, its fingerprint and everything that
@@ -112,6 +112,9 @@ class ApprovedContent:
     visual: Version
     copy: Version
     plan_version_id: UUID
+    # Null for content approved before links were stored (D64). An ad cannot be published
+    # without one, so the publishing package must refuse it (P4).
+    destination_url: str | None
 
 
 class ContentNotApproved(Exception):
@@ -121,7 +124,7 @@ class ContentNotApproved(Exception):
 # Shared reads ---------------------------------------------------------------------------------
 
 _SELECTION = ("select id, visual_item_id, visual_version_id, copy_item_id, copy_version_id,"
-              " revision from adaura.content_selections"
+              " revision, destination_url from adaura.content_selections"
               " where business_id = %s and campaign_id = %s")
 _SELECTION_LOCKED = _SELECTION + " for update"
 
@@ -133,7 +136,7 @@ async def load_selection(conn: AsyncConnection, business_id: UUID, campaign_id: 
     row = await cursor.fetchone()
     if row is None:
         return None
-    return row[0], Selection(row[1], row[2], row[3], row[4], int(row[5]))
+    return row[0], Selection(row[1], row[2], row[3], row[4], int(row[5]), row[6])
 
 
 async def decisions(conn: AsyncConnection, business_id: UUID,
@@ -179,7 +182,7 @@ async def load_state(conn: AsyncConnection, business_id: UUID, campaign_id: UUID
     fingerprint = selection_fingerprint(
         campaign_id, choice.visual_version_id, choice.copy_version_id,
         finished(choice.visual_version_id), finished(choice.copy_version_id),
-        snapshot.state.plan_version_id)
+        snapshot.state.plan_version_id, choice.destination_url)
     return SelectionState(
         campaign_id, selection_id, choice, snapshot.state.stage, fingerprint, blockers(facts),
         reviews.get(choice.visual_version_id) if choice.visual_version_id else None,
@@ -207,7 +210,8 @@ async def approved_content(conn: AsyncConnection, business_id: UUID,
     versions = await load_versions(conn, business_id,
                                    [choice.visual_version_id, choice.copy_version_id])
     return ApprovedContent(standing, versions[choice.visual_version_id],
-                           versions[choice.copy_version_id], snapshot.state.plan_version_id)
+                           versions[choice.copy_version_id], snapshot.state.plan_version_id,
+                           choice.destination_url)
 
 
 # API store ------------------------------------------------------------------------------------
@@ -227,7 +231,8 @@ class SelectionStore(Protocol):
     async def get(self, member: Member, campaign_id: UUID) -> SelectionState | None: ...
 
     async def put(self, member: Member, campaign_id: UUID, visual_version_id: UUID | None,
-                  copy_version_id: UUID | None, expected_revision: int) -> Selected: ...
+                  copy_version_id: UUID | None, expected_revision: int,
+                  destination_url: str | None = None) -> Selected: ...
 
     async def decide(self, member: Member, campaign_id: UUID, target_version: int,
                      fingerprint: str, decision: Decision, feedback: str | None) -> Decided: ...
@@ -267,9 +272,11 @@ class PostgresSelectionStore:
         return choice.choose(wanted, item.id, version_id)
 
     async def put(self, member: Member, campaign_id: UUID, visual_version_id: UUID | None,
-                  copy_version_id: UUID | None, expected_revision: int) -> Selected:
-        """Select a visual, a text or both. A side that is not named keeps what it has.
-        Selecting what is already selected changes nothing, so an approval over it stands."""
+                  copy_version_id: UUID | None, expected_revision: int,
+                  destination_url: str | None = None) -> Selected:
+        """Select a visual, a text, the page the ad opens, or any of them together. What is
+        not named keeps what it has. Selecting what is already selected changes nothing, so an
+        approval over it stands. ``destination_url`` is a checked ``destination_link``."""
         business_id = member.business_id
         async with tenant_transaction(self._pool, member) as conn:
             snapshot = await load_snapshot(conn, business_id, campaign_id, lock=True)
@@ -289,21 +296,25 @@ class PostgresSelectionStore:
                 if version_id is not None:
                     choice = await self._choose(conn, member, campaign_id, wanted, version_id,
                                                 snapshot, choice)
+            if destination_url is not None:
+                choice = choice.link_to(destination_url)
             if choice is before.choice:
                 return Selected(before, approval_withdrawn=False)
             values: tuple[Any, ...] = (choice.visual_item_id, choice.visual_version_id,
-                                       choice.copy_item_id, choice.copy_version_id)
+                                       choice.copy_item_id, choice.copy_version_id,
+                                       choice.destination_url)
             try:
                 if before.selection_id is None:
                     await conn.execute(
                         "insert into adaura.content_selections (business_id, campaign_id,"
-                        " visual_item_id, visual_version_id, copy_item_id, copy_version_id)"
-                        " values (%s, %s, %s, %s, %s, %s)", (business_id, campaign_id, *values))
+                        " visual_item_id, visual_version_id, copy_item_id, copy_version_id,"
+                        " destination_url) values (%s, %s, %s, %s, %s, %s, %s)",
+                        (business_id, campaign_id, *values))
                 else:
                     await conn.execute(
                         "update adaura.content_selections set visual_item_id = %s,"
-                        " visual_version_id = %s, copy_item_id = %s, copy_version_id = %s"
-                        " where business_id = %s and id = %s",
+                        " visual_version_id = %s, copy_item_id = %s, copy_version_id = %s,"
+                        " destination_url = %s where business_id = %s and id = %s",
                         (*values, business_id, before.selection_id))
             except pg_errors.Error as error:
                 raise _refusal(error, SelectionRefused(
@@ -324,6 +335,7 @@ class PostgresSelectionStore:
                 "revision": after.choice.revision,
                 "visual_version_id": _text(choice.visual_version_id),
                 "copy_version_id": _text(choice.copy_version_id),
+                "destination_url": choice.destination_url,
                 "approval_withdrawn": withdrawn})
         return Selected(after, withdrawn)
 

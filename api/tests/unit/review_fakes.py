@@ -337,7 +337,7 @@ class FakeSelections:
         fingerprint = selection_fingerprint(
             self.g.campaign_id, choice.visual_version_id, choice.copy_version_id,
             finished(choice.visual_version_id), finished(choice.copy_version_id),
-            self.g.state.plan_version_id)
+            self.g.state.plan_version_id, choice.destination_url)
         return SelectionState(
             self.g.campaign_id, self.selection_id, choice, self.g.state.stage, fingerprint,
             blockers(facts), self.r.latest(choice.visual_version_id),
@@ -363,7 +363,8 @@ class FakeSelections:
         return choice.choose(wanted, item.id, version_id)
 
     async def put(self, member: Member, campaign_id: UUID, visual_version_id: UUID | None,
-                  copy_version_id: UUID | None, expected_revision: int) -> Selected:
+                  copy_version_id: UUID | None, expected_revision: int,
+                  destination_url: str | None = None) -> Selected:
         if campaign_id != self.g.campaign_id:
             raise SelectionRefused("not_found")
         if not self.g.state.editable:
@@ -379,6 +380,8 @@ class FakeSelections:
                                    (ItemKind.COPY, copy_version_id)):
             if version_id is not None:
                 choice = self._choose(wanted, version_id, choice)
+        if destination_url is not None:
+            choice = choice.link_to(destination_url)
         if choice is before.choice:
             return Selected(before, approval_withdrawn=False)
         self.selection_id = self.selection_id or uuid4()

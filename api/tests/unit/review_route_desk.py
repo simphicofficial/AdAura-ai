@@ -96,7 +96,7 @@ class Desk:
         return dict(self.client.get(f"{BASE}/selection").json())
 
     def select(self, visual: int | None = VISUAL, text: int | None = TEXT,
-               revision: int | None = None) -> Any:
+               revision: int | None = None, link: str | None = None) -> Any:
         body: dict[str, Any] = {
             "expected_revision": self.selection()["revision"] if revision is None
             else revision}
@@ -104,6 +104,8 @@ class Desk:
             body["visual_version_id"] = self.shown(visual)
         if text is not None:
             body["copy_version_id"] = self.shown(text)
+        if link is not None:
+            body["destination_url"] = link
         return self.send("PUT", "selection", body)
 
     def decide(self, decision: str = "approved", key: str | None = None,

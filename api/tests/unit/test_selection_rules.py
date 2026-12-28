@@ -23,10 +23,12 @@ from adaura.domain.creative.selection import (
     FINGERPRINT_RECIPE,
     GateFacts,
     Selection,
+    SelectionRefused,
     Side,
     blockers,
     choice_problem,
     decision_refusal,
+    destination_link,
     selection_fingerprint,
     stage_after,
 )
@@ -45,6 +47,34 @@ def test_the_fingerprint_is_the_documented_recipe() -> None:
     assert FINGERPRINT_RECIPE == "g2.v1"
     assert selection_fingerprint(*parts) == expected
     assert len(expected) == 64 and expected == expected.lower()
+
+
+def test_the_website_link_is_part_of_what_is_approved() -> None:
+    """An approval given before links existed keeps its value; with a link the recipe is v2."""
+    parts = [uuid4() for _ in range(6)]
+    link = "https://shop.example.com/lawn"
+    expected = hashlib.sha256(
+        "|".join(["g2.v2", *(str(part) for part in parts), link]).encode()).hexdigest()
+    assert selection_fingerprint(*parts, link) == expected
+    assert selection_fingerprint(*parts, None) == selection_fingerprint(*parts) != expected
+    assert selection_fingerprint(*parts, link + "?a=1") != expected
+
+
+def test_changing_the_link_is_one_change_and_repeating_it_is_none() -> None:
+    first = Selection(revision=3).link_to("https://shop.example.com/a")
+    assert (first.destination_url, first.revision) == ("https://shop.example.com/a", 4)
+    assert first.link_to("https://shop.example.com/a") is first
+    # The link belongs to the ad, not to a picture: it stays when a set becomes stale.
+    assert first.without(frozenset({uuid4()})).destination_url == first.destination_url
+
+
+def test_a_link_that_is_no_public_web_address_is_refused() -> None:
+    assert destination_link(" shop.example.com/a ") == "https://shop.example.com/a"
+    # What a person cannot see in the address must not reach the ad either.
+    for wrong in ("javascript:alert(1)", "https://shop.example.com/a b",
+                  "https://shop.example.com/a\nb", "https://shop.example.com/\u202ea", ""):
+        with pytest.raises(SelectionRefused, match="invalid_link"):
+            destination_link(wrong)
 
 
 def test_every_input_changes_the_fingerprint_and_so_does_swapping_the_versions() -> None:
