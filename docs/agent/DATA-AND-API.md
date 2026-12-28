@@ -138,7 +138,7 @@ Billing errors from the definer functions map as follows:
   - **Replay.** The stream starts with `retry: 2000`, then replays `event: progress` frames with `id` equal to the per-business `sequence`, starting after `Last-Event-ID` (or `?after=`). With no cursor it starts at the current end.
   - **Reset.** A cursor past the end gets `event: reset` with `{last_event_id}`; the client reloads its state.
   - **Keeping current.** A Redis wakeup on `{prefix}:events:{business}` triggers an early read, with a 2 s poll as fallback, so a lost wakeup only delays an event. A `: keep-alive` comment is sent every 15 s.
-  - **Closing.** On lost membership the stream sends `event: closed` with `{reason: membership_ended}`. After 15 minutes it sends `{reason: reconnect}`.
+  - **Closing.** On lost membership the stream sends `event: closed` with `{reason: membership_ended}`. After 225 seconds (`ADAURA_STREAM_MAX_SECONDS`) it sends `{reason: reconnect}`.
   - **Limits.** At most 5 streams per user; a 6th gets 429 `too_many_streams`.
 
 **Durable task runtime (`adaura.workers.runtime.run_durable`).**

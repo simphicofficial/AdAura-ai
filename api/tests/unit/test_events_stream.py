@@ -14,6 +14,7 @@ from adaura.api.dependencies.auth import current_member
 from adaura.api.errors import install_error_handlers
 from adaura.api.routes.events import StreamConfig, router
 from adaura.domain.identity.roles import MemberRole
+from adaura.settings import ApiSettings
 
 A = Member(uuid4(), uuid4(), uuid4(), MemberRole.VIEWER, "user_a", "org_a")
 B = Member(uuid4(), uuid4(), uuid4(), MemberRole.OWNER, "user_b", "org_b")
@@ -136,3 +137,13 @@ def test_slots_refuse_past_the_limit_until_one_is_released() -> None:
         return [first, second, third]
 
     assert asyncio.run(scenario()) == [True, False, True]
+
+
+def test_a_stream_ends_itself_before_the_ingress_would_cut_it() -> None:
+    """Azure Container Apps documents a 240 s request limit and does not say whether a stream
+    that keeps sending counts. Ending first is right either way: a clean ``closed`` event."""
+    ingress_seconds = 240
+    settings = ApiSettings(_env_file=None)  # type: ignore[call-arg]
+    longest = settings.stream_max_seconds + StreamConfig().poll_seconds
+    assert longest < ingress_seconds
+    assert StreamConfig().max_seconds == settings.stream_max_seconds

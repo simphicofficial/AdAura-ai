@@ -55,7 +55,7 @@ def test_a_deployed_worker_needs_its_database() -> None:
 
 
 def test_the_event_stream_length_is_a_bounded_setting() -> None:
-    assert api().stream_max_seconds == 900
+    assert api().stream_max_seconds == 225
     assert api(stream_max_seconds=120).stream_max_seconds == 120
     for wrong in (10, 7200):
         with pytest.raises(ValidationError):

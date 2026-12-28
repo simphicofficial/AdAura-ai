@@ -39,7 +39,7 @@ class StreamConfig:
     poll_seconds: float = 2.0
     heartbeat_seconds: float = 15.0
     recheck_seconds: float = 60.0
-    max_seconds: float = 900.0
+    max_seconds: float = 225.0
     batch: int = 100
     streams_per_user: int = 5
     prefix: str = "adaura"

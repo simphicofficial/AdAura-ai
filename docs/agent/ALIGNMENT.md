@@ -121,7 +121,7 @@ A change inserts a new version; rows are never edited. Test entitlements are gra
 
 **D24 · Read-only exemptions and event-stream lifetime · Working default, 5 December 2026 · FR-004, FR-005, FR-123, FR-136.**
 - **Allowed while read-only.** Under billing read-only mode, actions that only reduce access or are personal still work: removing a member, revoking an invitation, marking a notification read and changing a member's role. Creating invitations, brand and reference edits, and every paid or delivery action return 403 `read_only`.
-- **Event streams.** A stream is authorized when it connects. Membership is then rechecked every 60 s, and the stream closes after 15 minutes with `event: closed` and reason `reconnect`. Closing at Clerk token expiry would reconnect every 60 s.
+- **Event streams.** A stream is authorized when it connects. Membership is then rechecked every 60 s, and the stream closes after 225 seconds with `event: closed` and reason `reconnect`. Closing at Clerk token expiry would reconnect every 60 s.
 - **Invitations.** Acceptance and expiry are derived on read: a pending invitation becomes accepted when its email is an active member, and expired after 30 days. No invitation webhook is needed.
 
 **D25 · Campaign objectives and editable fields · Working default, 5 December 2026 · FR-024, FR-030, FR-095.** The objectives are `awareness`, `traffic`, `engagement` and `sales`, which map to Meta's outcome-based objectives at publishing time (P4). Presentation modes are `on_model` and `product_only`. Draft and Review allow every field, and a material change in Review returns the campaign to Draft. After Review only the name can change, and a Completed campaign cannot change. Adding an objective is a migration plus a domain change.
@@ -215,7 +215,7 @@ The approved plan, with a reason for every practice, is [AZURE-STUDENT-PLAN.md](
 - **VM logs are posted by a short script** to the Logs Ingestion API with the VM's identity, instead of an agent (100 MB or more of a 1 GiB VM) or Fluent Bit (its managed-identity support was uncertain).
 - **No public IP anywhere.** The VM subnet uses default outbound access. Nothing listens on the internet, and administration uses `az vm run-command`.
 - **Until the roles exist, migrations and backups use the `postgres` URL.** It is held only in the GitHub `mvp` environment, and in Key Vault for VM-A. A migration role and a read-only backup role are open follow-ups.
-- **The event stream length is a setting** (`ADAURA_STREAM_MAX_SECONDS`, default 900), so it can be lowered to protect the Container Apps free grant.
+- **The event stream length is a setting** (`ADAURA_STREAM_MAX_SECONDS`, default 225 since 28 December 2026, below the 240 s request limit in Azure's ingress documentation, which does not say if a stream that keeps sending counts; 900 before), so it can be lowered to protect the Container Apps free grant.
 - **Supabase is reached through the session pooler**, because the VMs have IPv4 outbound only.
 
 **D39 · Retention · Working default, 7 December 2026 (owner confirmed).** A daily tick deletes the checkpoints of workflow runs that ended more than 30 days ago and progress events older than 30 days. A run waiting at a gate is never deleted. Versions and their files are kept (FR-094). Storage has zero policies; merchants' images and text are never used for training without an opt-in.

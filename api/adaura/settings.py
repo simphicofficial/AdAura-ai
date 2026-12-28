@@ -201,8 +201,9 @@ class ApiSettings(Settings):
     cache_redis_url: SecretStr | None = None
     database_pool_size: int = Field(default=3, ge=1, le=10)
     # An event stream closes itself after this many seconds and the client reconnects with
-    # its last event ID. Shorter streams keep a scaled-to-zero API idle more often (D45).
-    stream_max_seconds: int = Field(default=900, ge=60, le=3600)
+    # its last event ID. It stays below the 240 s request limit
+    # that Azure Container Apps documents, so the stream always ends itself, never mid-event.
+    stream_max_seconds: int = Field(default=225, ge=60, le=3600)
 
     def required_when_deployed(self) -> list[str]:
         return [*super().required_when_deployed(), "database_url", "clerk_jwt_key",

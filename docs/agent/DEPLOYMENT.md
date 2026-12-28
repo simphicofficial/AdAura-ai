@@ -391,7 +391,7 @@ None of the following has been exercised; each is in PROGRESS → Open follow-up
 - The first release, and a fixture set end to end.
 - Restart VM-B in the middle of a set.
 - Stop Redis for a minute while the API stays up.
-- A 15-minute SSE stream through ingress.
+- A full-length SSE stream (225 s) through ingress, with its reconnect.
 - Backup, then a restore test.
 - Trigger each alert once.
 - After a week: the cost report and Supabase activity.
