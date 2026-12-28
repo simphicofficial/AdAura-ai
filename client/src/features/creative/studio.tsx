@@ -179,7 +179,7 @@ export function Studio({ campaignId, canEdit, startEmpty, approved }: { campaign
       </div>
 
       <div className="grid items-start gap-[22px] min-[1171px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
-        <div className="grid min-w-0 gap-6">
+        <div className="studio-board grid min-w-0 gap-6">
           <Card role="region" aria-labelledby="visuals-title">
             <CardHeader className="flex flex-wrap items-center gap-3">
               <IconTile icon={VisualsIcon} tone="creative" />
@@ -263,7 +263,7 @@ export function Studio({ campaignId, canEdit, startEmpty, approved }: { campaign
             <Card role="region" aria-labelledby="focus-title">
               <CardContent className="grid gap-5 pt-6 min-[1350px]:grid-cols-[minmax(0,18rem)_1fr]">
                 <div className={cn("relative mx-auto w-full overflow-hidden rounded-2xl bg-muted", aspect === "1:1" ? "aspect-square" : "aspect-[4/5]")}>
-                  {current.src && <Image src={current.src} alt={`Visual ${current.slot}, version ${current.version}`} fill sizes="300px" className="object-cover" />}
+                  {current.src && <Image src={current.src} alt={`Visual ${current.slot}, version ${current.version}`} fill sizes="620px" className="object-cover" />}
                 </div>
                 <div className="grid content-start gap-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -375,7 +375,12 @@ export function Studio({ campaignId, canEdit, startEmpty, approved }: { campaign
           )}
         </div>
 
-        <div className="xl:sticky xl:top-6">
+        <div id="copy" className="grid min-w-0 gap-5">
+          <section className="campaign-panel wash">
+            <h2>Your ad so far</h2>
+            <p className="my-3 text-sm text-muted-foreground">Visual {items.find(v => v.id === selectedVisual)?.slot} · {copyVariants.find(c => c.id === selectedCopy)?.label}</p>
+            <Button asChild className="w-full"><Link href={`/campaigns/${campaignId}/review`}>Preview ad →</Link></Button>
+          </section>
           <CopyPanel
             variants={copyVariants}
             selected={selectedCopy}

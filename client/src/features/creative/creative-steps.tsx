@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowIcon, BackIcon, CameraIcon, HangerIcon, TeamIcon, VisualsIcon } from "@/components/icons";
-import { Stepper } from "@/components/app/stepper";
+
 import { Button } from "@/components/ui/button";
 
 export type CreativeStep = "products" | "model" | "fitting" | "studio";
@@ -19,20 +19,18 @@ export function creativeSteps(campaignId: string, onModel: boolean) {
 
 export function CreativeSteps({ campaignId, onModel, current }: { campaignId: string; onModel: boolean; current: CreativeStep }) {
   const steps = creativeSteps(campaignId, onModel);
-  const index = steps.findIndex((step) => step.id === current);
+  const overview = current === "products" || current === "studio";
+  const visible = overview ? steps.filter(step => step.id === "products" || step.id === "studio")
+    : steps.filter(step => step.id !== "studio");
   return (
-    <nav aria-label="Photos and ads steps" className="mb-6">
-      <Stepper
-        label="Photos and ads"
-        steps={steps.map((step, i) => ({
-          key: step.id,
-          title: step.label,
-          icon: step.icon,
-          href: step.href,
-          state: i < index ? "done" : i === index ? "current" : "upcoming",
-          explanation: !onModel && step.id === "studio" ? "Model steps skipped: product only" : undefined,
-        }))}
-      />
+    <nav aria-label="Photos and ads steps" className={overview ? "creative-tabs" : "creative-tabs compact"}>
+      {visible.map(({ id, href, icon: Icon }) => (
+        <Link key={id} href={href} aria-current={current === id ? "step" : undefined}>
+          {overview ? (id === "products" ? "01  Image" : "02  Content") : (
+            <><Icon className="size-4" />{{products:"Product",model:"Model",fitting:"Fitting",studio:"Studio"}[id]}</>
+          )}
+        </Link>
+      ))}
     </nav>
   );
 }

@@ -105,7 +105,7 @@ export function CampaignSections({ brief, set, errors = {}, locked = [], sources
             description: style.description,
             media: (
               <span className="relative block aspect-[6/5] overflow-hidden max-sm:aspect-square rounded-[10px] bg-seashell">
-                <Image src={`/landing/${art.image}${style.suffix}.webp`} alt="" fill sizes="(min-width: 1024px) 22vw, 90vw" className="object-cover" style={{ objectPosition: style.suffix ? "center" : art.position }} />
+                <Image src={category === "Clothing" && !style.suffix ? "/sample/studio.webp" : `/landing/${art.image}${style.suffix}.webp`} alt="" fill sizes="(min-width: 1024px) 22vw, 90vw" className="object-cover" style={{ objectPosition: style.suffix ? "center" : category === "Clothing" ? "center 9%" : art.position }} />
               </span>
             ),
           }))}

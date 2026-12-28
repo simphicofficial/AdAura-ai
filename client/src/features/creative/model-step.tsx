@@ -29,7 +29,7 @@ const statusBadge = {
  */
 export function ModelStep({ campaignId, initial, canEdit }: { campaignId: string; initial: SampleModel[]; canEdit: boolean }) {
   const [models, setModels] = useState(initial);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initial.find(model => model.status === "ready")?.id ?? null);
   const [source, setSource] = useState<"generate" | "upload">("generate");
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const chosen = models.find((model) => model.id === selected);
@@ -63,6 +63,60 @@ export function ModelStep({ campaignId, initial, canEdit }: { campaignId: string
     <>
       <div className="grid items-start gap-[22px] min-[1171px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
         <div className="grid min-w-0 gap-6">
+          <Card role="region" aria-labelledby="library-title">
+            <CardHeader>
+              <SectionTitle id="library-title">Your models</SectionTitle>
+              <p className="text-sm text-muted-foreground">Models belong to the business and can be reused across campaigns.</p>
+            </CardHeader>
+            <CardContent>
+              <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                {models.map((model) => {
+                  const isChosen = model.id === selected;
+                  return (
+                    <li key={model.id} className={cn("overflow-hidden rounded-2xl bg-muted ring-2", isChosen ? "ring-foreground" : "ring-transparent")}>
+                      <div className="relative grid aspect-[4/5] place-items-center">
+                        {model.src ? (
+                          <Image src={model.src} alt={`Model ${model.name}`} fill sizes="240px" className="object-cover" unoptimized={model.src.startsWith("blob:")} />
+                        ) : model.status === "generating" ? (
+                          <span className="size-10 animate-spin rounded-full border-4 border-foreground/15 border-t-foreground" aria-hidden="true" />
+                        ) : (
+                          <TeamIcon className="size-10 text-muted-foreground" />
+                        )}
+                        {isChosen && (
+                          <span className="absolute top-2 left-2 inline-flex h-6 items-center gap-1 rounded-full bg-sun px-2.5 text-xs font-bold">
+                            <CheckIcon className="size-3" strokeWidth={2.6} />
+                            Selected
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid gap-2 bg-card p-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate font-bold">{model.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {model.source === "upload" ? "Your photo" : "Generated"} · {model.detail}
+                            </p>
+                          </div>
+                          {statusBadge[model.status]}
+                        </div>
+                        {model.failure && <p className="text-xs text-danger">{model.failure}</p>}
+                        {canEdit &&
+                          (model.status === "ready" ? (
+                            <Button size="sm" variant={isChosen ? "secondary" : "outline"} onClick={() => setSelected(model.id)} aria-pressed={isChosen}>
+                              {isChosen ? "Selected" : `Use ${model.name}`}
+                            </Button>
+                          ) : model.status === "failed" ? (
+                            <Button size="sm" variant="ghost" onClick={() => setModels(models.filter((m) => m.id !== model.id))}>
+                              Remove
+                            </Button>
+                          ) : null)}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </CardContent>
+          </Card>
           {canEdit && (
             <Card role="region" aria-labelledby="source-title">
               <CardHeader className="flex items-start gap-3">
@@ -187,60 +241,7 @@ export function ModelStep({ campaignId, initial, canEdit }: { campaignId: string
             </Card>
           )}
 
-          <Card role="region" aria-labelledby="library-title">
-            <CardHeader>
-              <SectionTitle id="library-title">Your models</SectionTitle>
-              <p className="text-sm text-muted-foreground">Models belong to the business and can be reused across campaigns.</p>
-            </CardHeader>
-            <CardContent>
-              <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                {models.map((model) => {
-                  const isChosen = model.id === selected;
-                  return (
-                    <li key={model.id} className={cn("overflow-hidden rounded-2xl bg-muted ring-2", isChosen ? "ring-foreground" : "ring-transparent")}>
-                      <div className="relative grid aspect-[4/5] place-items-center">
-                        {model.src ? (
-                          <Image src={model.src} alt={`Model ${model.name}`} fill sizes="240px" className="object-cover" unoptimized={model.src.startsWith("blob:")} />
-                        ) : model.status === "generating" ? (
-                          <span className="size-10 animate-spin rounded-full border-4 border-foreground/15 border-t-foreground" aria-hidden="true" />
-                        ) : (
-                          <TeamIcon className="size-10 text-muted-foreground" />
-                        )}
-                        {isChosen && (
-                          <span className="absolute top-2 left-2 inline-flex h-6 items-center gap-1 rounded-full bg-sun px-2.5 text-xs font-bold">
-                            <CheckIcon className="size-3" strokeWidth={2.6} />
-                            Selected
-                          </span>
-                        )}
-                      </div>
-                      <div className="grid gap-2 bg-card p-3">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="truncate font-bold">{model.name}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {model.source === "upload" ? "Your photo" : "Generated"} · {model.detail}
-                            </p>
-                          </div>
-                          {statusBadge[model.status]}
-                        </div>
-                        {model.failure && <p className="text-xs text-danger">{model.failure}</p>}
-                        {canEdit &&
-                          (model.status === "ready" ? (
-                            <Button size="sm" variant={isChosen ? "secondary" : "outline"} onClick={() => setSelected(model.id)} aria-pressed={isChosen}>
-                              {isChosen ? "Selected for this campaign" : `Use ${model.name}`}
-                            </Button>
-                          ) : model.status === "failed" ? (
-                            <Button size="sm" variant="ghost" onClick={() => setModels(models.filter((m) => m.id !== model.id))}>
-                              Remove
-                            </Button>
-                          ) : null)}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </CardContent>
-          </Card>
+
         </div>
 
         <DecisionPanel light aria-labelledby="chosen-title" className="xl:sticky xl:top-6">

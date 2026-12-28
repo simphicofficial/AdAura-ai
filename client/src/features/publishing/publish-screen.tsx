@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { FeedPreview } from "@/features/creative/feed-preview";
 import Link from "next/link";
 import { useState } from "react";
 import { FormMessage, SectionTitle } from "@/components/app/page";
@@ -12,39 +12,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { adAccounts, copyVariants, publishSteps, visuals } from "@/features/preview/sample";
+import { adAccounts, publishSteps } from "@/features/preview/sample";
 import { formatDay } from "@/features/shared/format";
 import { cn } from "@/lib/utils";
 
 export type PublishState = "setup" | "submitting" | "review" | "partial" | "rejected" | "live";
-
-/** How the approved ad will look in Facebook Feed (the only placement AdAura sends). */
-function FeedPreview() {
-  const visual = visuals[0];
-  const copy = copyVariants[0];
-  return (
-    <figure className="mx-auto w-full max-w-sm overflow-hidden rounded-2xl border bg-white text-[#1c1e21] shadow-sm" aria-label="Facebook Feed preview">
-      <div className="flex items-center gap-2.5 p-3">
-        <span className="grid size-9 place-items-center rounded-full bg-foreground text-xs font-bold text-background">ZO</span>
-        <div className="text-sm leading-tight">
-          <p className="font-bold">Zariya Official</p>
-          <p className="text-xs text-[#65676b]">Sponsored</p>
-        </div>
-      </div>
-      <p className="px-3 pb-2 text-sm">{copy.primary}</p>
-      <div className="relative aspect-[4/5] bg-muted">{visual.src && <Image src={visual.src} alt="Ad image" fill sizes="380px" className="object-cover" />}</div>
-      <div className="flex items-center justify-between gap-3 bg-[#f0f2f5] p-3">
-        <div className="min-w-0 text-sm">
-          <p className="text-xs text-[#65676b] uppercase">zariya.pk</p>
-          <p className="truncate font-bold">{copy.headline}</p>
-          <p className="truncate text-xs text-[#65676b]">{copy.description}</p>
-        </div>
-        <span className="shrink-0 rounded-md bg-[#e4e6eb] px-3 py-2 text-sm font-bold">{copy.cta}</span>
-      </div>
-      <figcaption className="sr-only">Preview only. Meta decides the final layout.</figcaption>
-    </figure>
-  );
-}
 
 function Steps({ state }: { state: PublishState }) {
   const doneCount = state === "submitting" ? 2 : state === "partial" ? 3 : publishSteps.length;
@@ -86,6 +58,9 @@ export function PublishScreen({ campaignId, canPublish, initial }: { campaignId:
   const [state, setState] = useState<PublishState>(initial);
   const [account, setAccount] = useState(adAccounts[0].id);
   const [timing, setTiming] = useState<"now" | "scheduled">("scheduled");
+  const [dates, setDates] = useState({ start: "2026-12-14", time: "09:00", end: "2026-12-31" });
+  const days = 1 + (Date.parse(dates.end) - Date.parse(dates.start)) / 86400000;
+  const invalidDates = timing === "scheduled" && (!dates.time || !Number.isFinite(days) || days < 1);
   const [approved, setApproved] = useState(false);
   const chosen = adAccounts.find((a) => a.id === account) ?? adAccounts[0];
   const expired = chosen.status === "expired";
@@ -98,7 +73,7 @@ export function PublishScreen({ campaignId, canPublish, initial }: { campaignId:
   const banner = {
     submitting: { tone: "info" as const, text: "Submitting to Meta. You can leave this page; progress is saved after every step." },
     review: { tone: "info" as const, text: "Sent to Meta. The ad is in Meta's review, which usually takes up to 24 hours. AdAura checks every 15 minutes." },
-    live: { tone: "success" as const, text: "Meta approved the ad. It starts on 14 Dec 2026 at 09:00 (Asia/Karachi)." },
+    live: { tone: "success" as const, text: "Meta approved the ad. Check the delivery schedule in the calendar." },
     partial: { tone: "error" as const, text: "Submission stopped at step 4 of 5. Nothing was duplicated. Retry continues from the failed step." },
     rejected: { tone: "error" as const, text: "Meta rejected the ad: “Text in image exceeds guidance.” Change the content, approve it again and resubmit." },
   };
@@ -174,6 +149,46 @@ export function PublishScreen({ campaignId, canPublish, initial }: { campaignId:
     <>
       <div className="grid items-start gap-[22px] min-[1171px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
         <div className="grid min-w-0 gap-6">
+          <section className="campaign-panel grid gap-5">
+            <h2><span className="campaign-number">01</span>Budget &amp; dates</h2>
+            <div className="flex flex-wrap justify-between gap-4 text-sm">
+              <span>Daily budget <strong>PKR 4,000</strong></span>
+              {timing === "scheduled" && !invalidDates && <span>Planned spend <strong className="text-rusty-spice">PKR {(4000 * days).toLocaleString("en-US")}</strong></span>}
+            </div>
+        <fieldset className="grid gap-3 sm:grid-cols-2">
+          <legend className="sr-only">When should the ad start?</legend>
+          {(
+            [
+              { id: "now", title: "Start after Meta approves", text: "Runs as soon as review passes." },
+              { id: "scheduled", title: "Schedule a start", text: "Choose the start and end." },
+            ] as const
+          ).map((o) => (
+            <label key={o.id} className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border-[1.5px] p-4", timing === o.id ? "border-white/70 bg-card" : "border-input")}>
+              <input type="radio" name="timing" checked={timing === o.id} onChange={() => { setTiming(o.id); setApproved(false); }} className="mt-1 size-4 accent-[var(--color-sun)]" />
+              <span>
+                <span className="block font-bold">{o.title}</span>
+                <span className="text-sm text-muted-foreground">{o.text}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        {timing === "scheduled" && (
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[
+              { id: "start", label: "Start date", type: "date", value: "2026-12-14" },
+              { id: "time", label: "Start time", type: "time", value: "09:00" },
+              { id: "end", label: "End date", type: "date", value: "2026-12-31" },
+            ].map((f) => (
+              <label key={f.id} className="grid gap-1.5 text-sm font-bold">
+                {f.label}
+                <Input id={f.id} type={f.type} value={dates[f.id as keyof typeof dates]} onChange={e => { setDates({ ...dates, [f.id]: e.target.value }); setApproved(false); }} className="border-input bg-card text-foreground [color-scheme:light]" />
+              </label>
+            ))}
+          </div>
+        )}
+            {invalidDates && <p role="alert">Choose a start time and an end date on or after the start date.</p>}
+            <p className="text-[13px] text-muted-foreground">Dates and times use {chosen.timezone}. Budget changes require a new plan approval.</p>
+          </section>
           <Card role="region" aria-labelledby="account-title">
             <CardHeader className="flex items-start gap-3">
               <IconTile icon={ConnectionIcon} tone="brief" />
@@ -185,7 +200,7 @@ export function PublishScreen({ campaignId, canPublish, initial }: { campaignId:
             <CardContent className="grid gap-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField label="Ad account" htmlFor="account">
-                  <NativeSelect id="account" value={account} onChange={(e) => setAccount(e.target.value)}>
+                  <NativeSelect id="account" value={account} onChange={(e) => { setAccount(e.target.value); setApproved(false); }}>
                     {adAccounts.map((a) => (
                       <NativeSelectOption key={a.id} value={a.id}>
                         {a.name} ({a.status === "expired" ? "reconnect needed" : "connected"})
@@ -243,56 +258,21 @@ export function PublishScreen({ campaignId, canPublish, initial }: { campaignId:
               </dl>
             </CardContent>
           </Card>
-        </div>
-        <FeedPreview />
-      </div>
-
-      <section aria-labelledby="g3-title" className="mt-6 grid gap-5 rounded-[20px] bg-linear-to-br from-seashell to-card shadow-card p-6 text-foreground">
+      <section aria-labelledby="g3-title" className="grid gap-5 rounded-[20px] bg-linear-to-br from-seashell to-card shadow-card p-6 text-foreground">
         <div className="flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-xl bg-card text-rusty-spice" aria-hidden="true">
             <TimingIcon className="size-5" />
           </span>
           <div>
             <h2 id="g3-title" className="text-xl font-extrabold text-foreground">
-              Timing &amp; final approval
+              Final approval
             </h2>
             <p className="text-sm text-muted-foreground">Times are in the ad account&apos;s time zone, {chosen.timezone}.</p>
           </div>
         </div>
-        <fieldset className="grid gap-3 sm:grid-cols-2">
-          <legend className="sr-only">When should the ad start?</legend>
-          {(
-            [
-              { id: "now", title: "Start after Meta approves", text: "Runs as soon as review passes." },
-              { id: "scheduled", title: "Schedule a start", text: "Choose the start and end." },
-            ] as const
-          ).map((o) => (
-            <label key={o.id} className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border-[1.5px] p-4", timing === o.id ? "border-white/70 bg-card" : "border-input")}>
-              <input type="radio" name="timing" checked={timing === o.id} onChange={() => setTiming(o.id)} className="mt-1 size-4 accent-[var(--color-sun)]" />
-              <span>
-                <span className="block font-bold">{o.title}</span>
-                <span className="text-sm text-muted-foreground">{o.text}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-        {timing === "scheduled" && (
-          <div className="grid gap-4 sm:grid-cols-3">
-            {[
-              { id: "start", label: "Start date", type: "date", value: "2026-12-14" },
-              { id: "time", label: "Start time", type: "time", value: "09:00" },
-              { id: "end", label: "End date", type: "date", value: "2026-12-31" },
-            ].map((f) => (
-              <label key={f.id} className="grid gap-1.5 text-sm font-bold">
-                {f.label}
-                <Input id={f.id} type={f.type} defaultValue={f.value} className="border-input bg-card text-foreground [color-scheme:dark]" />
-              </label>
-            ))}
-          </div>
-        )}
         {canPublish ? (
           <label className="flex items-start gap-3 text-sm">
-            <input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} disabled={expired} className="mt-0.5 size-5 accent-[var(--color-sun)]" />
+            <input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} disabled={expired || invalidDates} className="mt-0.5 size-5 accent-[var(--color-sun)]" />
             <span>
               <strong className="font-bold">I approve this campaign for submission to Meta.</strong>{" "}
               <span className="text-muted-foreground">Meta may charge up to PKR 4,000 a day from the start date. This approval covers this exact content, account and schedule.</span>
@@ -309,13 +289,20 @@ export function PublishScreen({ campaignId, canPublish, initial }: { campaignId:
             </Link>
           </Button>
           {canPublish && (
-            <Button variant="default" disabled={!approved || expired} onClick={submit}>
+            <Button variant="default" disabled={!approved || expired || invalidDates} onClick={submit}>
               <PublishIcon />
               Submit approved campaign
             </Button>
           )}
         </div>
       </section>
+        </div>
+        <aside className="campaign-panel wash grid gap-4 xl:sticky xl:top-6">
+          <div className="flex items-center justify-between"><h2>Ad preview</h2><Link className="text-sm font-medium text-rusty-spice" href={`/campaigns/${campaignId}/review`}>Review ad</Link></div>
+          <span className="rounded-full bg-white py-2 text-center text-sm font-semibold text-rusty-spice">Facebook Feed</span>
+          <FeedPreview />
+        </aside>
+      </div>
     </>
   );
 }

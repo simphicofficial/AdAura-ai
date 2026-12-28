@@ -138,7 +138,7 @@ export function CampaignList({ campaigns, canCreate, category }: { campaigns: Ca
               </div>
             </div>
             <div className="relative order-first h-40 @xl:order-none @xl:h-auto @xl:min-h-56">
-              <Image src={`/landing/${art.image}.webp`} alt="" fill sizes="(min-width: 1024px) 25vw, 100vw" className="object-cover" style={{ objectPosition: art.position }} priority />
+              <Image src={category === "Clothing" ? "/sample/editorial.webp" : `/landing/${art.image}.webp`} alt="" fill sizes="(min-width: 1024px) 25vw, 100vw" className="object-cover" style={{ objectPosition: category === "Clothing" ? "center 12%" : art.position }} priority />
               <span className="absolute right-3 bottom-3 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium">Example · {category}</span>
             </div>
           </section>

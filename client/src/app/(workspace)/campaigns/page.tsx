@@ -49,7 +49,7 @@ export default async function CampaignsPage() {
           </PageTitle>
         </div>
         {canCreate && (
-          <Button asChild>
+          <Button asChild className="rounded-full min-h-11 px-5">
             <Link href="/campaigns/new">
               <PlusIcon />
               New campaign

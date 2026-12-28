@@ -2,6 +2,8 @@
 
 AdAura is a campaign workspace for small and medium-sized fashion businesses in Pakistan. It is designed to take a merchant from a product photograph and a campaign idea to a reviewed, scheduled single-image ad on Facebook Feed. AI helps prepare the plan, visuals and copy. The business decides what goes live, when it runs and how much it spends.
 
+**Campaign screens.** Open `/campaigns` to browse campaigns and resume a brief or plan. The ellipsis beside the campaign status opens the step guide. Product photos, model selection, fitting, ad studio, review and publishing use labelled design previews with sample data. Review and Publish share a Facebook Feed preview. Preview approvals and schedule changes do not send ads or spend money.
+
 **Project status.** The Next.js app in `client/` and the FastAPI service and Taskiq workers in `api/` install and run independently. The app has Clerk sign-in, business selection and a workspace shell whose overview shows the active business and your role, the campaign list is on `/campaigns` and the team is under Settings. The API verifies Clerk session tokens, resolves the active business and role, ingests signed Clerk webhooks and serves `/v1/me` and `/v1/members`. The brand-profile API (`GET`/`PUT /v1/brand`, FR-016–020) is applied to the shared test project, unit-tested and verified by the cloud integration tests under the runtime roles. The three-step frontend preview (`/onboarding`) stores answers in this browser. The Brand profile editor (`/brand`) and desk setup card still use the server profile. The platform core is implemented and tested, but its endpoints have no screens yet. It covers:
 
 - Durable background jobs with leases, retries, dead letters and a leased scheduler.

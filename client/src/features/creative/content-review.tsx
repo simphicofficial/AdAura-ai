@@ -1,11 +1,12 @@
 "use client";
 
 import Image from "next/image";
+import { FeedPreview } from "./feed-preview";
 import Link from "next/link";
 import { useState } from "react";
 import { FormMessage, SectionTitle } from "@/components/app/page";
 import { IconTile } from "@/components/app/sunny";
-import { ApproveIcon, BackIcon, CheckIcon, FeedbackIcon, ShieldIcon, VisualsIcon, WarningIcon } from "@/components/icons";
+import { ApproveIcon, BackIcon, CheckIcon, FeedbackIcon, ShieldIcon, WarningIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -20,11 +21,15 @@ import { cn } from "@/lib/utils";
  */
 export function ContentReview({
   campaignId,
+  name,
+  product,
   canApprove,
   blocked,
   initialDecision,
 }: {
   campaignId: string;
+  name: string;
+  product: string;
   canApprove: boolean;
   blocked?: boolean;
   initialDecision?: "approved";
@@ -45,6 +50,16 @@ export function ContentReview({
     <>
       <div className="grid min-w-0 items-start gap-[18px] [overflow-wrap:anywhere] min-[1240px]:grid-cols-[minmax(0,1fr)_minmax(0,1.68fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 gap-[18px]">
+          <section className="campaign-panel grid gap-3">
+            <p className="text-[11px] font-semibold tracking-widest text-rusty-spice uppercase">Campaign</p>
+            <h2>{name}</h2>
+            <p className="text-sm text-muted-foreground">{product}</p>
+            {visual.src && <Image className="aspect-[2/1] w-full rounded-xl object-cover object-[center_15%]" src={visual.src} width={300} height={150} alt="" />}
+            <div className="grid grid-cols-2 gap-2">
+              <Button asChild variant="outline" size="sm"><Link href={`/campaigns/${campaignId}/studio`}>Edit image</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link href={`/campaigns/${campaignId}/studio#copy`}>Edit content</Link></Button>
+            </div>
+          </section>
           <Card className="[--card-spacing:18px]" role="region" aria-labelledby="copy-title">
             <CardHeader className="flex items-start gap-3">
               <IconTile icon={FeedbackIcon} tone="brief" />
@@ -89,33 +104,13 @@ export function ContentReview({
 
         </div>
         <Card role="region" aria-labelledby="visual-title" className="row-start-1 bg-bright-snow [--card-spacing:16px] min-[1240px]:col-start-2">
-          <CardHeader className="flex items-start gap-3">
-            <IconTile icon={VisualsIcon} tone="creative" />
-            <div className="min-w-0 flex-1">
-              <SectionTitle id="visual-title">Selected visual</SectionTitle>
-              <p className="text-sm text-muted-foreground">
-                Visual {visual.slot} · version {visual.version} · 4:5 for Facebook Feed
-              </p>
-            </div>
-            {review && <ScoreChip score={review.score} />}
+          <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+            <span className="rounded-full bg-onyx px-4 py-2 text-xs font-semibold text-white">Facebook Feed</span>
+            <h2 id="visual-title" className="text-xs text-muted-foreground">Selected visual</h2>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <figure className="mx-auto w-full max-w-[480px] overflow-hidden rounded-2xl border bg-card">
-              <div className="grid gap-2 p-4">
-                <span className="text-xs text-muted-foreground">Facebook Feed &middot; Sponsored</span>
-                <p dir="auto">{copy.primary}</p>
-              </div>
-              <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted">
-                {visual.src && <Image src={visual.src} alt={`Selected visual ${visual.slot}, version ${visual.version}`} fill sizes="380px" className="object-cover" />}
-              </div>
-              <figcaption className="flex flex-wrap items-center justify-between gap-3 p-4">
-                <div className="min-w-0 flex-1">
-                  <strong dir="auto">{copy.headline}</strong>
-                  <p dir="auto" className="text-xs text-muted-foreground">{copy.description}</p>
-                </div>
-                <span className="rounded-lg border bg-bright-snow px-3 py-2 text-xs font-semibold">{copy.cta}</span>
-              </figcaption>
-            </figure>
+            <FeedPreview />
+            <p className="text-xs text-muted-foreground">Visual {visual.slot} · version {visual.version} · 4:5 for Facebook Feed</p>
             {review && (
               <>
                 <p className="text-sm">
@@ -148,8 +143,9 @@ export function ContentReview({
 
         <div className="grid min-w-0 gap-[18px]">
           <section aria-labelledby="g2-title" className="grid min-w-0 gap-4 rounded-[20px] bg-linear-to-br from-seashell to-card shadow-card p-6 text-foreground">
+            <p className="text-[11px] font-semibold tracking-widest text-rusty-spice uppercase">Facebook · Selected placement</p>
             <div className="flex items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-xl bg-card text-rusty-spice" aria-hidden="true">
+              <span className="hidden size-10 place-items-center rounded-xl bg-card text-rusty-spice" aria-hidden="true">
                 <ApproveIcon className="size-5" />
               </span>
               <div className="min-w-0 flex-1">

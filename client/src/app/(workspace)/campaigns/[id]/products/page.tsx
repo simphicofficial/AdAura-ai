@@ -1,12 +1,12 @@
+import Image from "next/image";
+import Link from "next/link";
 import type { Metadata } from "next";
-import { DecisionPanel, Eyebrow } from "@/components/app/page";
-import { SparkleIcon } from "@/components/icons";
 import { CampaignHeader } from "@/features/campaigns/campaign-header";
-import { CreativeSteps, StepFooter } from "@/features/creative/creative-steps";
+import { CreativeSteps } from "@/features/creative/creative-steps";
 import { loadCampaign, onModel } from "@/features/creative/load-campaign";
 import { ProductImages } from "@/features/creative/product-images";
 import { PreviewNotice } from "@/features/preview/preview-notice";
-import { productImages } from "@/features/preview/sample";
+import { productImages, sampleModels } from "@/features/preview/sample";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Product images" };
@@ -37,43 +37,36 @@ export default async function ProductsPage({ params, searchParams }: { params: P
       } />
       <CreativeSteps campaignId={c.id} onModel={modelLed} current="products" />
       <div className="grid items-start gap-[22px] min-[1171px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
-        <ProductImages key={state ?? "images"} initial={empty ? [] : productImages} canEdit={c.can_edit}>
-        <DecisionPanel light aria-labelledby="next-title" className="xl:sticky xl:top-6">
-          <Eyebrow className="text-muted-foreground">What happens next</Eyebrow>
-          <h2 id="next-title" className="text-xl font-extrabold">
-            {modelLed ? "Choose a fashion model, then fit your product" : "Generate visuals and copy from your main image"}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {modelLed
-              ? "Your brief shows the product on a model. Pick or create a model, and AdAura fits your main image onto them before the studio."
-              : "Your brief shows the product on its own, so the model steps are skipped. The studio builds every visual from your main image."}
-          </p>
-          <ol className="grid gap-2.5 text-sm">
-            {(modelLed ? ["Fashion model", "Product fitting", "Creative studio", "Review and approve"] : ["Creative studio", "Review and approve"]).map(
-              (label, i) => (
-                <li key={label} className="flex items-center gap-3">
-                  <span className="grid size-6 place-items-center rounded-full bg-white text-xs font-bold">{i + 1}</span>
-                  {label}
-                </li>
-              ),
+        <ProductImages key={state ?? "images"} initial={empty ? [] : productImages} canEdit={c.can_edit} modelLed={modelLed} nextHref={`/campaigns/${c.id}/${modelLed ? "model" : "studio"}`}>
+          <section aria-labelledby="next-title" className="campaign-panel grid gap-4 rounded-[20px] border bg-card p-6 shadow-card">
+            <div className="flex items-center gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-seashell text-sm font-semibold text-rusty-spice">02</span>
+              <div>
+                <h2 id="next-title" className="text-xl font-semibold tracking-tight">{modelLed ? "Model" : "Product only"}</h2>
+                <p className="text-sm text-muted-foreground">
+                  {modelLed ? "Choose a model or create a profile for your fitting." : "The studio builds every visual from your main image."}
+                </p>
+              </div>
+            </div>
+            {modelLed && (
+              <div className="flex flex-wrap items-start gap-3">
+                {sampleModels.filter(model => model.status === "ready" && model.src).map(model => (
+                  <Link key={model.id} href={`/campaigns/${c.id}/model`} className="grid w-32 gap-2 rounded-2xl border p-1.5 pb-3 text-center text-sm font-medium hover:border-crimson-carrot">
+                    <Image src={model.src!} width={116} height={145} alt="" className="aspect-[4/5] w-full rounded-xl object-cover" />
+                    {model.name}
+                  </Link>
+                ))}
+                {c.can_edit && (
+                  <Link href={`/campaigns/${c.id}/model#source-title`} className="grid w-32 self-stretch place-content-center gap-2 rounded-2xl border border-dashed border-accent-line bg-seashell/40 text-center text-sm font-medium text-rusty-spice">
+                    <span aria-hidden className="text-xl">+</span>Create a model
+                  </Link>
+                )}
+              </div>
             )}
-          </ol>
-          <p className="flex items-start gap-2.5 rounded-xl bg-card px-3.5 py-3 text-sm text-muted-foreground">
-            <SparkleIcon className="mt-0.5 size-4 shrink-0 text-sun" />
-            Nothing is generated until you ask, and every price is shown first.
-          </p>
-        </DecisionPanel>
+          </section>
         </ProductImages>
       </div>
-      <StepFooter
-        back={{ href: `/campaigns/${c.id}/plan`, label: "Back to plan" }}
-        next={{
-          href: `/campaigns/${c.id}/${modelLed ? "model" : "studio"}`,
-          label: "Save images and continue",
-          disabled: empty,
-          hint: empty ? "Add at least one image to continue." : undefined,
-        }}
-      />
+      <Link className="mt-5 inline-block text-sm font-medium" href={`/campaigns/${c.id}/plan`}>← Back to plan</Link>
     </>
   );
 }

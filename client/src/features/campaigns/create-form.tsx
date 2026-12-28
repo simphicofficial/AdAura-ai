@@ -80,7 +80,7 @@ export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, o
   }
 
   const saveButton = (variant: "outline" | "ghost") => (
-    <Button type="submit" name="intent" value="save" variant={variant} disabled={pending} loading={pending && sent === "save"} loadingText="Saving…">
+    <Button type="submit" name="intent" value="save" variant={variant} className="rounded-full min-h-11 px-5" disabled={pending} loading={pending && sent === "save"} loadingText="Saving…">
       Save draft
     </Button>
   );
@@ -91,7 +91,7 @@ export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, o
       <input type="hidden" name="plan_idempotency_key" value={state.nextPlanKey} />
       {saved && <input type="hidden" name="campaign_id" value={saved} />}
 
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
         <NewCampaignHeading />
         {!saved && saveButton("outline")}
       </header>

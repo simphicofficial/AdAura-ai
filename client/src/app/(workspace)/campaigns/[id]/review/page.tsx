@@ -30,7 +30,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Par
           ]}
         />
       } />
-      <ContentReview
+      <ContentReview name={c.name} product={c.product_name}
         key={current}
         campaignId={c.id}
         canApprove={c.can_edit}

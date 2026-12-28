@@ -53,12 +53,25 @@ export function FittingStep({ campaignId, canEdit, failed }: { campaignId: strin
           <CardHeader className="flex items-start gap-3">
             <IconTile icon={HangerIcon} tone="creative" />
             <div className="space-y-1">
-              <SectionTitle id="inputs-title">Fitting inputs</SectionTitle>
+              <SectionTitle id="inputs-title">Compare with your inputs</SectionTitle>
               <p className="text-sm text-muted-foreground">Both are needed. AdAura keeps them separate and never edits either one.</p>
             </div>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="fitting-comparison">
+          <div className="relative grid aspect-[4/5] place-items-center overflow-hidden rounded-2xl bg-card" aria-live="polite">
+            {showImage ? (
+              <Image src={sampleImages.editorial} alt={`Fitting version ${version}: the emerald suit on Areeba`} fill sizes="620px" className="object-cover" />
+            ) : status === "generating" ? (
+              <span className="grid justify-items-center gap-3 text-sm text-muted-foreground">
+                <span className="size-10 animate-spin rounded-full border-4 border-input border-t-sun" aria-hidden="true" />
+                Fitting the product on the model…
+              </span>
+            ) : (
+              <span className="text-sm text-muted-foreground">No fitting yet.</span>
+            )}
+          </div>
+            <div className="grid content-start gap-3">
               {[
                 { label: "Selected model", name: "Areeba", detail: "Generated · standing, front view", src: sampleImages.model, href: `/campaigns/${campaignId}/model`, link: "Change model" },
                 { label: "Fashion product", name: "emerald-flatlay.jpg", detail: "Main product image", src: sampleImages.flatlay, href: `/campaigns/${campaignId}/products`, link: "Change product images" },
@@ -79,6 +92,7 @@ export function FittingStep({ campaignId, canEdit, failed }: { campaignId: strin
                   </figcaption>
                 </figure>
               ))}
+            </div>
             </div>
             {canEdit && (
               <div className="flex flex-wrap items-center gap-3">
@@ -102,18 +116,6 @@ export function FittingStep({ campaignId, canEdit, failed }: { campaignId: strin
               {statusLabel[status].text}
               {showImage && ` · v${version}`}
             </Badge>
-          </div>
-          <div className="relative grid aspect-[4/5] place-items-center overflow-hidden rounded-2xl bg-card" aria-live="polite">
-            {showImage ? (
-              <Image src={sampleImages.editorial} alt={`Fitting version ${version}: the emerald suit on Areeba`} fill sizes="420px" className="object-contain" />
-            ) : status === "generating" ? (
-              <span className="grid justify-items-center gap-3 text-sm text-muted-foreground">
-                <span className="size-10 animate-spin rounded-full border-4 border-input border-t-sun" aria-hidden="true" />
-                Fitting the product on the model…
-              </span>
-            ) : (
-              <span className="text-sm text-muted-foreground">No fitting yet.</span>
-            )}
           </div>
           {status === "failed" && (
             <FormMessage tone="error" role="alert" className="text-foreground">

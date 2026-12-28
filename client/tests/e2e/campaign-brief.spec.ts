@@ -50,8 +50,8 @@ test("the guide says what comes next and explains every stage", async ({ page, r
   await page.goto(`${origin}/campaigns/${await campaignId(request, "Everyday elegance")}`);
   await expect(page.getByRole("heading", { level: 1, name: "Campaign brief." })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Campaign sections" }).getByRole("link", { name: /^Brief/ })).toHaveAttribute("aria-current", "page");
+  await page.getByTitle("See every step").click();
   await expect(page.getByText("Generate a plan.")).toBeVisible();
-  await page.getByText("See every step").click();
   const steps = page.getByRole("list", { name: "Campaign steps" });
   await expect(steps.getByRole("listitem")).toHaveCount(6);
   // A created campaign has its brief; the API makes "Plan" the current stage.

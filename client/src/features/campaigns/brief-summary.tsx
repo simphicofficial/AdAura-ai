@@ -33,8 +33,8 @@ export function BriefSummary({ brief, occasions, category, plan }: Props) {
 
   return (
     <aside aria-label="Live brief" className="min-w-0 self-start rounded-[20px] border border-border bg-[linear-gradient(165deg,var(--seashell),white_65%)] p-5 shadow-elevation @4xl:sticky @4xl:top-6">
-      <div className="relative h-52 overflow-hidden rounded-[14px] bg-seashell">
-        <Image src={`/landing/${art.image}${style.suffix}.webp`} alt="" fill sizes="(min-width: 1024px) 25vw, 100vw" className="object-cover" style={{ objectPosition: style.suffix ? "center" : art.position }} priority />
+      <div className="relative aspect-[1.13] max-h-[340px] overflow-hidden rounded-[14px] bg-seashell">
+        <Image src={category === "Clothing" && !style.suffix ? "/sample/studio.webp" : `/landing/${art.image}${style.suffix}.webp`} alt="" fill sizes="(min-width: 1024px) 25vw, 100vw" className={style.suffix ? "object-contain" : "object-cover"} style={{ objectPosition: style.suffix ? "center" : category === "Clothing" ? "center 8%" : art.position }} priority />
         <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1 text-xs font-medium">Example · {category}</span>
       </div>
       <p className="mt-5 text-[11px] font-semibold tracking-[0.14em] text-rusty-spice uppercase">Live brief</p>
