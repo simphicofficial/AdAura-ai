@@ -274,73 +274,61 @@ export const billing = {
   ],
 };
 
+// Demo timeline only. These records never identify a real campaign or recipient.
 export type Notice = {
   id: string;
-  kind: "approval" | "occasion" | "job" | "decline" | "billing" | "account";
+  category: "Approvals" | "Results" | "Schedule" | "Account";
+  glyph: "check" | "trend" | "date" | "account" | "image" | "bolt";
+  group: "Today" | "Yesterday" | "Earlier";
   title: string;
+  subject: string;
   body: string;
-  when: string;
+  time: string;
   href: string;
   action: string;
+  photo?: string;
   unread?: boolean;
+  facts: [string, string][];
 };
 
 export const notices: Notice[] = [
   {
-    id: "n-1",
-    kind: "approval",
-    title: "A plan is waiting for your approval",
-    body: "Autumn edit · Emerald, version 2. Approving spends nothing.",
-    when: "2026-12-11T09:10:00Z",
-    href: "/campaigns?status=approval",
-    action: "Review plans",
-    unread: true,
+    id: "review", category: "Approvals", glyph: "check", group: "Today", time: "2:10 PM", unread: true,
+    title: "Your ad is ready for review", subject: "Winter wedding edit",
+    body: "Check the courtyard photo, Roman Urdu caption and delivery claim before approving. Approval alone won\u2019t publish the ad.",
+    href: "/campaigns?status=approval", action: "View campaigns", photo: "/sample/editorial.webp",
+    facts: [["Placement", "Facebook Feed"], ["Daily budget", "PKR 4,000"]],
   },
   {
-    id: "n-2",
-    kind: "decline",
-    title: "One ad is losing clicks",
-    body: "Studio front: click-through rate fell from 2.2% to 1.3% against the previous 7 days.",
-    when: "2026-12-11T08:50:00Z",
-    href: "/performance",
-    action: "See the evidence",
-    unread: true,
+    id: "clicks", category: "Results", glyph: "trend", group: "Today", time: "1:50 PM", unread: true,
+    title: "Clicks are slowing down", subject: "Autumn edit, Emerald",
+    body: "Clicks fell from 159 on Wednesday to 97 on Thursday in the sample report. Compare each platform before replacing the creative.",
+    href: "/performance", action: "View performance", photo: "/sample/studio.webp",
+    facts: [["Clicks over 7 days", "854"], ["Report period", "4 – 10 Dec"]],
   },
   {
-    id: "n-3",
-    kind: "account",
-    title: "Zariya Bridal needs reconnecting",
-    body: "Its Meta authorization expired. Publishing to it is blocked until you reconnect.",
-    when: "2026-12-10T17:10:00Z",
-    href: "/accounts",
-    action: "Reconnect",
-    unread: true,
+    id: "new-year", category: "Schedule", glyph: "date", group: "Today", time: "5:00 AM",
+    title: "Plan your New Year campaign", subject: "Seasonal reminder",
+    body: "Choose a launch date and leave time for creative review before your New Year promotion.",
+    href: "/occasions", action: "Open calendar", facts: [["Occasion", "New Year"], ["Time zone", "Pakistan time"]],
   },
   {
-    id: "n-4",
-    kind: "job",
-    title: "Visuals and text are ready",
-    body: "3 of 4 visuals and 3 texts for Autumn edit · Emerald. One visual can be generated again.",
-    when: "2026-12-10T12:30:00Z",
-    href: "/campaigns",
-    action: "Open the campaign",
+    id: "meta", category: "Account", glyph: "account", group: "Yesterday", time: "4:15 PM", unread: true,
+    title: "Reconnect your ad account", subject: "Noor Bridal",
+    body: "Meta authorization has expired. Reconnect the account before scheduling another campaign.",
+    href: "/accounts", action: "Manage accounts", facts: [["Account", "Noor Bridal"], ["Connection", "Expired"]],
   },
   {
-    id: "n-5",
-    kind: "occasion",
-    title: "New Year is in 21 days",
-    body: "Start by 18 Dec 2026 to build momentum before the day.",
-    when: "2026-12-11T00:00:00Z",
-    href: "/occasions",
-    action: "View calendar",
+    id: "photos", category: "Results", glyph: "image", group: "Yesterday", time: "11:20 AM",
+    title: "3 of 4 photos are ready", subject: "Winter wedding edit",
+    body: "Compare the studio and courtyard shots. Choose a main image before you finalize the ad copy.",
+    href: "/campaigns", action: "View campaigns", photo: "/sample/studio.webp",
+    facts: [["Photos ready", "3 of 4"], ["Product", "Chiffon suits"]],
   },
   {
-    id: "n-6",
-    kind: "billing",
-    title: "116 credits left this month",
-    body: "Your Growth plan renews on 24 Dec 2026. Top-ups are spent after monthly credits.",
-    when: "2026-12-09T10:00:00Z",
-    href: "/billing",
-    action: "See usage",
+    id: "credits", category: "Account", glyph: "bolt", group: "Earlier", time: "Tue",
+    title: "166 credits remaining", subject: "Plan usage",
+    body: "Check your remaining credits and recent activity before generating new campaign assets.",
+    href: "/billing", action: "View billing", facts: [["Plan", "Growth"], ["Balance", "166 credits"]],
   },
 ];

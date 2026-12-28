@@ -1,209 +1,147 @@
 "use client";
 
-import { Archive, ArrowRight, BellOff, CheckCheck, Circle } from "lucide-react";
+import { PageSkeleton } from "@/components/app/skeletons";
+import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { SectionCard } from "@/components/app/surface";
-import { ApproveIcon, BellIcon, BudgetIcon, ConnectionIcon, OccasionIcon, SparkleIcon, WarningIcon, type AppIcon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { Notice } from "@/features/preview/sample";
-import { cn } from "@/lib/utils";
+import { useRef, useState } from "react";
+import { notices, type Notice } from "@/features/preview/sample";
+import { useDemoInbox } from "./use-demo-inbox";
 
-type Tone = "approval" | "brief" | "creative" | "live" | "sun" | "neutral";
-const kinds: Record<Notice["kind"], { icon: AppIcon; tone: Tone; label: string; group: Filter }> = {
-  approval: { icon: ApproveIcon, tone: "approval", label: "Approvals", group: "approvals" },
-  decline: { icon: WarningIcon, tone: "approval", label: "Results", group: "results" },
-  account: { icon: ConnectionIcon, tone: "brief", label: "Accounts", group: "system" },
-  job: { icon: SparkleIcon, tone: "creative", label: "Background work", group: "results" },
-  occasion: { icon: OccasionIcon, tone: "live", label: "Occasions", group: "system" },
-  billing: { icon: BudgetIcon, tone: "sun", label: "Billing", group: "system" },
+const paths = {
+  check: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M8 12l3 3 5-6",
+  trend: "M4 6l7 7 3-3 6 7m-6 0h6v-6",
+  date: "M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M3 10h18M8 3v4m8-4v4M8 14h1m4 0h1m-6 3h1",
+  account: "M9 15l6-6m-4-2 2-2a4.25 4.25 0 0 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 0 1-6-6l2-2",
+  image: "M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M3 17l6-6 4 4 3-3 5 5M15 8h.5",
+  bolt: "M14 2 4 14h7l-1 8 10-12h-7z",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6",
 };
 
-const tiles: Record<Tone, string> = {
-  approval: "bg-stage-approval text-stage-approval-ink",
-  brief: "bg-stage-brief text-stage-brief-ink",
-  creative: "bg-stage-creative text-stage-creative-ink",
-  live: "bg-stage-live text-stage-live-ink",
-  sun: "bg-sun text-foreground",
-  neutral: "bg-muted text-foreground",
-};
-
-type Filter = "all" | "unread" | "approvals" | "results" | "system";
-const filters: { id: Filter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "unread", label: "Unread" },
-  { id: "approvals", label: "Approvals" },
-  { id: "results", label: "Results & work" },
-  { id: "system", label: "Accounts & billing" },
-];
-
-/** "Today", "Yesterday" or the date, measured against the newest notice so sample data reads naturally. */
-function dayGroup(when: string, newest: Date) {
-  const day = new Date(when);
-  const diff = Math.round((Date.UTC(newest.getFullYear(), newest.getMonth(), newest.getDate()) - Date.UTC(day.getFullYear(), day.getMonth(), day.getDate())) / 86_400_000);
-  if (diff <= 0) return "Today";
-  if (diff === 1) return "Yesterday";
-  if (diff < 7) return "Earlier this week";
-  return new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(day);
+function Glyph({ name }: { name: keyof typeof paths }) {
+  return <span className="ix-icon" aria-hidden="true">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+      <path d={paths[name]} />
+    </svg>
+  </span>;
 }
 
-const timeOf = (when: string) => new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" }).format(new Date(when));
+const categories = ["All", "Approvals", "Results", "Schedule", "Account"];
+const days = ["Today", "Yesterday", "Earlier"];
 
-/** In-app notifications (FR-121–127): approvals waiting, finished jobs, declines, account and billing events. */
-export function NotificationList({ initial }: { initial: Notice[] }) {
-  const [items, setItems] = useState(initial);
-  const [filter, setFilter] = useState<Filter>("all");
-  const [email, setEmail] = useState({ approvals: true, results: true, system: false });
+export function NotificationList() {
+  const { unread, mark, key } = useDemoInbox();
+  if (!key) return <PageSkeleton label="Loading notifications…" stats={3} layout="table" />;
+  return <Timeline key={key} unread={unread} mark={mark} />;
+}
 
-  const unread = items.filter((n) => n.unread).length;
-  const count = (f: Filter) => (f === "all" ? items.length : f === "unread" ? unread : items.filter((n) => kinds[n.kind].group === f).length);
-  const shown = items.filter((n) => (filter === "all" ? true : filter === "unread" ? n.unread : kinds[n.kind].group === filter));
-  const groups = useMemo(() => {
-    const newest = new Date(Math.max(...items.map((n) => +new Date(n.when))));
-    const out = new Map<string, Notice[]>();
-    [...shown].sort((a, b) => +new Date(b.when) - +new Date(a.when)).forEach((n) => {
-      const g = dayGroup(n.when, newest);
-      out.set(g, [...(out.get(g) ?? []), n]);
-    });
-    return [...out.entries()];
-  }, [shown, items]);
+function Timeline({ unread, mark }: Pick<ReturnType<typeof useDemoInbox>, "unread" | "mark">) {
+  const [category, setCategory] = useState("All");
+  const [query, setQuery] = useState("");
+  const [onlyUnread, setOnlyUnread] = useState(false);
+  const [selected, setSelected] = useState<Notice | null>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const matches = notices.filter(n => (!onlyUnread || unread.has(n.id)) &&
+    [n.subject, n.title, n.category, n.body].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const byCategory = (name: string) => matches.filter(n => name === "All" || n.category === name);
+  const list = byCategory(category);
 
-  const mark = (id: string, unread: boolean) => setItems((list) => list.map((x) => (x.id === id ? { ...x, unread } : x)));
+  function show(n: Notice, button: HTMLButtonElement) {
+    trigger.current = button;
+    setSelected(n);
+    mark(n.id);
+    dialog.current?.showModal();
+  }
 
   return (
-    <div className="grid gap-6">
-      <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground" aria-label="Notification summary">
-        <li>Unread <strong className="text-rusty-spice">{unread}</strong></li>
-        <li>Approvals waiting <strong className="text-foreground">{items.filter((n) => n.kind === "approval" && n.unread).length}</strong></li>
-        <li>Results alerts <strong className="text-foreground">{items.filter((n) => n.kind === "decline").length}</strong></li>
-      </ul>
-
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <section aria-labelledby="list-title" className="grid min-w-0 gap-4">
-          <h2 id="list-title" className="sr-only">
-            Notifications
-          </h2>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div role="group" aria-label="Show" className="flex flex-wrap gap-1 rounded-xl border border-border bg-muted p-1">
-              {filters.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  aria-pressed={filter === f.id}
-                  onClick={() => setFilter(f.id)}
-                  className={cn(
-                    "inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-bold transition-colors focus-visible:ring-3 focus-visible:ring-violet/30 focus-visible:outline-none",
-                    filter === f.id ? "bg-card text-foreground shadow-card" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {f.id === "unread" ? `Unread (${unread})` : f.label}
-                  {f.id !== "unread" && (
-                    <span className={cn("rounded-full px-1.5 text-[0.7rem] tabular-nums", filter === f.id ? "bg-sun" : "bg-card")}>{count(f.id)}</span>
-                  )}
-                </button>
-              ))}
-            </div>
-            <Button variant="outline" size="sm" disabled={unread === 0} onClick={() => setItems(items.map((n) => ({ ...n, unread: false })))}>
-              <CheckCheck />
-              Mark all as read
-            </Button>
-          </div>
-
-          {groups.length === 0 ? (
-            <div className="grid justify-items-center gap-3 rounded-2xl border-2 border-dashed border-input bg-card px-6 py-14 text-center">
-              <span className="grid size-12 place-items-center rounded-2xl bg-sun-soft" aria-hidden="true">
-                <BellOff className="size-5" />
-              </span>
-              <p className="font-bold">You&apos;re all caught up.</p>
-              <p className="max-w-sm text-sm text-muted-foreground">New approvals, results alerts and account events appear here as they happen.</p>
-            </div>
-          ) : (
-            groups.map(([label, list]) => (
-              <section key={label} aria-label={label} className="grid gap-2.5">
-                <h3 className="px-1 text-[0.72rem] font-bold tracking-[0.06em] text-muted-foreground uppercase">{label}</h3>
-                <ul className="grid overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-                  {list.map((n) => {
-                    const k = kinds[n.kind];
-                    const Icon = k.icon;
-                    return (
-                      <li
-                        key={n.id}
-                        className={cn(
-                          "relative flex flex-wrap items-start gap-4 border-b border-border p-4 last:border-b-0 md:px-5",
-                          n.unread && "bg-sun-soft/45 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-sun",
-                        )}
-                      >
-                        <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", tiles[k.tone])} aria-hidden="true">
-                          <Icon className="size-5" />
-                        </span>
-                        <div className="min-w-[12rem] flex-1">
-                          <p className="flex flex-wrap items-center gap-2">
-                            <strong className="font-bold">{n.title}</strong>
-                            {n.unread && <span className="rounded-full bg-foreground px-2 py-0.5 text-[0.6875rem] font-bold text-background">New</span>}
-                          </p>
-                          <p className="mt-0.5 text-sm text-muted-foreground">{n.body}</p>
-                          <p className="mt-1.5 text-xs font-semibold text-muted-foreground">
-                            {k.label} · {timeOf(n.when)}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button variant="ghost" size="icon-sm" aria-label={n.unread ? `Mark "${n.title}" as read` : `Mark "${n.title}" as unread`} onClick={() => mark(n.id, !n.unread)}>
-                                {n.unread ? <CheckCheck /> : <Circle />}
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>{n.unread ? "Mark as read" : "Mark as unread"}</TooltipContent>
-                          </Tooltip>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button variant="ghost" size="icon-sm" aria-label={`Dismiss "${n.title}"`} onClick={() => setItems((l) => l.filter((x) => x.id !== n.id))}>
-                                <Archive />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Dismiss</TooltipContent>
-                          </Tooltip>
-                          <Button asChild size="sm" variant={n.unread ? "default" : "outline"}>
-                            <Link href={n.href} onClick={() => mark(n.id, false)}>
-                              {n.action}
-                              <ArrowRight />
-                            </Link>
-                          </Button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))
-          )}
-        </section>
-
-        <aside className="grid gap-4 xl:sticky xl:top-24">
-          <SectionCard icon={BellIcon} tone="sun" title="Email me about" titleId="email-prefs-title">
-            <div className="grid gap-3">
-              {(
-                [
-                  ["approvals", "Approvals waiting", "Plans, content, publishing and live changes."],
-                  ["results", "Results and finished work", "Declining ads and completed generation."],
-                  ["system", "Accounts and billing", "Expired connections, payments and renewals."],
-                ] as const
-              ).map(([key, label, hint]) => (
-                <label key={key} htmlFor={`email-${key}`} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-muted/60 p-3.5">
-                  <span className="grid flex-1 gap-0.5">
-                    <span className="text-sm font-bold">{label}</span>
-                    <span className="text-xs text-muted-foreground">{hint}</span>
-                  </span>
-                  <Switch id={`email-${key}`} checked={email[key]} onCheckedChange={(v) => setEmail((e) => ({ ...e, [key]: v }))} />
-                </label>
-              ))}
-              <p className="text-xs text-muted-foreground">Preview: email preferences are not saved yet.</p>
-            </div>
-          </SectionCard>
-        </aside>
+    <div className="ix ix-b">
+      <header>
+        <div>
+          <small aria-live="polite">Demo inbox · {unread.size} unread</small>
+          <h1>Your <em>inbox.</em></h1>
+        </div>
+        <button className="cm-primary" disabled={!unread.size} onClick={() => mark()}>Mark all read</button>
+      </header>
+      <div className="ix-tools">
+        <div className="ix-cats" role="group" aria-label="Notification category">
+          {categories.map(name => (
+            <button key={name} className="ix-cat" aria-pressed={category === name} onClick={() => setCategory(name)}>
+              {name}<span>{byCategory(name).length}</span>
+            </button>
+          ))}
+        </div>
+        <select aria-label="Notification category" value={category} onChange={e => setCategory(e.target.value)} className="ix-picker">
+          {categories.map(name => <option value={name} key={name}>{name === "All" ? "All notifications" : name} ({byCategory(name).length})</option>)}
+        </select>
+        <label className="ix-search">
+          <Glyph name="search" />
+          <input type="search" placeholder="Search inbox" aria-label="Search inbox" value={query} onChange={e => setQuery(e.target.value)} />
+        </label>
+        <button ref={toggle} className="ix-filter" aria-pressed={onlyUnread} onClick={() => setOnlyUnread(!onlyUnread)}>Unread</button>
       </div>
+      {!list.length ? (
+        <section className="ix-panel ix-empty">
+          <Glyph name="check" />
+          <h2>{onlyUnread && !unread.size ? "You’re all caught up" : "No matching notifications"}</h2>
+          <button className="cm-link" onClick={() => {
+            setQuery(""); setOnlyUnread(false); setCategory("All"); toggle.current?.focus();
+          }}>Show all notifications</button>
+        </section>
+      ) : (
+        <div className="ix-timeline">
+          {days.map(day => {
+            const group = list.filter(n => n.group === day);
+            if (!group.length) return null;
+            return (
+              <section className="ix-panel" key={day}>
+                <div className="ix-row"><h2>{day}</h2><p>{group.length} {group.length === 1 ? "update" : "updates"}</p></div>
+                {group.map(n => (
+                  <button className="ix-event" key={n.id} aria-haspopup="dialog" onClick={e => show(n, e.currentTarget)}>
+                    <span className="ix-time">{n.time}</span>
+                    <Glyph name={n.glyph} />
+                    <span className="ix-copy">
+                      <span className="ix-meta">
+                        <small>{n.category}</small>
+                        <span className="ix-dot" hidden={!unread.has(n.id)}><span className="sr-only">Unread</span></span>
+                      </span>
+                      <strong>{n.title}</strong>
+                      <span className="ix-subject">{n.subject}</span>
+                      <span className="ix-body">{n.body}</span>
+                    </span>
+                    {n.photo && <Image className="ix-thumb" src={n.photo} width={84} height={100} alt="" unoptimized />}
+                    <span className="ix-chevron" aria-hidden="true">›</span>
+                  </button>
+                ))}
+              </section>
+            );
+          })}
+        </div>
+      )}
+      <dialog className="ix-modal" ref={dialog} aria-label={selected?.title ?? "Notification"} onClose={() => {
+        setSelected(null);
+        (trigger.current?.isConnected ? trigger.current : toggle.current)?.focus({ preventScroll: true });
+      }}>
+        <div className="ix-row"><small>Notification</small><button className="cm-link" onClick={() => dialog.current?.close()}>Close</button></div>
+        {selected && (
+          <div className="ix-panel ix-detail">
+            <div className="ix-row">
+              <small>{selected.category}</small>
+              <button className="cm-link" onClick={() => {
+                mark(selected.id, !unread.has(selected.id)); dialog.current?.close();
+              }}>{unread.has(selected.id) ? "Mark as read" : "Mark as unread"}</button>
+            </div>
+            <div className="ix-copy"><h2>{selected.title}</h2><p>{selected.subject} · {selected.time}</p></div>
+            {selected.photo ? <Image src={selected.photo} alt={selected.subject} width={460} height={240} className="ix-photo" unoptimized />
+              : <div className="ix-symbol"><Glyph name={selected.glyph} /><strong>{selected.subject}</strong></div>}
+            <p>{selected.body}</p>
+            <div className="ix-facts">
+              {selected.facts.map(([label, value]) => <div className="ix-row" key={label}><p>{label}</p><strong>{value}</strong></div>)}
+            </div>
+            <Link className="cm-primary" href={selected.href}>{selected.action} →</Link>
+          </div>
+        )}
+      </dialog>
     </div>
   );
 }

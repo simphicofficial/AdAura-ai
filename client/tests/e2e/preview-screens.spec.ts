@@ -145,3 +145,38 @@ test("the Owner upgrades, moves down at the renewal and undoes it", async ({ pag
   await expect(page.getByText("Growth until 15 Jan 2027, then Starter.")).toBeHidden();
   await request.post(`${stubApi}/__stub/billing?state=active`);
 });
+
+test("demo inbox filters, read state and keyboard navigation stay in sync", async ({ page }) => {
+  await page.goto(`${origin}/notifications`);
+  const events = page.locator(".ix-event");
+  const search = page.getByRole("searchbox");
+  const unread = page.getByRole("button", { name: "Unread", exact: true });
+  await expect(events).toHaveCount(6);
+  await search.fill("courtyard");
+  await expect(events).toHaveCount(2);
+  await page.getByRole("button", { name: /^Results/ }).click();
+  await expect(events).toHaveCount(1);
+  await search.fill("no-match-123");
+  await expect(page.getByText("No matching notifications")).toBeVisible();
+  await page.getByText("Show all notifications").click();
+  await unread.click();
+  await expect(events).toHaveCount(3);
+  await events.first().press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(unread).toBeFocused();
+  await expect(events).toHaveCount(2);
+  await expect(page.getByRole("link", { name: /Inbox 2 unread/ })).toBeVisible();
+  await events.first().click();
+  await page.getByRole("button", { name: "Mark as unread" }).click();
+  await expect(events).toHaveCount(2);
+  await page.getByRole("button", { name: "Mark all read" }).click();
+  await expect(page.getByText(/all caught up/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Mark all read" })).toBeDisabled();
+  await page.setViewportSize({ width: 390, height: 860 });
+  await page.getByRole("combobox", { name: "Notification category" }).selectOption("Schedule");
+  await expect(events).toHaveCount(1);
+  await events.first().click();
+  await expect(page.getByRole("dialog").getByRole("link")).toHaveAttribute("href", "/occasions");
+});

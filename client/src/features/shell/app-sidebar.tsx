@@ -10,14 +10,14 @@ import { OverviewIcon, ChartIcon, PublishIcon, OccasionIcon, SwatchIcon, type Ap
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { BusinessSwitcher, roleName } from "@/features/organization/business-switcher";
-import { notices } from "@/features/preview/sample";
+import { useDemoInbox } from "@/features/notifications/use-demo-inbox";
 
 type Item = { href: string; label: string; icon: AppIcon; count?: number };
 
 const main: Item[] = [
   { href: "/desk", label: "Overview", icon: OverviewIcon },
   // The unread count is sample data until notifications are wired.
-  { href: "/notifications", label: "Inbox", icon: props => <Inbox aria-hidden strokeWidth={1.75} {...props} />, count: notices.filter((n) => n.unread).length },
+  { href: "/notifications", label: "Inbox", icon: props => <Inbox aria-hidden strokeWidth={1.75} {...props} /> },
   { href: "/campaigns", label: "Campaigns", icon: PublishIcon },
   { href: "/performance", label: "Performance", icon: ChartIcon },
   { href: "/occasions", label: "Calendar", icon: OccasionIcon },
@@ -41,6 +41,7 @@ export function MenuButton() {
 /** The prototype's sidebar: wordmark, business switcher, pages, then credits and who is signed in. A sheet on phones. */
 export function AppSidebar({ credits }: { credits: ReactNode }) {
   const pathname = usePathname();
+  const { unread } = useDemoInbox();
   const { setOpenMobile } = useSidebar();
   const { user } = useUser();
   const { membership } = useOrganization();
@@ -49,7 +50,7 @@ export function AppSidebar({ credits }: { credits: ReactNode }) {
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
 
   const links = (items: Item[]) =>
-    items.map((item) => <NavLink key={item.href} {...item} current={pathname === item.href || pathname.startsWith(`${item.href}/`) || (item.href === "/organization" && pathname === "/accounts")} />);
+    items.map((item) => <NavLink key={item.href} {...item} count={item.href === "/notifications" ? unread.size : item.count} current={pathname === item.href || pathname.startsWith(`${item.href}/`) || (item.href === "/organization" && pathname === "/accounts")} />);
 
   return (
     <Sidebar variant="inset" aria-label="Workspace navigation" className="px-3 pt-4 pb-2">

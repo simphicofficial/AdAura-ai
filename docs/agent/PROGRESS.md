@@ -83,6 +83,10 @@ Moved the 14-day reminder beneath the welcome heading in marketing-overview.tsx 
 
 Updated client/src/app/page.tsx, features/landing session links and their callers, desk/overview.css, marketing-overview.tsx and tests/e2e/desk.spec.ts. The public page reflects Clerk state and links members back to /desk. The reminder uses a centered label and arrow. Next production build and targeted ESLint passed. Chromium on localhost:3121 with the Clerk development owner and stub workspace showed guest links before login, Dashboard after returning and refreshing, zero guest links and a working return to the desk. Checked reminder captures at 1440, 1024 and 390 px. Session lifetime and API authorization are unchanged.
 
+### Inbox timeline UI (FR-126 preview)
+
+Matched AdAura-Prototype-Reference/pages/inbox.html in the notifications route, inbox.css, features/notifications, preview/sample and shell/app-sidebar. Added an Inbox case to tests/e2e/preview-screens.spec.ts. Next production build and targeted ESLint passed. On the local Clerk owner fixture with stub API, Chromium measured identical heading, toolbar, first panel and first row geometry at 1440, 1024 and 390 px. Captures are in client/test-results/frontend/setup-check (ixtrue, ixfalse and dialog). Both targeted Playwright tests passed on ports 3121 and 8119 after gating interaction on Clerk workspace readiness, including search/reset, empty states, modal keyboard focus, mobile selection, read persistence and sidebar badge updates.
+
 ### Campaign screen alignment (FR-025 to FR-032, FR-040, FR-069, FR-086, FR-095)
 
 - Updated `client/src/app/(workspace)/campaigns`, `client/src/features/{campaigns,creative,publishing,preview}` and `client/tests/e2e/campaign-brief.spec.ts`. The campaign guide now opens from the status menu. Creative screens use aligned previews and Review and Publish share a Facebook Feed rendering.
@@ -91,6 +95,8 @@ Updated client/src/app/page.tsx, features/landing session links and their caller
 ## Open follow-ups
 
 - Campaign UI — repeat with matching campaign data when creative and publishing APIs are connected. Preview model availability, sample budget and schedule, selected copy and visual are fixture-based. Preserve Facebook Feed scope. Prototype Instagram, Lifestyle and generated schedule variants need separate scope decisions. Verify locked-stage deep links, keyboard-only navigation, entitlement changes, role withdrawal and persisted version approvals against the integrated API. Full regression, provider and pixel-identical comparisons remain unverified.
+
+- The Inbox remains a browser preview. Integrate recipient-scoped notification reads and mark-read, reconcile mark-unread and bulk actions with the API, and use authorized campaign links for review and studio when available. Demo notices currently lead to Campaigns. Email preferences are outside this timeline. Verify real delivery, API errors, session and organization changes, other roles and locked campaign routes at integration. Only the focused preview suite ran here.
 
 - Include the new landing-page regression in the next full desk suite run. Check session expiry, explicit logout and cross-tab changes in the identity suite. The focused browser run covered an active session and initial guest state.
 
