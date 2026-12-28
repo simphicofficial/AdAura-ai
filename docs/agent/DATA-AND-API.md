@@ -652,7 +652,9 @@ ModelPlanner   ModelCopyWriter   ModelReviewer      prompt, schema and checks
 | --- | --- |
 | `TextRequest` | `system` (our fixed instructions), `prompt`, `schema` (JSON Schema of the answer), `temperature` and `pictures`, sent after the prompt in order |
 | `TextAnswer` | `text`, as the model wrote it, and the tokens the provider counted. Empty text means no answer |
-| `TextModel` | `provider`, `model` and `complete(request)`: one call, no retry, no second model |
+| `TextModel` | `provider`, `model`, `complete(request)`: one call, no retry, no second model, and `check()`: whether the provider knows the model, at no cost |
+
+A job sees one of these codes only after its backup models failed too ([below](#backup-models-d58)).
 
 | Code (`provider_errors.py`) | Meaning | Failure class | What the workers do |
 | --- | --- | --- | --- |
@@ -665,7 +667,7 @@ ModelPlanner   ModelCopyWriter   ModelReviewer      prompt, schema and checks
 
 A failed call keeps the tokens the provider counted, so it is metered too. All text that AdAura did not write goes through `prompting.data_section`, which a closing tag inside the text cannot end.
 
-**To add a text provider:** write its class in one new file with `provider`, `model` and `complete`, translate its failures with `provider_errors.classify`, and add it to `make_text_model`. Check that its models read pictures if it will review. No job changes. **To add a text job:** write its prompt, schema, messages and checks, and call `ask_json`. Add its module to the import rule in `pyproject.toml`.
+**To add a text provider:** write its class in one new file with `provider`, `model`, `complete` and `check`, translate its failures with `provider_errors.classify`, and add it to `make_text_model`. Check that its models read pictures if it will review. No job changes. **To add a text job:** write its prompt, schema, messages and checks, and call `ask_json`. Add its module to the import rule in `pyproject.toml`.
 
 ## Model list and settings (D58)
 
@@ -680,19 +682,39 @@ A failed call keeps the tokens the provider counted, so it is metered too. All t
 | `AI_VISUAL`, `AI_EDIT` | An ad picture, a change to one | Make pictures and take 1 |
 | `AI_PROVIDER` | Every job without its own setting | `off` (default) or `fixture` |
 
-A value is `off`, `fixture` or `provider:model`. The API and the workers read the same settings: the API to refuse a paid request before it holds credits, the workers to call the model. **Give both the same values.** Jobs that name the same model share one connection.
+A value is `off`, `fixture`, or one or more `provider:model` names separated by commas: the model and then its backups. The API and the workers read the same settings: the API to refuse a paid request before it holds credits, the workers to call the model. **Give both the same values.** Jobs that name the same model share one connection.
 
 AdAura stops at start, and names the setting, when:
 
-- the model is not in the list, or cannot do the job (both apps);
+- a model or a backup is not in the list, cannot do the job or is named twice, or `off` or `fixture` stands beside a model (both apps);
 - the provider's key is missing, or AdAura has no connection to that provider (workers);
 - the environment is `production` and the choice is `fixture`, a provider marked `development_only`, or a provider whose paid service the owner has not confirmed (`ADAURA_GEMINI_BILLING_CONFIRMED`) (both apps). The `mvp` environment has no such guard.
 
 A refused value is never repeated in the message, because it may be a key pasted into the wrong line.
 
-**To add a model:** one entry, with its price read from the provider's page, and today's date in `PRICES_READ_ON`. **To retire one:** delete the entry; stored results and usage rows keep its name. **To add or remove a provider:** its line in `PROVIDERS`, its models, and its connection in `make_text_model` or `make_image_model`. **To add a job:** a value in `AiJob`, its line in `NEEDS` and a field in `Settings`; a test fails if the field is missing.
+**To add a model:** one entry, with its price read from the provider's page, and today's date in `PRICES_READ_ON`. **To retire one:** delete the entry; stored results and usage rows keep its name. **To add or remove a provider:** its line in `PROVIDERS` (keys, development only or not, when it gives its daily amount back, and whether all its models share that amount), its models, and its connection in `make_text_model` or `make_image_model`. **To add a job:** a value in `AiJob`, its line in `NEEDS` and a field in `Settings`; a test fails if the field is missing.
 
 An ad picture is made from up to 5 product photos, or from the fitting and those 5, so up to 6 pictures, main one first. Cloudflare Klein takes 4. Its connection (step 4) must send the first 4 only.
+
+### Backup models (D58)
+
+`api/adaura/workers/backups.py` holds the whole rule. A `Lineup` is the model of a job and its backups. Every worker makes its call through `ask`, which passes the worker's own call to the next model only when the one before could not answer.
+
+| What the model did | What happens |
+| --- | --- |
+| `model_rate_limited`, `model_unavailable` | The backup is asked now. The next call starts with the first model again |
+| `model_quota_exhausted` | The backup is asked now, and the first one is left alone until its daily reset. Cloudflare counts one amount for the account, so there its other models are left alone too |
+| `model_gone` | The backup is asked now, and the model is looked for again after an hour |
+| `model_refused`, `model_output_invalid`, anything else | No backup. The job decides, as before |
+
+- **Counting.** Each call has its own `ai_usage` row with the model that was asked, and the daily caps are read before every backup call. A stored result names the model that made it, also when the attempt that made it crashed (`model_that_answered` reads it from the usage rows).
+- **Nobody answers.** The job gets the failure with the shortest wait: busy or no answer first, then the daily amount, then gone. From there on nothing differs from having one model.
+- **Reviews keep to one model per campaign.** `scoring_model` reads which model finished the campaign's last review that needed a call. That model is asked alone. Reviews run side by side, so it is read again under the campaign's lock before a score is stored; a score of another model is dropped (`scorer_changed`) and the job runs again with the right one. The dropped call is counted and paid. If the job has no attempt left, the review fails as `provider_unavailable` and the scheduler queues it 15 minutes later. When the model is gone or no longer in the setting, the review goes to the first model that is there.
+- **What is remembered** (`Availability`) lives in one worker process and is shared by all its jobs. Losing it costs one refused call.
+- **Time.** An attempt of a review or an item action may take 75 seconds for each call and model, plus 30: 180 seconds with one model, 330 with a backup.
+- **In the logs:** `ai_backup_used`, `ai_daily_amount_used_up`, `ai_model_gone`, and at start `ai_model_unusable` or `ai_model_check_failed`. An unusable backup is an error to act on: nothing else shows it before the day it is needed.
+
+**To give a job a backup:** add the model to its setting and restart the API and the workers. **To add a job or a worker that calls a model:** take a `Lineup` and call `ask`, or use `Calls`; a direct call to a model has no backup and is not capped.
 
 **Customers never see the model (D59).** The API has no field for the model, the provider or the prompt version of a result; the database keeps them. Do not add one, and do not put a provider's name in a message. `test_api_contract.py` checks the published contract, but not the free-form fields (`input_refs`, a review's `criteria` and findings), so keep them clean by hand.
 

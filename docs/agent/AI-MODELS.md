@@ -1,6 +1,6 @@
 # AI models: free options for development, and how to change models safely
 
-Read on 27 December 2026 from the providers' own pages and tested with the project's own key. **The owner approved the plan on 27 December 2026 ([D58](ALIGNMENT.md)). Steps 1 and 2 of section 6, the shared text connection and the model list, are built; the other steps are not.** Free limits change often: read the linked page again before relying on a number.
+Read on 27 December 2026 from the providers' own pages and tested with the project's own key. **The owner approved the plan on 27 December 2026 ([D58](ALIGNMENT.md)). Steps 1 to 3 of section 6, the shared text connection, the model list and the backup rule, are built; the other steps are not.** Free limits change often: read the linked page again before relying on a number.
 
 ## 1. The short answer
 
@@ -109,7 +109,7 @@ Planner, CopyWriter, ContentReviewer     (prompt + format + checks, written once
 
 One `OpenAICompatibleText` class would cover Groq, OpenRouter, Azure and [Cloudflare's text models](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/), because they accept the same request format. Even [Gemini offers it](https://ai.google.dev/gemini-api/docs/openai). Pictures have no such shared format, so `CloudflareImageModel` is one new file behind the existing `ImageModel` contract.
 
-**B. One setting per job, written `provider:model` (built).** The contract is in [DATA-AND-API](DATA-AND-API.md#model-list-and-settings-d58). These are the development lines once steps 3 and 4 are built; today each line takes one model, and the four picture lines take `fixture`.
+**B. One setting per job, written `provider:model` (built).** The contract is in [DATA-AND-API](DATA-AND-API.md#model-list-and-settings-d58). These are the development lines. The first three work today; the four picture lines take `fixture` until step 4 is built.
 
 ```
 ADAURA_AI_PLAN=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
@@ -123,7 +123,7 @@ ADAURA_AI_EDIT=cloudflare:flux-2-klein-4b
 
 The first is used; the next is the backup. Launch means changing these lines and restarting the API and the workers, with no code change.
 
-**C. Use the backup only when it helps (step 3).** Amazon warns that [a rarely used backup often fails when it is needed](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/), so the tests must run it regularly. Go to the next model for "busy", "quota used up", "no answer" and "model gone". Do not go to it for "refused": asking around until some model agrees would weaken safety. For scoring, all items of one campaign should be scored by the same model, or their scores cannot be compared.
+**C. Use the backup only when it helps (built).** The contract is in [DATA-AND-API](DATA-AND-API.md#backup-models-d58). The next model is asked for "busy", "quota used up", "no answer" and "model gone". It is not asked for "refused": asking around until some model agrees would weaken safety. All items of one campaign are scored by the same model, or their scores could not be compared. Amazon warns that [a rarely used backup often fails when it is needed](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/), so the live tests run every check on the backup too, and a worker looks up every chosen model when it starts.
 
 **D. Protect production (built).** With `ADAURA_ENVIRONMENT=production` AdAura refuses to start on fixtures, on Cloudflare, and on Gemini until `ADAURA_GEMINI_BILLING_CONFIRMED=true`. **The live MVP runs as `mvp`, so this does not protect it:** it is a test site, and nothing but our own setting keeps free models off it.
 
@@ -152,7 +152,7 @@ Keep the results with the date and the model name. The best public guide we foun
 
 1. **Done, 27 December 2026.** One shared text connection for plans, ad text and scoring.
 2. **Done, 28 December 2026.** A model list with each model's abilities and price, one setting per job, and the production guard. A wrong pair, such as Schnell for fitting, stops the start.
-3. The backup rule.
+3. **Done, 28 December 2026.** The backup rule: a setting takes several models, and the next one is asked only when the one before cannot answer.
 4. Cloudflare pictures, in one folder that can be deleted without changing anything else. The owner's free account and token are ready (`ADAURA_CLOUDFLARE_ACCOUNT_ID` and `ADAURA_CLOUDFLARE_API_TOKEN` in `api/.env`; no code reads them yet).
 5. The small test set, and one complete campaign from plan to scored ad.
 
