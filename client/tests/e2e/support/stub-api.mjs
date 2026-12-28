@@ -164,7 +164,7 @@ async function handleP2(request, response, url) {
   const method = request.method ?? "GET";
   const body = method === "GET" || method === "DELETE" ? {} : await readJson(request);
   if (url.pathname === "/__stub/p2-reset") resetAssets();
-  const control = controlP2(method, url.pathname, body);
+  const control = controlP2(method, url.pathname, body, url.searchParams);
   if (control) {
     if (url.pathname === "/__stub/p2-reset") {
       setRole(body.role ?? "owner");

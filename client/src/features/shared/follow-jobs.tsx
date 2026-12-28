@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { readJobs } from "./job-actions";
+import { readJobs, type WorkStatus } from "./job-actions";
 import { useWork } from "./use-work";
 
 /**
@@ -9,11 +9,12 @@ import { useWork } from "./use-work";
  * when one of them ends. It only speaks up when that takes long or AdAura cannot be reached.
  */
 export function FollowJobs({ ids }: { ids: string[] }) {
-  return ids.length > 0 ? <Following key={ids.join()} ids={ids} /> : null;
+  return ids.length > 0 ? <FollowWork key={ids.join()} check={() => readJobs(ids)} /> : null;
 }
 
-function Following({ ids }: { ids: string[] }) {
-  const { slow, lost, stopped, again } = useWork(() => readJobs(ids));
+/** The same for any work that `check` can read. Give it a key that changes when the work does. */
+export function FollowWork({ check }: { check: () => Promise<WorkStatus | null> }) {
+  const { slow, lost, stopped, again } = useWork(check);
   const text = lost
     ? "AdAura could not be reached. Checking again…"
     : stopped || slow

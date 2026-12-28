@@ -1,36 +1,56 @@
 import type { Metadata } from "next";
+import { FormMessage } from "@/components/app/page";
 import { CampaignHeader } from "@/features/campaigns/campaign-header";
-import { loadCampaign } from "@/features/creative/load-campaign";
-import { Studio } from "@/features/creative/studio";
-import { PreviewNotice } from "@/features/preview/preview-notice";
+import { AdsBoard } from "@/features/creative/ads-board";
+import { type Ads, loadAds, loadItemQuotes, loadSetQuotes } from "@/features/creative/load-ads";
+import { contentEditable, loadCampaign, onModel, planApproved } from "@/features/creative/load-campaign";
+import { loadFittings, pictureLinks } from "@/features/creative/load-creative";
+import { LockedStep } from "@/features/creative/locked-step";
+import { FirstAds, type Missing } from "@/features/creative/new-ads";
+import { routeFailure } from "@/features/identity/route-failure";
+import type { CampaignDetail, FittingsOut } from "@/features/shared/api-types";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Creative studio" };
+export const metadata: Metadata = { title: "Ads" };
 
 type Params = Promise<{ id: string }>;
-type SearchParams = Promise<{ state?: string }>;
+type SearchParams = Promise<{ set?: string }>;
 
 export default async function StudioPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
-  const { id } = await params;
-  const { state } = await searchParams;
-  const loaded = await loadCampaign(id, "Creative studio");
+  const [{ id }, { set }] = await Promise.all([params, searchParams]);
+  const loaded = await loadCampaign(id, "Ads");
   if (!loaded.campaign) return loaded.fallback;
   const c = loaded.campaign;
-  const base = `/campaigns/${c.id}/studio`;
-  const current = state === "empty" || state === "approved" ? state : "set";
   return (
     <>
-      <CampaignHeader campaign={c} active="ads" title={<>Ad <em>studio.</em></>} actions={
-        <PreviewNotice className="mb-0"
-          current={current}
-          states={[
-            { id: "empty", label: "No set yet", href: `${base}?state=empty` },
-            { id: "set", label: "Set ready", href: base },
-            { id: "approved", label: "Already approved", href: `${base}?state=approved` },
-          ]}
-        />
-      } />
-      <Studio key={current} campaignId={c.id} canEdit={c.can_edit} startEmpty={current === "empty"} approved={current === "approved"} />
+      <CampaignHeader campaign={c} active="ads" title={<>Ad <em>studio.</em></>} />
+      {planApproved(c) ? <Studio campaign={c} wanted={set} /> : <LockedStep campaign={c} />}
     </>
   );
+}
+
+/** What a set is made from and is not there yet. */
+function missingFor(campaign: CampaignDetail, inputs: FittingsOut): Missing[] {
+  const base = `/campaigns/${campaign.id}`;
+  if (!inputs.primary_asset_id) return [{ label: "Add your product photos", href: `${base}/products` }];
+  if (!onModel(campaign) || inputs.readiness.accepted_fitting_id) return [];
+  return [inputs.model?.usable ? { label: "Check and use a fitting", href: `${base}/fitting` } : { label: "Choose a model", href: `${base}/model` }];
+}
+
+async function Studio({ campaign: c, wanted }: { campaign: CampaignDetail; wanted?: string }) {
+  const [ads, inputs, setQuotes, itemQuotes] = await Promise.all([loadAds(c.id, wanted), loadFittings(c.id), loadSetQuotes(c.id), loadItemQuotes()]);
+  const failure = ads.failure ?? inputs.failure;
+  if (failure) return routeFailure(failure);
+  const { set } = ads.data!;
+  const shared = { campaignId: c.id, revision: c.revision, missing: missingFor(c, inputs.data!), canEdit: contentEditable(c) };
+  if (!set || set.status === "failed")
+    return (
+      <FirstAds
+        {...shared}
+        quotes={setQuotes}
+        notice={set && <FormMessage tone="error">{set.failure_message ?? "The ads could not be made."} You were not charged. Try again.</FormMessage>}
+      />
+    );
+  const pictures = await pictureLinks([...set.items, ads.data!.chosen.picture].map((item) => item?.version?.asset_id));
+  return <AdsBoard key={set.id} {...shared} ads={ads.data as Ads & { set: typeof set }} pictures={pictures} setQuotes={setQuotes} itemQuotes={itemQuotes} />;
 }

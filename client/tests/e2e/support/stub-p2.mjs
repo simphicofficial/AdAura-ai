@@ -2,11 +2,12 @@
 // jobs, occasions and business settings. Each rule mirrors the FastAPI behavior the screens
 // depend on; the API's own tests cover the real rules. Test controls live under /__stub/.
 import { createHash, randomUUID } from "node:crypto";
+import { controlContent, resetContent, routeContent, syncContent } from "./stub-content.mjs";
 import { createEvents } from "./stub-events.mjs";
 import { controlModels, loseAnswer, resetModels, routeModels } from "./stub-models.mjs";
 
 const TODAY = "2026-10-20";
-const STAGE_ORDER = { brief: 1, planning: 1, plan_review: 2, creative_input: 3 };
+const STAGE_ORDER = { brief: 1, planning: 1, plan_review: 2, creative_input: 3, generating: 3, content_review: 4, content_approved: 5 };
 const GUIDE = [
   ["brief", "Campaign brief", "Name the campaign and choose its objective, product and how it is shown.",
     ["name", "objective", "product_name", "presentation_mode"]],
@@ -21,6 +22,9 @@ const NEXT = {
   planning: "The plan is being drafted. It appears here when it is ready.",
   plan_review: "Review the plan, edit it if needed, then approve or ask for a new draft.",
   creative_input: "Add your product image. This step opens in the next release.",
+  generating: "Your ads are being made. They appear here when they are ready.",
+  content_review: "Choose a picture and a text, then approve the ad.",
+  content_approved: "The ad is approved. Set up publishing next.",
 };
 const MATERIAL = ["objective", "product_name", "product_description", "presentation_mode"];
 const EDITABLE = ["name", "objective", "product_name", "product_description", "presentation_mode"];
@@ -87,6 +91,7 @@ export const events = createEvents();
 export function resetP2(options = {}) {
   events.reset();
   resetModels();
+  resetContent();
   state = {
     role: options.role ?? "owner",
     campaigns: [],
@@ -357,6 +362,8 @@ const creativeDeps = {
   role: () => state.role,
   campaign: (id) => state.campaigns.find((c) => c.id === id),
   plan: (campaign) => latest(campaign),
+  held: () => state.holdJobs,
+  finish,
 };
 
 /** Handles one P2 request. Returns `{status, body}` or null when the route is not P2. */
@@ -450,7 +457,7 @@ function answer(method, path, query, body, headers, ctx) {
     return { status: 200, body: site };
   }
 
-  const creative = routeModels(method, path, query, body, headers, creativeDeps);
+  const creative = routeModels(method, path, query, body, headers, creativeDeps) ?? routeContent(method, path, query, body, headers, creativeDeps);
   if (creative) return loseAnswer(write) ? { ...creative, drop: true } : creative;
 
   // Campaigns (FR-024, FR-030, FR-032, FR-092–095)
@@ -481,6 +488,7 @@ function answer(method, path, query, body, headers, ctx) {
     const campaign = state.campaigns.find((c) => c.id === match[1]);
     if (!campaign) return err(404, "not_found", "This campaign was not found.");
     const rest = match[2] ?? "";
+    syncContent(campaign, creativeDeps);
     if (rest === "" && method === "GET") return { status: 200, body: detail(campaign) };
     if (rest === "" && method === "PATCH") {
       if (body.expected_revision !== campaign.revision) return err(409, "stale_revision", "The campaign changed since you loaded it. Reload and try again.", { current_revision: campaign.revision });
@@ -494,7 +502,7 @@ function answer(method, path, query, body, headers, ctx) {
         campaign.updated_at = now();
         campaign.updated_by = "usr_stub";
       }
-      if (material && (campaign.stage === "plan_review" || campaign.stage === "creative_input")) {
+      if (material && ["plan_review", "creative_input", "content_review", "content_approved"].includes(campaign.stage)) {
         for (const d of state.decisions.get(campaign.id)) if (d.standing) Object.assign(d, { standing: false, superseded_at: now() });
         campaign.stage = "brief";
       }
@@ -592,7 +600,7 @@ function answer(method, path, query, body, headers, ctx) {
 }
 
 /** Test controls. Returns `{status, body}` or null. */
-export function controlP2(method, path, body) {
+export function controlP2(method, path, body, query) {
   if (method === "POST" && path === "/__stub/p2-reset") {
     resetP2(body);
     return { status: 200, body: { ok: true } };
@@ -659,7 +667,7 @@ export function controlP2(method, path, body) {
     storeVersion(campaign, { ...latest(campaign).brief, tone: "Bold and bright" }, "edited");
     return { status: 200, body: { version: latest(campaign).version } };
   }
-  const creative = controlModels(method, path, body, creativeDeps);
+  const creative = controlModels(method, path, body, creativeDeps) ?? controlContent(method, path, body, query, creativeDeps);
   if (creative) return creative;
   if (method === "GET" && path === "/__stub/keys") return { status: 200, body: { keys: state.sentKeys } };
   if (method === "GET" && path === "/__stub/campaigns") {

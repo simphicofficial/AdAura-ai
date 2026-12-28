@@ -24,11 +24,26 @@ const view = ({ id, kind, status, rejection_message, job_id }) => ({
   byte_size: null, width: null, height: null, job_id, created_at: "2026-10-20T09:00:00Z", checked_at: null, removed_at: null,
 });
 
-/** A ready picture that no browser uploaded: one of the sample photos the app ships. */
-export function storePicture(sample, kind = "generated") {
-  const file = readFileSync(new URL(`../../../public/sample/${sample}.webp`, import.meta.url));
+const sampleFile = (sample) => readFileSync(new URL(`../../../public/sample/${sample}.webp`, import.meta.url));
+const xml = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** The sample cropped to Facebook Feed's shape, with any text drawn where the API draws it (overlays.py `box`). */
+function drawn(sample, { overlays, square, focus }) {
+  const height = square ? 1080 : 1350;
+  const at = { discount: [713, 43, 324, 120], limited_offer: [43, 43, 626, 95], cta: [270, height - 43 - 108, 540, 108] };
+  const boxes = overlays.map(({ kind, text }) => {
+    const [x, y, w, h] = at[kind];
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="#18181b"/><text x="${x + w / 2}" y="${y + h / 2 + 15}" text-anchor="middle" font-family="Arial" font-size="44" font-weight="700" fill="#fff">${xml(text)}</text>`;
+  });
+  const place = focus < 0.34 ? "YMin" : focus > 0.66 ? "YMax" : "YMid";
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 ${height}" width="1080" height="${height}"><image href="data:image/webp;base64,${sampleFile(sample).toString("base64")}" width="1080" height="${height}" preserveAspectRatio="xMid${place} slice"/>${boxes.join("")}</svg>`);
+}
+
+/** A ready picture that no browser uploaded: one of the sample photos the app ships, as it is or `edited`. */
+export function storePicture(sample, kind = "generated", edited = null) {
+  const change = edited && (edited.overlays.length > 0 || edited.square);
   const id = randomUUID();
-  assets.set(id, { id, kind, status: "ready", rejection_message: null, job_id: randomUUID(), file, type: "image/webp", reads: 0 });
+  assets.set(id, { id, kind, status: "ready", rejection_message: null, job_id: randomUUID(), file: change ? drawn(sample, edited) : sampleFile(sample), type: change ? "image/svg+xml" : "image/webp", reads: 0 });
   return id;
 }
 

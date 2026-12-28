@@ -109,7 +109,7 @@ export function ContentReview({
             <h2 id="visual-title" className="text-xs text-muted-foreground">Selected visual</h2>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <FeedPreview />
+            <FeedPreview business="Zariya Official" src={visual.src} copy={{ ...copy, primary_text: copy.primary, language: "roman_urdu" }} />
             <p className="text-xs text-muted-foreground">Visual {visual.slot} · version {visual.version} · 4:5 for Facebook Feed</p>
             {review && (
               <>
