@@ -7,6 +7,9 @@
 - ``GET /v1/campaigns/{campaign_id}``: full detail with its brand snapshot and status history.
 - ``PATCH /v1/campaigns/{campaign_id}``: edit the fields the status allows (FR-095), with
   ``expected_revision``.
+- ``GET /v1/campaigns/{campaign_id}/deletion``: what deleting it would do, to show first.
+- ``DELETE /v1/campaigns/{campaign_id}?expected_revision=``: Owner or Editor removes it for the
+  whole business (D66). A repeat answers 404.
 
 A campaign of another business answers 404, the same as an unknown one.
 """
@@ -153,6 +156,8 @@ class CampaignDetail(CampaignSummary):
     created_at: datetime
     editable_fields: list[str]
     can_edit: bool
+    # The member's role allows deleting. Ask ``/deletion`` whether the campaign allows it now.
+    can_delete: bool
     status_history: list[StatusChangeOut]
     guide: GuideOut
 
@@ -160,6 +165,19 @@ class CampaignDetail(CampaignSummary):
 class CampaignPage(BaseModel):
     campaigns: list[CampaignSummary]
     next_cursor: str | None
+
+
+class DeletionOut(BaseModel):
+    """What deleting would do now. ``counts_until`` says how long the campaign would still count
+    against the plan's limit; null means that its place is free at once."""
+
+    blocked_by: Literal["campaign_live", "work_in_progress"] | None
+    counts_until: datetime | None
+    revision: int
+
+
+class DeletedOut(BaseModel):
+    counts_until: datetime | None
 
 
 class PrefillOut(BaseModel):
@@ -184,6 +202,10 @@ _REFUSALS: dict[str, tuple[int, str]] = {
     "plan_in_progress": (409, "A plan is being drafted. Change these fields when it is ready."),
     "generation_in_progress": (409, "Content is being generated for this campaign. "
                                      "Change this when it is ready."),
+    "not_found": (404, "This campaign was not found."),
+    "campaign_live": (409, "End this campaign before you delete it."),
+    "work_in_progress": (409, "AdAura is still working on this campaign. "
+                              "Try again when it is done."),
 }
 
 
@@ -247,6 +269,7 @@ def _detail(c: Campaign, member: Member, history: list[StatusChange]) -> Campaig
         created_at=c.created_at,
         editable_fields=fields,
         can_edit=bool(fields),
+        can_delete=may_edit,
         status_history=[StatusChangeOut(**vars(h)) for h in history],
         guide=_guide(c),
     )
@@ -263,7 +286,7 @@ def _guide(c: Campaign) -> GuideOut:
 
 
 def _not_found() -> ApiError:
-    return ApiError(404, "not_found", "This campaign was not found.")
+    return _refused(CampaignRefused("not_found"))
 
 
 @router.post("/campaigns", status_code=201, response_model=CampaignDetail,
@@ -353,3 +376,28 @@ async def update_campaign(
             extra["current_revision"] = latest.revision if latest else None
         raise _refused(refusal, extra) from refusal
     return _detail(updated, member, await store.history(member, campaign_id))
+
+
+@router.get("/campaigns/{campaign_id}/deletion", response_model=DeletionOut,
+            dependencies=READS + EDITORS)
+async def get_campaign_deletion(request: Request, campaign_id: UUID,
+                                member: CurrentMember) -> DeletionOut:
+    """What deleting the campaign would do now. Show it before asking for the decision."""
+    found = await _store(request).deletion(member, campaign_id)
+    if found is None:
+        raise _not_found()
+    return DeletionOut(**vars(found))
+
+
+@router.delete("/campaigns/{campaign_id}", response_model=DeletedOut,
+               dependencies=WRITES + EDITORS)
+async def delete_campaign(
+    request: Request, campaign_id: UUID, member: WritableMember,
+    expected_revision: Annotated[int, Query(ge=1)],
+) -> DeletedOut:
+    """Delete the campaign for the whole business. Used credits are not returned (D66)."""
+    try:
+        counts_until = await _store(request).delete(member, campaign_id, expected_revision)
+    except CampaignRefused as refusal:
+        raise _refused(refusal) from refusal
+    return DeletedOut(counts_until=counts_until)

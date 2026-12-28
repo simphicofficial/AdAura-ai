@@ -61,7 +61,8 @@ REQUIRED_FIELDS = frozenset({"name", "objective", "product_name", "presentation_
 
 RefusalCode = Literal["forbidden", "stale_revision", "not_editable", "brand_incomplete",
                       "invalid_cursor", "required", "invalid_value", "plan_in_progress",
-                      "generation_in_progress"]
+                      "generation_in_progress", "not_found", "campaign_live",
+                      "work_in_progress"]
 
 # Stages that hold a plan, its approval or content made from it. A material edit there sends
 # the campaign back to the brief and withdraws every approval, G1 and G2 (FR-095, D29, D42),

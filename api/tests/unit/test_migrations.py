@@ -51,6 +51,8 @@ APPLIED_CLOUD_VERSIONS = [
     # project 2026-12-28 (UTC).
     "20261228182527",
     "20261228183248",
+    # Deleting a campaign and the plan limit (D66), applied to the test project 2026-12-28 (UTC).
+    "20261228185610",
 ]
 
 

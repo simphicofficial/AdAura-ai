@@ -24,6 +24,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from adaura.adapters.brand import PostgresBrandStore
 from adaura.adapters.campaigns import PostgresCampaignStore
+from adaura.adapters.entitlements import PostgresEntitlementStore
 from adaura.adapters.tenancy import Member, resolve_member, tenant_transaction
 from adaura.domain.billing.credits import NoCapacity
 from adaura.domain.brand.rules import plan_save
@@ -291,5 +292,52 @@ def test_exactly_one_of_twenty_concurrent_drafts_wins_the_last_slot(
                 "select campaign_slots_used from adaura.quota_usage where business_id = %s",
                 (owner.business_id,))
             assert await cursor.fetchone() == (SLOTS,)
+
+    run(urls, scenario, tenants)
+
+
+def test_an_unused_draft_is_deleted_for_the_whole_team_and_frees_its_place(
+    urls: tuple[str, str], tenants: Tenants
+) -> None:
+    """D66: gone for everyone, its row and history kept, its place free at once."""
+
+    async def scenario(pool: AsyncConnectionPool, t: Tenants) -> None:
+        owner, editor = await member_of(pool, t, "a", "u1"), await member_of(pool, t, "a", "u2")
+        stranger = await member_of(pool, t, "b", "u4")
+        grant_slots(urls[1], owner.business_id)
+        await complete_brand(pool, owner)
+        store, plan = PostgresCampaignStore(pool), PostgresEntitlementStore(pool)
+        drafts = [await store.create(owner, INPUTS) for _ in range(SLOTS)]
+        with pytest.raises(NoCapacity):
+            await store.create(owner, INPUTS)
+        gone = drafts[0]
+
+        assert await store.deletion(stranger, gone.id) is None
+        for member, revision, code in ((stranger, 1, "not_found"), (editor, 9, "stale_revision")):
+            with pytest.raises(CampaignRefused, match=code):
+                await store.delete(member, gone.id, revision)
+        asked = await store.deletion(editor, gone.id)
+        assert asked is not None
+        assert (asked.blocked_by, asked.counts_until, asked.revision) == (None, None, 1)
+        assert await store.delete(editor, gone.id, asked.revision) is None
+
+        assert await store.get(owner, gone.id) is None
+        listed = (await store.list(owner, None, None, 50)).campaigns
+        assert {c.id for c in listed} == {c.id for c in drafts[1:]}
+        with pytest.raises(CampaignRefused, match="not_found"):
+            await store.delete(editor, gone.id, 2)
+        with pytest.raises(CampaignRefused, match="stale_revision"):
+            await store.update(owner, gone.id,
+                               plan_edit(gone, {"name": "Back"}, 1, owner.role), 1)
+        assert await store.history(owner, gone.id), "the records stay"
+        assert (await plan.usage(owner)).campaign_slots_used == SLOTS - 1
+        await store.create(owner, INPUTS)
+
+        # Nothing but the function can delete, bring back or stop the counting.
+        for change in ("deleted_at = now()", "counts_until = null"):
+            with pytest.raises(pg_errors.InsufficientPrivilege):
+                async with tenant_transaction(pool, owner) as conn:
+                    await conn.execute(f"update adaura.campaigns set {change} where id = %s",  # noqa: S608 -- constant text
+                                       (drafts[1].id,))
 
     run(urls, scenario, tenants)

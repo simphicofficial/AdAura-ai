@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from adaura.adapters.campaigns import Page, StatusChange
+from adaura.adapters.campaigns import Deletion, Page, StatusChange
 from adaura.adapters.tenancy import Member
 from adaura.api.dependencies.auth import current_member
 from adaura.api.errors import install_error_handlers
@@ -87,6 +87,25 @@ class FakeCampaigns:
                           updated_at=self._tick())
         self.rows[campaign_id] = updated
         return updated
+
+    blocked: str | None = None
+    counts_until: datetime | None = None
+
+    async def deletion(self, member: Member, campaign_id: UUID) -> Deletion | None:
+        found = await self.get(member, campaign_id)
+        return found and Deletion(self.blocked, self.counts_until, found.revision)
+
+    async def delete(self, member: Member, campaign_id: UUID,
+                     expected_revision: int) -> datetime | None:
+        found = await self.get(member, campaign_id)
+        if found is None:
+            raise CampaignRefused("not_found")
+        if found.revision != expected_revision:
+            raise CampaignRefused("stale_revision")
+        if self.blocked:
+            raise CampaignRefused(self.blocked)
+        del self.rows[campaign_id]
+        return self.counts_until
 
 
 class FakeBrand:
@@ -305,3 +324,51 @@ def test_the_list_carries_dates_budget_and_picture() -> None:
     [row] = client.get("/v1/campaigns").json()["campaigns"]
     assert row["planned"]["source"] == "plan" and row["planned"]["total_minor"] == 90_000
     assert row["picture_asset_id"] == str(picture)
+
+
+RENEWAL = datetime(2027, 1, 15, tzinfo=UTC)
+
+
+def test_deleting_says_first_what_it_does_and_then_hides_the_campaign() -> None:
+    client, store = build()
+    path = f"/v1/campaigns/{create(client).json()['id']}"
+    store.counts_until = RENEWAL
+    asked = client.get(f"{path}/deletion")
+    assert asked.status_code == 200
+    assert asked.json() == {"blocked_by": None, "counts_until": "2027-01-15T00:00:00Z",
+                            "revision": 1}
+    deleted = client.delete(path, params={"expected_revision": 1})
+    assert deleted.status_code == 200
+    assert deleted.json() == {"counts_until": "2027-01-15T00:00:00Z"}
+    assert client.get(path).status_code == 404
+    assert client.get(f"{path}/deletion").status_code == 404
+    again = client.delete(path, params={"expected_revision": 1})
+    assert again.status_code == 404 and again.json()["code"] == "not_found"
+
+
+def test_a_delete_is_refused_when_live_working_or_changed() -> None:
+    client, store = build()
+    path = f"/v1/campaigns/{create(client).json()['id']}"
+    for code in ("campaign_live", "work_in_progress"):
+        store.blocked = code
+        refused = client.delete(path, params={"expected_revision": 1})
+        assert refused.status_code == 409 and refused.json()["code"] == code
+        assert client.get(f"{path}/deletion").json()["blocked_by"] == code
+    store.blocked = None
+    stale = client.delete(path, params={"expected_revision": 9})
+    assert stale.status_code == 409 and stale.json()["code"] == "stale_revision"
+    assert client.delete(path).status_code == 422
+    assert client.get(path).status_code == 200
+
+
+def test_a_viewer_and_another_business_cannot_delete() -> None:
+    client, store = build()
+    made = create(client).json()
+    path = f"/v1/campaigns/{made['id']}"
+    viewer, _ = build(MemberRole.VIEWER, store)
+    assert viewer.delete(path, params={"expected_revision": 1}).status_code == 403
+    assert viewer.get(f"{path}/deletion").status_code == 403
+    assert made["can_delete"] is True and viewer.get(path).json()["can_delete"] is False
+    stranger, _ = build(store=store, business=uuid4())
+    assert stranger.delete(path, params={"expected_revision": 1}).status_code == 404
+    assert store.rows

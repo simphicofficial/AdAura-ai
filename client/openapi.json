@@ -1100,6 +1100,10 @@
             ],
             "title": "Budget Minor"
           },
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
           "can_edit": {
             "title": "Can Edit",
             "type": "boolean"
@@ -1291,6 +1295,7 @@
           "created_at",
           "editable_fields",
           "can_edit",
+          "can_delete",
           "status_history",
           "guide"
         ],
@@ -2102,6 +2107,70 @@
           "stage"
         ],
         "title": "DecisionOut",
+        "type": "object"
+      },
+      "DeletedOut": {
+        "properties": {
+          "counts_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counts Until"
+          }
+        },
+        "required": [
+          "counts_until"
+        ],
+        "title": "DeletedOut",
+        "type": "object"
+      },
+      "DeletionOut": {
+        "description": "What deleting would do now. ``counts_until`` says how long the campaign would still count\nagainst the plan's limit; null means that its place is free at once.",
+        "properties": {
+          "blocked_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "campaign_live",
+                  "work_in_progress"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked By"
+          },
+          "counts_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counts Until"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "blocked_by",
+          "counts_until",
+          "revision"
+        ],
+        "title": "DeletionOut",
         "type": "object"
       },
       "DescriptionOut": {
@@ -8611,6 +8680,58 @@
       }
     },
     "/v1/campaigns/{campaign_id}": {
+      "delete": {
+        "description": "Delete the campaign for the whole business. Used credits are not returned (D66).",
+        "operationId": "delete_campaign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_revision",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Expected Revision",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Campaign",
+        "tags": [
+          "campaigns"
+        ]
+      },
       "get": {
         "description": "Full campaign detail with its brand snapshot and status history (FR-093).",
         "operationId": "get_campaign",
@@ -8925,6 +9046,50 @@
         "summary": "Record Decision",
         "tags": [
           "planning"
+        ]
+      }
+    },
+    "/v1/campaigns/{campaign_id}/deletion": {
+      "get": {
+        "description": "What deleting the campaign would do now. Show it before asking for the decision.",
+        "operationId": "get_campaign_deletion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Campaign Deletion",
+        "tags": [
+          "campaigns"
         ]
       }
     },
