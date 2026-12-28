@@ -1,4 +1,4 @@
-import type { ItemOut, SetDetailOut } from "@/features/shared/api-types";
+import type { ItemOut, SelectionOut, SetDetailOut } from "@/features/shared/api-types";
 
 /** The API's values in the words the ad screens use. */
 
@@ -29,3 +29,6 @@ export const setWorking = (set: SetDetailOut) => set.status === "running" || (se
 /** Changes whenever this set has something new to show, so a screen knows when to read it again. */
 export const setMark = (set: SetDetailOut) =>
   [set.id, set.status, set.current, ...set.items.map((item) => [item.status, item.version?.id, item.operation?.id, item.operation?.status, item.review?.id, item.review?.status].join(":"))].join("|");
+
+/** The same for the chosen ad on the review screen. */
+export const choiceMark = (selection: SelectionOut) => [selection.revision, selection.stage, selection.fingerprint, ...selection.blockers].join("|");

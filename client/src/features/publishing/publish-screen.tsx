@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { adAccounts, copyVariants, publishSteps, visuals } from "@/features/preview/sample";
+import { adAccounts, approvedAd, publishSteps } from "@/features/preview/sample";
 import { formatDay } from "@/features/shared/format";
 import { cn } from "@/lib/utils";
 
@@ -20,8 +20,7 @@ export type PublishState = "setup" | "submitting" | "review" | "partial" | "reje
 
 /** The preview of a sample ad. This screen has no API yet. */
 function SamplePreview() {
-  const { primary, ...copy } = copyVariants[0];
-  return <FeedPreview business="Zariya Official" src={visuals[0].src} copy={{ ...copy, primary_text: primary, language: "roman_urdu" }} />;
+  return <FeedPreview business="Zariya Official" src={approvedAd.src} copy={approvedAd.copy} />;
 }
 
 function Steps({ state }: { state: PublishState }) {

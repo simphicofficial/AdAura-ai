@@ -1,42 +1,65 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { StatePanel } from "@/components/app/state-panel";
+import { Button } from "@/components/ui/button";
 import { CampaignHeader } from "@/features/campaigns/campaign-header";
-import { ContentReview } from "@/features/creative/content-review";
-import { loadCampaign } from "@/features/creative/load-campaign";
-import { PreviewNotice } from "@/features/preview/preview-notice";
+import { loadAds, loadItemQuotes } from "@/features/creative/load-ads";
+import { contentEditable, loadCampaign, onModel, planApproved } from "@/features/creative/load-campaign";
+import { loadFittings, pictureLinks, read } from "@/features/creative/load-creative";
+import { LockedStep } from "@/features/creative/locked-step";
+import { ReviewAd } from "@/features/creative/review-ad";
+import { routeFailure } from "@/features/identity/route-failure";
+import type { CampaignDetail } from "@/features/shared/api-types";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Content review" };
+export const metadata: Metadata = { title: "Review ad" };
 
 type Params = Promise<{ id: string }>;
-type SearchParams = Promise<{ state?: string }>;
 
-export default async function ReviewPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+// Only the API says what is approved. This page reads nothing from the address but the campaign.
+export default async function ReviewPage({ params }: { params: Params }) {
   const { id } = await params;
-  const { state } = await searchParams;
-  const loaded = await loadCampaign(id, "Content review");
+  const loaded = await loadCampaign(id, "Review ad");
   if (!loaded.campaign) return loaded.fallback;
   const c = loaded.campaign;
-  const base = `/campaigns/${c.id}/review`;
-  const current = state === "blocked" || state === "approved" ? state : "ready";
   return (
     <>
-      <CampaignHeader campaign={c} active="review" title={<>Review <em>ad.</em></>} actions={
-        <PreviewNotice className="mb-0"
-          current={current}
-          states={[
-            { id: "ready", label: "Ready to approve", href: base },
-            { id: "blocked", label: "Blocked", href: `${base}?state=blocked` },
-            { id: "approved", label: "Approved", href: `${base}?state=approved` },
-          ]}
-        />
-      } />
-      <ContentReview name={c.name} product={c.product_name}
-        key={current}
-        campaignId={c.id}
-        canApprove={c.can_edit}
-        blocked={current === "blocked"}
-        initialDecision={current === "approved" ? "approved" : undefined}
-      />
+      <CampaignHeader campaign={c} active="review" title={<>Review <em>ad.</em></>} />
+      {planApproved(c) ? <Review campaign={c} /> : <LockedStep campaign={c} />}
     </>
   );
+}
+
+async function Review({ campaign: c }: { campaign: CampaignDetail }) {
+  const [ads, fittings, plans, quotes] = await Promise.all([
+    loadAds(c.id),
+    onModel(c) ? loadFittings(c.id) : null,
+    read((client) => client.GET("/v1/campaigns/{campaign_id}/plans", { params: { path: { campaign_id: c.id } } })),
+    loadItemQuotes(),
+  ]);
+  const failure = ads.failure ?? fittings?.failure ?? plans.failure;
+  if (failure) return routeFailure(failure);
+  const { picture, text } = ads.data!.chosen;
+  if (!picture || !text) {
+    const made = ads.data!.set !== null;
+    return (
+      <section className="campaign-panel">
+        <StatePanel
+          kind="empty"
+          title={made ? <>Choose your <em>ad first.</em></> : <>There is no <em>ad yet.</em></>}
+          description={made ? "Pick one picture and one text. Then you review and approve them here." : "Make your ads, then choose a picture and a text to review here."}
+          actions={
+            <Button asChild>
+              <Link href={`/campaigns/${c.id}/studio`}>Go to ads</Link>
+            </Button>
+          }
+        />
+      </section>
+    );
+  }
+  const src = picture.version?.asset_id ? (await pictureLinks([picture.version.asset_id]))[picture.version.asset_id] : undefined;
+  const all = fittings?.data?.fittings ?? [];
+  const used = all.findIndex((fitting) => fitting.id === fittings?.data?.readiness.accepted_fitting_id);
+  const plan = plans.data!.decisions.find((each) => each.gate === "g1" && each.standing)?.target_version ?? null;
+  return <ReviewAd campaignId={c.id} ads={ads.data!} picture={picture} text={text} src={src} plan={plan} fitting={used < 0 ? null : all.length - used} quotes={quotes} canDecide={contentEditable(c)} />;
 }

@@ -362,7 +362,11 @@ export function routeContent(method, path, query, body, headers, deps) {
     });
   }
 
-  if (route[2] === "selection" && method === "GET") return { status: 200, body: selectionView(campaign, desk, deps) };
+  if (route[2] === "selection" && method === "GET") {
+    tick(desk, deps);
+    syncContent(campaign, deps);
+    return { status: 200, body: selectionView(campaign, desk, deps) };
+  }
   if (route[2] === "selection") return idem(headers, { ...body, campaign: campaign.id }, () => {
     if (campaign.stage === "generating") return err(409, "generation_in_progress", "Content is being generated. Try again when it is done.");
     if (body.expected_revision !== desk.choice.revision) return err(409, "stale_revision", "The selection changed since you loaded it. Reload and try again.");

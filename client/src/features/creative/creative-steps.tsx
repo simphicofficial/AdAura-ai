@@ -13,7 +13,7 @@ const steps = [
 export function CreativeSteps({ campaignId, onModel, current }: { campaignId: string; onModel: boolean; current: CreativeStep }) {
   if (!onModel) return null;
   return (
-    <nav aria-label="Photo steps" className="creative-tabs compact">
+    <nav aria-label="Photo steps" className="creative-tabs">
       {steps.map(({ id, label, icon: Icon }) => (
         <Link key={id} href={`/campaigns/${campaignId}/${id}`} aria-current={current === id ? "step" : undefined}>
           <Icon className="size-4" />

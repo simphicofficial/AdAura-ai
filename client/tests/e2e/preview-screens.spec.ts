@@ -23,7 +23,6 @@ test.beforeEach(async ({ page, request }) => {
 
 test("each campaign step screen renders and is labelled as a preview", async ({ page }) => {
   const steps: [string, string][] = [
-    ["review", "Selected visual"],
     ["publish", "Publishing account"],
   ];
   for (const [path, heading] of steps) {
@@ -31,15 +30,6 @@ test("each campaign step screen renders and is labelled as a preview", async ({ 
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
     await expect(page.getByRole("complementary", { name: "Design preview" })).toBeVisible();
   }
-});
-
-test("content approval needs the review checkbox", async ({ page }) => {
-  await page.goto(`${origin}/campaigns/${id}/review`);
-  const approve = page.getByRole("button", { name: "Approve content" });
-  await expect(approve).toBeDisabled();
-  await page.getByLabel("I've reviewed the visual and copy.").check();
-  await approve.click();
-  await expect(page.getByText(/Content approved: visual 1 v2/)).toBeVisible();
 });
 
 test("publishing is blocked for an expired account and allowed after approval", async ({ page }) => {

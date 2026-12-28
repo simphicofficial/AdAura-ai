@@ -1,19 +1,11 @@
 /**
- * Sample data for the screens whose API is not connected yet (P3 creative screens, publishing,
- * performance, accounts and billing). Every value here is illustrative. Replace each import with
+ * Sample data for the screens whose API is not connected yet (publishing, performance,
+ * accounts and billing). Every value here is illustrative. Replace each import with
  * the matching API read when the backend route is wired; the shapes follow DATA-AND-API.md loosely.
  */
 
-/** Credit prices per operation (D23 rates and the P3 pricing in the README). */
-export const rates = {
-  plan: 1,
-  model: 4,
-  fitting: 4,
-  visual: 2,
-  rewrite: 1,
-  instruction: 2,
-  replacement: 3,
-} as const;
+/** The credit price of an ad replacement, not yet in the API. */
+export const rates = { replacement: 3 } as const;
 
 export const sampleImages = {
   flatlay: "/sample/flatlay.webp",
@@ -22,174 +14,17 @@ export const sampleImages = {
   model: "/sample/model.webp",
 } as const;
 
-export type ProductImage = { id: string; src: string; name: string; status: "ready" | "checking" | "rejected"; note?: string };
-
-export const productImages: ProductImage[] = [
-  { id: "img-1", src: sampleImages.flatlay, name: "emerald-flatlay.jpg", status: "ready" },
-  { id: "img-2", src: sampleImages.studio, name: "emerald-front.jpg", status: "ready" },
-];
-
-export type SampleModel = {
-  id: string;
-  name: string;
-  source: "upload" | "generated";
-  status: "ready" | "generating" | "failed";
-  src?: string;
-  detail: string;
-  failure?: string;
-};
-
-export const sampleModels: SampleModel[] = [
-  { id: "m-1", name: "Areeba", source: "generated", status: "ready", src: sampleImages.model, detail: "Standing · front view" },
-  { id: "m-2", name: "Studio model 2", source: "generated", status: "generating", detail: "Standing · three-quarter view" },
-  {
-    id: "m-3",
-    name: "Own photo",
-    source: "upload",
-    status: "failed",
-    detail: "Uploaded photo",
-    failure: "The photo is too dark to use. Try one taken in daylight.",
-  },
-];
-
-export type Fitting = { id: string; version: number; src: string; status: "ready" | "accepted" | "rejected"; createdAt: string };
-
-export const earlierFittings: Fitting[] = [
-  { id: "f-1", version: 1, src: sampleImages.studio, status: "rejected", createdAt: "2026-12-10T10:12:00Z" },
-];
-
-export type Treatment = "lifestyle" | "studio" | "promotional";
-
-export const treatments: { id: Treatment; label: string; hint: string }[] = [
-  { id: "lifestyle", label: "Lifestyle", hint: "Your product in a real setting" },
-  { id: "studio", label: "Studio", hint: "Clean backdrop, product first" },
-  { id: "promotional", label: "Promotional", hint: "Room for a price or offer" },
-];
-
-export type Review = {
-  score: number;
-  reason: string;
-  recommendation: { text: string; operation: "instruction" | "rewrite" | "none"; credits: number };
-};
-
-export type Visual = {
-  id: string;
-  slot: number;
-  treatment: Treatment;
-  version: number;
-  src: string | null;
-  status: "ready" | "missing" | "working";
-  review?: Review | "pending";
-};
-
-export const visuals: Visual[] = [
-  {
-    id: "v-1",
-    slot: 1,
-    treatment: "lifestyle",
-    version: 2,
-    src: sampleImages.editorial,
-    status: "ready",
-    review: {
-      score: 8,
-      reason: "The garment is sharp and the courtyard suits the brand's warm, elegant voice.",
-      recommendation: { text: "Lift the shadows on the dupatta so the embroidery reads at small sizes.", operation: "instruction", credits: rates.instruction },
-    },
-  },
-  {
-    id: "v-2",
-    slot: 2,
-    treatment: "lifestyle",
-    version: 1,
-    src: sampleImages.studio,
-    status: "ready",
-    review: {
-      score: 7,
-      reason: "Clear product, but the plain backdrop feels less like the lifestyle brief.",
-      recommendation: { text: "Place the model in a softly lit interior to match the lifestyle direction.", operation: "instruction", credits: rates.instruction },
-    },
-  },
-  { id: "v-3", slot: 3, treatment: "lifestyle", version: 1, src: sampleImages.flatlay, status: "ready", review: "pending" },
-  { id: "v-4", slot: 4, treatment: "lifestyle", version: 0, src: null, status: "missing" },
-];
-
-export type CopyVariant = {
-  id: string;
-  label: string;
-  tone: string;
-  language: string;
-  version: number;
-  headline: string;
-  primary: string;
-  description: string;
-  hashtags: string[];
-  cta: string;
-  review?: Review;
-};
-
-export const copyVariants: CopyVariant[] = [
-  {
-    id: "t-1",
-    label: "Text 1",
-    tone: "Elegant & warm",
-    language: "Roman Urdu",
-    version: 1,
+/** The approved ad on the publishing preview. */
+export const approvedAd = {
+  src: sampleImages.editorial,
+  copy: {
+    language: "roman_urdu",
     headline: "Har lamha, kuch khaas.",
-    primary: "Narm chiffon, bareek karhai aur emerald ka haseen rang. Nayi collection ke saath apna andaaz nikhaarein.",
+    primary_text: "Narm chiffon, bareek karhai aur emerald ka haseen rang. Nayi collection ke saath apna andaaz nikhaarein.",
     description: "Chiffon suit · ready to ship",
     hashtags: ["#EmeraldEdit", "#NewCollection"],
     cta: "Shop now",
-    review: {
-      score: 9,
-      reason: "Warm, on-voice and within Facebook Feed length limits.",
-      recommendation: { text: "Mention the delivery promise in the description.", operation: "rewrite", credits: rates.rewrite },
-    },
   },
-  {
-    id: "t-2",
-    label: "Text 2",
-    tone: "Confident & expressive",
-    language: "English",
-    version: 1,
-    headline: "Emerald, made to be noticed.",
-    primary: "Soft chiffon, fine hand-finished embroidery and a colour that carries the evening. Meet the new collection.",
-    description: "Embroidered chiffon three-piece",
-    hashtags: ["#EmeraldEdit"],
-    cta: "Learn more",
-  },
-  {
-    id: "t-3",
-    label: "Text 3",
-    tone: "Elegant & warm",
-    language: "Urdu",
-    version: 1,
-    headline: "ہر لمحہ، کچھ خاص",
-    primary: "نرم شفون، باریک کڑھائی اور زمرد کا خوبصورت رنگ۔ نئی کلیکشن کے ساتھ اپنا انداز نکھاریں۔",
-    description: "کڑھائی والا شفون تھری پیس",
-    hashtags: ["#EmeraldEdit"],
-    cta: "Shop now",
-  },
-];
-
-export type HistoryEntry = { version: number; what: string; who: string; when: string; current?: boolean };
-
-export const visualHistory: HistoryEntry[] = [
-  { version: 2, what: "Changed with an instruction: “warmer light on the arch”", who: "Hina (Editor)", when: "2026-12-11T09:40:00Z", current: true },
-  { version: 1, what: "Generated in the lifestyle set", who: "AdAura", when: "2026-12-11T09:02:00Z" },
-];
-
-export const precheck = {
-  overall: 8,
-  rows: [
-    { label: "Brand consistency", tone: "success" as const, status: "Matches", text: "Colours, tone and Roman Urdu copy follow brand version v3." },
-    { label: "Format suitability", tone: "success" as const, status: "Ready", text: "4:5 at 1080 × 1350. Headline 22 of 40 characters." },
-    {
-      label: "Policy pre-check",
-      tone: "warning" as const,
-      status: "Advice",
-      text: "“Ready to ship” is a delivery claim. Make sure it is true for every order. AdAura's advice, not Meta's decision.",
-    },
-  ],
 };
 
 export const adAccounts = [

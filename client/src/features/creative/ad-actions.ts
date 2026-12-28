@@ -3,7 +3,7 @@
 import type { AdTextOut } from "@/features/shared/api-types";
 import type { WorkStatus } from "@/features/shared/job-actions";
 import { requireSession } from "@/server/actions";
-import { setMark } from "./ad-words";
+import { choiceMark, setMark } from "./ad-words";
 import { command, type CommandResult } from "./command";
 import { pictureLinks, read } from "./load-creative";
 
@@ -163,4 +163,23 @@ export async function editText(key: string, item: Item, text: TextEdit): Promise
       body: { expected_version: item.version, ...text },
     }),
   );
+}
+
+/** G2: approves or returns exactly the content the member saw. It starts no publishing. */
+export async function decideAd(key: string, campaignId: string, seen: { decision: "approved" | "rejected"; fingerprint: string; revision: number; feedback: string | null }): Promise<CommandResult> {
+  return command(campaignId, key, "Your decision could not be saved.", (client, headers) =>
+    client.POST("/v1/campaigns/{campaign_id}/decisions", {
+      params: { path: { campaign_id: campaignId } },
+      headers,
+      body: { gate: "g2", target_version: seen.revision, fingerprint: seen.fingerprint, decision: seen.decision, feedback: seen.feedback },
+    }),
+  );
+}
+
+/** "done" once the chosen ad stands differently from what the review screen shows. */
+export async function readChoice(campaignId: string, mark: string): Promise<WorkStatus | null> {
+  await requireSession();
+  const { data, failure } = await read((client) => client.GET("/v1/campaigns/{campaign_id}/selection", { params: { path: { campaign_id: campaignId } } }));
+  if (failure) return failure.status < 500 && failure.status !== 429 ? "done" : null;
+  return choiceMark(data) === mark ? "running" : "done";
 }
