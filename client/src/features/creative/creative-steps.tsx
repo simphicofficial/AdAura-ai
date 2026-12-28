@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { CameraIcon, HangerIcon, TeamIcon } from "@/components/icons";
+import { PersonStanding, Scan, Shirt } from "lucide-react";
 
 export type CreativeStep = "products" | "model" | "fitting";
 
 const steps = [
-  { id: "products", label: "Product", icon: CameraIcon },
-  { id: "model", label: "Model", icon: TeamIcon },
-  { id: "fitting", label: "Fitting", icon: HangerIcon },
+  { id: "products", label: "Product", icon: Shirt },
+  { id: "model", label: "Model", icon: PersonStanding },
+  { id: "fitting", label: "Fitting", icon: Scan },
 ] as const;
 
 /** The parts of the Photos step. A product-only campaign has just its photos, so it needs no tabs (UI contract 06a). */

@@ -8,7 +8,7 @@ import { campaignId, control, origin } from "./support/plan-page";
 test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
 
 let page: Page;
-const card = (name: string) => page.getByRole("region", { name: "Your models" }).getByRole("listitem").filter({ hasText: name });
+const card = (name: string) => page.getByRole("region", { name: "Choose a model" }).getByRole("listitem").filter({ hasText: name });
 const next = () => page.getByRole("complementary", { name: "Next step" });
 const open = (id: string) => openReady(page, `${origin}/campaigns/${id}/model`);
 

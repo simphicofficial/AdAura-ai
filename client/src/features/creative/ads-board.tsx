@@ -1,12 +1,13 @@
 "use client";
 
 import Image from "next/image";
+import { Send, WandSparkles } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { FormMessage, SectionTitle } from "@/components/app/page";
 import { TwinLoader } from "@/components/brand/twin-loader";
-import { ArrowIcon, CheckIcon, PlusIcon, SparkleIcon, WarningIcon } from "@/components/icons";
+import { ArrowIcon, CheckIcon, PlusIcon, WarningIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -74,15 +75,15 @@ export function AdsBoard({
           {...more}
           trigger={
             <Button size="sm">
-              <SparkleIcon />
+              <WandSparkles />
               Make new ads
             </Button>
           }
         />
       </SetNotice>
-      <div className="grid items-start gap-[22px] min-[1171px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
-        <div className="grid min-w-0 gap-8">
-          <section aria-label="Pictures" className="grid gap-4 md:grid-cols-[64px_minmax(0,1.35fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-[22px] min-[961px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
+        <div className="campaign-panel grid gap-6">
+          <section aria-label="Pictures" className="grid gap-x-[18px] gap-y-6 md:grid-cols-[70px_minmax(0,1fr)]">
             <ul className="flex gap-3 overflow-x-auto p-1 md:-m-1 md:grid md:content-start">
               {visuals.map((item) => (
                 <li key={item.id} className="shrink-0">
@@ -91,7 +92,7 @@ export function AdsBoard({
                     aria-pressed={item.id === picture?.id}
                     aria-label={`${itemName(item)}${item.treatment ? `, ${item.treatment}` : ""}${item.selected ? ", chosen" : ""}${item.status === "failed" ? ", not made" : ""}`}
                     onClick={() => setPictureId(item.id)}
-                    className="relative grid h-[74px] w-[62px] place-items-center overflow-hidden rounded-xl bg-bright-snow shadow-[0_0_0_1px_var(--border)] aria-pressed:shadow-[0_0_0_2px_var(--crimson-carrot)]"
+                    className="relative grid h-[86px] w-[70px] place-items-center overflow-hidden rounded-xl bg-bright-snow shadow-[0_0_0_1px_var(--border)] aria-pressed:shadow-[0_0_0_2px_var(--crimson-carrot)]"
                   >
                     {srcOf(item) && <Image src={srcOf(item)!} alt="" fill unoptimized className="object-cover" />}
                     {(item.status === "pending" || busy(item)) && <Spinner className="relative size-4" aria-hidden="true" />}
@@ -109,7 +110,7 @@ export function AdsBoard({
                   <MoreAds
                     {...more}
                     trigger={
-                      <button type="button" aria-label="Make more ads" className="grid h-[74px] w-[62px] place-items-center rounded-xl border border-dashed border-input hover:bg-seashell">
+                      <button type="button" aria-label="Make more ads" className="grid h-[86px] w-[70px] place-items-center rounded-xl border border-dashed border-input hover:bg-seashell">
                         <PlusIcon className="size-4" />
                       </button>
                     }
@@ -142,8 +143,8 @@ export function AdsBoard({
                     <PictureTools key={picture.id} {...{ campaignId, approvalNote }} setId={set.id} item={{ ...picture, version: picture.version }} src={srcOf(picture)} quotes={itemQuotes} canEdit={editable && !busy(picture)} />
                   )}
                 </div>
-                <div className="grid min-w-0 content-start gap-4">
-                  <h2 className="text-[17px] font-semibold">
+                <div className="grid min-w-0 content-start gap-4 md:col-span-2">
+                  <h2 className="text-[19px] font-semibold">
                     {itemName(picture)}
                     {picture.treatment && `, ${picture.treatment}`}
                   </h2>
@@ -265,12 +266,21 @@ function Choice({
   let line = "Look through the pictures and texts, then choose one of each.";
   let action: React.ReactNode = null;
   if (same) {
-    line = selection.approved ? `${now} is approved.` : `${now} is your ad. Review it when it looks right.`;
+    line = selection.approved ? `${now} is approved.` : `${now} is your ad. Send it for approval when it looks right.`;
     action = (
       <Button asChild className="w-full">
         <Link href={`/campaigns/${campaignId}/review`}>
-          {selection.approved ? "See the approval" : "Continue to review"}
-          <ArrowIcon />
+          {selection.approved ? (
+            <>
+              See the approval
+              <ArrowIcon />
+            </>
+          ) : (
+            <>
+              <Send aria-hidden="true" />
+              Send for approval
+            </>
+          )}
         </Link>
       </Button>
     );

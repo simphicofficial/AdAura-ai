@@ -1,9 +1,10 @@
 "use client";
 
+import { WandSparkles } from "lucide-react";
 import Image from "next/image";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { FormField, FieldRow } from "@/components/app/form";
-import { PlusIcon, SparkleIcon, UploadIcon } from "@/components/icons";
+import { PlusIcon, UploadIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -74,7 +75,7 @@ export function CreateModel({ campaignId, quote }: { campaignId: string; quote: 
               </Button>
             </DialogClose>
             <Button type="submit" disabled={!ready} loading={running !== null} loadingText="Starting…">
-              <SparkleIcon />
+              <WandSparkles />
               {quote ? `Create for ${credits(quote.credits)}` : "Create model"}
             </Button>
           </DialogFooter>
@@ -86,22 +87,24 @@ export function CreateModel({ campaignId, quote }: { campaignId: string; quote: 
 }
 
 /** A photo of a real person needs the consent statement the API keeps, confirmed for this photo (D37). */
-export function UploadModel({ campaignId, consent }: { campaignId: string; consent: { statement_version: string; text: string } | null }) {
+export function UploadModel({ campaignId, consent, name, trigger }: { campaignId: string; consent: { statement_version: string; text: string } | null; name?: string; trigger?: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline">
-          <UploadIcon />
-          Upload a photo
-        </Button>
+        {trigger ?? (
+          <Button variant="outline">
+            <UploadIcon />
+            Upload a photo
+          </Button>
+        )}
       </DialogTrigger>
-      <DialogContent>{open && <PhotoForm campaignId={campaignId} consent={consent} done={() => setOpen(false)} />}</DialogContent>
+      <DialogContent>{open && <PhotoForm name={name} campaignId={campaignId} consent={consent} done={() => setOpen(false)} />}</DialogContent>
     </Dialog>
   );
 }
 
-function PhotoForm({ campaignId, consent, done }: { campaignId: string; consent: { statement_version: string; text: string } | null; done: () => void }) {
+function PhotoForm({ campaignId, consent, name, done }: { campaignId: string; name?: string; consent: { statement_version: string; text: string } | null; done: () => void }) {
   const { images, error: fileError, add, remove, retry } = useImageUploads([], 1, "model_photo");
   const { run, running, error } = useCommand();
   const [confirmed, setConfirmed] = useState(false);
@@ -147,12 +150,12 @@ function PhotoForm({ campaignId, consent, done }: { campaignId: string; consent:
           </div>
         </div>
       ) : (
-        <FormField label="Photo" htmlFor="model_photo" hint="JPG or PNG, up to 10 MB, at least 600 pixels on the shortest side.">
+        <FormField label="Photo" htmlFor="model_photo" hint="JPG, PNG or WebP, up to 10 MB, at least 600 pixels on the shortest side.">
           <Input id="model_photo" type="file" accept={IMAGE_TYPES.join()} className="h-auto py-2" onChange={(event) => add(event.target.files)} />
         </FormField>
       )}
       <FormField label="Name" htmlFor="photo_name">
-        <Input id="photo_name" name="display_name" placeholder="Sana" maxLength={80} required />
+        <Input id="photo_name" name="display_name" defaultValue={name} placeholder="Sana" maxLength={80} required />
       </FormField>
       {consent ? (
         <label className="flex items-start gap-3 rounded-xl bg-seashell p-3.5 text-sm">

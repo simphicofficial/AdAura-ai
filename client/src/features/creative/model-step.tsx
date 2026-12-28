@@ -1,17 +1,18 @@
 "use client";
 
+import { WandSparkles } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { SectionTitle } from "@/components/app/page";
-import { ArrowIcon, SparkleIcon, TeamIcon } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
+import { ArrowIcon, TeamIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type { ModelOut, QuoteOut } from "@/features/shared/api-types";
 import { FollowJobs } from "@/features/shared/follow-jobs";
 import { cn } from "@/lib/utils";
 import { archiveModel, chooseModel, requestFitting } from "./model-actions";
+import { CreativeSteps } from "./creative-steps";
 import { CreateModel, UploadModel } from "./new-model";
 import { credits, PriceNote } from "./price";
 import { StepFailure, StepRail } from "./step-rail";
@@ -67,11 +68,12 @@ export function ModelStep({
   return (
     <>
       <FollowJobs ids={generating} />
-      <div className="grid items-start gap-[22px] min-[1171px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
-        <section aria-labelledby="library-title" className="grid min-w-0 gap-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-56 flex-1">
-              <SectionTitle id="library-title">Your models</SectionTitle>
+      <div className="grid items-start gap-[22px] min-[961px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
+        <section aria-labelledby="library-title" className="campaign-panel grid gap-5">
+          <CreativeSteps campaignId={campaignId} onModel current="model" />
+          <div className="grid gap-3">
+            <div>
+              <SectionTitle id="library-title">Choose a model</SectionTitle>
               <p className="text-sm text-muted-foreground">Models belong to your business, so you can use them again.</p>
             </div>
             {canEdit && (
@@ -91,7 +93,7 @@ export function ModelStep({
               </p>
             </div>
           ) : (
-            <ul className="grid grid-cols-2 gap-4 md:grid-cols-3">
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(170px,100%),1fr))] gap-4">
               {models.map((model) => (
                 <ModelCard
                   key={model.id}
@@ -129,14 +131,14 @@ export function ModelStep({
           action={
             fit !== "none" || !canEdit ? (
               <Button asChild className="w-full">
-                <Link href={fit === "accepted" ? `/campaigns/${campaignId}/studio` : next}>
+                <Link href={fit === "accepted" ? `/campaigns/${campaignId}/products` : next}>
                   {fit === "accepted" ? "Continue to ads" : "See the fitting"}
                   <ArrowIcon />
                 </Link>
               </Button>
             ) : (
               <Button className="w-full" onClick={fitNow} disabled={!chosen?.usable || !mainPhoto || !quote?.affordable} loading={running === "fit"} loadingText="Starting…">
-                <SparkleIcon />
+                <WandSparkles />
                 {quote ? `Create fitting for ${credits(quote.credits)}` : "Create fitting"}
               </Button>
             )
@@ -162,7 +164,7 @@ export function ModelStep({
               </h2>
               <ul className="mt-3 grid gap-3 text-sm">
                 {chosen && <Input src={pictures[chosen.asset_id ?? ""]} name={chosen.display_name} what="Model" />}
-                {mainPhoto && <Input src={mainPhoto.src} name="Main photo" what="Your product" />}
+                {mainPhoto && <Input src={mainPhoto.src} name="Main photo" what="Main product photo" />}
               </ul>
             </section>
           )}
@@ -223,7 +225,7 @@ function ModelCard({
           <Image src={src} alt={`Model ${name}`} fill unoptimized className="object-cover" />
         ) : model.status === "generating" ? (
           <p className="grid justify-items-center gap-3">
-            <SparkleIcon className="size-6" />
+            <WandSparkles className="size-6" />
             Being created. You can leave this page.
           </p>
         ) : model.status === "failed" ? (
@@ -238,11 +240,11 @@ function ModelCard({
       </div>
       <div className="flex min-h-8 flex-wrap items-center gap-2">
         {chosen ? (
-          <Badge variant="info">Chosen</Badge>
+          <span className="cm-badge cm-approval">Chosen</span>
         ) : model.status === "generating" ? (
-          <Badge variant="muted">In progress</Badge>
+          <span className="cm-badge cm-approval">In progress</span>
         ) : model.status === "failed" ? (
-          <Badge variant="danger">Not created</Badge>
+          <span className="cm-badge cm-problem">Not created</span>
         ) : null}
         {usable &&
           (warn ? (

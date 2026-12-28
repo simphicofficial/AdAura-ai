@@ -23,7 +23,7 @@ export default async function StudioPage({ params, searchParams }: { params: Par
   const c = loaded.campaign;
   return (
     <>
-      <CampaignHeader campaign={c} active="ads" title={<>Ad <em>studio.</em></>} />
+      <CampaignHeader campaign={c} active="creative" title={<>Ad <em>studio.</em></>} />
       {planApproved(c) ? <Studio campaign={c} wanted={set} /> : <LockedStep campaign={c} />}
     </>
   );

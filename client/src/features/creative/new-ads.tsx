@@ -1,10 +1,11 @@
 "use client";
 
+import { WandSparkles } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { FormField } from "@/components/app/form";
 import { SectionTitle } from "@/components/app/page";
-import { ArrowIcon, SparkleIcon } from "@/components/icons";
+import { ArrowIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -90,7 +91,7 @@ function AdsForm({ campaignId, revision, quotes, done }: { campaignId: string; r
       </div>
       <div className="grid gap-2">
         <Button type="submit" disabled={!quote?.affordable} loading={running !== null} loadingText="Starting…">
-          <SparkleIcon />
+          <WandSparkles />
           {quote ? `Make ads for ${credits(quote.credits)}` : "Make ads"}
         </Button>
         <p className="text-[13px] text-muted-foreground">{quote?.affordable ? "You pay only for pictures that are made." : <PriceNote quote={quote} />}</p>

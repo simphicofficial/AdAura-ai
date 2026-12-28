@@ -7,10 +7,14 @@ import { campaignId, control, origin } from "./support/plan-page";
 test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
 
 let page: Page;
-const rail = () => page.getByRole("complementary", { name: "Next step" });
+const rail = () => page.getByRole("complementary", { name: "Approval" });
 const approve = () => rail().getByRole("button", { name: "Approve ad" });
-const checkbox = () => rail().getByLabel("I've checked the picture and the text.");
-const open = (id: string, query = "") => openReady(page, `${origin}/campaigns/${id}/review${query}`);
+const checkbox = () => rail().getByLabel("I've checked picture and text.");
+const open = async (id: string, query = "") => {
+  await openReady(page, `${origin}/campaigns/${id}/review${query}`);
+  await page.getByText("What you're approving").click();
+};
+const advice = () => page.getByText("AdAura on picture 1");
 
 test.beforeAll(async ({ browser, request }) => {
   page = await (await browser.newContext()).newPage();
@@ -21,9 +25,10 @@ test.afterAll(() => page.close());
 test("the shown ad is approved after the check, and nothing is published or spent", async ({ request }) => {
   const id = await seedAds(request, "selected");
   await open(id);
-  await expect(page.getByRole("figure", { name: "Facebook Feed preview" })).toContainText("Har lamha, kuch khaas.");
-  await expect(page.getByText("To check: Check this claim")).toBeVisible();
-  await expect(page.getByText("Matches your brand")).toBeVisible();
+  await expect(page.getByRole("figure", { name: "Facebook ad preview" })).toContainText("Har lamha, kuch khaas.");
+  await expect(page.getByText("Check this claim.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Campaign summary" })).toContainText("PKR 60,000");
+  await advice().click();
   await expect(page.getByText("9 out of 10").first()).toBeVisible();
   await expect(approve()).toBeDisabled();
   await checkbox().check();
@@ -32,7 +37,7 @@ test("the shown ad is approved after the check, and nothing is published or spen
   const state = await contentState(request, id);
   expect([state.stage, state.selection.decisions.length, state.selection.decisions[0].gate]).toEqual(["content_approved", 1, "g2"]);
   expect((await creativeState(request)).credits).toBe(112);
-  await expect(rail().getByRole("link", { name: "Set up publishing" })).toHaveAttribute("href", `/campaigns/${id}/publish`);
+  await expect(rail().getByRole("link", { name: "Continue to publish" })).toHaveAttribute("href", `/campaigns/${id}/publish`);
 });
 
 test("nothing in the address approves an ad", async ({ request }) => {
@@ -52,7 +57,7 @@ test("a change made elsewhere is shown, and takes the check with it", async ({ r
   await expect(rail().getByRole("alert")).toContainText("The latest is shown now.");
   await expect(checkbox()).not.toBeChecked();
   await expect(approve()).toBeDisabled();
-  await expect(page.getByText("1, version 2")).toBeVisible();
+  await expect(page.getByText("Picture 1, version 2")).toBeVisible();
   expect((await contentState(request, id)).selection.decisions).toHaveLength(0);
 });
 
@@ -70,11 +75,12 @@ test("changes are asked for with a reason, and the ad stays unapproved", async (
   const id = await seedAds(request, "selected");
   await open(id);
   await rail().getByRole("button", { name: "Ask for changes" }).click();
-  await rail().getByLabel("What should change?").fill("Show more of the dupatta.");
-  await rail().getByRole("button", { name: "Ask for changes" }).click();
+  await page.getByRole("dialog").getByLabel("What should change?").fill("Show more of the dupatta.");
+  await page.getByRole("dialog").getByRole("button", { name: "Ask for changes" }).click();
   await expect(rail().getByRole("heading", { name: "Changes were asked for" })).toBeVisible();
   await expect(rail().getByText("“Show more of the dupatta.”").first()).toBeVisible();
-  await expect(rail().getByRole("link", { name: "Change the ad" })).toHaveAttribute("href", `/campaigns/${id}/studio`);
+  await page.getByRole("link", { name: "Edit image" }).click();
+  await expect(page.getByRole("heading", { name: "Review note" })).toBeVisible();
   expect((await contentState(request, id)).stage).toBe("content_review");
 });
 
@@ -82,11 +88,12 @@ test("advice followed here waits for the new version and its review", async ({ r
   const id = await seedAds(request, "selected");
   await open(id);
   await control(request, "job", { hold: true });
+  await advice().click();
   await page.getByRole("button", { name: "Apply for 2 credits" }).click();
   await expect(rail().getByText("A new version of the picture is being made.")).toBeVisible();
   await expect(checkbox()).toBeDisabled();
   await control(request, "job", { hold: false, finish: true });
-  await expect(page.getByText("1, version 2")).toBeVisible();
+  await expect(page.getByText("Picture 1, version 2")).toBeVisible();
   await expect(checkbox()).toBeEnabled();
 });
 
@@ -120,4 +127,15 @@ test("without a choice or a plan the step says what comes first, and a Viewer ca
   await open(await seedAds(request, "selected", { role: "viewer" }));
   await expect(rail().getByText("An Owner or Editor decides.")).toBeVisible();
   await expect(rail().getByRole("button")).toHaveCount(0);
+});
+
+test("the ad is seen as each platform shows it, and can be kept for later", async ({ request }) => {
+  const id = await seedAds(request, "selected");
+  await open(id);
+  await page.getByRole("button", { name: "Instagram" }).click();
+  await expect(page.getByRole("figure", { name: "Instagram ad preview" })).toBeVisible();
+  await expect(page.getByText("Preview only · Approval stays on Facebook")).toBeVisible();
+  await rail().getByRole("button", { name: "Save for later" }).click();
+  await expect(page).toHaveURL(/\/campaigns$/);
+  expect((await contentState(request, id)).selection.decisions).toHaveLength(0);
 });

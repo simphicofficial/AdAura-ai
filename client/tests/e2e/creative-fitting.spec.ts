@@ -20,10 +20,10 @@ test("a fitting is accepted after a look, and the ads come next", async ({ reque
   const id = await seedCreative(request, "fitting");
   await open(id);
   await expect(page.getByRole("heading", { name: "Does the product look right?" })).toBeVisible();
-  await expect(page.getByText("Waiting for your decision")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Version 2, waiting for your decision" })).toBeAttached();
   await expect.poll(() => page.getByRole("img", { name: /Fitting version 2/ }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(100);
   await next().getByRole("button", { name: "Use this fitting" }).click();
-  await expect(page).toHaveURL(/\/studio$/);
+  await expect(page).toHaveURL(/\/products$/);
   await open(id);
   await expect(page.getByRole("heading", { name: "This fitting is approved" })).toBeVisible();
   expect((await creativeState(request)).fittings).toEqual(["rejected", "accepted"]);
@@ -39,7 +39,7 @@ test("a rejected fitting can be made again, with progress, and is paid once", as
   await expect(page.getByText("Fitting your product on the model")).toBeVisible();
   await expect(next().getByRole("button")).toHaveCount(0);
   await control(request, "job", { hold: false, finish: true });
-  await expect(page.getByRole("heading", { name: "Version 3" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Version 3/ })).toBeAttached();
   await expect(next().getByRole("button", { name: "Use this fitting" })).toBeVisible();
   expect((await creativeState(request)).credits).toBe(108);
 });
@@ -60,8 +60,8 @@ test("a decision on a fitting whose inputs changed is refused and explained", as
   await creative(request, { clearModel: true, campaignId: id });
   await next().getByRole("button", { name: "Use this fitting" }).click();
   await expect(next().getByRole("alert")).toContainText("This changed since you opened it.");
-  await expect(page.getByText("No model chosen")).toBeVisible();
-  await expect(next().getByRole("button", { name: /Create fitting/ })).toBeDisabled();
+  await expect(next().getByRole("link", { name: "Choose a model" })).toBeVisible();
+  await expect(next().getByRole("button")).toHaveCount(0);
 });
 
 test("a Viewer sees the fitting without a decision", async ({ request }) => {

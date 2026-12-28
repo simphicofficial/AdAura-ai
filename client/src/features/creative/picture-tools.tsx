@@ -1,9 +1,10 @@
 "use client";
 
+import { RefreshCw, WandSparkles } from "lucide-react";
 import Image from "next/image";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { ChoiceGroup, FormField } from "@/components/app/form";
-import { EditIcon, HistoryIcon, SparkleIcon, VisualsIcon } from "@/components/icons";
+import { HistoryIcon, VisualsIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -57,14 +58,14 @@ export function PictureTools({
   return (
     <div className="grid gap-2.5">
       <div className="flex flex-wrap gap-2">
-        <Tool icon={<EditIcon />} label="Edit with words" title={`Edit ${itemName(item).toLowerCase()} with words`} description="Say what to change. The product itself stays the same." notes={[dropped, approvalNote]} quote={edit} action="Edit" send={(form, key, quote) => editWithWords(key, at, value(form, "instruction"), quote!.rate_version)}>
+        <Tool icon={<WandSparkles />} label="Edit with words" title={`Edit ${itemName(item).toLowerCase()} with words`} description="Say what to change. The product itself stays the same." notes={[dropped, approvalNote]} quote={edit} action="Edit" send={(form, key, quote) => editWithWords(key, at, value(form, "instruction"), quote!.rate_version)}>
           <FormField label="What should change?" htmlFor="instruction">
             <Textarea id="instruction" name="instruction" rows={3} minLength={3} maxLength={300} required placeholder="Make the background softer and brighter" />
           </FormField>
         </Tool>
         <Crop {...{ item, src, at, approvalNote }} />
         <AddText {...{ item, at, approvalNote }} />
-        <Tool icon={<SparkleIcon />} label="Try again" title={`Make ${itemName(item).toLowerCase()} again`} description="A new picture from the same plan and photos." notes={[dropped, approvalNote]} quote={again} action="Make it" send={(_, key, quote) => makeAgain(key, at, quote!.rate_version)} />
+        <Tool icon={<RefreshCw />} label="Try again" title={`Make ${itemName(item).toLowerCase()} again`} description="A new picture from the same plan and photos." notes={[dropped, approvalNote]} quote={again} action="Make it" send={(_, key, quote) => makeAgain(key, at, quote!.rate_version)} />
         {history}
       </div>
       <p className="text-[13px] text-muted-foreground">

@@ -1,9 +1,10 @@
 "use client";
 
+import { WandSparkles } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { FormField } from "@/components/app/form";
 import { FormMessage } from "@/components/app/page";
-import { EditIcon, HistoryIcon, SparkleIcon } from "@/components/icons";
+import { EditIcon, HistoryIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -41,7 +42,7 @@ export function AdText({ campaignId, setId, objective, item, quote, canEdit, app
     return item.status === "pending" ? <p className="text-sm text-muted-foreground">The text is being written.</p> : <FormMessage tone="error">{item.failure_message ?? "This text was not made."}</FormMessage>;
   const at = { campaignId, setId, itemId: item.id, version: version.number };
   return (
-    <div className="grid gap-5 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+    <div className="grid gap-6">
       <div className="grid min-w-0 content-start gap-4">
         {editing ? (
           <EditForm {...{ at, objective, copy, approvalNote }} close={() => setEditing(false)} />
@@ -217,7 +218,7 @@ function Rewrite({ at, item, quote, tone, approvalNote }: { at: Parameters<typeo
     <Dialog open={open} onOpenChange={(next) => (clear(), setOpen(next))}>
       <DialogTrigger asChild>
         <Button variant="outline">
-          <SparkleIcon />
+          <WandSparkles />
           {quote ? `Rewrite for ${credits(quote.credits)}` : "Rewrite"}
         </Button>
       </DialogTrigger>

@@ -75,7 +75,7 @@ test("a picture and a text are chosen together and stay chosen", async ({ reques
   await page.reload();
   await expect(next().getByText("Picture 2 with Text 3 is your ad.")).toBeVisible();
   await expect(pictures().getByRole("button", { name: /Picture 2.*chosen/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(next().getByRole("link", { name: "Continue to review" })).toHaveAttribute("href", `/campaigns/${id}/review`);
+  await expect(next().getByRole("link", { name: "Send for approval" })).toHaveAttribute("href", `/campaigns/${id}/review`);
 });
 
 test("another choice after the approval asks first, then withdraws it", async ({ request }) => {

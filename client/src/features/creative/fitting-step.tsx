@@ -1,5 +1,6 @@
 "use client";
 
+import { WandSparkles } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,12 +8,12 @@ import type { ReactNode } from "react";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { FormMessage } from "@/components/app/page";
 import { TwinLoader } from "@/components/brand/twin-loader";
-import { ArrowIcon, CheckIcon, HangerIcon, SparkleIcon } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
+import { ArrowIcon, CheckIcon, HangerIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type { FittingItemOut, FittingsOut, QuoteOut } from "@/features/shared/api-types";
 import { FollowJobs } from "@/features/shared/follow-jobs";
 import { decideFitting, requestFitting } from "./model-actions";
+import { CreativeSteps } from "./creative-steps";
 import { credits, PriceNote } from "./price";
 import { StepRail } from "./step-rail";
 import { useCommand } from "./use-command";
@@ -58,7 +59,7 @@ export function FittingStep({
   const working = current?.status === "generating";
   const deciding = current?.status === "generated";
   const picture = current?.result_asset_id ? pictures[current.result_asset_id] : undefined;
-  const ads = `/campaigns/${campaignId}/studio`;
+  const ads = `/campaigns/${campaignId}/products`;
 
   const make = () => quote && run("make", { after: fittings[0]?.id, revision: data.campaign_revision }, (key) => requestFitting(key, campaignId, quote.rate_version));
   const decide = (decision: "accepted" | "rejected") =>
@@ -69,7 +70,7 @@ export function FittingStep({
 
   const makeButton = (label: string, variant: "default" | "outline") => (
     <Button className="w-full" variant={variant} onClick={make} disabled={inputsMissing || !quote?.affordable || running !== null} loading={running === "make"} loadingText="Starting…">
-      <SparkleIcon />
+      <WandSparkles />
       {quote ? `${label} for ${credits(quote.credits)}` : label}
     </Button>
   );
@@ -82,7 +83,16 @@ export function FittingStep({
 
   let title = "Create a fitting";
   let text: ReactNode = data.model && !inputsMissing ? `AdAura fits your main photo to ${data.model.display_name}. You check the result before it is used.` : "A fitting needs a model and a main product photo.";
-  let action: ReactNode = canEdit ? makeButton("Create fitting", "default") : null;
+  let action: ReactNode = !canEdit ? null : inputsMissing ? (
+    <Button asChild className="w-full">
+      <Link href={`/campaigns/${campaignId}/${data.model?.usable ? "products" : "model"}`}>
+        {data.model?.usable ? "Add a product photo" : "Choose a model"}
+        <ArrowIcon />
+      </Link>
+    </Button>
+  ) : (
+    makeButton("Create fitting", "default")
+  );
   if (working) {
     title = "Making the fitting";
     text = "This usually takes about a minute. You can leave this page.";
@@ -133,48 +143,43 @@ export function FittingStep({
   return (
     <>
       <FollowJobs ids={working ? [current.job_id] : []} />
-      <div className="grid items-start gap-[22px] min-[1171px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
-        <div className="fitting-comparison">
-          <section aria-labelledby="fitting-title" className="grid min-w-0 gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="fitting-title" className="text-xl font-semibold tracking-[-0.04em]">
-                {current && !working ? `Version ${current.version}` : "Fitting"}
+      <div className="grid items-start gap-[22px] min-[961px]:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
+        <div className="campaign-panel grid gap-5">
+          <CreativeSteps campaignId={campaignId} onModel current="fitting" />
+          <div className="fitting-comparison">
+            <section aria-labelledby="fitting-title" className="min-w-0">
+              <h2 id="fitting-title" className="sr-only">
+                {current && !working ? `Version ${current.version}, ${deciding ? "waiting for your decision" : (outcomes[current.status] ?? current.status).toLowerCase()}` : "Fitting"}
               </h2>
-              {current && (
-                <Badge variant={current === accepted ? "success" : current.status === "failed" || current.status === "rejected" ? "danger" : "info"}>
-                  {deciding ? "Waiting for your decision" : (outcomes[current.status] ?? current.status)}
-                </Badge>
-              )}
-            </div>
-            <div className="relative grid aspect-[4/5] place-items-center overflow-hidden rounded-[20px] bg-bright-snow p-6 text-center text-sm text-muted-foreground" aria-live="polite">
-              {working ? (
-                <TwinLoader label="Fitting your product on the model" />
-              ) : picture ? (
-                <Image src={picture} alt={`Fitting version ${current!.version}: your product on ${data.model?.display_name ?? "the model"}`} fill unoptimized className="object-cover" />
-              ) : current?.failure_message ? (
-                <FormMessage tone="error">{current.failure_message}</FormMessage>
-              ) : current ? (
-                <p>The picture cannot be shown now. Reload to try again.</p>
-              ) : (
-                <p className="grid justify-items-center gap-3">
-                  <HangerIcon className="size-8 text-rusty-spice" />
-                  {fittings.length > 0 ? "The model or main photo changed, so the earlier fitting no longer applies." : "The fitting shows here."}
-                </p>
-              )}
-            </div>
-          </section>
-          <section aria-labelledby="compare-title" className="min-w-0">
-            <h2 id="compare-title" className="mb-3 text-[15px] leading-7 font-semibold">
-              Compare with
-            </h2>
-            <ul className="fitting-inputs grid gap-4">
-              <Compare src={pictures[data.primary_asset_id ?? ""]} title="Your product photo" href={`/campaigns/${campaignId}/products`} link={canEdit ? "Change photo" : null} />
-              <Compare src={pictures[data.model?.asset_id ?? ""]} title={data.model?.display_name ?? "No model chosen"} href={`/campaigns/${campaignId}/model`} link={canEdit ? (data.model ? "Change model" : "Choose a model") : null} />
-              {earlier.map((fitting) => (
-                <Compare key={fitting.id} src={pictures[fitting.result_asset_id!]} title={`Version ${fitting.version}`} text={outcomes[fitting.status]} />
-              ))}
-            </ul>
-          </section>
+              <div className="relative grid aspect-[4/5] place-items-center overflow-hidden rounded-[20px] bg-bright-snow p-6 text-center text-sm text-muted-foreground shadow-elevation" aria-live="polite">
+                {working ? (
+                  <TwinLoader label="Fitting your product on the model" />
+                ) : picture ? (
+                  <Image src={picture} alt={`Fitting version ${current!.version}: your product on ${data.model?.display_name ?? "the model"}`} fill unoptimized className="object-cover" />
+                ) : current?.failure_message ? (
+                  <FormMessage tone="error">{current.failure_message}</FormMessage>
+                ) : current ? (
+                  <p>The picture cannot be shown now. Reload to try again.</p>
+                ) : (
+                  <p className="grid justify-items-center gap-3">
+                    <HangerIcon className="size-8 text-rusty-spice" />
+                    {fittings.length > 0 ? "The model or main photo changed, so the earlier fitting no longer applies." : "The fitting shows here."}
+                  </p>
+                )}
+              </div>
+            </section>
+            <section aria-labelledby="compare-title" className="min-w-0">
+              <h2 id="compare-title" className="mb-3 text-sm leading-5 font-semibold tracking-normal">
+                Compare with
+              </h2>
+              <ul className="fitting-inputs grid gap-5">
+                <Compare src={pictures[data.primary_asset_id ?? ""]} title="Your product photo" />
+                {earlier.map((fitting) => (
+                  <Compare key={fitting.id} src={pictures[fitting.result_asset_id!]} title={`Version ${fitting.version}`} text={outcomes[fitting.status]} />
+                ))}
+              </ul>
+            </section>
+          </div>
         </div>
         <StepRail
           title={title}
@@ -187,14 +192,14 @@ export function FittingStep({
             <h2 id="checks-title" className="!text-[15px]">
               Check these three things
             </h2>
-            <ul className="mt-3 grid gap-2.5 text-sm text-muted-foreground">
+            <div className="mt-3 grid gap-2.5 text-sm">
               {checks.map((check) => (
-                <li key={check} className="flex items-center gap-2.5">
-                  <CheckIcon className="size-4 shrink-0 text-rusty-spice" strokeWidth={2.2} />
+                <label key={check} className="flex cursor-pointer items-center gap-2.5">
+                  <input type="checkbox" className="size-[18px] shrink-0 accent-crimson-carrot" />
                   {check}
-                </li>
+                </label>
               ))}
-            </ul>
+            </div>
           </section>
         </StepRail>
       </div>
@@ -202,17 +207,12 @@ export function FittingStep({
   );
 }
 
-function Compare({ src, title, text, href, link }: { src: string | undefined; title: string; text?: string; href?: string; link?: string | null }) {
+function Compare({ src, title, text }: { src: string | undefined; title: string; text?: string }) {
   return (
     <li className="min-w-0 text-sm">
-      <span className="relative block aspect-[4/5] overflow-hidden rounded-xl bg-bright-snow">{src && <Image src={src} alt={title} fill unoptimized className="object-cover" />}</span>
+      <span className="relative block aspect-[8/9] overflow-hidden rounded-xl bg-bright-snow">{src && <Image src={src} alt={title} fill unoptimized className="object-cover object-top" />}</span>
       <span className="mt-2 block truncate font-medium">{title}</span>
-      {text && <span className="block text-[13px] text-muted-foreground">{text}</span>}
-      {href && link && (
-        <Link href={href} className="inline-flex min-h-6 items-center text-[13px] font-medium text-rusty-spice underline-offset-4 hover:underline">
-          {link}
-        </Link>
-      )}
+      {text && <span className="mt-1.5 block text-[13px] text-muted-foreground">{text}</span>}
     </li>
   );
 }

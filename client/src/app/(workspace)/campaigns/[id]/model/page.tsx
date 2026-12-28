@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { CampaignHeader } from "@/features/campaigns/campaign-header";
-import { CreativeSteps } from "@/features/creative/creative-steps";
 import { contentEditable, hasAds, loadCampaign, onModel, planApproved } from "@/features/creative/load-campaign";
 import { loadFittings, loadModels, loadQuote, MODELS_SHOWN, pictureLinks, read } from "@/features/creative/load-creative";
 import { LockedStep } from "@/features/creative/locked-step";
@@ -24,7 +23,6 @@ export default async function ModelPage({ params, searchParams }: { params: Para
   return (
     <>
       <CampaignHeader campaign={c} active="creative" title={<>Choose a <em>model.</em></>} />
-      <CreativeSteps campaignId={c.id} onModel={onModel(c)} current="model" />
       {!planApproved(c) ? <LockedStep campaign={c} /> : !onModel(c) ? <SkippedStep campaignId={c.id} step="model step" /> : <Models campaign={c} all={models === "all"} />}
     </>
   );

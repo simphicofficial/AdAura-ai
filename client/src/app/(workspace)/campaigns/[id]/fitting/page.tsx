@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { CampaignHeader } from "@/features/campaigns/campaign-header";
-import { CreativeSteps } from "@/features/creative/creative-steps";
 import { FittingStep } from "@/features/creative/fitting-step";
 import { contentEditable, hasAds, loadCampaign, onModel, planApproved } from "@/features/creative/load-campaign";
 import { loadFittings, loadQuote, pictureLinks } from "@/features/creative/load-creative";
@@ -22,7 +21,6 @@ export default async function FittingPage({ params }: { params: Params }) {
   return (
     <>
       <CampaignHeader campaign={c} active="creative" title={<>Virtual <em>fitting.</em></>} />
-      <CreativeSteps campaignId={c.id} onModel={onModel(c)} current="fitting" />
       {!planApproved(c) ? <LockedStep campaign={c} /> : !onModel(c) ? <SkippedStep campaignId={c.id} step="product fitting" /> : <Fitting campaign={c} />}
     </>
   );

@@ -26,7 +26,7 @@ export function StepRail({
   children?: ReactNode;
 }) {
   return (
-    <aside aria-label="Next step" className="grid min-w-0 gap-4 min-[1171px]:sticky min-[1171px]:top-6">
+    <aside aria-label="Next step" className="grid min-w-0 gap-4 min-[961px]:sticky min-[961px]:top-6">
       <section className="campaign-panel wash grid gap-3">
         <h2>{title}</h2>
         {text && <p className="text-sm text-muted-foreground">{text}</p>}

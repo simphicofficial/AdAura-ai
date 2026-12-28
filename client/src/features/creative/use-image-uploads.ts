@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { finishUpload, readImageChecks, startUpload, type UploadKind } from "./image-actions";
 import type { SavedImage } from "./load-product-images";
 
-export const IMAGE_TYPES = ["image/jpeg", "image/png"];
+/** The API keeps JPG and PNG. A WebP is turned into one of them here before it is sent. */
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 10 * 1024 * 1024;
 const CHECK_EVERY_MS = 2_000;
 
@@ -25,6 +26,23 @@ export type ScreenImage = {
 /** Images that hold one of the campaign's places: everything that can still be saved. */
 export const counts = (image: ScreenImage) => image.status !== "rejected";
 
+async function accepted(file: File): Promise<Blob> {
+  if (file.type !== "image/webp") return file;
+  const picture = await createImageBitmap(file);
+  const canvas = Object.assign(document.createElement("canvas"), { width: picture.width, height: picture.height });
+  const pen = canvas.getContext("2d")!;
+  pen.drawImage(picture, 0, 0);
+  picture.close();
+  const save = (type: string) => new Promise<Blob>((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail()), type, 0.95));
+  const png = await save("image/png");
+  if (png.size <= MAX_BYTES) return png;
+  // JPG has no transparency, so what was see-through becomes white rather than black.
+  pen.globalCompositeOperation = "destination-over";
+  pen.fillStyle = "#fff";
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  return save("image/jpeg");
+}
+
 /**
  * Product image uploads (FR-040): ask for a link, send the file from the browser straight to
  * private storage, then follow the background check. The API trusts only that check, so the
@@ -44,9 +62,10 @@ export function useImageUploads(saved: SavedImage[], maxImages: number, kind: Up
     patch(key, { status: "uploading", message: undefined });
     const fail = (message: string) => patch(key, { status: "failed", message });
     try {
-      const ticket = await startUpload(file.type, file.size, kind);
+      const body = await accepted(file);
+      const ticket = await startUpload(body.type, body.size, kind);
       if ("error" in ticket) return fail(ticket.error);
-      const stored = await fetch(ticket.url, { method: "PUT", headers: ticket.headers, body: file });
+      const stored = await fetch(ticket.url, { method: "PUT", headers: ticket.headers, body });
       if (!stored.ok) return fail("The upload did not finish.");
       const refusal = await finishUpload(ticket.assetId);
       if (refusal) return fail(refusal.error);
@@ -63,7 +82,7 @@ export function useImageUploads(saved: SavedImage[], maxImages: number, kind: Up
     const added: ScreenImage[] = [];
     for (const file of Array.from(files)) {
       if (!IMAGE_TYPES.includes(file.type)) {
-        setError("Use a JPG or PNG image.");
+        setError("Use a JPG, PNG or WebP image.");
       } else if (file.size > MAX_BYTES) {
         setError(`${file.name} is larger than 10 MB.`);
       } else if (free <= 0) {
