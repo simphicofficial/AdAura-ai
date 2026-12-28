@@ -1,20 +1,70 @@
 # Frontend and backend conflicts
 
-## Photos, ads and review (/campaigns/{id}/products to /review)
+## Campaign screens (/campaigns to /campaigns/{id}/publish)
 
-The screens follow the API. Each point is something the prototype shows and the API does not do, or does differently. Each needs an owner decision before any backend work.
+The owner's rule: AdAura-Prototype-Reference decides the design. The frontend builds every part of it, also where the API has no support yet. Those parts work in the browser only. They are kept in local storage for one member, business and campaign, so other members and devices do not see them, and clearing the browser removes them.
 
-- **Platform.** The prototype offers and previews Instagram. The product publishes to Facebook Feed only, so only that preview is shown.
-- **Scores.** The prototype shows 92 of 100. The API gives 1 to 10, and that is what is shown.
-- **Ad text.** The prototype has a destination link, an intent, a competitor name and an emphasis question. The copy contract has none of them; a request takes tones, a scene and the number of pictures. Language and tone of an existing text cannot be edited by hand.
-- **Text without pictures.** The prototype drafts text on its own. The API makes texts and pictures in one set. A single text can be rewritten alone, and that never touches a picture.
-- **Background.** The prototype has presets and an upload. The API takes a written scene only.
-- **Text on pictures.** The prototype places any text freely. The API has a discount, an offer and a call to action, each in a fixed place. One of them cannot be removed alone; restoring an earlier version removes it.
-- **Picture style.** The API gives each picture its style. A member cannot choose it per picture.
-- **Photos.** JPG and PNG only (the prototype also names WebP). The API stores no file names or thumbnails.
-- **Models and fittings.** Removing a model is final. An approved fitting cannot be withdrawn, only replaced by approving another.
-- **Team review.** The prototype has comments and "Send for approval". The API has only the decision of an Owner or Editor, with a written reason when changes are asked for.
-- **Publish.** The Publish preview still opens from a link before the ad is approved. Close it when its API is connected.
+The last column is what the backend team needs to add or decide. Items marked **Owner** need a product decision first, because they go against the PRD or cost credits.
+
+### Campaign list
+
+| The prototype has | What the frontend does today | Needed from the backend |
+| --- | --- | --- |
+| Delete a campaign | Hides it in this browser only. The campaign stays on the server and still counts against the plan. | Delete or archive a campaign, with rules for running ones. |
+| Budget, dates and a picture on each card | The list answer has none of them. Dates and budget come from one extra plan request for each campaign, or from what was typed in this browser. The picture is a sample for the product. | Budget, start and end date and a thumbnail link in the list answer. |
+| Pause, resume and end | Changes the plan kept in this browser. Nothing is sent to Meta. | Delivery commands with permission checks, and the state read back from Meta. |
+| Upcoming posts | Counts the posts planned in this browser. | Scheduled posts, see Publish. |
+
+### Brief and plan
+
+| The prototype has | What the frontend does today | Needed from the backend |
+| --- | --- | --- |
+| Target audience, duration in days, an occasion in free words | Sent to the planner as sentences inside `notes`. An occasion from the business calendar is sent by its id. The typed values stay in this browser. | `audience`, `days` and a free-text occasion in the plan request, stored on the campaign. Start date and budget should be stored there too. |
+| Drafting again after changing only the dates, budget or audience | While the plan waits for approval, it is turned down with the new values as notes, which drafts a new version for 1 credit. | A redraft request with typed fields. |
+| The same change after the plan is approved | The API refuses it (`not_plannable`). The member is told what to change instead. | A way to draft a new plan for an approved campaign. |
+| Lifestyle as a third photo style | Not selectable. The brief offers On a model and Product only, as the prototype's brief does. | See Brand profile, point 1. |
+| Location and language on the plan | Read from the brand profile today, not from the version the plan was made with. | Both in the plan answer. |
+
+### Photos & ads: Image
+
+| The prototype has | What the frontend does today | Needed from the backend |
+| --- | --- | --- |
+| WebP photos | Converted to PNG or JPG in the browser before upload. | Accept WebP, or confirm that the conversion stays. |
+| Background presets, a described background and an uploaded one | The preview shows them. Only words are sent, as `scene` (200 characters). The uploaded picture itself is never sent. | Preset ids, a background asset and a generated background. |
+| Free text on the picture in a chosen place | Shown in the previews in this browser. It is not part of the stored picture. The API's own three overlays stay available under the picture tools. | Free text with a position, and removing one overlay alone. |
+| One picture for each generation | The API makes 3 to 5 pictures and 3 texts in one set. All are shown. | **Owner:** confirm the number of pictures and the price of a single one. |
+| Switching between model and product only inside the studio | The photo style belongs to the brief, and changing it withdraws the approved plan. The studio leads to the brief. | **Owner:** decide whether the style may change without a new plan. |
+
+### Photos & ads: Content
+
+| The prototype has | What the frontend does today | Needed from the backend |
+| --- | --- | --- |
+| Drafts from an intent, a product difference, a competitor and their message | Written in the browser from the member's own words, free of charge. No model is called. Rewriting a stored text uses the API and 1 credit. | The four fields in the text request, and a request for texts without pictures. |
+| Caption up to 1,500 and description up to 500 characters | The API allows 125 and 30, a headline of 40 and 5 hashtags. Longer text can be typed but must be shortened before review. | **Owner:** confirm the limits for each placement. |
+| Any call to action | Only the buttons the API offers for the campaign's goal are accepted. | **Owner:** confirm the list for each goal. |
+| Destination link | Kept in this browser and shown on the ad previews. | A checked link stored with the ad and included in its approval. Publishing cannot work without it. |
+| Instagram | Previewed only. | **Owner:** the PRD publishes to Facebook Feed only. Decide whether Instagram is in scope. |
+
+### Review
+
+| The prototype has | What the frontend does today | Needed from the backend |
+| --- | --- | --- |
+| Save for later | A mark in this browser. | A saved state on the campaign, if the team should see it. |
+| Approving everything on the ad | The approval covers the picture and text versions. It does not cover the link, the free text on the picture or Instagram. | Those values inside the approved version, so that a later change withdraws the approval. |
+| Scores out of 100 | The API's own 1 to 10 is shown. | **Owner:** choose one scale. |
+
+### Publish
+
+| The prototype has | What the frontend does today | Needed from the backend |
+| --- | --- | --- |
+| Budget, dates, posts each week, a split between platforms and a posting calendar | All worked out and kept in this browser. | A schedule for one approved ad version, with its total checked on the server. |
+| Page and Instagram account | Shows the business name as an example. | The connected accounts and their state, see Ad accounts. |
+| Final approval, publish now and scheduling | Changes the plan kept in this browser. The screen says that nothing is sent to Meta. | The publish approval, the Meta publish worker and its receipts. |
+| Campaign score | Counted in the browser from a fixed checklist. It is not a forecast. | Nothing, unless the score should be stored or use market data. |
+
+### Differences where the API does more
+
+These have no place in the prototype and were kept: trying a failed picture again, version history, quality findings on each ad, "Keep it as it is", plan versions and the explanation of every step (under More actions). An approved fitting can only be replaced by approving another, and removing a model is final.
 
 ## Brand profile (/brand)
 
