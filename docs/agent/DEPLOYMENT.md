@@ -44,7 +44,7 @@ Expected use of the credit is $1–4 a month, about $8 at worst if the disks are
 - **The 90-day rule.** Azure for Students may remove resources after 90 days with no activity. Terraform rebuilds everything, and backups live in the storage account. Sign in to the portal at least once a month.
 - **Month 12.** The free VMs and registry end after 12 months. Before then, renew the student offer if still eligible, or move to Pay-As-You-Go. A paid setup would run the workers on Container Apps with KEDA scaling.
 - **Supabase Free.** It has 500 MB of database, **1 GB of files** and **no backups**, and it pauses after 7 idle days. The scheduler's queries keep it active; this is unverified until a quiet week passes. An alert fires at 70% of file storage.
-- **AI models.** `ai_provider = "fixture"` answers every AI job with made-up results. To use a real model for one job, name it in `ai_models`, for example `ai_models = { plan = "gemini:gemini-3.5-flash-lite" }`; the API and both VMs get the same values. A backup follows after a comma: `plan = "gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite"` ([settings](DATA-AND-API.md#model-list-and-settings-d58)). Gemini's free tier has no image quota, and Google may use free-tier prompts, so send it test data only. Cloudflare pictures are for local development: their two settings are not in Terraform or Key Vault, so a worker VM does not start with a `cloudflare:` model. **Nothing else stops free models here:** the production guard does not cover the `mvp` environment.
+- **AI models.** `ai_provider = "fixture"` answers every AI job with made-up results. To use a real model for one job, name it in `ai_models`, for example `ai_models = { plan = "gemini:gemini-3.5-flash-lite" }`; the API and both VMs get the same values. A backup follows after a comma: `plan = "gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite"` ([settings](DATA-AND-API.md#model-list-and-settings-d58)). Gemini's free tier has no image quota, and Google may use free-tier prompts, so send it test data only. Cloudflare pictures also work on the MVP test site since 29 December 2026 (D67): their two secrets are in Key Vault, and [Real AI models](#real-ai-models-on-the-mvp-d58-d67) has the steps. **Nothing else stops free models here:** the production guard does not cover the `mvp` environment.
 - **Azure AI (Foundry) on the student subscription, checked 22 December 2026; nothing deployed.** Microsoft's [quota page](https://learn.microsoft.com/en-us/azure/foundry/openai/quotas-limits) fixes student subscriptions at Tier 0, with no increases: `gpt-4.1-mini` 200 requests and 200,000 tokens a minute, `text-embedding-3-small`, `o4-mini` (already past its retirement date) and `gpt-5-mini` at 0. No image model is in that table; student quota for FLUX and MAI-Image is unknown. Claude and other Marketplace models are excluded. The subscription's region policy allows Korea Central, UAE North, Malaysia West, Austria East and East Asia; `gpt-4.1-mini` GlobalStandard is listed in Korea Central and UAE North ($0.40 in, $1.60 out per 1M tokens; "Legacy", retires 14 April 2027). `Microsoft.CognitiveServices` is not registered, so real quota is unproven. Using it also needs a new AI adapter, because the app supports only Gemini. The credit terms say "most Azure products" and do not name Azure OpenAI.
 
 ## First setup
@@ -345,6 +345,25 @@ Occasion emails are off until these steps are done, in this order. A worker that
 **To stop all emails at once**, set `ADAURA_EMAIL_PROVIDER=off` in `/etc/adaura/config.env` on VM-A and restart its services. No new email is written, so nothing piles up; written ones wait up to 23 hours and are then given up.
 
 **When `billing-inbox` reports `email_failed` or `email_misconfigured`:** the line holds the reason. `email_misconfigured` is a wrong key or an unverified domain, and the email is tried again every hour. `expired` means it was given up after 23 hours. To unblock an address after a mistake, an operator deletes its row from `adaura.email_suppressions`.
+
+## Real AI models on the MVP (D58, D67)
+
+Until these steps are done the live site answers with made-up plans, texts, scores and pictures marked FIXTURE. A worker that names a model without its key refuses to start, so **the keys come before the setting**.
+
+1. **Secrets exist.** `terraform apply` once, with `ai_models` still empty. It adds `cloudflare-account-id` and `cloudflare-api-token`.
+2. **Store the keys** (owner): `set-app-secrets.ps1 -VaultName <key_vault_name>`, for `gemini-api-key`, `cloudflare-account-id` and `cloudflare-api-token`. Press Enter for the others.
+3. **Settings for the API.** Put the `ai_models` block of `terraform.tfvars.example` in `terraform.tfvars` and apply.
+4. **Settings for both VMs.** They keep the list and settings they were built with, so run [set-ai-models.sh](../../infra/azure/scripts/set-ai-models.sh) once on each. It holds the same models as step 3 and can be run again:
+
+   ```powershell
+   az vm run-command invoke -g <resource_group> -n <queue_vm> --command-id RunShellScript --scripts "@infra/azure/scripts/set-ai-models.sh"
+   az vm run-command invoke -g <resource_group> -n <media_vm> --command-id RunShellScript --scripts "@infra/azure/scripts/set-ai-models.sh"
+   ```
+
+5. **Release.** Approve a Deploy run. It gives the API its new settings and restarts the workers with the keys.
+6. **Check.** Draft a plan, make pictures and a text, and read `adaura.ai_usage`: the models must be the chosen ones, not `fixture-…`.
+
+**To go back**, remove the `ADAURA_AI_…` lines from step 4 on both VMs, restart their services, empty `ai_models` and release. **Limits:** both are free plans with a daily quota, and Google may use free-tier prompts, so use made-up brands and photos only. When a quota is used up, the work fails with a message and the credits return.
 
 ## Going live with Paddle (not done)
 

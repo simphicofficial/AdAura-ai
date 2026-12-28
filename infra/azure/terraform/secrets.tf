@@ -30,10 +30,14 @@ locals {
     "clerk-webhook-secret" = ["api"]
     "worker-database-url"  = ["queue", "media"]
     "gemini-api-key"       = ["queue", "media"]
-    "redis-url"            = ["api", "queue", "media"]
-    "supabase-secret-key"  = ["api", "queue", "media"]
-    "redis-password"       = ["queue"]
-    "backup-database-url"  = ["queue"]
+    # Cloudflare pictures (D58), only for the MVP test site. Remove both lines, and the two names
+    # in vms.tf, when the launch models are chosen.
+    "cloudflare-account-id" = ["queue", "media"]
+    "cloudflare-api-token"  = ["queue", "media"]
+    "redis-url"             = ["api", "queue", "media"]
+    "supabase-secret-key"   = ["api", "queue", "media"]
+    "redis-password"        = ["queue"]
+    "backup-database-url"   = ["queue"]
     # Paddle sandbox (D52): the API creates checkouts and portal links; the queue VM's batch
     # worker and scheduler read subscriptions back. The webhook secret is the API's only.
     "paddle-api-key"        = ["api", "queue"]

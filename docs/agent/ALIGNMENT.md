@@ -388,6 +388,11 @@ Evidence, read on 26 December 2026: in [LinkedIn's one-week test](https://www.li
 - **A repeated save** is not a conflict when the newest plan already holds exactly the same edit, as in the campaign brief. Any other newer version refuses the edit, and nothing is overwritten.
 - **Refused edits** are shown at their field. The API's own sentences are used for plan rules (`invalid_plan`); its technical input errors (`invalid_input`) are reworded in `features/planning/edit-errors.ts`. A new plan rule in the API needs a look at that file.
 
+**D67 · Real AI models on the MVP test site · Owner decision, 29 December 2026 · amends D58.** The live site runs real models instead of fixtures: Gemini 3.5 Flash-Lite (3.1 as backup) for plans, ad text and scores, and Cloudflare FLUX.2 Klein 4B for pictures (FLUX.1 Schnell as backup for fashion models only).
+- **Why.** Fixture pictures are coloured blocks marked FIXTURE, which cannot be shown to anyone.
+- **What it is not.** These are free plans, so this is for the test site with made-up brands and photos. The launch models and a paid plan are still to be chosen, and `production` still refuses both.
+- **Where.** The keys are in Key Vault, the choice is in `ai_models` and `infra/azure/scripts/set-ai-models.sh`; steps in [DEPLOYMENT](DEPLOYMENT.md#real-ai-models-on-the-mvp-d58-d67).
+
 **D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
 
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.
