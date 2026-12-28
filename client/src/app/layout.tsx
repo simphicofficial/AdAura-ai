@@ -57,6 +57,8 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
             appearance={appearance}
             taskUrls={{ "choose-organization": "/select-business" }}
             localization={clerkWording}
+            // Without it Clerk goes to `/`, which is the landing page.
+            afterSignOutUrl="/sign-in"
           >
             <TooltipProvider>{children}</TooltipProvider>
           </ClerkProvider>

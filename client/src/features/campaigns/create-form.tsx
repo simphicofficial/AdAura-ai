@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { unstable_rethrow } from "next/navigation";
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { FormMessage, PageTitle } from "@/components/app/page";
 import { ArrowIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type { Category } from "@/features/overview/categories";
 import type { OccurrenceOut, PrefillOut } from "@/features/shared/api-types";
+import { sending } from "@/features/shared/sending";
 import { createCampaign, type CreateState } from "./actions";
 import { blankPlanning, campaignFields, type Brief, type BriefField } from "./brief";
-import { BillingHint, CampaignSections, PlanningSection } from "./brief-sections";
+import { BillingHint } from "./billing-hint";
+import { CampaignSections, PlanningSection } from "./brief-sections";
 import { BriefSummary } from "./brief-summary";
 
 type Props = {
@@ -37,22 +38,10 @@ export function NewCampaignHeading() {
   );
 }
 
-/** The browser may not reach AdAura at all, for example offline. Then nothing typed is lost. */
-async function sendBrief(previous: CreateState, form: FormData): Promise<CreateState> {
-  try {
-    return await createCampaign(previous, form);
-  } catch (error) {
-    unstable_rethrow(error);
-    return {
-      status: "error",
-      code: "unreachable",
-      message: "AdAura could not be reached. Check your connection and try again.",
-      campaignId: previous.campaignId,
-      nextKey: String(form.get("idempotency_key")),
-      nextPlanKey: String(form.get("plan_idempotency_key")),
-    };
-  }
-}
+const sendBrief = sending(createCampaign, (previous, form) => ({
+  campaignId: previous.campaignId,
+  nextPlanKey: String(form.get("plan_idempotency_key")),
+}));
 
 /** The new campaign brief: fast-launch values to confirm, a live summary, then save or draft the plan (FR-032). */
 export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, occasions, occasion = "", category }: Props) {

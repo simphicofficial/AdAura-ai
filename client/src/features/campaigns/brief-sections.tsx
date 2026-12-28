@@ -2,7 +2,6 @@
 
 import { Megaphone, MessageCircle, MousePointerClick, ShoppingCart } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChoiceGroup, FieldRow, FormField } from "@/components/app/form";
 import { Input } from "@/components/ui/input";
@@ -113,18 +112,6 @@ export function CampaignSections({ brief, set, errors = {}, locked = [], sources
         />
       </BriefSection>
     </>
-  );
-}
-
-const billingCodes = new Set(["no_capacity", "insufficient_credits"]);
-
-/** The way out when a refusal is about the plan's limits or credits. */
-export function BillingHint({ code }: { code?: string }) {
-  if (!billingCodes.has(code ?? "")) return null;
-  return (
-    <p>
-      <Link href="/billing">See plans and credits</Link>
-    </p>
   );
 }
 

@@ -189,7 +189,7 @@ async function handleP2(request, response, url) {
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://stub");
   const path = url.pathname;
-  if (path === "/health") return send(response, 200, { status: "ok" });
+  if (path === "/health") return send(response, 200, { status: "ok", service: "adaura-api" });
   if (request.method === "POST" && path === "/__stub/pending") {
     pending = true;
     return send(response, 200, { pending });

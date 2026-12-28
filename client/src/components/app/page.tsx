@@ -133,8 +133,8 @@ export function Facts({
             tone === "dark" ? "border-panel-border" : "border-border",
           )}
         >
-          <dt className={tone === "dark" ? "text-panel-muted" : "text-muted-foreground"}>{item.label}</dt>
-          <dd className="text-right font-medium">{item.value}</dd>
+          <dt className={cn("[overflow-wrap:normal]", tone === "dark" ? "text-panel-muted" : "text-muted-foreground")}>{item.label}</dt>
+          <dd className="min-w-0 text-right font-medium">{item.value}</dd>
         </div>
       ))}
     </dl>

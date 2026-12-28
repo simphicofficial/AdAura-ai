@@ -1,35 +1,20 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { choose } from "./support/select";
-import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
+import { clerkTestsEnabled } from "./support/identity";
+import { control, decision, dialog, openAsOwner, origin, resetPlans, storedPlans, stubApi } from "./support/plan-page";
 
 // FR-025 to FR-030: the expanded plan and the G1 decision, against the stub API.
 test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
 test.describe.configure({ mode: "serial" });
 
-const stubApi = "http://127.0.0.1:8109";
-const origin = "http://localhost:3109";
 let id = "";
 
-async function reset(request: APIRequestContext, data: Record<string, unknown> = {}) {
-  await request.post(`${stubApi}/__stub/p2-reset`, { data: { brandComplete: true, campaigns: 3, ...data } });
-  const stub = await (await request.get(`${stubApi}/__stub/campaigns`)).json();
-  id = stub.campaigns.find((c: { name: string }) => c.name === "Autumn edit · Emerald").id;
-}
-
 test.beforeEach(async ({ page, request }) => {
-  await setupClerkTestingToken({ page });
-  await request.post(`${stubApi}/__stub/ready`);
-  await request.post(`${stubApi}/__stub/brand-reset`);
-  await reset(request);
-  const { owner, businessA } = loadFixtures();
-  await signInTo(page, owner.email, businessA.id, origin);
+  id = await openAsOwner(page, request);
 });
 
-const decision = (page: Page) => page.getByRole("region", { name: "Plan decision" });
 const timeline = (page: Page) => page.getByRole("region", { name: "Campaign timeline" });
 const budget = (page: Page) => page.getByRole("region", { name: "Budget allocation" });
-const dialog = (page: Page) => page.getByRole("dialog");
-const stored = async (request: APIRequestContext) => (await request.get(`${stubApi}/v1/campaigns/${id}/plans`)).json();
 
 /** Approving is two steps: the button, then the confirmation. */
 async function approve(page: Page) {
@@ -70,7 +55,7 @@ test("approving asks first, records G1 and moves on", async ({ page, request }) 
   await expect(dialog(page).getByText("does not publish anything or spend your ad budget")).toBeVisible();
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
   await expect(dialog(page)).toHaveCount(0);
-  expect((await stored(request)).decisions).toHaveLength(0);
+  expect((await storedPlans(request, id)).decisions).toHaveLength(0);
 
   await approve(page);
   await expect(page).toHaveURL(new RegExp(`/campaigns/${id}\\?approved=1$`));
@@ -84,12 +69,12 @@ test("approving asks first, records G1 and moves on", async ({ page, request }) 
 
 test("approving an outdated version shows the reload message", async ({ page, request }) => {
   await page.goto(`${origin}/campaigns/${id}/plan`);
-  await request.post(`${stubApi}/__stub/edit-plan-elsewhere`, { data: { campaignId: id } });
+  await control(request, "edit-plan-elsewhere", { campaignId: id });
   await approve(page);
   await expect(page.getByText("The plan changed since you loaded it. Reload and review it again.")).toBeVisible();
   await page.getByRole("link", { name: "Load the latest plan" }).click();
   await expect(page.getByText("Version 2, edited")).toBeVisible();
-  expect((await stored(request)).decisions).toHaveLength(0);
+  expect((await storedPlans(request, id)).decisions).toHaveLength(0);
 });
 
 test("asking for a new draft names its cost, drafts a version and lists the history", async ({ page }) => {
@@ -149,7 +134,7 @@ test("saving without a change closes the editor and keeps the version", async ({
   await decision(page).getByRole("button", { name: "Edit plan" }).click();
   await dialog(page).getByRole("button", { name: "Save plan" }).click();
   await expect(dialog(page)).toHaveCount(0);
-  expect((await stored(request)).versions).toHaveLength(1);
+  expect((await storedPlans(request, id)).versions).toHaveLength(1);
   await expect(decision(page).getByRole("button", { name: "Approve plan" })).toBeEnabled();
 });
 
@@ -160,11 +145,11 @@ test("cancelling an edit changes nothing", async ({ page, request }) => {
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(decision(page).getByRole("button", { name: "Edit plan" })).toBeFocused();
-  expect((await stored(request)).versions).toHaveLength(1);
+  expect((await storedPlans(request, id)).versions).toHaveLength(1);
 });
 
 test("an earlier version is shown read-only", async ({ page, request }) => {
-  await request.post(`${stubApi}/__stub/edit-plan-elsewhere`, { data: { campaignId: id } });
+  await control(request, "edit-plan-elsewhere", { campaignId: id });
   await page.goto(`${origin}/campaigns/${id}/plan?version=1`);
   await expect(page.getByText("This is an earlier version.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve plan" })).toHaveCount(0);
@@ -172,7 +157,7 @@ test("an earlier version is shown read-only", async ({ page, request }) => {
 });
 
 test("a Viewer sees the plan but no decision buttons", async ({ page, request }) => {
-  await reset(request, { role: "viewer" });
+  id = await resetPlans(request, { role: "viewer" });
   await page.goto(`${origin}/campaigns/${id}/plan`);
   await expect(page.getByText("Only an Owner or Editor can approve this plan.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve plan" })).toHaveCount(0);

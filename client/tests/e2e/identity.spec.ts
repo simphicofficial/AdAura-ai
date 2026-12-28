@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { deleteUser, findUserByEmail } from "./support/clerk-admin";
 import {
   clerkTestsEnabled,
@@ -15,8 +15,14 @@ test.describe.configure({ mode: "serial" });
 const stubApi = "http://127.0.0.1:8109";
 const strongPassword = "Linen-Lawn-Season-2026!";
 
-test.beforeEach(async ({ page }) => {
+/** The sidebar names the open business, and the account card under it the member's role there. */
+const expectWorkspace = (page: Page, business: string) => expect(page.getByRole("button", { name: "Open business switcher" })).toContainText(business);
+const accountCard = (page: Page) => page.locator('[data-sidebar="footer"]');
+
+test.beforeEach(async ({ page, request }) => {
   await setupClerkTestingToken({ page });
+  // The stub starts with the business still being set up. The real API, where it is used, is not touched.
+  await request.post(`${stubApi}/__stub/ready`);
 });
 
 test.describe("FR-001 sign-up", () => {
@@ -69,7 +75,7 @@ test("FR-002 signed-out deep link to /desk redirects to sign-in and returns afte
 test("FR-003 sign out returns to sign-in and /desk is no longer reachable", async ({ page }) => {
   const { owner, businessA } = loadFixtures();
   await signInTo(page, owner.email, businessA.id);
-  await expect(page.getByRole("heading", { level: 1, name: businessA.name })).toBeVisible();
+  await expectWorkspace(page, businessA.name);
 
   await page.getByRole("button", { name: "Open user menu" }).click();
   await page.getByRole("dialog", { name: "Account panel" }).getByRole("button", { name: "Sign out" }).click();
@@ -82,24 +88,27 @@ test("FR-003 sign out returns to sign-in and /desk is no longer reachable", asyn
 test("FR-004 org switch shows the other business and its role", async ({ page }) => {
   const { owner, businessA, businessB } = loadFixtures();
   await signInTo(page, owner.email, businessA.id);
-  await expect(page.getByRole("heading", { level: 1, name: businessA.name })).toBeVisible();
-  await expect(page.locator(".desk-heading .role-badge")).toHaveText("Owner");
+  await expectWorkspace(page, businessA.name);
+  await expect(accountCard(page).getByText("Owner", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Open business switcher" }).click();
   await page.getByRole("menuitem", { name: new RegExp(businessB.name) }).click();
 
-  await expect(page.getByRole("heading", { level: 1, name: businessB.name })).toBeVisible();
-  await expect(page.locator(".desk-heading .role-badge")).toHaveText("Viewer");
+  await expectWorkspace(page, businessB.name);
+  await expect(accountCard(page).getByText("Viewer", { exact: true })).toBeVisible();
 });
 
-test("FR-005 viewer does not see team management actions", async ({ page }) => {
+test("FR-005 viewer does not see team management actions", async ({ page, request }) => {
   const { owner, businessA, businessB } = loadFixtures();
 
   await signInTo(page, owner.email, businessA.id);
   await page.goto("/organization?tab=team");
   await expect(page.getByRole("button", { name: "Invite member" })).toBeVisible();
 
+  await expectWorkspace(page, businessA.name); // Clerk has loaded.
   await page.evaluate((organization) => window.Clerk!.setActive({ organization }), businessB.id);
+  // The real API reads the role from the business; the stub has one business and is told.
+  await request.post(`${stubApi}/__stub/p2-reset`, { data: { role: "viewer" } });
   await page.goto("/organization?tab=team");
   await expect(page.getByText("You have Viewer access. An Owner manages who is on the team.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Invite member" })).toHaveCount(0);
@@ -135,5 +144,5 @@ test("membership pending shows retry and recovers", async ({ page, request }) =>
   await expect(page.getByRole("heading", { name: "Finishing setup for this business" })).toBeVisible();
   await request.post(`${stubApi}/__stub/ready`);
   await page.getByRole("button", { name: "Retry" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Stub Business" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^Welcome/ })).toBeVisible();
 });

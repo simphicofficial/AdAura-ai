@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { unstable_rethrow, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { FormMessage } from "@/components/app/page";
 import { ArrowIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type { Category } from "@/features/overview/categories";
 import type { CampaignDetail, OccurrenceOut, PlanOut } from "@/features/shared/api-types";
+import { sending } from "@/features/shared/sending";
 import { saveBrief, type BriefState } from "./actions";
 import { campaignFields, planningFields, storedBrief, type Brief, type BriefField, type PlanningField } from "./brief";
-import { BillingHint, CampaignSections, PlanningSection } from "./brief-sections";
+import { BillingHint } from "./billing-hint";
+import { CampaignSections, PlanningSection } from "./brief-sections";
 import { BriefSummary } from "./brief-summary";
 
 type Props = {
@@ -39,20 +41,7 @@ const LIVE = new Set(["active", "paused"]);
  */
 const lastGuidance = new Map<string, { plan?: number; fields: Record<PlanningField, string> }>();
 
-/** The browser may not reach AdAura at all, for example offline. Then nothing typed is lost. */
-async function sendBrief(previous: BriefState, form: FormData): Promise<BriefState> {
-  try {
-    return await saveBrief(previous, form);
-  } catch (error) {
-    unstable_rethrow(error);
-    return {
-      status: "error",
-      code: "unreachable",
-      message: "AdAura could not be reached. Check your connection and try again.",
-      nextKey: String(form.get("idempotency_key")),
-    };
-  }
-}
+const sendBrief = sending(saveBrief);
 
 /** Why some fields are closed, in the member's words. */
 function lockedNote({ status, stage, editable_fields }: CampaignDetail): string | null {

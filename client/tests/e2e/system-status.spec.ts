@@ -7,6 +7,8 @@ test("the workspace reads FastAPI health and supports a keyboard retry", async (
   await expect(page.getByRole("heading", { name: "Workspace status" })).toBeVisible();
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
 
+  // The logo comes first.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Check connection again" })).toBeFocused();
   const recheck = page.waitForRequest((request) => request.isNavigationRequest());

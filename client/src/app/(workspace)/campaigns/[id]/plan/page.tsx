@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { FormMessage, PageTitle } from "@/components/app/page";
 import { HangerIllustration } from "@/components/app/sunny";
 import { Button } from "@/components/ui/button";
@@ -22,10 +23,31 @@ type SearchParams = Promise<{ version?: string }>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** In place of the plan when there is none to show, with the way on. */
+function PlanMissing({ title, action, children }: { title: string; action: ReactNode; children: ReactNode }) {
+  return (
+    <Empty className="rounded-[1.75rem] bg-card">
+      <EmptyHeader>
+        <EmptyMedia>
+          <HangerIllustration className="size-16" />
+        </EmptyMedia>
+        <EmptyTitle>
+          <h2 className="text-lg font-semibold">{title}</h2>
+        </EmptyTitle>
+        <EmptyDescription>{children}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button asChild>{action}</Button>
+      </EmptyContent>
+    </Empty>
+  );
+}
+
 export default async function PlanPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { id } = await params;
   const { version: rawVersion } = await searchParams;
   if (!UUID.test(id)) return <NotFound />;
+  const asked = /^[1-9]\d*$/.test(rawVersion ?? "") ? Number(rawVersion) : undefined;
 
   let loaded;
   try {
@@ -36,8 +58,7 @@ export default async function PlanPage({ params, searchParams }: { params: Param
       client.GET("/v1/campaigns/{campaign_id}/plans", { params: { path } }),
     ]);
     const newest = plans.data?.versions[0]?.version;
-    const asked = Number(rawVersion);
-    const version = Number.isInteger(asked) && asked >= 1 ? asked : newest;
+    const version = asked ?? newest;
     const plan = version
       ? await client.GET("/v1/campaigns/{campaign_id}/plans/{version}", { params: { path: { ...path, version } } })
       : null;
@@ -63,6 +84,9 @@ export default async function PlanPage({ params, searchParams }: { params: Param
   }
   const c = campaign.data;
   const shown = plan?.data;
+  const home = `/campaigns/${c.id}/plan`;
+  // Too large a number is refused as input; to the member it is the same.
+  const unknownVersion = asked !== undefined && [404, 422].includes(plan?.response.status ?? 0);
 
   return (
     <>
@@ -80,23 +104,24 @@ export default async function PlanPage({ params, searchParams }: { params: Param
       />
 
       {c.stage === "planning" && <DraftProgress campaignId={c.id} />}
-      {!shown ? c.stage !== "planning" && (
-        <Empty className="rounded-[1.75rem] bg-card">
-          <EmptyHeader>
-            <EmptyMedia>
-              <HangerIllustration className="size-16" />
-            </EmptyMedia>
-            <EmptyTitle>
-              <h2 className="text-lg font-semibold">No plan yet</h2>
-            </EmptyTitle>
-            <EmptyDescription>Draft a plan from the campaign brief first.</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button asChild>
-              <Link href={`/campaigns/${c.id}`}>Go to the brief</Link>
-            </Button>
-          </EmptyContent>
-        </Empty>
+      {!shown ? (
+        plan ? (
+          unknownVersion ? (
+            <PlanMissing title="Version not found" action={<Link href={home}>See the latest plan</Link>}>
+              This campaign has no version {asked} of its plan.
+            </PlanMissing>
+          ) : (
+            <PlanMissing title="The plan could not be loaded" action={<Link href={rawVersion ? `${home}?version=${asked}` : home}>Try again</Link>}>
+              Nothing has changed in your campaign.
+            </PlanMissing>
+          )
+        ) : (
+          c.stage !== "planning" && (
+            <PlanMissing title="No plan yet" action={<Link href={`/campaigns/${c.id}`}>Go to the brief</Link>}>
+              Draft a plan from the campaign brief first.
+            </PlanMissing>
+          )
+        )
       ) : (
         <div className="grid min-w-0 gap-5 [overflow-wrap:anywhere]">
           {shown.version !== newest && (

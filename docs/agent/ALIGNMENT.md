@@ -294,6 +294,8 @@ Tests: `api/tests/unit/test_paddle_*.py`, `test_billing_worker.py`, `test_billin
 - **Edit plan** opens the same form as the campaign brief (`ProposalForm`), in a dialog. The number of phases stays as drafted; to change it, ask for a new draft.
 - **Fit phases to dates and budget** gives each phase its share of the days and of the money in the saved plan, at least one day each, in whole currency units where the total allows (`features/planning/split.ts`). It changes the form only; the API still checks every rule when the plan is saved.
 - **Ask for a new draft** names its price, 1 credit, because the API holds one for every redraft.
+- **A repeated save** is not a conflict when the newest plan already holds exactly the same edit, as in the campaign brief. Any other newer version refuses the edit, and nothing is overwritten.
+- **Refused edits** are shown at their field. The API's own sentences are used for plan rules (`invalid_plan`); its technical input errors (`invalid_input`) are reworded in `features/planning/edit-errors.ts`. A new plan rule in the API needs a look at that file.
 
 **D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
 

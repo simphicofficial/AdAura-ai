@@ -191,7 +191,7 @@ test("phase budgets that do not add up are refused with the reason", async ({ pa
   const first = panel.getByRole("group", { name: "Phase 1" }).getByLabel("Phase budget");
   await first.fill(String(Number(await first.inputValue()) + 5000));
   await panel.getByRole("button", { name: "Save and review plan" }).click();
-  await expect(panel.getByText("The phase budgets must add up to the total budget.")).toBeVisible();
+  await expect(panel.getByText("The phase budgets do not add up to the planned spend.")).toBeVisible();
   await expect(panel.getByLabel("Audience")).toHaveValue("Women 22–45 · Pakistan");
 });
 

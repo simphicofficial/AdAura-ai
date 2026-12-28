@@ -4,6 +4,7 @@ import { Eyebrow, Facts, SectionTitle, StatusBadge } from "@/components/app/page
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import type { ApprovalOut, CampaignDetail, PlanList, PlanOut } from "@/features/shared/api-types";
 import { formatDay, formatMoney, formatRange, objectiveLabels, PLACEMENT } from "@/features/shared/format";
+import { cn } from "@/lib/utils";
 import { PhaseBreakdown } from "./phase-breakdown";
 
 /** One plan version: the idea and its figures, then timeline, budget and audience. `children` sit under the budget. */
@@ -28,7 +29,16 @@ export function PlanView({ campaign, plan, children }: { campaign: CampaignDetai
             {metrics.map(([label, value, note], i) => (
               <div key={label} className="grid min-w-0 content-start gap-1 pr-3 even:border-l even:pl-3.5 @3xl:not-first:border-l @3xl:not-first:pl-6">
                 <dt className="text-[13px] text-muted-foreground">{label}</dt>
-                <dd className={`text-[19px] font-semibold tracking-tight @3xl:text-[27px] ${i === 0 ? "text-rusty-spice" : ""}`}>{value}</dd>
+                {/* The largest budgets are smaller, and break before the number, never inside it. */}
+                <dd
+                  className={cn(
+                    "font-semibold tracking-tight [overflow-wrap:normal]",
+                    value.length > 14 ? "text-[17px] @3xl:text-xl" : "text-[19px] @3xl:text-[27px]",
+                    i === 0 && "text-rusty-spice",
+                  )}
+                >
+                  {value.replace("\u00a0", " ")}
+                </dd>
                 <dd className="text-[13px] text-muted-foreground">{note}</dd>
               </div>
             ))}
