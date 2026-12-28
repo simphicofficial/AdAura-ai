@@ -8,8 +8,9 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from generation_worker_state import State, run
+from generation_worker_state import BUSINESS, PRODUCT, State, encode, run
 from generation_worker_state import install as install_state
+from PIL import Image
 from review_worker_state import Reviews, install
 from studio_worker_state import Studio
 from studio_worker_state import install as install_studio
@@ -26,6 +27,7 @@ from adaura.adapters.ai.reviewer import (
 from adaura.adapters.reviews import Due
 from adaura.domain.billing.spend_guard import Spend
 from adaura.domain.campaigns.jobs import FailureClass, JobStatus
+from adaura.domain.creative.assets import ContentType, Rendition, object_key
 from adaura.domain.creative.generation import Item, ItemKind
 from adaura.domain.creative.overlays import Overlay, OverlayKind
 from adaura.domain.creative.review import (
@@ -52,6 +54,9 @@ MIDNIGHT = datetime(2026, 12, 8, tzinfo=UTC)
 PROVIDER_RESET = datetime(2026, 12, 8, 8, 5, tzinfo=UTC)
 
 
+PRODUCT_PREVIEW = object_key(BUSINESS, PRODUCT, Rendition.PREVIEW, ContentType.PNG)
+
+
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
@@ -61,6 +66,8 @@ def anyio_backend() -> str:
 async def reviews(monkeypatch: pytest.MonkeyPatch) -> Reviews:
     """A finished set: four visuals and three texts, none reviewed yet."""
     s = State()
+    s.files[PRODUCT] = replace(s.files[PRODUCT], preview_key=PRODUCT_PREVIEW)
+    s.storage.files[PRODUCT_PREVIEW] = encode(Image.new("RGB", (800, 1000), "maroon"))
     install_state(s, monkeypatch)
     assert await run(s) == "succeeded"
     studio = Studio(s)
@@ -125,9 +132,24 @@ async def test_a_picture_is_reviewed_from_its_preview_with_the_words_drawn_on_it
     assert set(stored.brand_findings or {}) == {"language", "tone", "visual_style"}
     request = reviews.reviewer.calls[0]
     assert request.kind is ItemKind.VISUAL and request.copy is None
-    assert request.image and request.image_type == "image/png"
+    # The preview is a JPEG, whatever the picture itself is.
+    assert request.image and request.image_type == "image/jpeg"
+    assert request.image.startswith(b"\xff\xd8")
+    assert request.product_photo is not None and request.fitting is None
+    assert request.product_photo.data == reviews.s.storage.files[PRODUCT_PREVIEW]
+    assert request.treatment == "studio"
+    assert set((stored.criteria or {})["comparison"]) == {a.value for a in request.aspects}
     assert request.overlays == ("30% OFF",)
     assert (stored.channel_findings or {})["compatibility"]["overlay_coverage"] > 0
+
+
+async def test_a_picture_is_judged_without_a_product_photo_that_was_removed(
+        reviews: Reviews) -> None:
+    reviews.s.files[PRODUCT] = replace(reviews.s.files[PRODUCT], removed=True)
+    stored = await reviews.do(visual(reviews))
+    assert stored.status == "reviewed" and reviews.reviewer.calls[0].product_photo is None
+    assert set((stored.criteria or {})["comparison"]) == {
+        "setting", "writing", "realism"}
 
 
 async def test_the_reviewer_is_never_called_inside_a_transaction(reviews: Reviews) -> None:

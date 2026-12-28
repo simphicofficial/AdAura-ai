@@ -43,7 +43,7 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from adaura.adapters.ai.provider_errors import QUOTA_EXHAUSTED
-from adaura.adapters.ai.reviewer import ContentReviewer, ReviewRequest
+from adaura.adapters.ai.reviewer import ContentReviewer, Reference, ReviewRequest
 from adaura.adapters.assets import stored_files
 from adaura.adapters.entitlements import current_entitlement
 from adaura.adapters.events import Wakeups
@@ -97,6 +97,8 @@ DONE_MESSAGE = "The item was reviewed."
 SKIPPED_MESSAGE = "The item changed, so this version was not reviewed."
 # The most reviewer calls one attempt makes, each perhaps followed by its backups.
 CALLS = 2
+# Every stored preview is a JPEG, whatever the picture itself is (``image_processing``).
+PREVIEW_TYPE = "image/jpeg"
 # How many reviews one scheduler pass ends and how many it queues.
 RECONCILE_LIMIT = 50
 
@@ -129,10 +131,14 @@ class Subject:
     checks: Checks
     copy: Copy | None = None
     overlays: tuple[str, ...] = ()
+    treatment: str | None = None
     preview_key: str | None = None
-    content_type: str | None = None
+    # The previews of the real photos a picture is compared with, while they still exist.
+    product_key: str | None = None
+    fitting_key: str | None = None
 
-    def request(self, image: bytes | None) -> ReviewRequest:
+    def request(self, image: bytes | None, product: bytes | None = None,
+                fitting: bytes | None = None) -> ReviewRequest:
         work, brief = self.work, self.work.brief
         return ReviewRequest(
             kind=self.kind, language=work.set.language, objective=work.objective,
@@ -141,7 +147,18 @@ class Subject:
             tone=self.copy.tone if self.copy and self.copy.tone else brief.tone,
             occasion=brief.occasion.name if brief.occasion else None, brand=work.brand,
             copy=self.copy.to_document() if self.copy else None, image=image,
-            image_type=self.content_type, overlays=self.overlays)
+            image_type=PREVIEW_TYPE, overlays=self.overlays, treatment=self.treatment,
+            product_photo=_reference(product), fitting=_reference(fitting))
+
+
+def _reference(data: bytes | None) -> Reference | None:
+    return Reference(data, PREVIEW_TYPE) if data is not None else None
+
+
+async def _preview_key(conn: AsyncConnection, asset_id: UUID) -> str | None:
+    """None for a photo that was removed: the picture is then judged without it."""
+    files = await stored_files(conn, asset_id)
+    return files.preview_key if files is not None and not files.removed else None
 
 
 def review_key(review_id: UUID) -> str:
@@ -217,8 +234,10 @@ class ReviewRuntime:
             own_checks(kind, job.set.language, work.objective, overlays=version.overlays,
                        width=version.width, height=version.height),
             overlays=tuple(overlay.text for overlay in version.overlays),
+            treatment=job.item.treatment.value if job.item.treatment else None,
             preview_key=files.preview_key,
-            content_type=files.content_type.value if files.content_type else None)
+            product_key=await _preview_key(conn, work.product_asset),
+            fitting_key=await _preview_key(conn, work.main_asset) if work.on_model else None)
 
     async def _without_call(self, conn: AsyncConnection, job: ReviewJob,
                             subject: Subject, scorer: str | None) -> Outcome:
@@ -249,9 +268,10 @@ class ReviewRuntime:
         """Up to two reviewer calls, with no transaction open. The second is told what was
         wrong with the first answer."""
         review = job.review
-        image = (await self.calls.download(subject.preview_key, "version_unavailable")
-                 if subject.preview_key else None)
-        request = subject.request(image)
+        image, product, fitting = [
+            await self.calls.download(key, "version_unavailable") if key else None
+            for key in (subject.preview_key, subject.product_key, subject.fitting_key)]
+        request = subject.request(image, product, fitting)
         tag = Tag(job.business_id, review.job_id, review_key(review.id), attempt)
         for _ in range(CALLS):
             try:
@@ -260,7 +280,7 @@ class ReviewRuntime:
                 return Failed(miss.code, self.reviewers.spent_until(scorer)
                               if miss.code == QUOTA_EXHAUSTED else None)
             try:
-                answer = read_answer(result.answer, subject.kind)
+                answer = read_answer(result.answer, subject.kind, request.aspects)
             except ReviewInvalid as invalid:
                 request = replace(request, feedback=f"The previous answer was not usable:"
                                                     f" {invalid.reason}. Follow the schema.")

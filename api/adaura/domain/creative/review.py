@@ -49,13 +49,14 @@ from adaura.domain.creative.format_rules import (
 from adaura.domain.creative.generation import ItemKind
 from adaura.domain.creative.overlays import COVERAGE_WARNING, Overlay, coverage
 
-RUBRIC = "rubric.v2"
+RUBRIC = "rubric.v3"
 POLICY_CHECKLIST = "meta_policy.v1"
 POLICY_LABEL = "AdAura advice, not Meta's review decision"
 
 MAX_EXPLANATION = 280
 MAX_RECOMMENDATION = 200
 MAX_NOTE = 160
+MAX_SEEN = 120
 MAX_FLAGS = 5
 MIN_TEXT = 3
 
@@ -67,6 +68,13 @@ NUMBER_CAP = 6
 WRONG_PICTURE = 5
 # The format sub-score may not pass this when our own format check does not come out clean.
 FORMAT_CAP = 5
+# What the differences from the real photos leave of a criterion's sub-score: one small one,
+# several small ones, or a clear one.
+SMALL_CAP = 8
+SMALLS_CAP = 7
+CLEAR_CAP = 4
+# A picture with a clear fault, a deformed hand or letters nobody can read, scores no higher.
+FAULT_CAP = 6
 
 
 class Criterion(StrEnum):
@@ -89,6 +97,51 @@ WEIGHTS: dict[ItemKind, dict[Criterion, int]] = {
         Criterion.FORMAT_FIT: 15,
     },
 }
+
+
+
+class Aspect(StrEnum):
+    """What a picture is compared on, one by one, with the photo of the real product, the
+    approved fitting and the plan."""
+
+    GARMENT_COLOUR = "garment_colour"
+    GARMENT_PATTERN = "garment_pattern"
+    GARMENT_SHAPE = "garment_shape"
+    GARMENT_PIECES = "garment_pieces"
+    FACE = "face"
+    SKIN_TONE = "skin_tone"
+    BODY = "body"
+    SETTING = "setting"
+    WRITING = "writing"
+    REALISM = "realism"
+
+
+Level = Literal["none", "small", "clear"]
+LEVELS: tuple[Level, ...] = ("none", "small", "clear")
+# The criterion whose sub-score a difference limits. A changed person counts with the garment:
+# both mean the picture no longer shows what was approved.
+LIMITS: dict[Aspect, Criterion] = {
+    **dict.fromkeys((Aspect.GARMENT_COLOUR, Aspect.GARMENT_PATTERN, Aspect.GARMENT_SHAPE,
+                     Aspect.GARMENT_PIECES, Aspect.FACE, Aspect.SKIN_TONE, Aspect.BODY),
+                    Criterion.GARMENT_FIDELITY),
+    Aspect.SETTING: Criterion.PLAN_FIT,
+    Aspect.WRITING: Criterion.CLARITY,
+    Aspect.REALISM: Criterion.CLARITY,
+}
+_GARMENT = (Aspect.GARMENT_COLOUR, Aspect.GARMENT_PATTERN, Aspect.GARMENT_SHAPE,
+            Aspect.GARMENT_PIECES)
+_PERSON = (Aspect.FACE, Aspect.SKIN_TONE, Aspect.BODY)
+# What a picture model gets wrong by itself, whatever the photos show.
+FAULTS = (Aspect.WRITING, Aspect.REALISM)
+
+
+def aspects_of(kind: ItemKind, *, product: bool, person: bool) -> tuple[Aspect, ...]:
+    """What can be compared: the garment needs the product photo, the person the fitting."""
+    if kind is ItemKind.COPY:
+        return ()
+    return ((_GARMENT if product else ()) + (_PERSON if person else ())
+            + (Aspect.SETTING, *FAULTS))
+
 
 Judgement = Literal["match", "mismatch"]
 JUDGEMENTS: tuple[str, ...] = ("match", "mismatch")
@@ -137,6 +190,18 @@ class Judged:
 
 
 @dataclass(frozen=True)
+class Difference:
+    """One aspect: what the picture shows, what it should show, and how far apart they are."""
+
+    seen: str
+    expected: str
+    level: Level
+
+    def to_payload(self) -> dict[str, str]:
+        return {"seen": self.seen, "expected": self.expected, "level": self.level}
+
+
+@dataclass(frozen=True)
 class PolicyFlag:
     rule: str
     element: str
@@ -163,6 +228,7 @@ class Answer:
     suitable: bool
     suitability_note: str
     flags: tuple[PolicyFlag, ...] = ()
+    comparison: Mapping[Aspect, Difference] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -251,10 +317,27 @@ def read_flags(raw: Any, kind: ItemKind, source: str = "reviewer") -> tuple[Poli
     return tuple(flags[:MAX_FLAGS])
 
 
-def read_answer(raw: Any, kind: ItemKind) -> Answer:
+def _comparison(raw: Any, aspects: Sequence[Aspect]) -> dict[Aspect, Difference]:
+    if not aspects:
+        return {}
+    if not isinstance(raw, Mapping) or set(raw) != {aspect.value for aspect in aspects}:
+        raise ReviewInvalid("comparison_mismatch")
+    found: dict[Aspect, Difference] = {}
+    for aspect in aspects:
+        entry = raw[aspect.value]
+        level = entry.get("level") if isinstance(entry, Mapping) else None
+        if level not in LEVELS:
+            raise ReviewInvalid("comparison_invalid")
+        found[aspect] = Difference(
+            _written(entry.get("seen"), MAX_SEEN, "seen", required=False),
+            _written(entry.get("expected"), MAX_SEEN, "expected", required=False), level)
+    return found
+
+
+def read_answer(raw: Any, kind: ItemKind, aspects: Sequence[Aspect] = ()) -> Answer:
     """The reviewer's answer, or ``ReviewInvalid`` with the first reason. Strict about what
     the score is built from: every criterion of the kind, each an integer from 1 to 10 with a
-    usable suggestion, and nothing else."""
+    usable suggestion, a level for every aspect asked for, and nothing else."""
     if not isinstance(raw, Mapping):
         raise ReviewInvalid("not_an_object")
     given = raw.get("criteria")
@@ -282,6 +365,7 @@ def read_answer(raw: Any, kind: ItemKind) -> Answer:
         suitable=suitability["suitable"],
         suitability_note=_written(suitability.get("note"), MAX_NOTE, "note", required=False),
         flags=read_flags(raw.get("policy_flags"), kind),
+        comparison=_comparison(raw.get("comparison"), aspects),
     )
 
 
@@ -378,16 +462,45 @@ def compatibility(checks: Checks) -> dict[str, Any]:
 # The review -----------------------------------------------------------------------------------
 
 
+# What a clear difference means for the member, in our words: a reviewer that has just named one
+# may still write "keep it up". The setting and a fault can be repaired by an instruction, so
+# theirs reads as one.
+_ADVICE = {
+    Aspect.GARMENT_COLOUR: "Make a new picture: the colour is not the colour of your product.",
+    Aspect.GARMENT_PATTERN: "Make a new picture: the embroidery or print is not the one of your "
+                            "product.",
+    Aspect.GARMENT_SHAPE: "Make a new picture: the length or cut is not the one of your product.",
+    Aspect.GARMENT_PIECES: "Make a new picture: a piece of the outfit is missing or was added.",
+    Aspect.FACE: "Make a new picture: this is not the model you approved.",
+    Aspect.SKIN_TONE: "Make a new picture: the model's skin tone has changed.",
+    Aspect.BODY: "Make a new picture: the model's build or hair has changed.",
+    Aspect.SETTING: "Change the background so that it suits the campaign's occasion and place.",
+    Aspect.WRITING: "Remove the letters in the background: nobody can read them.",
+    Aspect.REALISM: "Correct the hands, feet, face or objects that do not look real.",
+}
+
+
+def points(answer: Answer, criterion: Criterion) -> int:
+    """A criterion's sub-score after the differences the reviewer itself listed: a model likes
+    to give 10 to a picture in which it has just named a clear difference."""
+    levels = [difference.level for aspect, difference in answer.comparison.items()
+              if LIMITS[aspect] is criterion]
+    small = levels.count("small")
+    limit = (CLEAR_CAP if "clear" in levels else SMALLS_CAP if small > 1
+             else SMALL_CAP if small else 10)
+    return min(answer.criteria[criterion].score, limit)
+
+
 def score(answer: Answer, kind: ItemKind, checks: Checks) -> int:
     """The weighted sub-scores as one whole number from 1 to 10, then our caps. The same
     answer and checks always give the same score."""
     clean = not checks.format_findings and checks.coverage <= COVERAGE_WARNING
     total = 0
     for criterion, weight in WEIGHTS[kind].items():
-        points = answer.criteria[criterion].score
+        value = points(answer, criterion)
         if criterion is Criterion.FORMAT_FIT and not clean:
-            points = min(points, FORMAT_CAP)
-        total += points * weight
+            value = min(value, FORMAT_CAP)
+        total += value * weight
     # Whole-number rounding, halves up: (total / 100) rounded without floating point.
     result = (total + 50) // 100
     if answer.language == "mismatch" or checks.wrong_script:
@@ -395,23 +508,28 @@ def score(answer: Answer, kind: ItemKind, checks: Checks) -> int:
     if checks.unverified:
         result = min(result, NUMBER_CAP)
     if kind is ItemKind.VISUAL:
-        fits = min(answer.criteria[criterion].score
+        fits = min(points(answer, criterion)
                    for criterion in (Criterion.GARMENT_FIDELITY, Criterion.PLAN_FIT))
         if fits <= WRONG_PICTURE:
             result = min(result, fits)
+        if any(difference.level == "clear" for aspect, difference in answer.comparison.items()
+               if aspect in FAULTS):
+            result = min(result, FAULT_CAP)
     return max(1, min(10, result))
 
 
 def recommendation(answer: Answer, kind: ItemKind) -> tuple[RecommendationKind, str]:
-    """Exactly one: the suggestion of the lowest sub-score, a tie settled by the order of
-    ``WEIGHTS``. A picture whose weakest point is the garment needs a new picture, because an
-    instruction cannot repair the garment (LI-3)."""
-    lowest = min(WEIGHTS[kind], key=lambda criterion: answer.criteria[criterion].score)
+    """Exactly one: what to do about the lowest sub-score, a tie settled by the order of
+    ``WEIGHTS``: our own words for a clear difference, otherwise the reviewer's suggestion.
+    A picture whose weakest point is the garment needs a new picture, because an instruction
+    cannot repair the garment (LI-3)."""
+    lowest = min(WEIGHTS[kind], key=lambda criterion: points(answer, criterion))
+    text = next((_ADVICE[aspect] for aspect, difference in answer.comparison.items()
+                 if LIMITS[aspect] is lowest and difference.level == "clear"),
+                answer.criteria[lowest].suggestion)
     if kind is ItemKind.COPY:
-        return "rewrite", answer.criteria[lowest].suggestion
-    action: RecommendationKind = ("regenerate" if lowest is Criterion.GARMENT_FIDELITY
-                                  else "instruct")
-    return action, answer.criteria[lowest].suggestion
+        return "rewrite", text
+    return ("regenerate" if lowest is Criterion.GARMENT_FIDELITY else "instruct"), text
 
 
 def _merge(first: Sequence[PolicyFlag], second: Sequence[PolicyFlag]) -> tuple[PolicyFlag, ...]:
@@ -442,7 +560,9 @@ def assess(answer: Answer, kind: ItemKind, checks: Checks) -> Review:
         criteria={"rubric": RUBRIC, "language": answer.language,
                   "scores": {criterion.value: {"score": judged.score,
                                                "suggestion": judged.suggestion}
-                             for criterion, judged in answer.criteria.items()}},
+                             for criterion, judged in answer.criteria.items()},
+                  "comparison": {aspect.value: difference.to_payload()
+                                 for aspect, difference in answer.comparison.items()}},
         brand_findings=brand,
         channel_findings={
             "suitability": {"suitable": answer.suitable, "note": answer.suitability_note},
@@ -455,7 +575,9 @@ def answer_from(review: Mapping[str, Any], kind: ItemKind) -> Answer:
     """The reviewer's answer read back from a stored review (its ``criteria``,
     ``brand_findings``, ``channel_findings``, ``policy_flags`` and ``explanation``), for
     judging a crop or an overlay of the same picture. Our own flags and findings are left
-    out: they are found again for the new version."""
+    out: they are found again for the new version. A review from before the comparison existed
+    raises ``KeyError``, so the picture is reviewed afresh."""
+    comparison = review["criteria"]["comparison"]
     brand, suitability = review["brand_findings"], review["channel_findings"]["suitability"]
     return read_answer({
         "criteria": review["criteria"]["scores"],
@@ -466,7 +588,8 @@ def answer_from(review: Mapping[str, Any], kind: ItemKind) -> Answer:
         "suitability": suitability,
         "policy_flags": [flag for flag in review.get("policy_flags", ())
                          if flag.get("source") == "reviewer"],
-    }, kind)
+        "comparison": comparison,
+    }, kind, tuple(Aspect(name) for name in comparison))
 
 
 def prioritized(reviews: Sequence[tuple[UUID, ItemKind, int, int]]) -> UUID | None:

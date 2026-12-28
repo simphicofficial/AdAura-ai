@@ -14,6 +14,7 @@ from adaura.adapters.ai.reviewer import (
     SYSTEM,
     FixtureReviewer,
     ModelReviewer,
+    Reference,
     ReviewerError,
     ReviewRequest,
     ReviewResult,
@@ -57,6 +58,7 @@ TEXT = ReviewRequest(
           "description": "By Noor", "hashtags": ["#Lawn"], "cta": "SHOP_NOW"})
 PICTURE = replace(TEXT, kind=VISUAL, copy=None, image=b"\x89PNG picture bytes",
                   image_type="image/png", overlays=("20% OFF",))
+PRODUCT, FITTING = Reference(b"product", "image/jpeg"), Reference(b"fitting", "image/jpeg")
 
 
 # Fixture -------------------------------------------------------------------------------------
@@ -135,7 +137,8 @@ def test_everything_from_the_business_stays_in_data_sections() -> None:
 
 def test_the_reviewer_looks_for_the_decoration_of_another_festival() -> None:
     assert "another festival" in SYSTEM and "plan_fit" in SYSTEM
-    assert PROMPT_VERSION == "review.v2"
+    assert "another festival" in build_prompt(PICTURE)
+    assert PROMPT_VERSION == "review.v3"
 
 
 def test_the_prompt_names_the_item_the_rules_and_the_overlay_words() -> None:
@@ -153,7 +156,8 @@ def test_the_prompt_names_the_item_the_rules_and_the_overlay_words() -> None:
 
 @pytest.mark.parametrize("kind", [VISUAL, COPY])
 def test_the_schema_asks_for_exactly_what_the_rules_read(kind: ItemKind) -> None:
-    schema = review_schema(kind)
+    request_ = PICTURE if kind is VISUAL else TEXT
+    schema = review_schema(kind, request_.aspects)
     criteria = schema["properties"]["criteria"]
     assert criteria["required"] == [c.value for c in WEIGHTS[kind]]
     assert set(criteria["properties"]) == set(criteria["required"])
@@ -163,8 +167,8 @@ def test_the_schema_asks_for_exactly_what_the_rules_read(kind: ItemKind) -> None
     assert flag["rule"]["enum"] == list(META_POLICY_V1)
     assert flag["element"]["enum"] == list(ELEMENTS[kind])
     assert ("visual_style" in schema["required"]) == (kind is VISUAL)
+    assert ("comparison" in schema["required"]) == (kind is VISUAL)
     # An answer built to the schema is one the rules accept.
-    request_ = PICTURE if kind is VISUAL else TEXT
     assert set(fixture_answer(request_)) == set(schema["required"])
 
 
@@ -183,13 +187,45 @@ async def test_a_text_model_is_asked_for_the_review_with_its_schema() -> None:
         review_schema(COPY), 0.0, ())
 
 
-async def test_the_picture_is_sent_with_the_request() -> None:
-    text = ScriptedTextModel(json.dumps(fixture_answer(PICTURE)))
-    await ModelReviewer(text).review(PICTURE)
+@pytest.mark.parametrize(("photos", "sent"), [
+    ({}, ()),
+    ({"product_photo": PRODUCT}, (PRODUCT,)),
+    ({"fitting": FITTING, "product_photo": PRODUCT}, (FITTING, PRODUCT)),
+])
+async def test_the_picture_is_sent_with_the_photos_it_is_compared_with(
+        photos: dict[str, Reference], sent: tuple[Reference, ...]) -> None:
+    asked = replace(PICTURE, **photos)  # type: ignore[arg-type]
+    text = ScriptedTextModel(json.dumps(fixture_answer(asked)))
+    await ModelReviewer(text).review(asked)
     [request] = text.requests
-    assert PICTURE.image is not None
-    assert request.pictures == (Picture(PICTURE.image, "image/png"),)
-    assert request.schema == review_schema(VISUAL)
+    assert asked.image is not None
+    assert request.pictures == (Picture(asked.image, "image/png"),
+                                *(Picture(photo.data, photo.content_type) for photo in sent))
+    assert request.schema == review_schema(VISUAL, asked.aspects)
+    assert set(request.schema["properties"]["comparison"]["required"]) == {
+        aspect.value for aspect in asked.aspects}
+
+
+def test_the_prompt_says_which_picture_is_which() -> None:
+    alone = build_prompt(PICTURE)
+    assert "Picture 1 is the ad picture" in alone and "Picture 2" not in alone
+    product = build_prompt(replace(PICTURE, product_photo=PRODUCT))
+    assert "Compare the garment with Picture 2." in product and "skin_tone" not in product
+    both = build_prompt(replace(PICTURE, product_photo=PRODUCT, fitting=FITTING,
+                                treatment="lifestyle"))
+    assert "Compare the person with Picture 2 and the garment with Picture 3." in both
+    assert "It was ordered as a lifestyle picture." in both and "skin_tone" in both
+    assert "comparison" not in build_prompt(TEXT)
+
+
+def test_the_reviewer_is_told_what_each_answer_of_the_onboarding_is_for() -> None:
+    told = replace(TEXT, brand={"brand_voice": "warm", "visual_treatment": "studio",
+                                "primary_market": "Lahore"})
+    prompt = build_prompt(told)
+    for used in ("category, voice, accent colour and customers", "primary market"):
+        assert used in SYSTEM
+    # The preferred style chose the treatments of the set, so it judges no single picture.
+    assert '"primary_market"' in prompt and "visual_treatment" not in prompt
 
 
 @pytest.mark.parametrize(("step", "failure", "code"), [

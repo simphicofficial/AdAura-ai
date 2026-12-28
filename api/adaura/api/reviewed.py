@@ -51,7 +51,8 @@ class ReviewOut(BaseModel):
     score: int | None
     explanation: str | None
     recommendation: RecommendationOut | None
-    # Each criterion's sub-score and suggestion.
+    # Each criterion's sub-score and suggestion, and for a visual the comparison with the real
+    # photos: seen, expected and level (none, small, clear) of each aspect.
     criteria: dict[str, Any] | None
     # language, tone and (for a visual) visual_style: match or mismatch.
     brand_findings: dict[str, Any] | None

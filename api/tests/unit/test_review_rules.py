@@ -2,6 +2,7 @@
 the one recommendation and our own checks are decided in code. When a review may be asked for
 and retried is in ``test_review_queue_rules.py``."""
 
+from dataclasses import replace
 from typing import Any
 from uuid import uuid4
 
@@ -17,6 +18,7 @@ from adaura.domain.creative.review import (
     ELEMENTS,
     FORMAT_CAP,
     LANGUAGE_CAP,
+    LIMITS,
     MAX_EXPLANATION,
     MAX_FLAGS,
     MAX_NOTE,
@@ -29,14 +31,17 @@ from adaura.domain.creative.review import (
     RUBRIC,
     WEIGHTS,
     WRONG_PICTURE,
+    Aspect,
     Checks,
     Criterion,
     PolicyFlag,
     ReviewInvalid,
     answer_from,
+    aspects_of,
     assess,
     compatibility,
     own_checks,
+    points,
     prioritized,
     read_answer,
     read_flags,
@@ -70,6 +75,17 @@ def raw(kind: ItemKind, scores: dict[str, int] | None = None, **changes: Any) ->
 
 def judged(kind: ItemKind, scores: dict[str, int] | None = None, **changes: Any) -> Any:
     return read_answer(raw(kind, scores, **changes), kind)
+
+
+ASPECTS = aspects_of(VISUAL, product=True, person=True)
+
+
+def compared(scores: dict[str, int] | None = None, /, **levels: str) -> Any:
+    """A visual compared with both real photos: every aspect the same unless ``levels`` says."""
+    comparison = {aspect.value: {"seen": "Emerald green.", "expected": "Emerald green.",
+                                 "level": levels.get(aspect.value, "none")}
+                  for aspect in ASPECTS}
+    return read_answer(raw(VISUAL, scores, comparison=comparison), VISUAL, ASPECTS)
 
 
 # The table -----------------------------------------------------------------------------------
@@ -165,6 +181,73 @@ def test_a_note_is_optional_and_a_text_item_has_no_visual_style() -> None:
     assert (answer.suitable, answer.suitability_note, answer.visual_style) == (False, "", None)
     assert len(judged(COPY, suitability={"suitable": True, "note": "n" * 400})
                .suitability_note) == MAX_NOTE
+
+
+# The comparison with the real photos (D60) ------------------------------------------------------
+
+
+def test_what_is_compared_follows_from_the_photos_there_are() -> None:
+    assert set(ASPECTS) == set(Aspect) == set(LIMITS)
+    assert aspects_of(VISUAL, product=False, person=False) == (
+        Aspect.SETTING, Aspect.WRITING, Aspect.REALISM)
+    product_only = aspects_of(VISUAL, product=True, person=False)
+    assert Aspect.GARMENT_COLOUR in product_only and Aspect.FACE not in product_only
+    assert aspects_of(COPY, product=True, person=True) == ()
+
+
+@pytest.mark.parametrize(("aspect", "criterion"), LIMITS.items())
+@pytest.mark.parametrize(("level", "left"), [("none", 10), ("small", 8), ("clear", 4)])
+def test_a_difference_limits_the_criterion_it_belongs_to(
+        aspect: Aspect, criterion: Criterion, level: str, left: int) -> None:
+    """A real model gave 10 for the garment in the same answer in which it named another
+    person: the limit is ours, not its."""
+    answer = compared(dict.fromkeys((c.value for c in WEIGHTS[VISUAL]), 10),
+                      **{aspect.value: level})
+    assert points(answer, criterion) == left
+    assert all(points(answer, other) == 10 for other in WEIGHTS[VISUAL] if other != criterion)
+
+
+def test_several_small_differences_count_more_than_one_and_a_low_score_stays() -> None:
+    small = compared(garment_colour="small", face="small")
+    assert points(small, Criterion.GARMENT_FIDELITY) == 7
+    assert points(compared({"garment_fidelity": 2}, face="small"),
+                  Criterion.GARMENT_FIDELITY) == 2
+
+
+@pytest.mark.parametrize(("aspect", "highest"), [
+    ("garment_colour", 4), ("garment_pieces", 4), ("face", 4), ("skin_tone", 4), ("setting", 4),
+    ("writing", 6), ("realism", 6)])
+def test_a_clear_difference_never_ends_in_a_good_score(aspect: str, highest: int) -> None:
+    tens = dict.fromkeys((c.value for c in WEIGHTS[VISUAL]), 10)
+    assert score(compared(tens), VISUAL, Checks()) == 10
+    assert score(compared(tens, **{aspect: "clear"}), VISUAL, Checks()) == highest
+
+
+@pytest.mark.parametrize(("aspect", "action", "words"), [
+    ("garment_shape", "regenerate", "length or cut"), ("skin_tone", "regenerate", "skin tone"),
+    ("setting", "instruct", "occasion and place"), ("realism", "instruct", "hands"),
+    ("writing", "instruct", "letters")])
+def test_the_advice_for_a_clear_difference_is_ours(aspect: str, action: str,
+                                                   words: str) -> None:
+    kind, text = recommendation(compared(None, **{aspect: "clear"}), VISUAL)
+    assert kind == action and words in text and len(text) <= MAX_RECOMMENDATION
+
+
+@pytest.mark.parametrize("bad", [
+    None, [], {}, {"face": {"level": "none"}},
+    {**{a.value: {"level": "none"} for a in ASPECTS}, "mood": {"level": "none"}},
+])
+def test_a_comparison_names_exactly_the_aspects_asked_for(bad: Any) -> None:
+    with pytest.raises(ReviewInvalid, match="comparison_mismatch"):
+        read_answer(raw(VISUAL, comparison=bad), VISUAL, ASPECTS)
+
+
+def test_a_level_we_do_not_know_is_refused() -> None:
+    entries: dict[str, Any] = {a.value: {"seen": "", "expected": "", "level": "none"}
+                               for a in ASPECTS}
+    for wrong in ({"level": "huge"}, {}, "clear"):
+        with pytest.raises(ReviewInvalid, match="comparison_invalid"):
+            read_answer(raw(VISUAL, comparison={**entries, "face": wrong}), VISUAL, ASPECTS)
 
 
 # Policy flags ----------------------------------------------------------------------------------
@@ -395,8 +478,8 @@ def test_one_flag_per_rule_and_element_and_never_more_than_five() -> None:
 
 def test_a_crop_or_an_overlay_is_judged_again_from_the_stored_answer() -> None:
     flag = {"rule": "third_party_brand", "element": "image", "concern": "A logo on the bag."}
-    answer = judged(VISUAL, {"format_fit": 9, "clarity": 6}, policy_flags=[flag],
-                    language="mismatch")
+    answer = replace(compared({"format_fit": 9, "clarity": 6}, setting="small"),
+                     language="mismatch", flags=read_flags([flag], VISUAL))
     first = assess(answer, VISUAL, Checks(risky=risky_flags({"overlay": "Guaranteed"}, VISUAL)))
     stored = {"criteria": first.criteria, "brand_findings": first.brand_findings,
               "channel_findings": first.channel_findings, "explanation": first.explanation,
@@ -420,6 +503,16 @@ def test_a_script_mismatch_of_ours_is_not_remembered_for_the_next_version() -> N
               "policy_flags": []}
     assert first.brand_findings["language"] == "mismatch"
     assert assess(answer_from(stored, COPY), COPY, Checks()).brand_findings["language"] == "match"
+
+
+def test_a_review_from_before_the_comparison_is_not_reused() -> None:
+    first = assess(judged(VISUAL), VISUAL, Checks())
+    old = {name: value for name, value in first.criteria.items() if name != "comparison"}
+    stored = {"criteria": old, "brand_findings": first.brand_findings,
+              "channel_findings": first.channel_findings, "explanation": first.explanation,
+              "policy_flags": []}
+    with pytest.raises(KeyError):
+        answer_from(stored, VISUAL)
 
 
 # Our own checks of one version -------------------------------------------------------------------

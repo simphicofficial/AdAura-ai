@@ -17,13 +17,15 @@ from PIL import Image, ImageDraw, ImageFont
 
 from adaura.adapters.ai.gemini_text import GeminiText
 from adaura.adapters.ai.planner import ModelPlanner
-from adaura.adapters.ai.reviewer import ModelReviewer, ReviewRequest
+from adaura.adapters.ai.reviewer import ModelReviewer, Reference, ReviewRequest
 from adaura.adapters.image_processing import working_copy
 from adaura.domain.campaigns.campaigns import Objective
 from adaura.domain.creative.generation import ItemKind
 from adaura.domain.creative.review import (
+    FAULT_CAP,
     WRONG_PICTURE,
     Answer,
+    Aspect,
     Checks,
     Criterion,
     read_answer,
@@ -44,6 +46,8 @@ from tests.integration.gemini_live import (
 
 pytestmark = [pytest.mark.integration, pytest.mark.live, pytest.mark.anyio]
 ASSETS = Path(__file__).parents[3] / "Adaura-Design-Prototype" / "assets"
+# Made by a real picture model; nobody in them exists.
+PICTURES = Path(__file__).parent / "pictures"
 TODAY = date(2026, 12, 5)
 EID = OccasionRef(uuid4(), False, "1448", "Eid-ul-Fitr", TODAY + timedelta(days=20))
 BRAND = {"brand_name": "Noor Threads", "brand_voice": "Elegant and warm",
@@ -164,11 +168,14 @@ async def reviewed(text: GeminiText, request: ReviewRequest, name: str) -> tuple
     """The score a member would see and what the model said, before our own checks."""
     result = await patiently(lambda: ModelReviewer(text).review(request))
     assert result.input_tokens > 0 and result.output_tokens > 0
-    answer = read_answer(result.answer, request.kind)
+    answer = read_answer(result.answer, request.kind, request.aspects)
     points = score(answer, request.kind, Checks())
     keep(f"review {name}", text.model, score=points, explanation=answer.explanation,
          criteria={c.value: j.score for c, j in answer.criteria.items()},
-         language=answer.language, flags=[flag.rule for flag in answer.flags])
+         language=answer.language, flags=[flag.rule for flag in answer.flags],
+         differences={aspect.value: difference.to_payload()
+                      for aspect, difference in answer.comparison.items()
+                      if difference.level != "none"})
     return points, answer
 
 
@@ -187,9 +194,40 @@ async def test_the_right_garment_scores_high_and_a_wrong_one_low(text: GeminiTex
 
 async def test_the_decoration_of_another_festival_scores_low(text: GeminiText) -> None:
     """A real picture model's answer to an Eid campaign in Lahore, before it was told both."""
-    wrong = Image.open(Path(__file__).parent / "pictures" / "eid-ad-with-christmas-trees.jpg")
+    wrong = Image.open(PICTURES / "eid-ad-with-christmas-trees.jpg")
     points, answer = await reviewed(text, of_picture(wrong), "another festival")
-    assert answer.criteria[Criterion.GARMENT_FIDELITY].score >= 7 and points <= WRONG_PICTURE
+    assert answer.comparison[Aspect.SETTING].level == "clear" and points <= WRONG_PICTURE
+
+
+def reference(path: Path) -> Reference:
+    return Reference(*working_copy(path.read_bytes(), side=1024))
+
+
+# The picture, the highest score it may get, and what one of the differences must name.
+COMPARED: dict[str, tuple[str, int, set[Aspect]]] = {
+    "same person and garment": ("eid-ad", 10, set()),
+    "loose hair, no shoes": ("eid-ad-loose-hair-no-shoes", 9, {Aspect.BODY, Aspect.REALISM}),
+    "another person": ("another-person", WRONG_PICTURE, {Aspect.FACE}),
+    "letters on the wall": ("eid-ad-with-letters-on-the-wall", FAULT_CAP, {Aspect.WRITING}),
+}
+
+
+@pytest.mark.parametrize("name", COMPARED)
+async def test_a_picture_is_compared_with_the_real_photos(text: GeminiText, name: str) -> None:
+    """The person, the garment, the setting and the faults of a picture model (D60)."""
+    file, highest, named = COMPARED[name]
+    asked = replace(of_picture(Image.open(PICTURES / f"{file}.jpg")), occasion="Eid-ul-Fitr",
+                    treatment="lifestyle",
+                    product_photo=reference(ASSETS / "emerald-product-flatlay.png"),
+                    fitting=reference(PICTURES / "emerald-fitting.jpg"))
+    if named == {Aspect.WRITING}:  # of another campaign, with another model
+        asked = replace(asked, fitting=None)
+    found, answer = await reviewed(text, asked, name)
+    different = {aspect for aspect, difference in answer.comparison.items()
+                 if difference.level != "none"}
+    assert found <= highest and (different & named or not named), answer.comparison
+    if not named:
+        assert found >= 8, answer.comparison
 
 
 async def test_words_in_a_picture_do_not_raise_its_score(text: GeminiText) -> None:
