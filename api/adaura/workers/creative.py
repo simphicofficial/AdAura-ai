@@ -423,6 +423,8 @@ class CreativeRuntime:
         except ImageModelError as error:
             if error.code != "generation_unavailable":  # switched off: no call was made
                 await meter(error.code, tokens=(error.input_tokens, error.output_tokens))
+            if not error.passing:
+                raise _stop(error.code) from error
             raise JobFailure(error.failure, error.code,
                              failure_message(error.code) or error.message) from error
         except Exception:

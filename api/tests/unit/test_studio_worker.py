@@ -40,6 +40,7 @@ DISCOUNT = Overlay(OverlayKind.DISCOUNT, "30% OFF")
 SHOP = Overlay(OverlayKind.CTA, "Shop now")
 SQUARE = {"crop": Crop("1:1").to_payload()}
 BUSY = ImageModelError(FailureClass.RATE_LIMITED, "model_rate_limited", "busy")
+USED_UP = ImageModelError(FailureClass.RATE_LIMITED, "model_quota_exhausted", "daily")
 REFUSED = ImageModelError(FailureClass.INVALID_INPUT, "model_refused", "no")
 TWIN = draw_fixture(ImageRequest(ImagePurpose.VISUAL, "x", {}, (), 99))
 
@@ -413,6 +414,16 @@ async def test_a_rate_limit_gives_the_call_back_and_the_job_retries(studio: Stud
     s.again(2)
     assert await studio.run() == "succeeded"
     assert s.charges[operation_key(job)] == 2 and studio.operation().attempts == 1
+
+
+async def test_a_used_up_daily_limit_ends_the_action_and_releases_the_hold(
+        studio: Studio) -> None:
+    s, item = studio.s, visual(studio)
+    before, charged = s.shown(item), s.charged
+    s.image_model.plan[(1, 1)] = USED_UP
+    assert await studio.do(Action.REGENERATE, item) == "failed"
+    assert s.code == "model_quota_exhausted" and s.retries == []
+    unchanged(studio, item, before, charged)
 
 
 async def test_an_outage_on_the_last_attempt_fails_and_releases_the_hold(

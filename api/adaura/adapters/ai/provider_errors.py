@@ -51,6 +51,23 @@ class ModelCallError(Exception):
         self.input_tokens = input_tokens
         self.output_tokens = output_tokens
 
+    @property
+    def passing(self) -> bool:
+        """Whether the same call may work in a little while. A used-up daily amount does not
+        pass, although its class is a rate limit."""
+        return (self.failure in (FailureClass.TRANSIENT, FailureClass.RATE_LIMITED)
+                and self.code != QUOTA_EXHAUSTED)
+
+
+# The failure class of each reason.
+FAILURES = {
+    RATE_LIMITED: FailureClass.RATE_LIMITED,
+    QUOTA_EXHAUSTED: FailureClass.RATE_LIMITED,
+    UNAVAILABLE: FailureClass.TRANSIENT,
+    GONE: FailureClass.INVALID_INPUT,
+    REFUSED: FailureClass.INVALID_INPUT,
+}
+
 
 def daily_quota(details: Any, message: str | None = None) -> bool:
     """Whether a 429 names a per-day quota, from its body and message."""
@@ -67,14 +84,14 @@ def classify(code: int | None, details: Any = None,
     """The failure class and code for a provider's HTTP status. ``None`` is a call that got
     no answer at all."""
     if code == 429:
-        if daily_quota(details, message):
-            return FailureClass.RATE_LIMITED, QUOTA_EXHAUSTED
-        return FailureClass.RATE_LIMITED, RATE_LIMITED
-    if code is None or code >= 500 or code == 408:
-        return FailureClass.TRANSIENT, UNAVAILABLE
-    if code == 404:
-        return FailureClass.INVALID_INPUT, GONE
-    return FailureClass.INVALID_INPUT, REFUSED
+        name = QUOTA_EXHAUSTED if daily_quota(details, message) else RATE_LIMITED
+    elif code is None or code >= 500 or code == 408:
+        name = UNAVAILABLE
+    elif code == 404:
+        name = GONE
+    else:
+        name = REFUSED
+    return FAILURES[name], name
 
 
 def is_transport_error(error: BaseException) -> bool:

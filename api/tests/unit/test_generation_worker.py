@@ -54,6 +54,7 @@ from adaura.workers import generation as worker
 
 pytestmark = pytest.mark.anyio
 BUSY = ImageModelError(FailureClass.RATE_LIMITED, "model_rate_limited", "busy")
+USED_UP = ImageModelError(FailureClass.RATE_LIMITED, "model_quota_exhausted", "daily")
 REFUSED = ImageModelError(FailureClass.INVALID_INPUT, "model_refused", "no",
                           input_tokens=40, output_tokens=2)
 GONE = ImageModelError(FailureClass.INVALID_INPUT, "model_gone", "gone")
@@ -425,6 +426,17 @@ async def test_an_outage_on_the_last_attempt_closes_the_set_with_what_it_has(
     assert state.set is not None and state.set.status is SetStatus.COMPLETE
     assert state.charged == 6 and state.still_held == []
     assert state.campaign.stage == STAGE_REVIEW
+
+
+async def test_a_used_up_daily_limit_ends_the_picture_without_asking_again(
+        state: State) -> None:
+    state.image_model.plan[(2, 1)] = USED_UP
+    assert await run(state) == "succeeded" and state.retries == []
+    slot = state.item(ItemKind.VISUAL, 2)
+    assert (slot.status, slot.failure_code, slot.attempts) == (
+        ItemStatus.FAILED, "model_quota_exhausted", 1)
+    assert state.statuses() == ["ready", "failed", "ready", "ready"]
+    assert state.charged == 6 and state.still_held == []
 
 
 async def test_a_busy_copy_writer_retries_without_repeating_the_visuals(state: State) -> None:

@@ -46,6 +46,7 @@ _FIXTURE_SIZE = (1024, 1280)
 
 REFUSED = "The image model declined this request."
 BUSY = "The image model is busy. We will try again."
+USED_UP = "The image model has reached its limit for today. Try again tomorrow."
 SILENT = "The image model did not respond. We will try again."
 GONE = "The configured image model does not exist."
 OFF = "Image generation is not available yet. Try again later."
@@ -311,13 +312,22 @@ def read_response(response: Any, model: str,
 
 
 _MESSAGES = {provider_errors.RATE_LIMITED: BUSY, provider_errors.UNAVAILABLE: SILENT,
-             provider_errors.GONE: GONE}
+             provider_errors.QUOTA_EXHAUSTED: USED_UP, provider_errors.GONE: GONE}
 
 
-def classify(code: int | None) -> ImageModelError:
-    """An HTTP status from the provider as a failure the worker can act on."""
-    failure, name = provider_errors.classify(code)
-    return ImageModelError(failure, name, _MESSAGES.get(name, REFUSED))
+def failed(name: str) -> ImageModelError:
+    """A reason of ``provider_errors`` as a failure the worker can act on."""
+    return ImageModelError(provider_errors.FAILURES[name], name, _MESSAGES.get(name, REFUSED))
+
+
+def classify(code: int | None, details: Any = None,
+             message: str | None = None) -> ImageModelError:
+    """The same for an HTTP status from the provider and what it said about it."""
+    return failed(provider_errors.classify(code, details, message)[1])
+
+
+def _gemini_failure(error: Any) -> ImageModelError:
+    return classify(error.code, getattr(error, "details", None), getattr(error, "message", None))
 
 
 class GeminiImageModel:
@@ -350,7 +360,7 @@ class GeminiImageModel:
             response = await self._client.aio.models.generate_content(
                 model=self.model, contents=contents, config=config)
         except errors.APIError as error:
-            raise classify(error.code) from error
+            raise _gemini_failure(error) from error
         except Exception as error:
             # A timeout or a dropped connection below the SDK reads as an outage.
             if provider_errors.is_transport_error(error):
@@ -364,7 +374,7 @@ class GeminiImageModel:
         try:
             await self._client.aio.models.get(model=self.model)
         except errors.APIError as error:
-            raise classify(error.code) from error
+            raise _gemini_failure(error) from error
 
 
 def make_image_model(choice: Choice, gemini_key: str) -> ImageModel:

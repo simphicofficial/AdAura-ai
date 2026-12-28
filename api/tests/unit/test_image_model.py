@@ -275,6 +275,9 @@ def test_missing_token_counts_read_as_zero() -> None:
 @pytest.mark.parametrize(("outcome", "failure", "code"), [
     (errors.APIError(429, {"error": {"message": "slow down"}}), FailureClass.RATE_LIMITED,
      "model_rate_limited"),
+    (errors.APIError(429, {"error": {"message": "limit", "details": [
+        {"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}),
+     FailureClass.RATE_LIMITED, "model_quota_exhausted"),
     (errors.APIError(503, {"error": {"message": "down"}}), FailureClass.TRANSIENT,
      "model_unavailable"),
     (errors.APIError(500, {"error": {"message": "oops"}}), FailureClass.TRANSIENT,

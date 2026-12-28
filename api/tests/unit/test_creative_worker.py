@@ -61,6 +61,7 @@ GARMENT = uuid4()
 PHOTO_KEY = object_key(BUSINESS, MODEL_PHOTO, Rendition.CLEAN, ContentType.PNG)
 GARMENT_KEY = object_key(BUSINESS, GARMENT, Rendition.CLEAN, ContentType.JPEG)
 BUSY = ImageModelError(FailureClass.RATE_LIMITED, "model_rate_limited", "busy")
+USED_UP = ImageModelError(FailureClass.RATE_LIMITED, "model_quota_exhausted", "daily")
 SILENT = ImageModelError(FailureClass.TRANSIENT, "model_unavailable", "silent")
 REFUSED = ImageModelError(FailureClass.INVALID_INPUT, "model_refused", "no",
                           input_tokens=40, output_tokens=2)
@@ -476,6 +477,8 @@ async def test_a_free_operation_delivers_without_a_settlement(state: State) -> N
     (b"not an image", "model_output_invalid", "invalid_output", 1),
     (ImageModelError(FailureClass.INVALID_INPUT, "model_gone", "gone"), "model_gone", "error",
      0),
+    # Nothing is answered before tomorrow, so the job does not spend its retries on it.
+    (USED_UP, "model_quota_exhausted", "rate_limited", 0),
 ])
 async def test_a_call_without_a_usable_image_fails_at_once_and_charges_nothing(
         state: State, script: Any, code: str, outcome: str, images: int) -> None:
@@ -492,6 +495,11 @@ async def test_a_refused_call_is_metered_with_the_tokens_it_used(state: State) -
     await make_model(state, REFUSED)
     assert (state.usage[0].input_tokens, state.usage[0].output_tokens) == (40, 2)
     assert state.message is not None and "declined" in state.message
+
+
+async def test_a_used_up_daily_limit_is_explained_to_the_member(state: State) -> None:
+    await make_model(state, USED_UP)
+    assert state.message == "AdAura has reached its limit for today. Try again tomorrow."
 
 
 async def test_a_switched_off_provider_fails_without_a_usage_row(state: State) -> None:

@@ -67,6 +67,7 @@ FAILURE_MESSAGES = {
                             "Try again.",
     "model_unavailable": "The image model did not answer in time. Try again.",
     "model_rate_limited": "The image model is busy. Try again in a few minutes.",
+    "model_quota_exhausted": "AdAura has reached its limit for today. Try again tomorrow.",
     "model_gone": "Image generation is not available right now.",
     "generation_unavailable": "Image generation is not available right now.",
     "ai_budget_reached": "Today's AI limit for this business was reached. Try again tomorrow.",

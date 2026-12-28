@@ -256,7 +256,7 @@ class Calls:
         except ImageModelError as error:
             if error.code != "generation_unavailable":  # switched off: no call was made
                 await meter(error.code, tokens=(error.input_tokens, error.output_tokens))
-            if error.failure in TRANSIENT:
+            if error.passing:
                 raise JobFailure(error.failure, error.code, RETRY_MESSAGE) from error
             raise Miss(error.code) from error
         except TimeoutError as error:
@@ -299,7 +299,7 @@ class Calls:
             tokens = (result.input_tokens, result.output_tokens)
         except ModelCallError as error:
             code, tokens = error.code, (error.input_tokens, error.output_tokens)
-            if error.failure in TRANSIENT and code != QUOTA_EXHAUSTED:
+            if error.passing:
                 raise JobFailure(error.failure, error.code, RETRY_MESSAGE) from error
             raise Miss(error.code) from error
         except TimeoutError as error:
