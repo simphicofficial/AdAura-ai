@@ -1,18 +1,16 @@
 "use client";
 
 import { CalendarCheck, RotateCcw, Save, Trash2 } from "lucide-react";
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { FormMessage, SectionTitle } from "@/components/app/page";
 import { FieldRow, FormField } from "@/components/app/form";
-import { buttonVariants, Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { BusinessSettingsOut, OccurrenceOut } from "@/features/shared/api-types";
-import { cn } from "@/lib/utils";
 import { addOccasion, removeOccasion, saveBusinessSettings, setOverride } from "./actions";
 import { regionNames } from "./month";
-import { PlusIcon } from "@/components/icons";
 
 function Message({ state, saved }: { state: { status: string; message?: string }; saved?: string }) {
   return (
@@ -105,60 +103,57 @@ export function RemoveOccasionForm({ occasionId }: { occasionId: string }) {
 }
 
 /** A custom occasion owned by this business (FR-035). Opens as a popover card under its button. */
-export function AddOccasionForm({ idempotencyKey }: { idempotencyKey: string }) {
+export function AddOccasionForm({ idempotencyKey, date, onSaved }: { idempotencyKey: string; date: string; onSaved: () => void }) {
   const [state, formAction, pending] = useActionState(addOccasion, { status: "idle" });
   const v = (name: string) => state.values?.[name] ?? "";
   const err = (name: string) => state.fieldErrors?.[name];
+  useEffect(() => {
+    if (state.status === "saved") onSaved();
+  }, [state.status, onSaved]);
   return (
-    <details className="group relative">
-      <summary className={cn(buttonVariants({ size: "lg" }), "list-none [&::-webkit-details-marker]:hidden")}>
-        <PlusIcon aria-hidden="true" />
-        Add occasion
-      </summary>
-      <form
-        action={formAction}
-        aria-label="Add occasion"
-        className="absolute top-[calc(100%+0.5rem)] right-0 z-30 grid w-[min(92vw,26rem)] gap-4 rounded-xl border bg-popover p-5 text-popover-foreground shadow-lg"
-      >
-        <input type="hidden" name="idempotency_key" value={state.nextKey ?? idempotencyKey} />
-        <Message state={state} saved="Occasion added." />
-        <FormField label="Occasion name" htmlFor="occasion-name" error={err("name")}>
-          <Input id="occasion-name" name="name" type="text" required maxLength={80} defaultValue={v("name")} />
+    <form
+      action={formAction}
+      aria-label="Add occasion"
+      className="mt-5 grid gap-4"
+    >
+      <input type="hidden" name="idempotency_key" value={state.nextKey ?? idempotencyKey} />
+      <Message state={state} saved="Occasion added." />
+      <FormField label="Occasion name" htmlFor="occasion-name" error={err("name")}>
+        <Input id="occasion-name" name="name" type="text" required maxLength={80} defaultValue={v("name")} />
+      </FormField>
+      <FieldRow>
+        <FormField label="Date" htmlFor="occasion-start" error={err("starts_on")}>
+          <Input id="occasion-start" name="starts_on" type="date" required defaultValue={v("starts_on") || date} />
         </FormField>
-        <FieldRow>
-          <FormField label="Date" htmlFor="occasion-start" error={err("starts_on")}>
-            <Input id="occasion-start" name="starts_on" type="date" required defaultValue={v("starts_on")} />
-          </FormField>
-          <FormField label="Ends" htmlFor="occasion-end" optional>
-            <Input id="occasion-end" name="ends_on" type="date" defaultValue={v("ends_on")} />
-          </FormField>
-        </FieldRow>
-        <FormField label="Hashtags" htmlFor="occasion-tags" hint="Up to five, separated by spaces.">
-          <Input id="occasion-tags" name="hashtags" type="text" defaultValue={v("hashtags")} />
+        <FormField label="Ends" htmlFor="occasion-end" optional>
+          <Input id="occasion-end" name="ends_on" type="date" defaultValue={v("ends_on")} />
         </FormField>
-        <FieldRow>
-          <FormField label="Region" htmlFor="occasion-region">
-            <NativeSelect id="occasion-region" name="region" defaultValue={v("region")}>
-              <NativeSelectOption value="">All regions</NativeSelectOption>
-              {Object.entries(regionNames).map(([code, name]) => (
-                <NativeSelectOption key={code} value={code}>
-                  {name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </FormField>
-          <FormField label="Reminder lead (days)" htmlFor="occasion-lead">
-            <Input id="occasion-lead" name="lead_days" type="number" min={1} max={60} defaultValue={v("lead_days") || "14"} />
-          </FormField>
-        </FieldRow>
-        <div className="flex justify-end border-t pt-4">
-          <Button type="submit" loading={pending} loadingText="Saving…">
-            <Save />
-            Save occasion
-          </Button>
-        </div>
-      </form>
-    </details>
+      </FieldRow>
+      <FormField label="Hashtags" htmlFor="occasion-tags" hint="Up to five, separated by spaces.">
+        <Input id="occasion-tags" name="hashtags" type="text" defaultValue={v("hashtags")} />
+      </FormField>
+      <FieldRow>
+        <FormField label="Region" htmlFor="occasion-region">
+          <select id="occasion-region" name="region" defaultValue={v("region")}>
+            <option value="">All regions</option>
+            {Object.entries(regionNames).map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </FormField>
+        <FormField label="Reminder lead (days)" htmlFor="occasion-lead">
+          <Input id="occasion-lead" name="lead_days" type="number" min={1} max={60} defaultValue={v("lead_days") || "14"} />
+        </FormField>
+      </FieldRow>
+      <div className="flex justify-end border-t pt-4">
+        <Button type="submit" loading={pending} loadingText="Saving…">
+          <Save />
+          Save occasion
+        </Button>
+      </div>
+    </form>
   );
 }
 

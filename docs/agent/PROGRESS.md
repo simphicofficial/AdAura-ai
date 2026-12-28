@@ -97,7 +97,14 @@ Matched AdAura-Prototype-Reference/pages/inbox.html in the notifications route, 
 - Updated `client/src/app/(workspace)/performance`, `client/src/features/performance/{executive-report.tsx,report-data.ts}`, `client/public/sample/midnight.png` and `client/tests/e2e/preview-screens.spec.ts`. The default report follows the reference executive view. Earlier sample analysis remains available through `?view=details`. No API or Clerk changes.
 - Next production build and scoped ESLint passed. Playwright preview-screens tests for sidebar navigation and performance filters passed against localhost 3121 and the 8119 stub using a development Clerk owner. Verified 1,001 default clicks, keyboard chart input, sorting, calculator, 30 filtered CSV rows, PDF generation and empty-state recovery. Compared 1440, 1024 and 390 px screenshots with the reference. Desktop and laptop report grids matched measured positions and sizes. No horizontal page overflow.
 
+### Hybrid calendar UI (P2, FR-033 to FR-039)
+
+- Updated `client/src/app/(workspace)/occasions`, `client/src/features/occasions` and `client/tests/e2e/occasions.spec.ts`. My calendar retains the existing server actions for business occasions, regional dates, reminders, timing and Owner settings. The separate sample view uses in-memory posts and occasions only. No Clerk, API, billing or provider changes.
+- Production build and scoped ESLint passed. Playwright occasions.spec.ts ran against the local production preview (3121) and stub (8119) with development Clerk identities. All 11 tests passed. Two focused tests passed again after the dialog region field and mobile changes. Also checked drag confirmation, Escape, mobile day details and the add form. Compared the prototype sample with the app at 1440, 1024 and 390 px. Desktop grid and detail boxes match the reference measurements. No page overflow.
+
 ## Open follow-ups
+
+- Calendar — sample posts, suggestions and rescheduling are temporary previews. Verify persisted posts, time conflicts and approval boundaries when the scheduling API is available. Keep Instagram demo-only. Full app regression, multi-tenant and session switching, billing restrictions, provider activity and exact pixel parity were not covered. Shared shell and small-screen spacing differ slightly. Repeat the role tests against a designated integrated environment.
 
 - Performance — verify real role and billing enforcement, tenant isolation, session changes, retrieval errors, currency, timestamps and attribution when the reporting API exists. Keep Instagram illustrative only. Live provider data, full regression, device print layout and pixel parity remain unverified. Mobile vertical spacing and shared workspace chrome differ slightly from the fixture.
 

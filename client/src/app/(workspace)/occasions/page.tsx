@@ -1,35 +1,43 @@
+import "./calendar.css";
+import { HybridCalendar } from "@/features/occasions/hybrid-calendar";
 import type { Metadata } from "next";
-import { PageHeader, PageTitle } from "@/components/app/page";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { PageTitle } from "@/components/app/page";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
-import { MonthGrid, OccasionList, refOf } from "@/features/occasions/calendar-parts";
-import { AddOccasionForm, SettingsForm } from "@/features/occasions/forms";
-import { monthBounds, regionNames, shiftMonth } from "@/features/occasions/month";
+import { OccasionList, refOf } from "@/features/occasions/calendar-parts";
+import { SettingsForm } from "@/features/occasions/forms";
+import { monthCells, regionNames } from "@/features/occasions/month";
 import { TimingPanel } from "@/features/occasions/timing-panel";
 import { newIdempotencyKey } from "@/server/actions";
 import { getAuthorizedApiClient, getMe, toFailure } from "@/server/api";
 import { BellIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Occasion calendar" };
+export const metadata: Metadata = { title: "Campaign calendar" };
 
-type SearchParams = Promise<{ month?: string; region?: string; selected?: string }>;
+type SearchParams = Promise<{ day?: string; range?: string; demo?: string; month?: string; region?: string; selected?: string }>;
 type Region = "PK" | "IN" | "BD";
 
 export default async function OccasionsPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const region = params.region && params.region in regionNames ? (params.region as Region) : undefined;
+  const region = params.region && Object.hasOwn(regionNames, params.region) ? (params.region as Region) : undefined;
   const askedMonth = params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : undefined;
+
+  const demo = params.demo !== undefined;
+  if (demo) {
+    const me = await getMe();
+    if (!me.data) return routeFailure(toFailure(me.response.status, me.error));
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    return <HybridCalendar key="demo" demo today={today} month={today.slice(0, 7)} region={region ?? "PK"}
+      timezone="Asia/Karachi" events={[]} canEdit={me.data.capabilities.includes("edit_brand_and_drafts")} />;
+  }
 
   let loaded;
   try {
     const client = await getAuthorizedApiClient();
     const monthOf = (m: string) => {
-      const bounds = monthBounds(m);
-      return client.GET("/v1/occasions", { params: { query: { region, from: bounds.from, to: bounds.to } } });
+      const cells = monthCells(m);
+      return client.GET("/v1/occasions", { params: { query: { region, from: cells[0].date, to: cells[cells.length - 1].date } } });
     };
     // The month shown defaults to the business's "today", which the API returns. Fetch the most
     // likely month alongside everything else; only a month boundary in another time zone refetches.
@@ -62,6 +70,9 @@ export default async function OccasionsPage({ searchParams }: { searchParams: Se
     );
   }
 
+  if (!inMonth.data) return routeFailure(toFailure(inMonth.response.status, inMonth.error));
+  const requestedDay = monthCells(month).find(cell => cell.inMonth && cell.date === params.day)?.date;
+  const range = params.range === "Week" || params.range === "Agenda" ? params.range : "Month";
   const canEdit = me.data.capabilities.includes("edit_brand_and_drafts");
   const isOwner = me.data.role === "owner";
   const page = ahead.data;
@@ -84,45 +95,23 @@ export default async function OccasionsPage({ searchParams }: { searchParams: Se
 
   return (
     <>
-      <PageHeader
-        eyebrow="Marketing workspace"
-        title={<>Occasion <em>calendar</em></>}
-        actions={canEdit && <AddOccasionForm idempotencyKey={newIdempotencyKey()} />}
+      <HybridCalendar
+        key={[month,shownRegion,params.selected,requestedDay,range].join(":")}
+        initialRange={range}
+        today={page.today}
+        month={month}
+        region={shownRegion}
+        timezone={settings.data?.timezone ?? ""}
+        events={inMonth.data.occasions.map(o => ({ id: refOf(o), name: o.name, date: o.date }))}
+        selectedDate={requestedDay ?? selected?.date}
+        canEdit={canEdit}
+        idempotencyKey={newIdempotencyKey()}
       />
-
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
+      <div className="occasion-extra mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]">
         <div className="grid min-w-0 gap-6">
-          <Card role="region" aria-labelledby="month-title" className="min-w-0">
-            <CardContent className="grid gap-4">
-              <form method="get" action="/occasions" className="flex flex-wrap items-center justify-end gap-2 text-sm">
-                <input type="hidden" name="month" value={month} />
-                <label htmlFor="region-filter" className="font-medium">
-                  Show occasions for
-                </label>
-                <NativeSelect id="region-filter" name="region" defaultValue={shownRegion} size="sm" className="w-40">
-                  {Object.entries(regionNames).map(([code, name]) => (
-                    <NativeSelectOption key={code} value={code}>
-                      {name}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-                <Button type="submit" variant="outline" size="sm">
-                  Show
-                </Button>
-              </form>
-              <MonthGrid
-                month={month}
-                today={page.today}
-                occasions={inMonth.data?.occasions ?? []}
-                hrefFor={hrefFor}
-                previous={shiftMonth(month, -1)}
-                next={shiftMonth(month, 1)}
-              />
-            </CardContent>
-          </Card>
           <OccasionList occasions={occasions} hrefFor={hrefFor} selected={selected ? refOf(selected) : undefined} />
         </div>
-        <div className="grid min-w-0 gap-6 xl:sticky xl:top-5">
+        <div id="timing" className="grid min-w-0 scroll-mt-20 gap-6 xl:sticky xl:top-5">
           <TimingPanel occasion={selected} region={shownRegion} canEdit={canEdit} />
           <section aria-label="Occasion reminders" className="flex gap-3 rounded-xl border border-info/15 bg-info-soft px-4 py-3.5 text-sm text-muted-foreground">
             <BellIcon className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
