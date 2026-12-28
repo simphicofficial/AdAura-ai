@@ -11,11 +11,11 @@ import { NotFound } from "@/features/campaigns/not-found";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { categoryFor } from "@/features/overview/categories";
+import { DraftProgress } from "@/features/planning/draft-progress";
 import { ProposalForm } from "@/features/planning/proposal-form";
 import { ProposalSummary } from "@/features/planning/proposal-summary";
 import type { ApprovalOut } from "@/features/shared/api-types";
 import { objectiveLabels, presentationLabels } from "@/features/shared/format";
-import { JobWatcher } from "@/features/shared/job-watcher";
 import { newIdempotencyKey } from "@/server/actions";
 import { getAuthorizedApiClient, toFailure } from "@/server/api";
 
@@ -114,6 +114,7 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
           </>
         }
       />
+      {c.stage === "planning" && <DraftProgress campaignId={c.id} jobId={jobId} />}
       <div aria-live="polite" className="empty:hidden mb-6 grid gap-3">
         {query.approved === "1" && c.stage === "creative_input" && (
           <FormMessage tone="success" role="status">
@@ -125,14 +126,6 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
             The plan approval was withdrawn because the campaign changed. Draft the plan again to continue.
           </FormMessage>
         )}
-        {c.stage === "planning" &&
-          (jobId ? (
-            <JobWatcher jobId={jobId} label="Drafting your plan" />
-          ) : (
-            <FormMessage tone="info" role="status">
-              A plan is being drafted. <Link href={`/campaigns/${c.id}`}>Reload</Link> to check.
-            </FormMessage>
-          ))}
         {/* A failed draft returns to the brief, or to review when a redraft was asked for there. */}
         {failed && c.stage !== "planning" && (
           <FormMessage tone="error" role="alert">

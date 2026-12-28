@@ -283,6 +283,12 @@ Test: `client/tests/e2e/desk.spec.ts`; kit in `client/src/components/ds/`; see [
 
 Tests: `api/tests/unit/test_paddle_*.py`, `test_billing_worker.py`, `test_billing_routes.py`, `test_plan_change_routes.py`, `api/tests/integration/test_billing_cloud.py` (runtime roles on the cloud test project) and `client/tests/e2e/preview-screens.spec.ts` (billing).
 
+**D53 · Live progress in the browser · Working default, 28 December 2026 · FR-123, FR-124 · amends D46.** Screens that wait for background work listen to `GET /v1/events` through a Next.js route, `/live/events`, instead of only polling.
+- **Why a route in Next.js.** The browser's `EventSource` cannot send the bearer token, and a token must not stand in an address. The route reads the Clerk session, adds the token and passes the stream on. The TECHNICAL-PLAN prefers a stream straight from the API; that needs the API's public address in the browser and a fetch-based client, and can replace the route later without changing `useWork`.
+- **Events only say when to look.** The page then reads the campaign or the job, so repeated, late or missed events cannot show anything wrong. A stream lasts 55 seconds; the browser reconnects with a fresh session and the last event ID.
+- **Fallback.** Without a stream the page checks every 2 seconds, every 10 after 90 seconds, and stops after 15 minutes with **Check again**. With a stream it also checks every 15 seconds.
+- **The campaign decides.** Drafting is over when the campaign has left the `planning` stage, not when the job in the address has ended, because that job may be missing or older.
+
 **D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
 
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.

@@ -11,6 +11,7 @@ import { NotFound } from "@/features/campaigns/not-found";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { DecisionForms } from "@/features/planning/decision-forms";
+import { DraftProgress } from "@/features/planning/draft-progress";
 import { PlanHistory, PlanView } from "@/features/planning/plan-view";
 import { newIdempotencyKey } from "@/server/actions";
 import { getAuthorizedApiClient, toFailure } from "@/server/api";
@@ -81,7 +82,8 @@ export default async function PlanPage({ params, searchParams }: { params: Param
         }
       />
 
-      {!shown ? (
+      {c.stage === "planning" && <DraftProgress campaignId={c.id} />}
+      {!shown ? c.stage !== "planning" && (
         <Empty className="rounded-[1.75rem] bg-card">
           <EmptyHeader>
             <EmptyMedia>

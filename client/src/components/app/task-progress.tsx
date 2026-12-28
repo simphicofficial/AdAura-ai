@@ -13,7 +13,7 @@ export type TaskState = "queued" | "running" | "slow" | "retrying" | "waiting" |
 const states: Record<TaskState, { icon: LucideIcon | null; note: string | null; moving: boolean }> = {
   queued: { icon: Hourglass, note: "Waiting to start.", moving: false },
   running: { icon: null, note: null, moving: true },
-  slow: { icon: Clock, note: "This is taking longer than usual. Reload to check again.", moving: false },
+  slow: { icon: Clock, note: "This is taking longer than usual. It carries on if you leave this page.", moving: false },
   retrying: { icon: RotateCcw, note: "That didn’t work the first time. Trying again.", moving: true },
   waiting: { icon: Clock, note: "Waiting for your decision.", moving: false },
   partial: { icon: TriangleAlert, note: "Some of it is ready. The rest didn’t finish.", moving: false },

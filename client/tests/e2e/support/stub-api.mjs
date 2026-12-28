@@ -4,7 +4,7 @@
 // Playwright cannot intercept /v1/me because the Next.js server calls it, not the page.
 import { createServer } from "node:http";
 import { createTeam } from "./stub-team.mjs";
-import { controlP2, routeP2 } from "./stub-p2.mjs";
+import { controlP2, events, routeP2 } from "./stub-p2.mjs";
 
 const port = Number(process.argv[2] ?? 8109);
 let pending = true;
@@ -171,6 +171,9 @@ async function handleP2(request, response, url) {
     }
     return send(response, control.status, control.body);
   }
+  if (pending && url.pathname.startsWith("/v1/campaigns")) {
+    return send(response, 409, { code: "membership_pending", message: "Your access to this business is still being set up.", request_id: "stub" });
+  }
   const ctx = { brandComplete: () => brand.setup_state === "complete" };
   const result = routeP2(method, url.pathname, url.searchParams, body, request.headers, ctx);
   if (!result) return send(response, 404, { code: "not_found", message: "Not found.", request_id: "stub" });
@@ -183,7 +186,7 @@ async function handleP2(request, response, url) {
   return send(response, result.status, result.body);
 }
 
-createServer((request, response) => {
+const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://stub");
   const path = url.pathname;
   if (path === "/health") return send(response, 200, { status: "ok" });
@@ -253,5 +256,12 @@ createServer((request, response) => {
       send(response, result.status, result.body);
     });
   }
+  if (path === "/v1/events") {
+    if (!events.connect(request, response)) send(response, 503, { code: "service_unavailable", message: "This service is not configured yet.", request_id: "stub" });
+    return;
+  }
   return handleP2(request, response, url);
-}).listen(port, "127.0.0.1");
+});
+// Node closes idle connections after 5 seconds, which cuts off a test that reuses one at that moment.
+server.keepAliveTimeout = 600_000;
+server.listen(port, "127.0.0.1");

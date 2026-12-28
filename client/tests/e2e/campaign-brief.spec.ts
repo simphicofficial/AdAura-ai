@@ -98,7 +98,7 @@ test("drafting a plan shows progress and then the editable proposal", async ({ p
   await page.getByLabel("Start date").fill("2026-10-23");
   await page.getByLabel("Budget amount").fill("60000");
   await draftPlan(page).click();
-  await expect(page.getByText("Drafting your plan…")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Plan progress" })).toBeVisible();
   // The API refuses these while a plan is being drafted; the name stays open.
   await expect(page.getByLabel("Product or collection")).toBeDisabled();
   await expect(page.getByLabel("Campaign name")).toBeEnabled();

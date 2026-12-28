@@ -2,6 +2,7 @@
 // jobs, occasions and business settings. Each rule mirrors the FastAPI behavior the screens
 // depend on; the API's own tests cover the real rules. Test controls live under /__stub/.
 import { createHash, randomUUID } from "node:crypto";
+import { createEvents } from "./stub-events.mjs";
 
 const TODAY = "2026-10-20";
 const STAGE_ORDER = { brief: 1, planning: 1, plan_review: 2, creative_input: 3 };
@@ -79,7 +80,10 @@ const SEED = [
   { name: "Winter textures", objective: "awareness", product_name: "Khaddar shawls", stage: "creative_input" },
 ];
 
+export const events = createEvents();
+
 export function resetP2(options = {}) {
+  events.reset();
   state = {
     role: options.role ?? "owner",
     campaigns: [],
@@ -98,6 +102,8 @@ export function resetP2(options = {}) {
     createKeys: [],
     failing: null,
     slowMs: 0,
+    holdJobs: false,
+    jobReads: 0,
   };
   const count = options.campaigns ?? 0;
   SEED.slice(0, count).forEach((seed, index) => {
@@ -239,9 +245,15 @@ function startDraft(campaign, start) {
   return job;
 }
 
-// A job settles the first time it is read, so the screens see one "in progress" render first.
+// A job settles the first time it is read, so the screens see one "in progress" render first,
+// unless a test holds it with POST /__stub/job {hold: true}.
 function settle(job) {
-  if (job.status !== "queued") return;
+  if (state.holdJobs) return;
+  finish(job);
+}
+
+function finish(job) {
+  if (job.finished_at) return;
   job.finished_at = now();
   if (job.kind === "plan.draft") {
     const campaign = state.campaigns.find((c) => c.id === job.campaignId);
@@ -267,6 +279,7 @@ function settle(job) {
   } else {
     job.status = "succeeded";
   }
+  events.emit("job.finished", job, job.status);
 }
 
 function occurrence(o) {
@@ -358,6 +371,7 @@ function answer(method, path, query, body, headers, ctx) {
   if ((match = path.match(/^\/v1\/jobs\/([^/]+)$/)) && method === "GET") {
     const job = state.jobs.get(match[1]);
     if (!job) return err(404, "not_found", "That job is not available.");
+    state.jobReads += 1;
     settle(job);
     const { id, kind, status, attempt, created_at, finished_at, user_message } = job;
     return { status: 200, body: { id, kind, status, attempt, description: kind === "plan.draft" ? "Drafting the campaign plan" : "Reading a competitor website", user_message, created_at, finished_at } };
@@ -548,6 +562,22 @@ export function controlP2(method, path, body) {
     storeVersion(campaign, brief, "fixture");
     return { status: 200, body: { version: latest(campaign).version } };
   }
+  if (method === "POST" && path === "/__stub/job") {
+    // The newest unfinished job: {hold} keeps it unfinished when read, {status} moves it, {finish} ends it.
+    if (body.hold !== undefined) state.holdJobs = body.hold;
+    const job = [...state.jobs.values()].filter((each) => !each.finished_at).at(-1);
+    if (job && body.status) {
+      job.status = body.status;
+      events.emit(body.status === "retrying" ? "job.retrying" : "job.started", job);
+    }
+    if (job && body.finish) finish(job);
+    return { status: 200, body: { id: job?.id ?? null } };
+  }
+  if (method === "POST" && path === "/__stub/events") {
+    events.control(body);
+    return { status: 200, body: { ok: true } };
+  }
+  if (method === "GET" && path === "/__stub/events") return { status: 200, body: { ...events.view(), jobReads: state.jobReads } };
   if (method === "POST" && path === "/__stub/fail-next-plan") {
     state.failNextPlan = true;
     return { status: 200, body: { ok: true } };
