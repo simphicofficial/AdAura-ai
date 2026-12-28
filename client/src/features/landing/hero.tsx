@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- full-bleed art-directed slides; the files are pre-sized WebP */
-import Link from "next/link";
+import { StartLink } from "./session-links";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "./icons";
 import { lift } from "./show";
@@ -89,9 +89,9 @@ export function Hero() {
         </h1>
         <p>From sneakers and watches to clothing and jewelry, create product shots, write ad copy and plan campaigns in one place.</p>
         <div className="ctas">
-          <Link className="btn" href="/sign-up">
+          <StartLink className="btn">
             Start creating <Icon name="arrow" size={19} />
-          </Link>
+          </StartLink>
           <a className="btn secondary" href="#workflow">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
               <path d="M3 1L14 8 3 15Z" />

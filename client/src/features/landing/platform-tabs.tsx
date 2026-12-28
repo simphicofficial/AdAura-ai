@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { StartLink } from "./session-links";
 import { Tabs } from "radix-ui";
 import { useState } from "react";
 import { useShow } from "./show";
@@ -34,7 +34,7 @@ export function PlatformTabs() {
       </Tabs.List>
       {tabs.map((each) => (
         <Tabs.Content key={each.id} value={each.id} className="platform-panel">
-          <Link href="/sign-up" aria-label={`Get started with ${each.label}`}>
+          <StartLink aria-label={`Get started with ${each.label}`}>
             <div className="platform-frame">
               <picture>
                 <source media="(max-width:600px)" srcSet={`/landing/tour/mobile/${each.shot}.webp`} />
@@ -45,7 +45,7 @@ export function PlatformTabs() {
               <span>{each.caption}</span>
               <strong>Get started ↗</strong>
             </div>
-          </Link>
+          </StartLink>
         </Tabs.Content>
       ))}
     </Tabs.Root>

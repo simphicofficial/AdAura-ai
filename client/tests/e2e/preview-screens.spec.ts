@@ -61,14 +61,17 @@ test("the sidebar reaches performance, accounts, billing and notifications", asy
   await page.goto(`${origin}/desk`);
   const nav: [string | RegExp, string][] = [
     ["Performance", "Campaign performance"],
-    ["Accounts & team", "Accounts & team"],
+    ["Settings", "Business settings"],
     [/^Billing:/, "Billing"],
   ];
   for (const [link, heading] of nav) {
     await page.getByRole("complementary", { name: "Workspace navigation" }).or(page.locator('[data-slot="sidebar"]')).getByRole("link", { name: link }).first().click();
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   }
-  await page.getByRole("link", { name: /Notifications \d+ unread/ }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).first().click();
+  await page.getByRole("link", { name: "Ad accounts", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/accounts$/);
+  await page.getByRole("link", { name: /Inbox \d+ unread/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Your inbox." })).toBeVisible();
 });
 

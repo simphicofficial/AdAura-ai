@@ -51,9 +51,9 @@ test("an invalid address shows the field error under that input", async ({ page 
   await expect(panel.getByText("Enter a public website address.").first()).toBeVisible();
 });
 
-test("onboarding's budget step offers the same references", async ({ page, request }) => {
+test("incomplete businesses can manage references in Brand settings", async ({ page, request }) => {
   await request.post(`${stubApi}/__stub/p2-reset`, { data: { brandComplete: false } });
-  await page.goto(`${origin}/onboarding?step=4`);
+  await page.goto(`${origin}/brand?tab=competitors`);
   await expect(page.getByRole("region", { name: "Competitor references" })).toBeVisible();
 });
 

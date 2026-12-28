@@ -1,12 +1,12 @@
 "use client";
 
 import { UserButton, useOrganization, useUser } from "@clerk/nextjs";
-import { Menu } from "lucide-react";
+import { Inbox, Menu, SlidersHorizontal } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 import { NavLabel, NavLink, UserRow } from "@/components/app/nav";
 import { TwinLogo } from "@/components/brand/twin-logo";
-import { OverviewIcon, BellIcon, BusinessIcon, ChartIcon, ConnectionIcon, HangerIcon, OccasionIcon, SwatchIcon, type AppIcon } from "@/components/icons";
+import { OverviewIcon, ChartIcon, PublishIcon, OccasionIcon, SwatchIcon, type AppIcon } from "@/components/icons";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { BusinessSwitcher, roleName } from "@/features/organization/business-switcher";
@@ -17,16 +17,15 @@ type Item = { href: string; label: string; icon: AppIcon; count?: number };
 const main: Item[] = [
   { href: "/desk", label: "Overview", icon: OverviewIcon },
   // The unread count is sample data until notifications are wired.
-  { href: "/notifications", label: "Notifications", icon: BellIcon, count: notices.filter((n) => n.unread).length },
-  { href: "/campaigns", label: "Campaigns", icon: HangerIcon },
+  { href: "/notifications", label: "Inbox", icon: props => <Inbox aria-hidden strokeWidth={1.75} {...props} />, count: notices.filter((n) => n.unread).length },
+  { href: "/campaigns", label: "Campaigns", icon: PublishIcon },
   { href: "/performance", label: "Performance", icon: ChartIcon },
   { href: "/occasions", label: "Calendar", icon: OccasionIcon },
   { href: "/brand", label: "Brand", icon: SwatchIcon },
 ];
 
 const account: Item[] = [
-  { href: "/organization", label: "Settings", icon: BusinessIcon },
-  { href: "/accounts", label: "Accounts & team", icon: ConnectionIcon },
+  { href: "/organization", label: "Settings", icon: props => <SlidersHorizontal aria-hidden strokeWidth={1.75} {...props} /> },
 ];
 
 /** Opens the sidebar sheet on phones. */
@@ -50,21 +49,21 @@ export function AppSidebar({ credits }: { credits: ReactNode }) {
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
 
   const links = (items: Item[]) =>
-    items.map((item) => <NavLink key={item.href} {...item} current={pathname === item.href || pathname.startsWith(`${item.href}/`)} />);
+    items.map((item) => <NavLink key={item.href} {...item} current={pathname === item.href || pathname.startsWith(`${item.href}/`) || (item.href === "/organization" && pathname === "/accounts")} />);
 
   return (
     <Sidebar variant="inset" aria-label="Workspace navigation" className="px-3 pt-4 pb-2">
       <SidebarHeader className="gap-6 p-0 px-1">
         <TwinLogo href="/desk" className="self-start px-2" />
-        <BusinessSwitcher />
-      </SidebarHeader>
-      <SidebarContent className="mt-6 justify-between gap-6 px-1">
-        <div className="grid gap-1">
+        <div className="grid gap-2.5">
           <NavLabel>Workspace</NavLabel>
-          <nav aria-label="Main" className="grid gap-[3px]">
-            {links(main)}
-          </nav>
+          <BusinessSwitcher />
         </div>
+      </SidebarHeader>
+      <SidebarContent className="mt-3 justify-between gap-6 px-1">
+        <nav aria-label="Main" className="grid gap-[3px]">
+          {links(main)}
+        </nav>
         <div className="grid gap-2">
           {credits}
           <nav aria-label="Account" className="grid gap-[3px]">

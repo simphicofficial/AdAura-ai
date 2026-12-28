@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AccountLinks } from "./session-links";
 import { useEffect, useRef, useState } from "react";
 import { TwinLogo } from "@/components/brand/twin-logo";
 import { Icon, type paths } from "./icons";
@@ -178,10 +178,7 @@ export function LandingHeader() {
           )}
         </nav>
         <div className="actions">
-          <Link href="/sign-in">Sign in</Link>
-          <Link className="btn" href="/sign-up">
-            Get started <Icon name="arrow" size={19} />
-          </Link>
+          <AccountLinks />
           <button ref={menuButton} type="button" id="menu" aria-label="Toggle navigation" aria-expanded={mobile} aria-controls="links" onClick={() => { setOpen(null); setMobile(!mobile); }}>
             {mobile ? "×" : "☰"}
           </button>

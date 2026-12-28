@@ -65,11 +65,37 @@ Next production build and targeted ESLint passed. Playwright in Chromium compare
 
 Updated client/src/features/landing/feature-book.tsx to expand desktop panels on mouse movement. Production build passed. Chromium at localhost:3121/#studio verified hover on all six panels at 1440px, ArrowRight selection and an emulated 390px tap. Include this section in the cross-browser follow-up.
 
+### Onboarding preview (FR-016 to FR-018)
+
+Owner selected the exact three-step prototype as a local placeholder. Supersedes the four-step visual pass. Updated client/src/app/onboarding and client/tests/e2e/{brand,references}.spec.ts. Original Brand editor and API contracts retained. See [backend handoff](ONBOARDING-BACKEND-UPGRADE.md).
+
+Next build, targeted ESLint and eight brand/reference Playwright tests passed. The default stub port was occupied, so the tests ran in isolated copies with the URLs changed to ports 3121/8119 and existing Clerk development fixtures. Chromium screenshots in client/test-results/frontend/setup-check matched the prototype section positions and sizes at 1440, 390 and 320 by 900. Minor glyph and logo rasterization differences remain. Verified category validation, Back, browser resume, caption preview and Finish without changing server completion.
+
+### Marketing overview alignment (FR-095, FR-038)
+
+Updated the Next.js desk page and overview.css, features/overview (marketing-overview and summary), shell/app-sidebar and browser specs. The marketing grid follows AdAura-Prototype-Reference/pages/overview.html. Settings leads to Team and Ad accounts. The occasion reminder initially appeared below the grid. Next build and targeted ESLint passed. Playwright against the isolated 3121/8119 preview passed desk, brand and p2-journey (10 tests, owner fixture with separate server brand seed) and the preview-screens sidebar navigation test after shell alignment. Chromium captures in client/test-results/frontend/setup-check (desktrue and deskfalse) compare empty campaign layouts at 1440, 1024 and 390 px. The main grid columns matched, with up to 1 px row differences. Single and multiple campaigns also exercised.
+
+### FR-038 reminder placement
+
+Moved the 14-day reminder beneath the welcome heading in marketing-overview.tsx and desk/overview.css. Updated desk.spec.ts and README. Next build passed. Playwright checked the owner fixture on localhost:3121 at 1440, 1024 and 390 px. The reminder preceded metrics, showed the ten-day countdown and linked to /occasions without overflow. Captures are in client/test-results/frontend/setup-check/reminder*.png.
+
+### Landing page session and calendar button (FR-002, FR-003, FR-038)
+
+Updated client/src/app/page.tsx, features/landing session links and their callers, desk/overview.css, marketing-overview.tsx and tests/e2e/desk.spec.ts. The public page reflects Clerk state and links members back to /desk. The reminder uses a centered label and arrow. Next production build and targeted ESLint passed. Chromium on localhost:3121 with the Clerk development owner and stub workspace showed guest links before login, Dashboard after returning and refreshing, zero guest links and a working return to the desk. Checked reminder captures at 1440, 1024 and 390 px. Session lifetime and API authorization are unchanged.
+
 ## Open follow-ups
+
+- Include the new landing-page regression in the next full desk suite run. Check session expiry, explicit logout and cross-tab changes in the identity suite. The focused browser run covered an active session and initial guest state.
+
+- Run the full desk suite with the new reminder assertion and the 14/15-day boundary fixtures on the next integration pass. This placement check used the ten-day fixture.
+
+- Overview integration needs server onboarding answers, campaign thumbnails, complete status totals beyond 50 records and confirmed upload, Meta connection and publishing state. Verify the completed checklist with real signals when those APIs exist. Recheck viewer/editor, billing locks, organization changes, error/loading and locked deep links against the integrated workspace. This pass used an owner fixture and targeted tests only.
 
 Everything that was left for later, in one place. **Update this list at every handoff:** add what a slice left open, and remove an item only when its evidence is in the log below. Last updated 25 December 2026 (plan switching released and checked live).
 
 ### Frontend redesign (28 December 2026, branch `frontend-redesign`)
+
+- Onboarding preview. Implement [backend upgrade](ONBOARDING-BACKEND-UPGRADE.md) before using these answers for real brand completion. Verify stale drafts, migration, business switching, withdrawal, physical touch, blocked storage, alternate browser engines and cross-device resume. Run on standard test ports when available.
 
 - Account layout 5.2-5.3. Check other browser engines and verify recovery, errors, sign-up completion and the shared business picker with Clerk test identities after the shell update. No forms submitted in this visual pass.
 

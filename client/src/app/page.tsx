@@ -1,3 +1,5 @@
+import { clerkConfigured } from "@/features/identity/clerk-config";
+import { LandingSession } from "@/features/landing/session-links";
 import type { Metadata } from "next";
 import { LandingPage } from "@/features/landing/landing-page";
 
@@ -8,5 +10,6 @@ export const metadata: Metadata = {
 
 /** Everyone sees the landing page, signed in or not (owner, 28 December). Signing in leads to the desk. */
 export default function HomePage() {
-  return <LandingPage />;
+  const landing = <LandingPage />;
+  return clerkConfigured() ? <LandingSession>{landing}</LandingSession> : landing;
 }

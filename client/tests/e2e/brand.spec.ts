@@ -17,58 +17,41 @@ test.beforeEach(async ({ page, request }) => {
   await signInTo(page, owner.email, businessA.id, origin);
 });
 
-test("skip saves the draft and the desk offers Resume at the recorded step", async ({ page }) => {
-  await page.goto(`${origin}/desk`);
-  await page.getByRole("link", { name: "Start brand setup" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Tell us about your brand." })).toBeVisible();
-
-  await page.getByLabel("Brand name").fill("Noor Threads");
-  await page.getByRole("radio", { name: "Ready-to-wear" }).check();
-  await page.getByLabel("Product description").fill("Lawn suits");
+test("three-step setup restores a browser draft and multiple categories", async ({ page }) => {
+  await page.goto(`${origin}/onboarding`);
+  await expect(page.getByText("Step 1 of 3")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Who should your ads reach?" })).toBeVisible();
-
+  await expect(page.getByText("Choose at least one product category to continue.")).toBeVisible();
+  for (const name of ["Bags", "Footwear"]) await page.getByRole("checkbox", { name }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Brand name").fill("Noor Threads");
   await page.getByRole("button", { name: "Save and finish later" }).click();
-  await expect(page).toHaveURL(/\/desk\?brand=deferred/);
-  await expect(page.getByText("Still needed:")).toBeVisible();
-
-  await page.getByRole("link", { name: "Resume brand setup" }).click();
-  await expect(page).toHaveURL(/\/onboarding\?step=2/);
-  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(`${origin}/desk`);
+  await page.goto(`${origin}/onboarding`);
+  await expect(page.getByText("Step 2 of 3")).toBeVisible();
   await expect(page.getByLabel("Brand name")).toHaveValue("Noor Threads");
+  await page.getByRole("button", { name: "Back" }).click();
+  for (const name of ["Bags", "Footwear"]) await expect(page.getByRole("checkbox", { name })).toBeChecked();
 });
 
-test("required fields block Continue and finishing with gaps returns to the first gap", async ({ page }) => {
-  await page.goto(`${origin}/onboarding?step=1`);
+test("the sample caption updates and finishing leaves the server profile incomplete", async ({ page }) => {
+  await page.goto(`${origin}/onboarding`);
+  await page.getByRole("checkbox", { name: "Clothing" }).check();
   await page.getByRole("button", { name: "Continue" }).click();
-  // The browser's own validation keeps the member on the step.
-  await expect(page).toHaveURL(/step=1/);
-
-  await page.goto(`${origin}/onboarding?step=4`);
-  await page.getByLabel("Approximate monthly advertising budget").fill("5000");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Step 3 of 3")).toBeVisible();
+  await page.getByLabel("My own words").check();
+  await page.getByLabel("Your sample caption").fill("A quiet arrival");
+  await expect(page.locator("output")).toHaveText("A quiet arrival");
   await page.getByRole("button", { name: "Finish setup" }).click();
-  await expect(page).toHaveURL(/step=1&check=1/);
-  await expect(page.getByText("This field is required.").first()).toBeVisible();
+  await expect(page).toHaveURL(`${origin}/desk`, { timeout: 15000 });
+  await expect(page.getByRole("link", { name: "Brand identity" })).toBeVisible();
 });
 
-test("a completed profile is edited on Brand profile and saves with confirmation", async ({ page }) => {
-  await page.goto(`${origin}/onboarding?step=1`);
-  await page.getByLabel("Brand name").fill("Noor Threads");
-  await page.getByRole("radio", { name: "Ready-to-wear" }).check();
-  await page.getByLabel("Product description").fill("Lawn suits");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Target audience").fill("Women 22-45");
-  await page.getByLabel("Primary market").fill("Lahore");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("radio", { name: "English", exact: true }).check();
-  await page.getByRole("radio", { name: "Elegant & warm" }).check();
-  await page.getByRole("radio", { name: /^Studio/ }).check();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Approximate monthly advertising budget").fill("150000");
-  await page.getByRole("button", { name: "Finish setup" }).click();
-  await expect(page).toHaveURL(/\/desk\?brand=complete/);
-
-  await page.getByRole("link", { name: "Brand profile" }).first().click();
+test("a completed profile is edited on Brand profile and saves with confirmation", async ({ page, request }) => {
+  await request.post(`${stubApi}/__stub/p2-reset`, { data: { brandComplete: true } });
+  await page.goto(`${origin}/desk`);
+  await page.getByRole("link", { name: "Edit profile" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Brand profile." })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Sample advertisement" }).getByText("Noor Threads")).toBeVisible();
   await page.getByRole("tab", { name: "Ad style" }).click();

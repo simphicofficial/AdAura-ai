@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- small pre-sized WebP thumbnails */
-import Link from "next/link";
+import { StartLink } from "./session-links";
 import { useRef, useState, type ReactNode } from "react";
 import { useShow } from "./show";
 
@@ -195,9 +195,9 @@ export function FeatureBook() {
           </button>
           <div className="eco-description" id={`eco-detail-${i}`} hidden={i !== active}>
             <p>{feature.body}</p>
-            <Link href="/sign-up">
+            <StartLink>
               {feature.action} <span aria-hidden="true">↗</span>
-            </Link>
+            </StartLink>
           </div>
         </article>
       ))}

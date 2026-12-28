@@ -296,3 +296,8 @@ These are changeable product or engineering defaults. Version policies used by e
 | D8 · Service levels and catalogs | Operating targets and recovery checks in the [technical plan](TECHNICAL-PLAN.md) are engineering test objectives. Provider model IDs, Graph API version, format rules, quota rates, thresholds and retention intervals are pinned configuration with named owners. Capture verified values at integration setup. |
 
 New decisions should include the owner's wording or a source locator, date, affected FRs, superseded default, changes to contracts, and a test that distinguishes old and new behavior. Track their adoption in [progress](PROGRESS.md).
+
+
+### Owner amendment for FR-016
+
+Use the prototype's three screens and styling for onboarding. Keep Clerk and current brand permissions. The [temporary frontend](ONBOARDING-BACKEND-UPGRADE.md) stores answers in the browser pending a separate backend upgrade. The brand editor remains responsible for server completeness and campaign prerequisites.

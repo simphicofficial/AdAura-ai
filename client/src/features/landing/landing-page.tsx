@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AccountLinks, StartLink } from "./session-links";
 import { TwinLogo } from "@/components/brand/twin-logo";
 import { CampaignCanvas } from "./canvas";
 import { Faq } from "./faq";
@@ -43,9 +43,9 @@ export function LandingPage() {
               to <em>campaign.</em>
             </h2>
             <p>Show the details of a sneaker, the fit of a crossbody bag or the drape of a kurta. Compare each product photo with the finished ad.</p>
-            <Link href="/sign-up" className="textlink">
+            <StartLink className="textlink">
               Start with a product photo <span aria-hidden="true">↗</span>
-            </Link>
+            </StartLink>
           </div>
           <Gallery />
         </section>
@@ -81,14 +81,14 @@ export function LandingPage() {
           <h2>
             Ready for your <em>next campaign?</em>
           </h2>
-          <Link className="btn" href="/sign-up">
+          <StartLink className="btn">
             Get started <Icon name="arrow" size={19} />
-          </Link>
+          </StartLink>
         </section>
       </main>
       <footer className="wrap">
         <TwinLogo href="#top" className="logo" />
-        <Link href="/sign-in">Sign in</Link>
+        <AccountLinks footer />
         <a href="#top">Back to top ↑</a>
       </footer>
       <Reveal />

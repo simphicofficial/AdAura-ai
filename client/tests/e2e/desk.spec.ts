@@ -23,22 +23,51 @@ test.beforeEach(async ({ page, request }) => {
 
 test("the overview leaves the campaign list to the Campaigns page", async ({ page }) => {
   await page.goto(`${origin}/desk`);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome to");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome back");
+  await expect(page.locator(".campaign-row")).toHaveCount(3);
   await expect(page.getByRole("table", { name: "Campaigns" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "All campaigns" })).toHaveAttribute("href", "/campaigns");
+  await expect(page.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/campaigns");
 });
 
-test("an incomplete brand shows the setup card and Create campaign stays available", async ({ page, request }) => {
+test("an incomplete brand shows the setup card and New campaign stays available", async ({ page, request }) => {
   await reset(request, { campaigns: 0, brandComplete: false });
   await page.goto(`${origin}/desk`);
-  await expect(page.getByRole("link", { name: "Start brand setup" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Create campaign" }).first()).toHaveAttribute("href", "/campaigns/new");
+  await expect(page.getByRole("link", { name: "Business details" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "New campaign" }).first()).toHaveAttribute("href", "/campaigns/new");
 });
 
 test("the next occasion within 14 days is shown", async ({ page }) => {
   await page.goto(`${origin}/desk`);
   const card = page.getByRole("region", { name: "Upcoming occasion" });
+  await expect(page.locator(".dash-head + .occasion-notice + .metrics")).toBeVisible();
   await expect(card.getByText("Autumn edit launch")).toBeVisible();
   await expect(card.getByText("In 10 days")).toBeVisible();
   await expect(card.getByRole("link", { name: "View calendar" })).toHaveAttribute("href", "/occasions");
+});
+
+test("a single campaign is featured and months are keyboard navigable", async ({ page, request }) => {
+  await reset(request, { campaigns: 1 });
+  await page.goto(`${origin}/desk`);
+  await expect(page.locator(".featured-single").getByRole("link")).toHaveAttribute("href", /^\/campaigns\//);
+  const calendar = page.getByRole("region", { name: "Occasion calendar" });
+  const month = calendar.getByRole("status");
+  const initial = await month.innerText();
+  await calendar.getByRole("button", { name: "Next month" }).press("Enter");
+  await expect(month).not.toHaveText(initial);
+  await calendar.getByRole("button", { name: "Previous month" }).press("Enter");
+  await expect(month).toHaveText(initial);
+});
+
+test("the landing page retains the signed-in workspace across reloads", async ({ page }) => {
+  await page.goto(`${origin}/desk`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome");
+  await page.goto(origin);
+  const dashboard = page.locator("header").getByRole("link", { name: "Dashboard" });
+  await expect(dashboard).toHaveAttribute("href", "/desk");
+  await page.reload();
+  await expect(dashboard).toBeVisible();
+  await expect(page.locator('a[href="/sign-in"], a[href="/sign-up"]')).toHaveCount(0);
+  await dashboard.click();
+  await expect(page).toHaveURL(`${origin}/desk`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome");
 });

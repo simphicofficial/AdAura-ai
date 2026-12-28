@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { StartLink } from "./session-links";
 
 /**
  * The plans checkout actually offers: the active catalogue (migration 20261216122821, D52).
@@ -41,9 +41,9 @@ export function Pricing() {
           <div className="price-rate">
             <span>USD</span> <strong>{plan.price}</strong> / month
           </div>
-          <Link className="btn" href="/sign-up">
+          <StartLink className="btn">
             Get started <Mark d="M4 12h16m-6-6 6 6-6 6" />
-          </Link>
+          </StartLink>
           <ul>
             <li>
               <Mark d="m13 2-9 12h7l-1 8 10-13h-8z" />
