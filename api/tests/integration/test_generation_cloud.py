@@ -13,7 +13,6 @@ whose first worker is the process in ``stuck_set_worker.py``.
 import asyncio
 import os
 import subprocess
-import sys
 import time
 from typing import Any
 from uuid import UUID, uuid4
@@ -21,7 +20,6 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 from psycopg_pool import AsyncConnectionPool
-from redis import Redis
 
 from adaura.adapters.ai.copy import FixtureCopyWriter
 from adaura.adapters.ai.image import (
@@ -73,7 +71,6 @@ from adaura.domain.creative.generation import (
 from adaura.domain.creative.models import CONSENT_VERSION
 from adaura.domain.creative.studio import Action, Work
 from adaura.domain.planning.plans import PlanRequest
-from adaura.settings import WorkerSettings
 from adaura.workers.backups import Lineup
 from adaura.workers.creative import reconcile_reservations
 from adaura.workers.creative_calls import Calls
@@ -82,7 +79,7 @@ from adaura.workers.planning import PlanningRuntime
 from adaura.workers.runtime import TaskContext, run_durable
 from adaura.workers.studio import StudioRuntime
 from tests.fixtures.tenants import Tenants
-from tests.integration.fixture_ai import FIXTURE_AI
+from tests.integration.processes import own_queue, succeeded
 from tests.integration.test_models_cloud import (  # noqa: F401 -- urls and tenants are fixtures
     BRAND,
     OPEN,
@@ -679,9 +676,6 @@ def test_a_worker_killed_inside_a_model_call_is_resumed_once_its_lease_ends(
     ``ADAURA_RUN_SLOW_CLOUD_TESTS=1`` waits out the real five-minute lease. Without it the
     test moves the end of the lease into the past, which is the only step that is not real.
     """
-    prefix = f"adaura-test-{uuid4()}"
-    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix, **FIXTURE_AI}
-    processes: list[Any] = []
 
     async def claim(wk: AsyncConnectionPool, business: UUID, job_id: UUID) -> tuple[Any, ...]:
         async with business_transaction(wk, business) as conn:
@@ -710,11 +704,8 @@ def test_a_worker_killed_inside_a_model_call_is_resumed_once_its_lease_ends(
         # A worker process delivers slots 1 and 2 and the text. Its calls for slots 3 and 4
         # never answer, and it is killed while both are in flight.
         child = await asyncio.to_thread(
-            subprocess.Popen,
-            [sys.executable, "-m", "tests.integration.stuck_set_worker", str(business),
-             str(job_id), str(set_id), "3,4"],
-            env=env, stdout=subprocess.PIPE, text=True)
-        processes.append(child)
+            queue.start, "tests.integration.stuck_set_worker", str(business), str(job_id),
+            str(set_id), "3,4", stdout=subprocess.PIPE)
         for _ in range(2):
             line = await asyncio.wait_for(asyncio.to_thread(child.stdout.readline), 300)
             assert line.strip() == "stuck", line
@@ -764,9 +755,7 @@ def test_a_worker_killed_inside_a_model_call_is_resumed_once_its_lease_ends(
 
         # A scheduler and a worker start. The set's queue message reaches the worker while
         # the lease is alive and is dropped.
-        for module in (["adaura.workers.run", "interactive"], ["adaura.workers.scheduler"]):
-            processes.append(await asyncio.to_thread(
-                subprocess.Popen, [sys.executable, "-m", *module], env=env))
+        await asyncio.to_thread(queue.start_workers, "interactive")
         await asyncio.sleep(30)
         assert await claim(wk, business, job_id) == (status, attempt, token, alive)
 
@@ -782,16 +771,7 @@ def test_a_worker_killed_inside_a_model_call_is_resumed_once_its_lease_ends(
                     " where id = %s and lease_token = %s", (job_id, token))
 
         # The scheduler's sweep queues the job again and the worker runs the second attempt.
-        jobs = PostgresJobStore(api)
-        deadline = time.monotonic() + 420
-        while True:
-            job = await jobs.get(owner, job_id)
-            assert job is not None
-            if job.status in (JobStatus.SUCCEEDED, JobStatus.FAILED):
-                break
-            assert time.monotonic() < deadline, job
-            await asyncio.sleep(2)
-        assert job.status is JobStatus.SUCCEEDED and job.attempt == 2
+        assert (await succeeded(PostgresJobStore(api), owner, job_id, 420)).attempt == 2
         done = await detail(sets, owner, campaign, set_id)
         assert done.set.status is SetStatus.COMPLETE and statuses(done) == ["ready"] * 4
         assert done.copy_ready == 3
@@ -810,19 +790,8 @@ def test_a_worker_killed_inside_a_model_call_is_resumed_once_its_lease_ends(
             assert [r[0] for r in await cursor.fetchall()] == ["completed"]
         assert await stage(api, owner, campaign) == "content_review"
 
-    try:
+    with own_queue() as queue:
         run(urls, scenario, tenants)
-    finally:
-        for process in processes:
-            process.terminate()
-        for process in processes:
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                process.kill()
-        with Redis.from_url(WorkerSettings().redis_url.get_secret_value()) as redis:
-            for key in redis.scan_iter(f"{prefix}:*"):
-                redis.delete(key)
 
 
 def test_the_queue_delivers_a_set_to_the_interactive_worker(
@@ -832,8 +801,6 @@ def test_the_queue_delivers_a_set_to_the_interactive_worker(
     its outbox row and holds, the scheduler relays it to Redis, and the interactive worker
     generates, stores and charges. Both item tasks take the same road: a free overlay
     (``item_render``) and a paid new picture (``item_generate``)."""
-    prefix = f"adaura-test-{uuid4()}"
-    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix, **FIXTURE_AI}
 
     async def scenario(api: AsyncConnectionPool, wk: AsyncConnectionPool,
                        storage: SupabaseStorage, t: Tenants) -> None:
@@ -847,15 +814,7 @@ def test_the_queue_delivers_a_set_to_the_interactive_worker(
         jobs = PostgresJobStore(api)
 
         async def finished(job_id: UUID) -> None:
-            deadline = time.monotonic() + 240
-            job = None
-            while time.monotonic() < deadline:
-                job = await jobs.get(owner, job_id)
-                if job is not None and job.status in (JobStatus.SUCCEEDED, JobStatus.FAILED):
-                    break
-                await asyncio.sleep(1)
-            assert job is not None and job.status is JobStatus.SUCCEEDED, job
-            assert job.attempt == 1
+            assert (await succeeded(jobs, owner, job_id, 240)).attempt == 1
 
         requested, job_id = await sets.request(
             owner, campaign, check_request(4, ["warm", "bold"], None),
@@ -883,20 +842,6 @@ def test_the_queue_delivers_a_set_to_the_interactive_worker(
         assert (fresh.number, fresh.origin, fresh.overlays) == (3, "regenerated", ())
         assert await balance(wk, business) == 0
 
-    processes = [
-        subprocess.Popen([sys.executable, "-m", "adaura.workers.run", "interactive"], env=env),
-        subprocess.Popen([sys.executable, "-m", "adaura.workers.scheduler"], env=env),
-    ]
-    try:
+    with own_queue() as queue:
+        queue.start_workers("interactive")
         run(urls, scenario, tenants)
-    finally:
-        for process in processes:
-            process.terminate()
-        for process in processes:
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                process.kill()
-        with Redis.from_url(WorkerSettings().redis_url.get_secret_value()) as redis:
-            for key in redis.scan_iter(f"{prefix}:*"):
-                redis.delete(key)

@@ -8,9 +8,6 @@ a test stores is deleted again at the end.
 import asyncio
 import io
 import os
-import subprocess
-import sys
-import time
 from collections.abc import Awaitable, Callable, Iterator
 from decimal import Decimal
 from uuid import UUID, uuid4
@@ -22,7 +19,6 @@ from PIL import Image
 from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from redis import Redis
 
 from adaura.adapters.assets import (
     PostgresAssetStore,
@@ -50,6 +46,7 @@ from adaura.domain.creative.assets import (
 from adaura.settings import ApiSettings, WorkerSettings
 from adaura.workers.assets import validate_upload
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
+from tests.integration.processes import own_queue, succeeded
 
 pytestmark = pytest.mark.integration
 
@@ -456,28 +453,15 @@ def test_the_queue_delivers_an_image_check_to_the_interactive_worker(
 ) -> None:
     """The whole path with real processes: the API commits the job and its outbox row, the
     scheduler relays it to Redis, and the interactive worker checks the file."""
-    prefix = f"adaura-test-{uuid4()}"
-    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix}
-    processes = [
-        subprocess.Popen([sys.executable, "-m", "adaura.workers.run", "interactive"], env=env),
-        subprocess.Popen([sys.executable, "-m", "adaura.workers.scheduler"], env=env),
-    ]
-    try:
+    with own_queue() as queue:
+        queue.start_workers("interactive")
 
         async def scenario(api: AsyncConnectionPool, worker: AsyncConnectionPool,
                            storage: SupabaseStorage, t: Tenants) -> None:
             store = PostgresAssetStore(api, storage)
             owner = await member_of(api, t, "a", "u1")
             asset_id, job_id = await uploaded(store, owner, png())
-            jobs = PostgresJobStore(api)
-            deadline = time.monotonic() + 120
-            job = None
-            while time.monotonic() < deadline:
-                job = await jobs.get(owner, job_id)
-                if job is not None and job.status in (JobStatus.SUCCEEDED, JobStatus.FAILED):
-                    break
-                await asyncio.sleep(1)
-            assert job is not None and job.status is JobStatus.SUCCEEDED and job.attempt == 1
+            assert (await succeeded(PostgresJobStore(api), owner, job_id, 120)).attempt == 1
             ready = await store.get(owner, asset_id)
             assert ready is not None and ready.status is AssetStatus.READY
             assert (ready.width, ready.height) == (900, 1200)
@@ -486,14 +470,3 @@ def test_the_queue_delivers_an_image_check_to_the_interactive_worker(
                 assert (await client.get(link.url)).status_code == 200
 
         run(urls, scenario, tenants)
-    finally:
-        for process in processes:
-            process.terminate()
-        for process in processes:
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                process.kill()
-        with Redis.from_url(WorkerSettings().redis_url.get_secret_value()) as redis:
-            for key in redis.scan_iter(f"{prefix}:*"):
-                redis.delete(key)

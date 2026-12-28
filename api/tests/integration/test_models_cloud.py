@@ -15,9 +15,6 @@ failed job's credit hold is released.
 import asyncio
 import io
 import os
-import subprocess
-import sys
-import time
 from collections.abc import Awaitable, Callable, Iterator
 from decimal import Decimal
 from typing import Any
@@ -30,7 +27,6 @@ from PIL import Image
 from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from redis import Redis
 
 from adaura.adapters.ai.image import FIXTURE_MODEL, FixtureImageModel, ImageRequest, ImageResult
 from adaura.adapters.ai_usage import PostgresUsageMeter, model_that_answered, spend_today
@@ -80,7 +76,7 @@ from adaura.workers.backups import Lineup
 from adaura.workers.creative import CreativeRuntime, reconcile_reservations
 from adaura.workers.runtime import TaskContext, run_durable
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
-from tests.integration.fixture_ai import FIXTURE_AI
+from tests.integration.processes import own_queue, succeeded
 
 pytestmark = pytest.mark.integration
 
@@ -206,11 +202,9 @@ def png(shade: int) -> bytes:
     return buffer.getvalue()
 
 
-async def ready_upload(store: PostgresAssetStore, worker: AsyncConnectionPool,
-                       storage: SupabaseStorage, member: Member, kind: AssetKind,
-                       shade: int = 180) -> UUID:
-    """Upload a picture the way a browser does and run its check."""
-    data = png(shade)
+async def sent(store: PostgresAssetStore, member: Member, kind: AssetKind,
+               data: bytes) -> tuple[UUID, UUID]:
+    """Upload a PNG the way a browser does: the file and the job that checks it."""
     ticket = await store.create_intent(member, "image/png", len(data), kind)
     async with httpx.AsyncClient(timeout=30) as client:
         sent = await client.put(ticket.upload_url, content=data,
@@ -218,9 +212,17 @@ async def ready_upload(store: PostgresAssetStore, worker: AsyncConnectionPool,
     assert sent.status_code == 200
     done = await store.complete(member, ticket.asset.id)
     assert done.job_id is not None
+    return done.id, done.job_id
+
+
+async def ready_upload(store: PostgresAssetStore, worker: AsyncConnectionPool,
+                       storage: SupabaseStorage, member: Member, kind: AssetKind,
+                       shade: int = 180) -> UUID:
+    """Upload a picture and run its check here."""
+    asset_id, job_id = await sent(store, member, kind, png(shade))
     assert await validate_upload(worker, storage, ImageChecker(1), member.business_id,
-                                 done.job_id, done.id) == "ready"
-    return done.id
+                                 job_id, asset_id) == "ready"
+    return asset_id
 
 
 async def balance(worker: AsyncConnectionPool, business_id: UUID) -> int:
@@ -804,13 +806,8 @@ def test_the_queue_delivers_a_model_and_a_fitting_to_the_interactive_worker(
     """The whole path with real processes on the fixture image model: the API commits each
     job with its outbox row and credit hold, the scheduler relays it to Redis, and the
     interactive worker generates, stores and charges."""
-    prefix = f"adaura-test-{uuid4()}"
-    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix, **FIXTURE_AI}
-    processes = [
-        subprocess.Popen([sys.executable, "-m", "adaura.workers.run", "interactive"], env=env),
-        subprocess.Popen([sys.executable, "-m", "adaura.workers.scheduler"], env=env),
-    ]
-    try:
+    with own_queue() as queue:
+        queue.start_workers("interactive")
 
         async def scenario(api: AsyncConnectionPool, wk: AsyncConnectionPool,
                            storage: SupabaseStorage, t: Tenants) -> None:
@@ -822,27 +819,7 @@ def test_the_queue_delivers_a_model_and_a_fitting_to_the_interactive_worker(
             models, fittings = PostgresModelStore(api), PostgresFittingStore(api)
 
             async def finished(job_id: UUID) -> None:
-                deadline = time.monotonic() + 150
-                job = None
-                while time.monotonic() < deadline:
-                    job = await jobs.get(owner, job_id)
-                    if job is not None and job.status in (JobStatus.SUCCEEDED,
-                                                          JobStatus.FAILED):
-                        break
-                    await asyncio.sleep(1)
-                assert job is not None and job.status is JobStatus.SUCCEEDED, job
-                assert job.attempt == 1
-
-            async def sent(kind: AssetKind, shade: int) -> UUID:
-                data = png(shade)
-                ticket = await assets.create_intent(owner, "image/png", len(data), kind)
-                async with httpx.AsyncClient(timeout=30) as client:
-                    await client.put(ticket.upload_url, content=data,
-                                     headers={"content-type": "image/png"})
-                done = await assets.complete(owner, ticket.asset.id)
-                assert done.job_id is not None
-                await finished(done.job_id)
-                return done.id
+                assert (await succeeded(jobs, owner, job_id, 150)).attempt == 1
 
             generated, model_job = await models.generate(owner, *WANTED, GATE)
             await finished(model_job)
@@ -850,7 +827,8 @@ def test_the_queue_delivers_a_model_and_a_fitting_to_the_interactive_worker(
             assert model is not None and model.usable and model.asset_id is not None
 
             campaign = await campaign_for(api, owner)
-            product = await sent(AssetKind.PRODUCT, 60)
+            product, check = await sent(assets, owner, AssetKind.PRODUCT, png(60))
+            await finished(check)
             overview = await fittings.overview(owner, campaign)
             assert overview is not None
             # The generated model is fitted with the uploaded garment.
@@ -869,14 +847,3 @@ def test_the_queue_delivers_a_model_and_a_fitting_to_the_interactive_worker(
                     ("image", "ok", 1, "fixture", FIXTURE_MODEL)]
 
         run(urls, scenario, tenants)
-    finally:
-        for process in processes:
-            process.terminate()
-        for process in processes:
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                process.kill()
-        with Redis.from_url(WorkerSettings().redis_url.get_secret_value()) as redis:
-            for key in redis.scan_iter(f"{prefix}:*"):
-                redis.delete(key)

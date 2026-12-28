@@ -15,15 +15,11 @@ to its grants; and the lock order campaign, set, item, selection, approval survi
 """
 
 import asyncio
-import os
-import subprocess
-import sys
 import time
 from uuid import UUID, uuid4
 
 import pytest
 from psycopg_pool import AsyncConnectionPool
-from redis import Redis
 
 from adaura.adapters.ai.reviewer import FixtureReviewer
 from adaura.adapters.jobs import PostgresJobStore
@@ -34,7 +30,6 @@ from adaura.adapters.selections import (
 from adaura.adapters.storage import SupabaseStorage
 from adaura.adapters.studio import GENERATE_TASK
 from adaura.adapters.tenancy import tenant_transaction
-from adaura.domain.campaigns.jobs import JobStatus
 from adaura.domain.creative.assets import AssetKind
 from adaura.domain.creative.generation import (
     STAGE_APPROVED,
@@ -43,10 +38,9 @@ from adaura.domain.creative.generation import (
 )
 from adaura.domain.creative.selection import selection_fingerprint
 from adaura.domain.creative.studio import Action, operation_key
-from adaura.settings import WorkerSettings
 from adaura.workers.review import reconcile_reviews
 from tests.fixtures.tenants import Tenants
-from tests.integration.fixture_ai import FIXTURE_AI
+from tests.integration.processes import own_queue, succeeded
 from tests.integration.review_desk import (
     BUSY,
     TEXT,
@@ -340,8 +334,6 @@ def test_the_queue_delivers_reviews_to_the_batch_worker(
     """The whole road with real processes on the fixture models (critical point B6): the
     interactive worker closes the set and queues its reviews, the scheduler relays them to
     Redis, and the batch worker reviews them. Without a batch worker nothing here finishes."""
-    prefix = f"adaura-test-{uuid4()}"
-    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix, **FIXTURE_AI}
 
     async def scenario(api: AsyncConnectionPool, wk: AsyncConnectionPool,
                        storage: SupabaseStorage, t: Tenants) -> None:
@@ -352,19 +344,13 @@ def test_the_queue_delivers_reviews_to_the_batch_worker(
 
         async def generated(job_id: UUID) -> None:
             """Wait for the real interactive worker to finish the set's job."""
-            deadline = time.monotonic() + 300
-            while time.monotonic() < deadline:
-                job = await jobs.get(owner, job_id)
-                if job is not None and job.status in (JobStatus.SUCCEEDED, JobStatus.FAILED):
-                    assert job.status is JobStatus.SUCCEEDED, job
-                    return
-                await asyncio.sleep(1)
-            raise AssertionError("the interactive worker did not finish the set")
+            await succeeded(jobs, owner, job_id, 300)
 
         await d.deliver(urls[1], wait=generated)
         # The scheduler relays whatever earlier tests left queued, for businesses that are
-        # gone by now; the batch worker ends those without a call before it reaches ours.
-        deadline = time.monotonic() + 420
+        # gone by now; the batch worker ends those without a call before it reaches ours. After
+        # a whole suite that was 90 reviews, 5 seconds each from far away (28 December 2026).
+        deadline = time.monotonic() + 900
         while time.monotonic() < deadline:
             listed = await d.listed()
             if listed.entries and all(e.review.done for e in listed.entries):
@@ -376,20 +362,6 @@ def test_the_queue_delivers_reviews_to_the_batch_worker(
         assert (await d.decide(owner)).stage == STAGE_APPROVED
         assert (await d.sound()).approved
 
-    processes = [
-        subprocess.Popen([sys.executable, "-m", "adaura.workers.run", pool], env=env)
-        for pool in ("interactive", "batch")
-    ] + [subprocess.Popen([sys.executable, "-m", "adaura.workers.scheduler"], env=env)]
-    try:
+    with own_queue() as queue:
+        queue.start_workers("interactive", "batch")
         run(urls, scenario, tenants)
-    finally:
-        for process in processes:
-            process.terminate()
-        for process in processes:
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                process.kill()
-        with Redis.from_url(WorkerSettings().redis_url.get_secret_value()) as redis:
-            for key in redis.scan_iter(f"{prefix}:*"):
-                redis.delete(key)

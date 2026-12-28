@@ -6,16 +6,11 @@ network access to iana.org (a page worth reading) and example.com (a page with t
 
 import asyncio
 import os
-import subprocess
-import sys
-import time
 from collections.abc import Awaitable, Callable, Iterator
-from uuid import uuid4
 
 import psycopg
 import pytest
 from psycopg_pool import AsyncConnectionPool
-from redis import Redis
 
 from adaura.adapters.brand_context import PostgresBrandContextReader
 from adaura.adapters.jobs import PostgresJobStore
@@ -27,6 +22,7 @@ from adaura.domain.campaigns.jobs import JobStatus
 from adaura.settings import ApiSettings, WorkerSettings
 from adaura.workers.retrieval import retrieve_reference
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
+from tests.integration.processes import own_queue, succeeded
 
 pytestmark = pytest.mark.integration
 
@@ -195,37 +191,15 @@ def test_retrieval_records_text_or_a_reason_and_context_skips_failures(
 def test_relay_and_batch_worker_deliver_a_retrieval_through_redis(
     urls: tuple[str, str], tenants: Tenants
 ) -> None:
-    prefix = f"adaura-test-{uuid4()}"
-    env = {**os.environ, "ADAURA_QUEUE_PREFIX": prefix}
-    processes = [
-        subprocess.Popen([sys.executable, "-m", "adaura.workers.run", "batch"], env=env),
-        subprocess.Popen([sys.executable, "-m", "adaura.workers.scheduler"], env=env),
-    ]
-    try:
+    with own_queue() as queue:
+        queue.start_workers("batch")
 
         async def scenario(
             api: AsyncConnectionPool, worker: AsyncConnectionPool, t: Tenants
         ) -> None:
             owner = await member_of(api, t, "a", "u1")
             [site] = await PostgresReferenceStore(api).replace(owner, [PAGE])
-            jobs = PostgresJobStore(api)
-            deadline = time.monotonic() + 90
-            while time.monotonic() < deadline:
-                job = await jobs.get(owner, site.last_job_id)  # type: ignore[arg-type]
-                if job is not None and job.status in (JobStatus.SUCCEEDED, JobStatus.FAILED):
-                    break
-                await asyncio.sleep(1)
-            assert job is not None and job.status is JobStatus.SUCCEEDED
+            assert site.last_job_id is not None
+            await succeeded(PostgresJobStore(api), owner, site.last_job_id, 90)
 
         run(urls, scenario, tenants)
-    finally:
-        for process in processes:
-            process.terminate()
-        for process in processes:
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                process.kill()
-        with Redis.from_url(WorkerSettings().redis_url.get_secret_value()) as redis:
-            for key in redis.scan_iter(f"{prefix}:*"):
-                redis.delete(key)
