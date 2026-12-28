@@ -92,7 +92,14 @@ Matched AdAura-Prototype-Reference/pages/inbox.html in the notifications route, 
 - Updated `client/src/app/(workspace)/campaigns`, `client/src/features/{campaigns,creative,publishing,preview}` and `client/tests/e2e/campaign-brief.spec.ts`. The campaign guide now opens from the status menu. Creative screens use aligned previews and Review and Publish share a Facebook Feed rendering.
 - Next production build and scoped ESLint passed. Compared ten prototype and frontend routes at 1440 px with different sample campaigns. Checked horizontal overflow at 1440, 1024 and 390 px. Playwright ran ten focused tests from campaign-brief, campaigns and preview-screens against the isolated localhost 3121 frontend and 8119 stub with Clerk development identities. All ten passed, covering the guide, Viewer access, switching business, loading and retry, resume, empty list, preview routes, approval and expired account controls. This verifies browser fixtures only.
 
+### Performance report UI (FR-096 to FR-118, frontend preview)
+
+- Updated `client/src/app/(workspace)/performance`, `client/src/features/performance/{executive-report.tsx,report-data.ts}`, `client/public/sample/midnight.png` and `client/tests/e2e/preview-screens.spec.ts`. The default report follows the reference executive view. Earlier sample analysis remains available through `?view=details`. No API or Clerk changes.
+- Next production build and scoped ESLint passed. Playwright preview-screens tests for sidebar navigation and performance filters passed against localhost 3121 and the 8119 stub using a development Clerk owner. Verified 1,001 default clicks, keyboard chart input, sorting, calculator, 30 filtered CSV rows, PDF generation and empty-state recovery. Compared 1440, 1024 and 390 px screenshots with the reference. Desktop and laptop report grids matched measured positions and sizes. No horizontal page overflow.
+
 ## Open follow-ups
+
+- Performance — verify real role and billing enforcement, tenant isolation, session changes, retrieval errors, currency, timestamps and attribution when the reporting API exists. Keep Instagram illustrative only. Live provider data, full regression, device print layout and pixel parity remain unverified. Mobile vertical spacing and shared workspace chrome differ slightly from the fixture.
 
 - Campaign UI — repeat with matching campaign data when creative and publishing APIs are connected. Preview model availability, sample budget and schedule, selected copy and visual are fixture-based. Preserve Facebook Feed scope. Prototype Instagram, Lifestyle and generated schedule variants need separate scope decisions. Verify locked-stage deep links, keyboard-only navigation, entitlement changes, role withdrawal and persisted version approvals against the integrated API. Full regression, provider and pixel-identical comparisons remain unverified.
 

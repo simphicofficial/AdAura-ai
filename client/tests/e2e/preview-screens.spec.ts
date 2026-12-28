@@ -180,3 +180,27 @@ test("demo inbox filters, read state and keyboard navigation stay in sync", asyn
   await events.first().click();
   await expect(page.getByRole("dialog").getByRole("link")).toHaveAttribute("href", "/occasions");
 });
+
+test("performance filters update the chart, calculator and exported rows", async ({ page }) => {
+  await page.goto(origin + "/performance");
+  await expect(page.getByRole("button", { name: "Clicks 1,001" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("Campaign", { exact: true }).selectOption("textures");
+  await page.getByLabel("Platform", { exact: true }).selectOption("Instagram");
+  await page.getByLabel("Report period").selectOption("30");
+  await page.getByLabel("Grouping").selectOption("Weekly");
+  await page.getByRole("button", { name: /^ROAS [0-9]/ }).click();
+  await expect(page.getByLabel("Chart metric")).toHaveValue("roas");
+  await page.getByLabel("Explore ROAS").press("ArrowLeft");
+  await page.getByLabel("Conversion rate (%)").fill("5");
+  await expect(page.getByText("PKR 68,950")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Export CSV/ }).click();
+  const csv = await (await download).createReadStream();
+  const lines = (await csv.toArray()).join("").split("\r\n");
+  expect(lines).toHaveLength(31);
+  expect(lines.slice(1).every(line => line.startsWith('"Winter textures","Instagram"'))).toBe(true);
+  await page.goto(origin + "/performance?state=empty");
+  await expect(page.getByRole("button", { name: /Export CSV/ })).toBeDisabled();
+  await page.getByRole("button", { name: /Explore sample campaigns/ }).click();
+  await expect(page.getByRole("heading", { name: "Performance trend" })).toBeVisible();
+});
