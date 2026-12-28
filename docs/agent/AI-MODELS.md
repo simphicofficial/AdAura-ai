@@ -205,7 +205,7 @@ The owner compared the pictures and found three kinds of differences: the person
 
 | What was wrong | What we changed | What the trials showed |
 | --- | --- | --- |
-| The shirt ended at the thigh instead of the knee | Name what must stay: length, width, cut, every piece | Knee length. A long, detailed list of the garment's parts was worse |
+| The shirt ended at the thigh instead of the knee | Name what must stay: length, width, cut, every piece | **Better, not solved.** All 3 old fittings ended at the thigh. With the new wording and new models 7 of 10 reached the knee and 3 ended above it. A long, detailed list of the garment's parts was worse |
 | Trousers lost their embroidery | "every piece, down to the lowest hem" | Kept in 5 of 5 |
 | The dark green became lighter and bluer (lightness 27; the photo has 19) | The measured color code, "a deep dark shade", and a light grey background instead of off-white | 23 to 25 |
 | A new model could come from anywhere | South Asian, from the brand's market, for its audience | 10 of 10. A described dark skin, curly hair and hijab were followed. Models for different cities look alike |
@@ -226,7 +226,7 @@ The owner compared the pictures and found three kinds of differences: the person
 What still needs an eye:
 
 - Scores move between runs: the picture with loose hair got 6 and 4. The backup once called a good picture another person.
-- Trousers come out a little narrower than in the photo.
+- Trousers come out a little narrower than in the photo, and some shirts too short. The reviewer did not report a short shirt: a photo of clothes lying flat does not show where the hem ends on a body.
 - Klein drew an unasked bindi for Chennai and Colombo.
 - **The last wording was not tried on new pictures.** The day's free amount was used up. Not tried at all: a product without a model, and the new edit wording.
 
