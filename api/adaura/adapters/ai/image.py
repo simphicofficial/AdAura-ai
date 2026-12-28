@@ -5,6 +5,7 @@
   mistaken for model evidence. It can be scripted to return 0 to 3 images, raw bytes or an
   error, which makes every branch of the worker testable.
 - ``GeminiImageModel`` asks Gemini for an image through ``generate_content``.
+- ``make_image_model`` is the only place that knows the connections kept in other files.
 - ``UnavailableImageModel`` is what runs when image generation is switched off.
 
 A request has a purpose, and each purpose has its own fixed task. ``EDIT`` (P3.4) changes an
@@ -29,7 +30,7 @@ from PIL import Image, ImageDraw
 
 from adaura.adapters.ai import provider_errors
 from adaura.adapters.ai.prompting import data_section
-from adaura.domain.ai_models import GEMINI, Choice
+from adaura.domain.ai_models import CLOUDFLARE, GEMINI, Choice
 from adaura.domain.campaigns.jobs import FailureClass
 
 PROMPT_VERSION = "image.v1"
@@ -386,4 +387,8 @@ def make_image_model(choice: Choice, gemini_key: str) -> ImageModel:
         return UnavailableImageModel()
     if choice.provider == GEMINI:
         return GeminiImageModel(gemini_key, choice.model.name)
+    if choice.provider == CLOUDFLARE:  # development only: goes with the folder
+        from adaura.adapters.ai.cloudflare import connect
+
+        return connect(choice.model.name)
     raise ValueError(f"AdAura has no picture connection to {choice.provider} yet.")

@@ -194,12 +194,13 @@ async def test_a_failed_call_keeps_its_reason_and_gets_the_jobs_words(
 # Choosing the provider, and data sections -----------------------------------------------------
 
 
+@pytest.mark.usefixtures("trial")
 def test_only_a_chosen_model_gives_a_text_connection() -> None:
     text = make_text_model(read_choice("gemini:gemini-3.5-flash-lite"), "key")
     assert isinstance(text, GeminiText) and text.model == "gemini-3.5-flash-lite"
     assert make_text_model(FIXTURE, "key") is None and make_text_model(OFF, "key") is None
-    with pytest.raises(ValueError, match="no text connection to cloudflare"):
-        make_text_model(read_choice("cloudflare:flux-2-klein-4b"), "key")
+    with pytest.raises(ValueError, match="no text connection to trial"):
+        make_text_model(read_choice("trial:painter"), "key")
 
 
 def test_a_data_section_cannot_be_closed_from_inside() -> None:

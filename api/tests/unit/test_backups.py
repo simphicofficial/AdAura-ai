@@ -157,9 +157,10 @@ async def test_work_can_wait_when_every_model_is_used_up() -> None:
     assert (await desk.ask(), desk.asked) == ("one", ["one"])
 
 
+@pytest.mark.usefixtures("trial")
 async def test_one_daily_amount_for_all_of_a_providers_models_stops_them_all() -> None:
-    """Cloudflare counts one amount for the account, so its other model has none left either."""
-    desk = pair(QUOTA_EXHAUSTED, QUOTA_EXHAUSTED, provider="cloudflare")
+    """Its other model has none left either."""
+    desk = pair(QUOTA_EXHAUSTED, QUOTA_EXHAUSTED, provider="trial")
     for _ in range(2):
         assert (await desk.ask(), desk.asked) == (QUOTA_EXHAUSTED, ["one"])
     assert desk.lineup.spent_until() == datetime(2026, 12, 8, 0, 5, tzinfo=NOW.tzinfo)

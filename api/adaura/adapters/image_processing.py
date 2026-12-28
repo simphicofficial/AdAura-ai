@@ -213,12 +213,12 @@ def _flat(image: Image.Image, background: tuple[int, int, int] = _WHITE) -> Imag
     return flat
 
 
-def working_copy(data: bytes) -> tuple[bytes, str]:
-    """A JPEG of a checked image, at most ``WORKING_SIDE`` pixels on its long side."""
+def working_copy(data: bytes, side: int = WORKING_SIDE) -> tuple[bytes, str]:
+    """A JPEG of a checked image, at most ``side`` pixels on its long side."""
     image = _flat(_open(data))
     longest = max(image.size)
-    if longest > WORKING_SIDE:
-        scale = WORKING_SIDE / longest
+    if longest > side:
+        scale = side / longest
         image = image.resize((max(1, round(image.width * scale)),
                               max(1, round(image.height * scale))), Image.Resampling.LANCZOS)
     buffer = io.BytesIO()

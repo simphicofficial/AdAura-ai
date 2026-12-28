@@ -69,7 +69,7 @@ ignore = ["S101"]
 
 [tool.ruff.lint.per-file-ignores]
 # Tests assert, use fixed fake secrets and loopback binds by design.
-"tests/**" = ["S101", "S105", "S106", "S107", "S108", "S311", "S603", "S104", "BLE001"]
+"**/tests/**" = ["S101", "S105", "S106", "S107", "S108", "S311", "S603", "S104", "BLE001"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -78,7 +78,8 @@ disallow_untyped_defs = true
 warn_unused_ignores = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+# A package in adaura/ may hold its own tests, in a folder named tests.
+testpaths = ["tests", "adaura"]
 pythonpath = ["."]
 markers = [
     "integration: exercises real Redis; database cases require opt-in Supabase Cloud test credentials",
@@ -135,7 +136,7 @@ allow_indirect_imports = true
 [tool.coverage.run]
 branch = true
 source = ["adaura"]
-omit = ["adaura/api/export_openapi.py"]
+omit = ["adaura/api/export_openapi.py", "*/tests/*"]
 
 [tool.coverage.report]
 show_missing = false

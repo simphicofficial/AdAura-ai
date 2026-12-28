@@ -10,7 +10,7 @@ __pycache__/
 .pytest_cache/
 .uv-cache/
 # Not needed at runtime: tests run in CI, migrations are applied with the Supabase CLI.
-tests/
+**/tests/
 supabase/
 Dockerfile
 .dockerignore

@@ -29,8 +29,11 @@ from tests.unit.test_deploy_settings import API, WORKER
 LITE = "gemini:gemini-3.5-flash-lite"
 OLDER = "gemini:gemini-3.1-flash-lite"
 NANO = "gemini:gemini-nano-banana-3"
-KLEIN = "cloudflare:flux-2-klein-4b"
-SCHNELL = "cloudflare:flux-1-schnell"
+# Made up (``conftest.trial``): free pictures, for development only.
+PAINTER = "trial:painter"
+WORDS_ONLY = "trial:words-only"
+
+pytestmark = pytest.mark.usefixtures("trial")
 
 
 def api(**values: Any) -> ApiSettings:
@@ -55,24 +58,18 @@ def test_every_model_can_be_stored_priced_and_used_for_something() -> None:
         assert any(model.unfit(needs) is None for needs in NEEDS.values())
 
 
-def test_the_development_models_do_the_work_they_were_chosen_for() -> None:
-    chosen = {**dict.fromkeys((AiJob.PLAN, AiJob.COPY, AiJob.REVIEW), LITE),
-              **dict.fromkeys(PICTURE_JOBS, KLEIN)}
-    assert chosen.keys() == set(AiJob)
-    for job, model in chosen.items():
-        assert problem(job, read_choice(model)) is None
-    # And their backups: one for each text, one for creating a fashion model.
+def test_the_text_models_do_the_work_they_were_chosen_for() -> None:
     for job in (AiJob.PLAN, AiJob.COPY, AiJob.REVIEW):
-        assert problem(job, read_choice(OLDER)) is None
-    assert problem(AiJob.FASHION_MODEL, read_choice(SCHNELL)) is None
+        for model in (LITE, OLDER):
+            assert problem(job, read_choice(model)) is None
 
 
 @pytest.mark.parametrize(("job", "model", "reason"), [
-    # Schnell takes words only, so it cannot be shown the garment.
-    (AiJob.FITTING, SCHNELL, "takes 0 input pictures, and this work needs 2"),
-    (AiJob.VISUAL, SCHNELL, "takes 0 input pictures"),
-    (AiJob.EDIT, SCHNELL, "takes 0 input pictures"),
-    (AiJob.PLAN, KLEIN, "makes a picture, and this work needs a text"),
+    # A model that takes words only cannot be shown the garment.
+    (AiJob.FITTING, WORDS_ONLY, "takes 0 input pictures, and this work needs 2"),
+    (AiJob.VISUAL, WORDS_ONLY, "takes 0 input pictures"),
+    (AiJob.EDIT, WORDS_ONLY, "takes 0 input pictures"),
+    (AiJob.PLAN, PAINTER, "makes a picture, and this work needs a text"),
     (AiJob.REVIEW, NANO, "makes a picture"),
     (AiJob.VISUAL, LITE, "makes a text, and this work needs a picture"),
 ])
@@ -125,20 +122,20 @@ def test_a_list_of_models_that_makes_no_sense_is_refused(value: str, reason: str
 
 
 def test_a_backup_must_fit_the_work_and_production_like_the_first() -> None:
-    assert read_choices(f"{KLEIN},{SCHNELL}")[1] == read_choice(SCHNELL)
-    assert api(ai_fashion_model=f"{KLEIN},{SCHNELL}")
+    assert read_choices(f"{PAINTER},{WORDS_ONLY}")[1] == read_choice(WORDS_ONLY)
+    assert api(ai_fashion_model=f"{PAINTER},{WORDS_ONLY}")
     with pytest.raises(ValidationError, match="ADAURA_AI_FITTING: .*takes 0 input pictures"):
-        api(ai_fitting=f"{KLEIN},{SCHNELL}")
-    with pytest.raises(ValidationError, match="cloudflare is for development only"):
-        api(environment="production", **API, ai_visual=f"{NANO},{KLEIN}",
+        api(ai_fitting=f"{PAINTER},{WORDS_ONLY}")
+    with pytest.raises(ValidationError, match="trial is for development only"):
+        api(environment="production", **API, ai_visual=f"{NANO},{PAINTER}",
             gemini_billing_confirmed=True)
     with pytest.raises(ValidationError, match="ADAURA_GEMINI_API_KEY"):
-        worker(ai_fashion_model=f"{SCHNELL},{NANO}")
+        worker(ai_fashion_model=f"{WORDS_ONLY},{NANO}")
 
 
 def test_each_provider_gives_its_daily_amount_back_at_its_own_time() -> None:
     now = datetime(2026, 12, 28, 23, 59, tzinfo=UTC)
-    assert next_daily_reset(now, "cloudflare") == datetime(2026, 12, 29, 0, 5, tzinfo=UTC)
+    assert next_daily_reset(now, "trial") == datetime(2026, 12, 29, 0, 5, tzinfo=UTC)
     assert next_daily_reset(now, "gemini") == datetime(2026, 12, 29, 8, 5, tzinfo=UTC)
     # Not known who ran out: the latest, so the wait is never too short.
     assert next_daily_reset(now) == next_daily_reset(now, "gemini")
@@ -169,8 +166,8 @@ def test_a_worker_needs_the_key_of_a_provider_it_calls() -> None:
 @pytest.mark.parametrize(("values", "reason"), [
     ({"ai_provider": "fixture"}, "refuses fixture AI answers"),
     ({"ai_visual": "fixture"}, "refuses fixture AI answers"),
-    ({"ai_visual": KLEIN}, "cloudflare is for development only"),
-    ({"ai_visual": KLEIN, "gemini_billing_confirmed": True}, "for development only"),
+    ({"ai_visual": PAINTER}, "trial is for development only"),
+    ({"ai_visual": PAINTER, "gemini_billing_confirmed": True}, "for development only"),
     ({"ai_plan": LITE}, "ADAURA_GEMINI_BILLING_CONFIRMED=true"),
 ])
 def test_production_refuses_free_and_made_up_answers(values: dict[str, Any],

@@ -126,9 +126,10 @@ def test_the_choice_decides_which_image_model_runs() -> None:
     assert gemini_model.model == "gemini-3.1-flash-image"
 
 
+@pytest.mark.usefixtures("trial")
 def test_a_picture_provider_without_a_connection_is_a_wrong_setup() -> None:
-    with pytest.raises(ValueError, match="no picture connection to cloudflare"):
-        make_image_model(read_choice("cloudflare:flux-2-klein-4b"), "key")
+    with pytest.raises(ValueError, match="no picture connection to trial"):
+        make_image_model(read_choice("trial:painter"), "key")
 
 
 # Prompt ----------------------------------------------------------------------------------
