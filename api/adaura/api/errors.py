@@ -1,5 +1,6 @@
 """Stable error envelope: {"code", "message", "request_id"} on every handled failure."""
 
+import logging
 from collections.abc import Mapping
 from typing import Any
 from uuid import uuid4
@@ -7,6 +8,9 @@ from uuid import uuid4
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from psycopg import OperationalError
+from psycopg_pool import PoolTimeout
+from starlette.exceptions import HTTPException
 from starlette.requests import ClientDisconnect
 
 from adaura.domain.billing.credits import (
@@ -16,6 +20,8 @@ from adaura.domain.billing.credits import (
     ReadOnly,
     UnpricedOperation,
 )
+
+logger = logging.getLogger("adaura.api")
 
 # What web servers log when the caller hung up first. It is not in the HTTP standard.
 CLIENT_CLOSED_REQUEST = 499
@@ -95,6 +101,36 @@ async def handle_billing_error(request: Request, error: Exception) -> JSONRespon
     return await handle_api_error(request, ApiError(status, error.code, message))
 
 
+async def handle_database_unavailable(request: Request, error: Exception) -> JSONResponse:
+    """No free connection, a lost one, or a statement that took too long. All of them pass."""
+    logger.warning("database_unavailable error=%s", type(error).__name__)
+    return await handle_api_error(request, ApiError(
+        503, "temporarily_unavailable", "AdAura is busy right now. Try again in a moment.",
+        {"Retry-After": "2"}))
+
+
+async def handle_unexpected_error(request: Request, error: Exception) -> JSONResponse:
+    """The answer to a fault of ours. The server logs the error itself with its traceback."""
+    return await handle_api_error(request, ApiError(
+        500, "unexpected_error", "Something went wrong. Try again in a moment."))
+
+
+HTTP_ERRORS: dict[int, tuple[str, str]] = {
+    404: ("not_found", "That is no longer available."),
+    405: ("method_not_allowed", "That is not possible here."),
+    413: ("too_large", "That is too large to send. Shorten it and try again."),
+}
+
+
+async def handle_http_error(request: Request, error: Exception) -> JSONResponse:
+    """Refusals of the framework itself, in the same shape as ours."""
+    assert isinstance(error, HTTPException)
+    code, message = HTTP_ERRORS.get(
+        error.status_code, ("invalid_request", "Check the values sent with this request."))
+    return await handle_api_error(
+        request, ApiError(error.status_code, code, message, error.headers))
+
+
 async def handle_client_disconnect(request: Request, error: Exception) -> Response:
     """The caller hung up before its body was read, mostly a webhook sent while the API was
     waking up. Nothing was saved and nobody reads this answer; the status keeps it out of the
@@ -107,3 +143,7 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(BillingError, handle_billing_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(ClientDisconnect, handle_client_disconnect)
+    app.add_exception_handler(HTTPException, handle_http_error)
+    app.add_exception_handler(PoolTimeout, handle_database_unavailable)
+    app.add_exception_handler(OperationalError, handle_database_unavailable)
+    app.add_exception_handler(Exception, handle_unexpected_error)

@@ -186,6 +186,10 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
         yield
 
 
+# Photos go straight to storage, so a request holds only text; a webhook is the largest. Without
+# a limit, one anonymous request could use up the memory of the only API instance.
+MAX_BODY_BYTES = 1024 * 1024
+
 ROUTERS: tuple[APIRouter, ...] = (
     health_router, identity_router, brand_router, campaigns_router, occasions_router,
     planning_router,
@@ -212,6 +216,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
         title="AdAura API",
         version="0.1.0",
         lifespan=run,
+        max_body_size=MAX_BODY_BYTES,
         # Stable operation IDs: the handler name, unique across the API (checked in tests).
         generate_unique_id_function=lambda route: route.name,
     )
