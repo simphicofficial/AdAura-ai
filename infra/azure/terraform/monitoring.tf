@@ -104,7 +104,7 @@ locals {
       KQL
     }
     "queue-not-draining" = {
-      description = "A pool had messages waiting on three or more heartbeats in a row."
+      description = "Work is not moving: a pool had messages waiting on three or more heartbeats in a row, or the scheduler failed three or more times in 15 minutes to hand out work or to run one of its sweeps."
       query       = <<-KQL
         AdauraVm_CL
         | where TimeGenerated > ago(15m) and RawData has "scheduler heartbeat"
@@ -113,6 +113,12 @@ locals {
         | extend waiting = toint(queues[pool].waiting)
         | summarize beats = count(), waitingBeats = countif(waiting > 0) by pool
         | where beats >= 3 and waitingBeats == beats
+        | project pool, failures = waitingBeats
+        | union (AdauraVm_CL
+          | where TimeGenerated > ago(15m) and Service == "scheduler"
+          | where RawData has_any ("relay pass failed", "tick_failed")
+          | summarize failures = count() by pool = Service
+          | where failures >= 3)
       KQL
     }
     "vm-memory" = {

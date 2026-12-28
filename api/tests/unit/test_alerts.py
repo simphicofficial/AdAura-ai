@@ -29,3 +29,8 @@ def test_every_word_an_alert_waits_for_is_still_logged() -> None:
 
 def test_lost_work_and_failed_requests_reach_the_owner() -> None:
     assert {"work_lost", "http_request", "scheduler heartbeat"} <= alert_words()
+
+
+def test_a_scheduler_that_keeps_failing_reaches_the_owner() -> None:
+    """Its heartbeat goes on while it fails, and work that never left Postgres waits in no pool."""
+    assert {"relay pass failed", "tick_failed"} <= alert_words()

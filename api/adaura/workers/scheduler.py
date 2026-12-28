@@ -184,6 +184,10 @@ def default_ticks(storage: ObjectStore | None = None,
     return ticks
 
 
+# Several times within the 15 minutes the ``queue-not-draining`` alert looks at.
+FAILED_TICK_RETRY_SECONDS = 180.0
+
+
 async def run_due(pool: AsyncConnectionPool, ticks: list[Periodic], now: float) -> list[str]:
     ran: list[str] = []
     for tick in ticks:
@@ -196,8 +200,10 @@ async def run_due(pool: AsyncConnectionPool, ticks: list[Periodic], now: float) 
         except asyncio.CancelledError:
             tick.due = now  # not finished: a daily tick must not wait another day
             raise
-        except Exception as error:  # noqa: BLE001 -- the next interval retries
-            log.warning("tick %s failed: %s", tick.name, type(error).__name__)
+        except Exception as error:  # noqa: BLE001 -- one failing tick must not stop the others
+            # A short outage must not cost a daily tick its day.
+            tick.due = now + min(tick.every, FAILED_TICK_RETRY_SECONDS)
+            log.warning("tick_failed name=%s error=%s", tick.name, type(error).__name__)
     return ran
 
 

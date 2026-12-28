@@ -46,6 +46,22 @@ async def test_a_failing_tick_does_not_stop_the_others() -> None:
     assert ticks[0].due == 10.0  # retried next interval, not in a tight loop
 
 
+async def test_a_daily_tick_that_failed_is_tried_again_within_minutes(
+        caplog: pytest.LogCaptureFixture) -> None:
+    answers: list[Exception | None] = [ConnectionError("a short outage"), None]
+
+    async def sweep(_: object) -> None:
+        if error := answers.pop(0):
+            raise error
+
+    ticks = [Periodic("daily", 86_400, sweep)]
+    assert await run_due(None, ticks, 0.0) == []  # type: ignore[arg-type]
+    assert "tick_failed name=daily error=ConnectionError" in caplog.text
+    # Often enough for the alert, which waits for three failures within 15 minutes.
+    assert await run_due(None, ticks, 15 * 60 / 4) == ["daily"]  # type: ignore[arg-type]
+    assert await run_due(None, ticks, 86_400) == []  # type: ignore[arg-type]
+
+
 async def test_an_interrupted_tick_is_due_again_at_once() -> None:
     async def slow(pool: Any) -> None:
         await asyncio.Event().wait()
