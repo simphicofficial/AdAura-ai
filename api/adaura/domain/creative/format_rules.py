@@ -94,6 +94,23 @@ def script_matches(text: str, language: str) -> bool:
     return share >= 0.6 if language in _ARABIC_SCRIPT else share <= 0.2
 
 
+def has_mixed_word(text: str) -> bool:
+    """One word written in two scripts. Models do this to Urdu: they put a Bengali or Kannada
+    letter inside a word, which nobody can read. Whole words of different scripts beside each
+    other are fine, such as a brand name in Latin letters in an Urdu text."""
+    script = ""
+    for char in text:
+        if char.isalpha():
+            found = unicodedata.name(char, "").split(" ")[0]
+            if script and found != script:
+                return True
+            script = found
+        # A vowel sign belongs to its word; anything else ends the word.
+        elif not unicodedata.category(char).startswith("M") and char not in _ALLOWED_FORMAT:
+            script = ""
+    return False
+
+
 @dataclass(frozen=True)
 class Finding:
     field: str
@@ -163,6 +180,8 @@ def check_copy(copy: Copy, objective: Objective) -> list[Finding]:
             findings.append(Finding(name, "link"))
         if any(is_hidden(char) for char in value):
             findings.append(Finding(name, "hidden_characters"))
+        if has_mixed_word(value):
+            findings.append(Finding(name, "mixed_script"))
         if longest_emoji_run(value) > MAX_EMOJI_RUN:
             findings.append(Finding(name, "emoji_run"))
         if value != value.strip() or "\n" in value:

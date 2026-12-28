@@ -16,15 +16,16 @@ What must stay true:
 
 * The score is advice. Nothing reads it to approve or publish anything (LI-5).
 * The score is computed here from the sub-scores, never taken from the reviewer, and our own
-  caps apply whatever the reviewer said (``LANGUAGE_CAP``, ``NUMBER_CAP``).
+  caps apply whatever the reviewer said (``LANGUAGE_CAP``, ``NUMBER_CAP``,
+  ``WRONG_GARMENT``).
 * A review has exactly one recommendation, even when every sub-score is 10 (FR-075).
 * A policy flag names a rule of the fixed checklist ``meta_policy.v1`` and never blocks. The
   checklist is a fixture until it is checked against Meta's current policy in P4, and every
   flag is shown with ``POLICY_LABEL``.
 * Everything the reviewer wrote is cleaned and cut to size before it is stored or shown.
 
-The weights and caps are working values (D44) until model selection runs the fashion test
-set. Changing them changes ``RUBRIC``, which is stored with every review.
+The weights and caps are working values (D44), checked with the test set for AI models
+(``docs/agent/AI-MODELS.md``). Changing them changes ``RUBRIC``, which is stored with every review.
 """
 
 import re
@@ -48,7 +49,7 @@ from adaura.domain.creative.format_rules import (
 from adaura.domain.creative.generation import ItemKind
 from adaura.domain.creative.overlays import COVERAGE_WARNING, Overlay, coverage
 
-RUBRIC = "rubric.v1"
+RUBRIC = "rubric.v2"
 POLICY_CHECKLIST = "meta_policy.v1"
 POLICY_LABEL = "AdAura advice, not Meta's review decision"
 
@@ -61,6 +62,9 @@ MIN_TEXT = 3
 # The score may not pass these when our own checks or the reviewer find the problem.
 LANGUAGE_CAP = 4
 NUMBER_CAP = 6
+# A picture that shows the garment this badly, or worse, scores no higher than its garment: a
+# beautiful picture of another suit cannot sell this one.
+WRONG_GARMENT = 5
 # The format sub-score may not pass this when our own format check does not come out clean.
 FORMAT_CAP = 5
 
@@ -284,6 +288,8 @@ def read_answer(raw: Any, kind: ItemKind) -> Answer:
 # Our own checks -------------------------------------------------------------------------------
 
 _NUMBER = re.compile(r"\d[\d.,]*")
+_NUMBER_WORDS = {word: str(number) for number, word in enumerate(
+    ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"), start=1)}
 
 
 def _numbers(text: str) -> list[str]:
@@ -303,8 +309,13 @@ def _numbers(text: str) -> list[str]:
 def unverified_numbers(text: str, known: Iterable[str]) -> tuple[str, ...]:
     """Numbers in an ad text that appear nowhere in what the business told us: the product
     description, the key message, the plan and the overlays (LI-4). A discount or a price the
-    model made up is the costly mistake; a number we cannot trace is reported, not removed."""
-    allowed = {number for source in known for number in _numbers(source)}
+    model made up is the costly mistake; a number we cannot trace is reported, not removed.
+    "Three-piece" in the description makes "3-piece" in the text known."""
+    allowed: set[str] = set()
+    for source in known:
+        allowed.update(_numbers(source))
+        allowed.update(_NUMBER_WORDS[word] for word in re.findall(r"[a-z]+", source.lower())
+                       if word in _NUMBER_WORDS)
     seen: list[str] = []
     for number in _numbers(text):
         if number not in allowed and number not in seen:
@@ -383,6 +394,10 @@ def score(answer: Answer, kind: ItemKind, checks: Checks) -> int:
         result = min(result, LANGUAGE_CAP)
     if checks.unverified:
         result = min(result, NUMBER_CAP)
+    if kind is ItemKind.VISUAL:
+        garment = answer.criteria[Criterion.GARMENT_FIDELITY].score
+        if garment <= WRONG_GARMENT:
+            result = min(result, garment)
     return max(1, min(10, result))
 
 

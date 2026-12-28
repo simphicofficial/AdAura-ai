@@ -80,6 +80,20 @@ def test_text_is_cut_at_a_word_with_no_dangling_punctuation() -> None:
     assert shorten("New season - now in stores", 13) == "New season"
 
 
+def test_a_long_text_ends_with_its_last_whole_sentence() -> None:
+    # A real model's text: cut at a word it read "before the offer ends June".
+    text = ("Upgrade your wardrobe with our new summer collection. Get this three-piece "
+            "embroidered lawn suit before the offer ends June 30.")
+    assert shorten(text, 125) == "Upgrade your wardrobe with our new summer collection."
+    urdu = "گرمیوں کے لیے نیا لان سوٹ آ گیا ہے۔ ابھی دیکھیں اور آج ہی آرڈر کریں"
+    assert shorten(urdu, 45) == "گرمیوں کے لیے نیا لان سوٹ آ گیا ہے۔"
+    # A short form is not the end of a sentence, and a very short sentence says too little.
+    assert shorten("Hand-made lawn suits for Rs. 4500 this week only", 35) == (
+        "Hand-made lawn suits for Rs. 4500")
+    assert shorten("New! Hand-embroidered lawn suits for summer", 30) == (
+        "New! Hand-embroidered lawn")
+
+
 def test_repair_makes_a_fixable_variant_fit() -> None:
     broken = replace(
         GOOD,

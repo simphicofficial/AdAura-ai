@@ -13,11 +13,13 @@ from adaura.domain.creative.format_rules import (
     aspect_of,
     check_copy,
     check_image,
+    has_mixed_word,
     is_hidden,
     longest_emoji_run,
     script_matches,
     valid_hashtag,
 )
+from adaura.domain.creative.repair import repair_copy
 
 GOOD = Copy("A lawn suit for long summer days.", "Summer lawn, new in", "Three piece, embroidered",
             ("#lawn", "#summer"), "SHOP_NOW", "english", "warm")
@@ -95,6 +97,26 @@ def test_the_script_must_match_the_language() -> None:
     assert codes(replace(GOOD, language="urdu")) == {("language", "wrong_script")}
     assert check_copy(replace(GOOD, language="roman_urdu"), Objective.SALES) == []
     assert script_matches("50% !!!", "urdu")  # nothing to judge
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    # Both came from a real model: Bengali and Kannada letters inside Urdu words.
+    ("primary_text", "گرمیوں کے لیے خوبصورت ایمب্রಾಯڈری سوٹ"), ("headline", "نور تھریডস"),
+    ("description", "Lawn sуit"),  # a Cyrillic letter that looks Latin
+])
+def test_a_word_in_two_scripts_is_refused(field: str, value: str) -> None:
+    from dataclasses import replace
+    copy = replace(GOOD, **{field: value})
+    assert (field, "mixed_script") in codes(copy)
+    assert (field, "mixed_script") in codes(repair_copy(copy, Objective.SALES))
+
+
+@pytest.mark.parametrize("value", [
+    "Noor Threads کا نیا T-شرٹ", "3-پیس سوٹ", "নূর Threads", "Café-style kurta", "50% OFF",
+    "خوبصورتی‌ کے", "साड़ी by Noor",
+])
+def test_words_of_different_scripts_may_stand_beside_each_other(value: str) -> None:
+    assert not has_mixed_word(value)
 
 
 def test_copy_round_trips_through_its_document() -> None:

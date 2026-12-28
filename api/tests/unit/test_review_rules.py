@@ -28,6 +28,7 @@ from adaura.domain.creative.review import (
     RISKY_PHRASES,
     RUBRIC,
     WEIGHTS,
+    WRONG_GARMENT,
     Checks,
     Criterion,
     PolicyFlag,
@@ -217,6 +218,13 @@ def test_a_number_the_business_never_gave_is_reported_once() -> None:
     assert unverified_numbers("Only 10 left", []) == ("10",)
 
 
+def test_a_number_the_business_wrote_as_a_word_is_known() -> None:
+    known = ["Three-piece lawn suit"]
+    assert unverified_numbers("3-Piece Embroidered Lawn Suit", known) == ()
+    assert unverified_numbers("2 pieces, 30% off", known) == ("2", "30")
+    assert unverified_numbers("1 day left", ["Someone and everyone"]) == ("1",)
+
+
 def test_urdu_and_arabic_digits_are_the_same_numbers() -> None:
     assert unverified_numbers("۲۰٪ رعایت", ["20% off"]) == ()
     assert unverified_numbers("٥٠٪ رعایت", ["20% off"]) == ("50",)
@@ -258,6 +266,14 @@ def test_our_caps_apply_whatever_the_reviewer_said() -> None:
     # A cap never raises a low score.
     worst = judged(COPY, {c.value: 2 for c in WEIGHTS[COPY]})
     assert score(worst, COPY, Checks(wrong_script=True, unverified=("50",))) == 2
+
+
+@pytest.mark.parametrize("garment", range(1, 11))
+def test_a_picture_of_the_wrong_garment_scores_no_higher_than_its_garment(garment: int) -> None:
+    beautiful = judged(VISUAL, {**{c.value: 10 for c in WEIGHTS[VISUAL]},
+                                "garment_fidelity": garment})
+    found = score(beautiful, VISUAL, Checks())
+    assert found == garment if garment <= WRONG_GARMENT else found > WRONG_GARMENT
 
 
 def test_a_format_problem_we_found_limits_the_format_sub_score() -> None:

@@ -5,6 +5,7 @@ A picture is only ever resized, centre-cropped or padded. A text is only ever sh
 cleaned: a repair never writes new words.
 """
 
+import re
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -30,6 +31,10 @@ from adaura.domain.creative.format_rules import (
 MAX_CROP_LOSS = 0.15
 # Padding may cover at most this share of the result; beyond it the picture is blocked.
 MAX_PAD_SHARE = 0.40
+
+# The end of a sentence. A full stop counts after a word of four letters or more, so that a
+# short form such as "Rs." does not end one.
+_SENTENCE_END = re.compile(r"(?:[!?۔؟]|(?<=[^\W\d_]{4})\.)(?=\s)")
 
 FitAction = Literal["none", "resize", "crop", "pad"]
 
@@ -96,10 +101,15 @@ def _clean(text: str) -> str:
 
 
 def shorten(text: str, limit: int) -> str:
-    """Cut at a word boundary inside the limit and leave no dangling punctuation."""
+    """Keep the whole sentences that fit, when they are at least a third of the limit: half a
+    sentence can say something else, such as an offer without its last day. Otherwise cut at a
+    word boundary and leave no dangling punctuation."""
     if len(text) <= limit:
         return text
     cut = text[:limit + 1]
+    ends = [match.end() for match in _SENTENCE_END.finditer(cut)]
+    if ends and ends[-1] >= limit // 3:
+        return cut[:ends[-1]]
     space = cut.rfind(" ")
     cut = cut[:space] if space >= limit // 2 else text[:limit]
     return cut.rstrip(" ,;:-–—·|/&(،؛").rstrip()
