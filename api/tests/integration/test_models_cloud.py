@@ -28,7 +28,14 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from adaura.adapters.ai.image import FIXTURE_MODEL, FixtureImageModel, ImageRequest, ImageResult
+from adaura.adapters.ai.image import (
+    FIXTURE_MODEL,
+    PROMPT_VERSIONS,
+    FixtureImageModel,
+    ImagePurpose,
+    ImageRequest,
+    ImageResult,
+)
 from adaura.adapters.ai_usage import PostgresUsageMeter, model_that_answered, spend_today
 from adaura.adapters.assets import PostgresAssetStore
 from adaura.adapters.brand import PostgresBrandStore
@@ -669,7 +676,8 @@ def test_a_generated_model_is_paid_for_once_and_shortcuts_are_refused(
             cursor = await conn.execute(
                 "select model, prompt_version from adaura.fashion_models where id = %s",
                 (model.id,))
-            assert await cursor.fetchone() == (FIXTURE_MODEL, "image.v1")
+            assert await cursor.fetchone() == (
+                FIXTURE_MODEL, PROMPT_VERSIONS[ImagePurpose.MODEL])
 
         # The database refuses what the stores never ask for. As the API role:
         third, job_three = await models.generate(editor, *WANTED, gate)

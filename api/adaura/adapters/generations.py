@@ -517,6 +517,15 @@ class SetWork:
     main_asset: UUID
     reference_assets: tuple[UUID, ...]
 
+    @property
+    def on_model(self) -> bool:
+        return self.set.fitting_id is not None
+
+    @property
+    def product_asset(self) -> UUID:
+        """The main photo of the real product."""
+        return self.reference_assets[0] if self.on_model else self.main_asset
+
 
 async def load_work(conn: AsyncConnection, business_id: UUID,
                     found: GenerationSet) -> SetWork | None:
@@ -542,7 +551,8 @@ async def load_work(conn: AsyncConnection, business_id: UUID,
     primary = next((image[0] for image in images if image[1]), None)
     if primary is None:
         return None
-    main, others = primary, tuple(image[0] for image in images if not image[1])
+    others = tuple(image[0] for image in images if not image[1])
+    main = primary
     if found.fitting_id is not None:
         cursor = await conn.execute(
             "select result_asset_id from adaura.campaign_fittings"
@@ -552,8 +562,9 @@ async def load_work(conn: AsyncConnection, business_id: UUID,
         fitting = await cursor.fetchone()
         if fitting is None or fitting[0] is None:
             return None
-        # The model wears the garment in the fitting; the product photos show its details.
-        main, others = fitting[0], tuple(image[0] for image in images)
+        # The model wears the garment in the fitting; the product photos show its details, the
+        # main one first, because a model that takes few pictures leaves out the last.
+        main, others = fitting[0], (primary, *others)
     cursor = await conn.execute(
         "select d.body_text from adaura.reference_sites s"
         " join lateral (select body_text from adaura.reference_documents d"

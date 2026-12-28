@@ -33,13 +33,12 @@ from psycopg_pool import AsyncConnectionPool
 
 from adaura.adapters.ai.copy import CopyRequest, CopyResult, CopyWriter
 from adaura.adapters.ai.image import (
-    TREATMENTS,
-    VARIATION,
     ImageModel,
     ImageModelError,
     ImagePurpose,
     ImageRequest,
     InputImage,
+    visual_detail,
 )
 from adaura.adapters.ai.provider_errors import GONE, QUOTA_EXHAUSTED, ModelCallError
 from adaura.adapters.ai.reviewer import ContentReviewer, ReviewRequest, ReviewResult
@@ -49,6 +48,7 @@ from adaura.adapters.generations import SetWork
 from adaura.adapters.image_processing import (
     ImageChecker,
     Processed,
+    main_colour,
     perceptual_hash,
     working_copy,
 )
@@ -178,21 +178,24 @@ class Calls:
         except StorageError as error:
             raise later("storage_unavailable") from error
 
-    async def reduced(self, business_id: UUID, asset_id: UUID, label: str) -> InputImage:
+    async def reduced(self, business_id: UUID, asset_id: UUID, label: str, *,
+                      product: bool = False) -> InputImage:
         """An asset as a model sees it: a reduced copy, because a full-size file costs tokens
-        and memory."""
+        and memory. ``product`` marks a photo whose main colour the result must keep."""
         data, _ = await self.fetch(business_id, asset_id)
         try:
             small, content_type = await self.checker.run(working_copy, data)
         except OSError as error:  # a stored file that is no longer a picture
             raise stop("inputs_changed") from error
-        return InputImage(label, small, content_type)
+        colour = await self.checker.run(main_colour, small) if product else None
+        return InputImage(label, small, content_type, colour)
 
     async def inputs(self, business_id: UUID, work: SetWork) -> Inputs:
         """The pictures a visual is made from: the main one first, then the references."""
         images = [
             await self.reduced(business_id, asset_id, "main" if index == 0
-                               else f"reference_{index}")
+                               else f"reference_{index}",
+                               product=asset_id == work.product_asset)
             for index, asset_id in enumerate((work.main_asset, *work.reference_assets))]
         return Inputs(tuple(images), await self.checker.run(perceptual_hash, images[0].data))
 
@@ -336,13 +339,20 @@ class Calls:
 # Requests -----------------------------------------------------------------------------------
 
 
+def _own_scene(work: SetWork, item: Item) -> str | None:
+    """The member's scene, which is for the lifestyle pictures only."""
+    lifestyle = item.treatment is not None and item.treatment.value == "lifestyle"
+    return work.set.scene if lifestyle else None
+
+
 def image_data(work: SetWork, item: Item) -> dict[str, str]:
-    """What the business wrote, by name. It reaches the model only in data sections."""
+    """What the business wrote that can be seen in a picture, by name. It reaches the model only
+    in data sections. The key message is left out, because an image model draws words it reads,
+    and so is the brand's preferred style: it already chose the treatments of the set."""
     brand, brief = work.brand, work.brief
     values: dict[str, Any] = {
         "product_name": work.product_name,
         "product_description": work.product_description,
-        "key_message": brief.key_message,
         "audience": brief.audience,
         # What a setting and its decoration must belong to.
         "place": brand.get("primary_market"),
@@ -350,10 +360,8 @@ def image_data(work: SetWork, item: Item) -> dict[str, str]:
         "brand_category": brand.get("fashion_category"),
         "brand_voice": brand.get("brand_voice"),
         "brand_colour": brand.get("accent_color"),
-        "brand_style": brand.get("visual_treatment"),
+        "scene": _own_scene(work, item),
     }
-    if item.treatment is not None and item.treatment.value == "lifestyle":
-        values["scene"] = work.set.scene
     return {name: str(value) for name, value in values.items() if value}
 
 
@@ -362,7 +370,10 @@ def visual_request(work: SetWork, item: Item, images: tuple[InputImage, ...], se
     """A new picture for a slot. ``varied`` asks for a different take: the second attempt at
     a slot, so the retry is not the same request again."""
     assert item.treatment is not None
-    detail = TREATMENTS[item.treatment.value] + (VARIATION if varied else "")
+    occasion = work.brief.occasion
+    detail = visual_detail(item.treatment.value, on_model=work.on_model,
+                           occasion=occasion.name if occasion else None,
+                           own_scene=bool(_own_scene(work, item)), varied=varied)
     return ImageRequest(ImagePurpose.VISUAL, detail, image_data(work, item), images, seed)
 
 

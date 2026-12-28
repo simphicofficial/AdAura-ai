@@ -22,7 +22,13 @@ from test_asset_worker import FakeStorage
 from adaura.adapters import generations as store
 from adaura.adapters import studio as studio_store
 from adaura.adapters.ai.copy import FixtureCopyWriter
-from adaura.adapters.ai.image import GeneratedImage, ImageRequest, ImageResult, draw_fixture
+from adaura.adapters.ai.image import (
+    PROMPT_VERSIONS,
+    GeneratedImage,
+    ImageRequest,
+    ImageResult,
+    draw_fixture,
+)
 from adaura.adapters.ai_usage import UsageRecord
 from adaura.adapters.assets import StoredFiles
 from adaura.adapters.content_state import Snapshot
@@ -122,7 +128,7 @@ class SlotModel:
         else:
             pictures = [draw_fixture(request)]
         return ImageResult(tuple(GeneratedImage(p, "image/png") for p in pictures),
-                           self.model, "image.v1", 100, 1290)
+                           self.model, PROMPT_VERSIONS[request.purpose], 100, 1290)
 
 
 class Cursor:

@@ -22,6 +22,7 @@ from adaura.adapters.image_processing import (
     difference,
     draw_overlays,
     fit_to_feed,
+    main_colour,
     perceptual_hash,
     process_upload,
     render,
@@ -283,6 +284,29 @@ def test_a_working_copy_is_a_bounded_jpeg() -> None:
     reduced = opened(working_copy(small)[0])
     assert reduced.size == (800, 1000) and reduced.mode == "RGB"
     assert reduced.getpixel((0, 0)) == (255, 255, 255)  # transparency is flattened to white
+
+
+def test_the_main_colour_is_the_products_and_not_the_backdrops() -> None:
+    photo = Image.new("RGB", (800, 1000), "#EFE9DF")
+    draw = ImageDraw.Draw(photo)
+    draw.rectangle((200, 150, 600, 900), fill="#193725")
+    draw.rectangle((200, 150, 600, 220), fill="#C9A227")  # an embroidered border
+    found = main_colour(encode(photo, "PNG"))
+    assert found is not None
+    want, got = [[int(code[i:i + 2], 16) for i in (1, 3, 5)] for code in ("#193725", found)]
+    assert all(abs(a - b) <= 4 for a, b in zip(want, got, strict=True))
+
+
+def test_a_photo_that_does_not_say_its_colour_clearly_gives_none() -> None:
+    empty = Image.new("RGB", (400, 500), "white")
+    pale = empty.copy()
+    ImageDraw.Draw(pale).rectangle((100, 100, 300, 400), fill="#F4F2EE")
+    striped = empty.copy()
+    for at, fill in enumerate(("red", "blue", "green", "black", "orange", "purple")):
+        ImageDraw.Draw(striped).rectangle((100, 100 + at * 50, 300, 150 + at * 50), fill=fill)
+    busy = opened(scene((800, 1000)).clean)
+    for photo in (empty, pale, striped, busy):
+        assert main_colour(encode(photo.convert("RGB"), "PNG")) is None
 
 
 def test_pictures_that_look_alike_hash_alike() -> None:

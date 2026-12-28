@@ -17,14 +17,20 @@ from PIL import Image
 from adaura.adapters.ai.cloudflare import CloudflareImageModel, connect
 from adaura.adapters.ai.image import (
     EDIT_REQUEST,
-    TREATMENTS,
     ImageModel,
     ImagePurpose,
     ImageRequest,
     ImageResult,
     InputImage,
+    model_detail,
+    visual_detail,
 )
-from adaura.adapters.image_processing import Processed, process_upload, working_copy
+from adaura.adapters.image_processing import (
+    Processed,
+    main_colour,
+    process_upload,
+    working_copy,
+)
 from adaura.domain.creative.format_rules import aspect_of
 from adaura.domain.creative.models import POSE_TEXT
 from adaura.workers.backups import Lineup, ask
@@ -34,7 +40,7 @@ pytestmark = [pytest.mark.live, pytest.mark.anyio]
 ASSETS = Path(__file__).parents[6] / "Adaura-Design-Prototype" / "assets"
 KLEIN, SCHNELL = "flux-2-klein-4b", "flux-1-schnell"
 WHO = ImageRequest(
-    ImagePurpose.MODEL, next(iter(POSE_TEXT.values())),
+    ImagePurpose.MODEL, model_detail(next(iter(POSE_TEXT.values())), described=True),
     {"direction": "Warm and confident, for a clothing brand in Pakistan.",
      "appearance": "Woman, about 28, long dark hair"}, (), 2_147_483_647)
 
@@ -53,7 +59,7 @@ def cloudflare() -> Callable[[str], CloudflareImageModel]:
 
 def asset(name: str) -> InputImage:
     data, content_type = working_copy((ASSETS / name).read_bytes())
-    return InputImage(name, data, content_type)
+    return InputImage(name, data, content_type, main_colour(data))
 
 
 def checked(result: ImageResult, name: str) -> Processed:
@@ -98,7 +104,7 @@ async def test_the_garment_keeps_its_colour(
     product = {"product_name": "Emerald embroidered kurta set"}
     detail, data, ratio = {
         "fitting": ("", product, "4:5"),
-        "visual": (TREATMENTS["studio"], product, "4:5"),
+        "visual": (visual_detail("studio", on_model=True), product, "4:5"),
         "edit": ("", {EDIT_REQUEST: "Make the background a soft beige wall."}, "1:1"),
     }[name]
     asked = ImageRequest(ImagePurpose(name), detail, data, tuple(map(asset, request_)), 21,

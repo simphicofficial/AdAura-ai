@@ -13,9 +13,11 @@ import asyncio
 import hashlib
 import io
 import warnings
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from statistics import median
 from typing import Any, TypeVar
 
 from PIL import (
@@ -224,6 +226,46 @@ def working_copy(data: bytes, side: int = WORKING_SIDE) -> tuple[bytes, str]:
     buffer = io.BytesIO()
     image.save(buffer, format="JPEG", quality=90, optimize=True)
     return buffer.getvalue(), ContentType.JPEG.value
+
+
+# How ``main_colour`` decides. A pixel this far from the backdrop belongs to the product; the
+# backdrop must be this even; and one colour must cover this share of the product.
+_APART = 48
+_EVEN = 0.8
+_STANDS_OUT = 0.5
+
+
+def _near(first: Sequence[int], second: Sequence[int]) -> bool:
+    return sum((a - b) ** 2 for a, b in zip(first, second, strict=True)) <= _APART ** 2
+
+
+def main_colour(data: bytes) -> str | None:
+    """The one main colour of a product photo as ``#RRGGBB``, or None when the photo does not say
+    clearly: a busy backdrop, a product with several colours, or one as light as its backdrop.
+    A wrong colour in a prompt is worse than none, so every doubt ends in None."""
+    small = _flat(_open(data))
+    small.thumbnail((160, 160), Image.Resampling.BOX)
+    width, height = small.size
+    raw = small.tobytes()
+    pixels = [tuple(raw[at:at + 3]) for at in range(0, len(raw), 3)]
+    edge = [pixel for at, pixel in enumerate(pixels)
+            if at // width in (0, height - 1) or at % width in (0, width - 1)]
+    backdrop = [int(median(channel)) for channel in zip(*edge, strict=True)]
+    if sum(_near(pixel, backdrop) for pixel in edge) < _EVEN * len(edge):
+        return None
+    product = [pixel for pixel in pixels if not _near(pixel, backdrop)]
+    if len(product) < len(pixels) // 20:
+        return None
+    centre = [int(median(channel)) for channel in zip(*product, strict=True)]
+    main = [pixel for pixel in product if _near(pixel, centre)]
+    if len(main) < _STANDS_OUT * len(product):
+        return None
+    # Among those, the colour most of them have: seams, shine and embroidery blur a middle value.
+    steps = Counter(tuple(value // 16 for value in pixel) for pixel in main)
+    most = steps.most_common(1)[0][0]
+    cloth = [pixel for pixel in main if tuple(value // 16 for value in pixel) == most]
+    return "#{:02X}{:02X}{:02X}".format(*(int(median(channel))
+                                         for channel in zip(*cloth, strict=True)))
 
 
 def _hash_of(image: Image.Image) -> str:

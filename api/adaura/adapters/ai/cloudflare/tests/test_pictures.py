@@ -13,7 +13,7 @@ from PIL import Image
 from adaura.adapters.ai.cloudflare import CloudflareImageModel, connect
 from adaura.adapters.ai.cloudflare.pictures import size_of
 from adaura.adapters.ai.image import (
-    PROMPT_VERSION,
+    PROMPT_VERSIONS,
     ImageModelError,
     ImagePurpose,
     ImageRequest,
@@ -92,7 +92,8 @@ async def test_klein_gets_a_form_with_the_prompt_the_shape_the_seed_and_the_pict
     asked = request(ImagePurpose.FITTING, photo(colour="red"), photo(colour="blue"))
     result = await model.generate(asked)
     assert [(p.data, p.content_type) for p in result.images] == [(JPEG, "image/jpeg")]
-    assert (result.model, result.prompt_version) == (KLEIN, PROMPT_VERSION)
+    assert (result.model, result.prompt_version) == (
+        KLEIN, PROMPT_VERSIONS[ImagePurpose.FITTING])
     sent, = seen
     assert str(sent.url) == ("https://api.cloudflare.com/client/v4/accounts/" + ACCOUNT
                              + "/ai/run/@cf/black-forest-labs/" + KLEIN)
@@ -160,6 +161,7 @@ async def test_a_page_instead_of_an_answer_gives_none() -> None:
 
 @pytest.mark.parametrize(("reply", "failure", "code"), [
     (refusal(429, 3036), FailureClass.RATE_LIMITED, "model_quota_exhausted"),
+    (refusal(429, 4006), FailureClass.RATE_LIMITED, "model_quota_exhausted"),
     (refusal(429, 3040), FailureClass.RATE_LIMITED, "model_rate_limited"),
     (refusal(429, 1), FailureClass.RATE_LIMITED, "model_rate_limited"),
     (refusal(408, 3007), FailureClass.TRANSIENT, "model_unavailable"),

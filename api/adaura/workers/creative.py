@@ -31,12 +31,13 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from adaura.adapters.ai.image import (
-    PROMPT_VERSION,
+    PROMPT_VERSIONS,
     ImageModel,
     ImageModelError,
     ImagePurpose,
     ImageRequest,
     InputImage,
+    model_detail,
 )
 from adaura.adapters.ai_usage import (
     Stopwatch,
@@ -52,6 +53,7 @@ from adaura.adapters.assets import (
     record_generated,
     stored_files,
 )
+from adaura.adapters.brand_context import brand_version
 from adaura.adapters.credits import orphaned_reservations, reserve_credits, settle_credits
 from adaura.adapters.entitlements import current_entitlement
 from adaura.adapters.events import Wakeups
@@ -64,7 +66,7 @@ from adaura.adapters.fittings import (
     load_inputs,
 )
 from adaura.adapters.generations import close_orphaned_set
-from adaura.adapters.image_processing import ImageChecker, Processed, working_copy
+from adaura.adapters.image_processing import ImageChecker, Processed, main_colour, working_copy
 from adaura.adapters.item_operations import close_orphaned_operation
 from adaura.adapters.models import (
     CREATIVE_POLICY,
@@ -123,6 +125,10 @@ def _later(code: str) -> JobFailure:
     return JobFailure(FailureClass.TRANSIENT, code, RETRY_MESSAGE)
 
 
+# The label of the product photo among a fitting's inputs.
+GARMENT = "garment"
+
+
 @dataclass(frozen=True)
 class _Brief:
     """What the image model is asked for: fixed text, the business's text, the input assets."""
@@ -176,10 +182,14 @@ class _ModelSubject(_Subject):
         if model is None or model.description is None:
             return None
         described = model.description
-        data = {"direction": described.direction}
-        if described.appearance:
-            data["appearance"] = described.appearance
-        return _Brief(POSE_TEXT[described.pose], data, ())
+        _, brand = await brand_version(conn, self.business_id)
+        # Who the model is where the member does not say: someone from the brand's market. The
+        # audience is left out beside an appearance, which it could contradict.
+        values = {"appearance": described.appearance, "direction": described.direction,
+                  "place": brand.get("primary_market"),
+                  "audience": None if described.appearance else brand.get("target_audience")}
+        return _Brief(model_detail(POSE_TEXT[described.pose], bool(described.appearance)),
+                      {name: str(value) for name, value in values.items() if value}, ())
 
     async def finish(self, conn: AsyncConnection, asset_id: UUID, model: str,
                      prompt_version: str) -> str | None:
@@ -229,7 +239,7 @@ class _FittingSubject(_Subject):
         data = {"product_name": row[0]} if row and row[0] else {}
         if row and row[1]:
             data["product_description"] = row[1]
-        return _Brief("", data, (("model", model.asset_id), ("garment", fitting.product_asset_id)))
+        return _Brief("", data, (("model", model.asset_id), (GARMENT, fitting.product_asset_id)))
 
     async def finish(self, conn: AsyncConnection, asset_id: UUID, model: str,
                      prompt_version: str) -> str | None:
@@ -334,7 +344,7 @@ class CreativeRuntime:
                 answered = await model_that_answered(conn, job_id)
 
         model = answered or self.image_models[subject.purpose].first.model
-        prompt_version = PROMPT_VERSION
+        prompt_version = PROMPT_VERSIONS[subject.purpose]
         if asset_id is None:
             assert brief is not None
             request = ImageRequest(subject.purpose, brief.detail, brief.data,
@@ -392,7 +402,9 @@ class CreativeRuntime:
                 reduced, content_type = await self.checker.run(working_copy, data)
             except OSError as error:  # a stored file that is no longer a picture
                 raise _stop("inputs_changed") from error
-            images.append(InputImage(label, reduced, content_type))
+            colour = (await self.checker.run(main_colour, reduced) if label == GARMENT
+                      else None)
+            images.append(InputImage(label, reduced, content_type, colour))
         return tuple(images)
 
     async def _generate(self, ctx: TaskContext, subject: _Subject,

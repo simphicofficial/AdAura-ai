@@ -30,6 +30,7 @@ from adaura.adapters.ai.image import (
     ImagePurpose,
     ImageRequest,
     draw_fixture,
+    visual_detail,
 )
 from adaura.adapters.credits import Reservation
 from adaura.adapters.image_processing import perceptual_hash
@@ -136,13 +137,16 @@ async def test_the_model_gets_a_reduced_product_picture_and_text_only_as_data(
     [picture] = studio.images
     assert (picture.label, picture.content_type) == ("main", "image/jpeg")
     assert max(Image.open(io.BytesIO(picture.data)).size) <= 2048
-    assert studio.detail.startswith("Treatment: a clean studio")
+    assert studio.detail == visual_detail("studio", on_model=False)
     assert VARIATION not in studio.detail
+    assert lifestyle.detail == visual_detail("lifestyle", on_model=False, own_scene=True)
     assert studio.data["product_name"] == "Lawn suit"
     assert studio.data["brand_colour"] == "#B5179E"
     assert "scene" not in studio.data  # the member's scene is for lifestyle visuals
     assert lifestyle.data["scene"] == "A rooftop at dusk"
     assert "occasion" not in lifestyle.data
+    # An image model draws words it reads, and the preferred style chose the treatments already.
+    assert not {"key_message", "brand_style"} & set(studio.data)
     assert state.storage.files[PRODUCT_KEY] == product_photo()  # the upload is never changed
 
 
@@ -153,6 +157,7 @@ async def test_a_picture_is_told_the_place_and_the_occasion(state: State) -> Non
     for slot in (1, 2, 3):
         data = state.image_model.requests[(slot, 1)].data
         assert (data["place"], data["occasion"]) == ("Lahore", "Eid-ul-Fitr")
+    assert "crescent moon" in state.image_model.requests[(3, 1)].detail
 
 
 async def test_every_model_call_writes_one_usage_row_and_progress_is_reported(

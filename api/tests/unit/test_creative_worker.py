@@ -17,7 +17,7 @@ from test_asset_worker import FakeStorage
 
 from adaura.adapters.ai.image import (
     FIXTURE_MODEL,
-    PROMPT_VERSION,
+    PROMPT_VERSIONS,
     FixtureImageModel,
     GeneratedImage,
     ImageModelError,
@@ -26,6 +26,7 @@ from adaura.adapters.ai.image import (
     ImageResult,
     UnavailableImageModel,
     draw_fixture,
+    model_detail,
 )
 from adaura.adapters.ai_usage import UsageRecord
 from adaura.adapters.assets import StoredFiles
@@ -102,6 +103,7 @@ class Conn:
 class State:
     def __init__(self) -> None:
         self.job_id = uuid4()
+        self.brand: dict[str, object] = {"primary_market": "Lahore", "target_audience": "Women"}
         described = ModelDescription("tall", Pose.STANDING_FRONT, "Plain studio.")
         self.generated_model = FashionModel(
             uuid4(), "Studio", ModelSource.GENERATED, ModelStatus.GENERATING, None, described,
@@ -268,6 +270,9 @@ def state(monkeypatch: pytest.MonkeyPatch) -> State:
     async def stored_files(conn: Any, asset_id: UUID) -> StoredFiles | None:
         return s.files.get(asset_id)
 
+    async def brand_version(conn: Any, business_id: UUID) -> tuple[int, dict[str, object]]:
+        return 1, s.brand
+
     async def reserve_credits(conn: Any, key: str, operation: str, job_id: UUID | None = None,
                               actor: UUID | None = None) -> Reservation | None:
         assert key.startswith(operation + ":")
@@ -318,7 +323,8 @@ def state(monkeypatch: pytest.MonkeyPatch) -> State:
         "finish_model": finish_model, "fail_model": fail_model,
         "finish_fitting": finish_fitting, "fail_fitting": fail_fitting,
         "generated_asset": generated_asset, "record_generated": record_generated,
-        "stored_files": stored_files, "reserve_credits": reserve_credits,
+        "stored_files": stored_files, "brand_version": brand_version,
+        "reserve_credits": reserve_credits,
         "settle_credits": settle_credits, "current_entitlement": current_entitlement,
         "model_that_answered": model_that_answered, "mark_removed": mark_removed,
         "mark_files_removed": mark_files_removed,
@@ -366,7 +372,7 @@ class Scripted:
             raise self.error
         images = self.images or (draw_fixture(request),)
         return ImageResult(tuple(GeneratedImage(data, "image/png") for data in images),
-                           self.model, PROMPT_VERSION, 120, 1290)
+                           self.model, PROMPT_VERSIONS[request.purpose], 120, 1290)
 
     async def check(self) -> None:
         return None
@@ -394,8 +400,9 @@ async def test_a_model_is_generated_stored_and_charged_once(state: State) -> Non
     # The request: the fixed pose text, the business's words as data, no input images.
     [request] = state.image_model.calls
     assert request.purpose is ImagePurpose.MODEL
-    assert request.detail == POSE_TEXT[Pose.STANDING_FRONT]
-    assert request.data == {"direction": "Plain studio.", "appearance": "tall"}
+    assert request.detail == model_detail(POSE_TEXT[Pose.STANDING_FRONT], True)
+    assert request.data == {"direction": "Plain studio.", "appearance": "tall",
+                            "place": "Lahore"}
     assert request.images == () and request.seed == worker.seed_of(state.job_id)
     # One usage row for the one call.
     [usage] = state.usage
@@ -405,13 +412,20 @@ async def test_a_model_is_generated_stored_and_charged_once(state: State) -> Non
                                                           state.job_id)
 
 
-async def test_a_model_without_an_appearance_sends_only_the_direction(state: State) -> None:
+async def test_a_model_without_an_appearance_comes_from_the_brands_market(state: State) -> None:
     described = ModelDescription(None, Pose.STANDING_THREE_QUARTER, "Outdoor light.")
     state.models[state.model.id] = replace(state.model, description=described)
     assert await make_model(state) == "succeeded"
     [request] = state.image_model.calls
-    assert request.data == {"direction": "Outdoor light."}
-    assert request.detail == POSE_TEXT[Pose.STANDING_THREE_QUARTER]
+    assert request.data == {"direction": "Outdoor light.", "place": "Lahore",
+                            "audience": "Women"}
+    assert request.detail == model_detail(POSE_TEXT[Pose.STANDING_THREE_QUARTER], False)
+
+
+async def test_a_business_without_a_brand_still_gets_its_model(state: State) -> None:
+    state.brand = {}
+    assert await make_model(state) == "succeeded"
+    assert set(state.image_model.calls[0].data) == {"direction", "appearance"}
 
 
 async def test_a_fitting_is_made_from_the_model_and_the_garment(state: State) -> None:
@@ -424,6 +438,8 @@ async def test_a_fitting_is_made_from_the_model_and_the_garment(state: State) ->
     assert request.purpose is ImagePurpose.FITTING and request.detail == ""
     assert [(i.label, i.data, i.content_type) for i in request.images] == [
         ("model", *working_copy(picture("navy"))), ("garment", *working_copy(picture("maroon")))]
+    # A picture of one colour has no backdrop to tell the product from, so none is named.
+    assert [i.colour for i in request.images] == [None, None]
     # The model gets reduced copies, never the full-size uploads.
     assert all(max(Image.open(io.BytesIO(i.data)).size) <= WORKING_SIDE for i in request.images)
     assert request.data == {"product_name": "Lawn suit",

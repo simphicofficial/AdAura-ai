@@ -26,6 +26,7 @@ import httpx
 
 from adaura.adapters.ai import provider_errors
 from adaura.adapters.ai.image import (
+    PROMPT_VERSIONS,
     GeneratedImage,
     ImageModelError,
     ImageRequest,
@@ -33,7 +34,6 @@ from adaura.adapters.ai.image import (
     build_prompt,
     classify,
     failed,
-    prompt_version_of,
 )
 from adaura.adapters.image_processing import working_copy
 from adaura.domain.ai_models import CLOUDFLARE
@@ -50,9 +50,11 @@ _PIXELS = 896 * 1120
 _STEP = 16
 
 # https://developers.cloudflare.com/workers-ai/platform/errors/ (read on 28 December 2026). 7000
-# is not listed there: it is what a run with an unknown model gets.
+# is not listed there: it is what a run with an unknown model gets. Neither is 4006.
 _BY_NUMBER = {
     3036: provider_errors.QUOTA_EXHAUSTED,
+    # What the used-up daily amount really answered on 28 December 2026.
+    4006: provider_errors.QUOTA_EXHAUSTED,
     3040: provider_errors.RATE_LIMITED,
     **dict.fromkeys((3042, 5007, 5028, 7000), provider_errors.GONE),
 }
@@ -133,7 +135,7 @@ class CloudflareImageModel:
     async def generate(self, request: ImageRequest) -> ImageResult:
         response = await self._send("POST", f"run/{FAMILY}/{self.model}",
                                     **await self._shape.body(request))
-        return ImageResult(_pictures(response), self.model, prompt_version_of(request.purpose))
+        return ImageResult(_pictures(response), self.model, PROMPT_VERSIONS[request.purpose])
 
     async def check(self) -> None:
         """A lookup, which costs nothing."""
