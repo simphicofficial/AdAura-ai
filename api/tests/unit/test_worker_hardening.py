@@ -1,12 +1,17 @@
 """Platform hardening from the P3 risk review: the database connection budget, one Redis
 consumer per worker process, pinned checkpoint tables and overlay text shaping."""
 
+import asyncio
 import hashlib
 import importlib
+import inspect
 import os
 import socket
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 from PIL import features
@@ -26,6 +31,10 @@ from adaura.settings import (
 DATABASE = "postgresql://adaura_worker:pw@aws-0-x.pooler.supabase.com:5432/postgres?sslmode=require"
 # The session pooler's pool size on the AdAura project, set by the owner on 2026-12-06.
 POOLER_SIZE = 26
+# Where the tasks of each worker pool are written. Publishing has none yet.
+TASK_MODULES = {"interactive": "adaura.workers.tasks", "batch": "adaura.workers.batch_tasks"}
+# Sent by the release check itself, never through the outbox.
+SENT_DIRECTLY = {"adaura.foundation.smoke"}
 
 
 def test_one_stack_fits_its_budget_and_two_fit_the_pooler() -> None:
@@ -183,31 +192,51 @@ def test_storage_settings_are_optional_and_normalized() -> None:
     assert "sb_secret_x" not in repr(made) and made.storage_bucket == "adaura-private"
 
 
+@contextmanager
+def worker_tasks(monkeypatch: pytest.MonkeyPatch, pool: str) -> Iterator[ModuleType]:
+    """The task module a worker of this pool loads, without what this computer's ``.env`` says."""
+    from adaura.workers import brokers, process
+
+    fixed = WorkerSettings(_env_file=None, worker_database_url=DATABASE)  # type: ignore[call-arg]
+    monkeypatch.setattr(brokers, "settings", fixed)
+    monkeypatch.setattr(process, "serving", pool)
+    modules = ("adaura.workers.resources", TASK_MODULES[pool])
+    for name in modules:
+        sys.modules.pop(name, None)
+    try:
+        yield importlib.import_module(TASK_MODULES[pool])
+    finally:
+        for name in modules:
+            sys.modules.pop(name, None)
+
+
+@pytest.mark.parametrize("pool", TASK_MODULES)
+def test_the_scheduler_hands_over_every_task_the_workers_know(
+        monkeypatch: pytest.MonkeyPatch, pool: str) -> None:
+    """A task missing from the relay's list is thrown away as unknown, and its work is never
+    done: occasion emails were, until 28 December 2026."""
+    from adaura.workers import brokers
+    from adaura.workers.relay import ROUTES
+
+    async def loaded() -> set[str]:  # the interactive tasks need a running loop
+        with worker_tasks(monkeypatch, pool):
+            return set(brokers.brokers[pool].local_task_registry)
+
+    known = asyncio.run(loaded()) - SENT_DIRECTLY
+    assert known == {task for task, routed in ROUTES.items() if routed == pool}
+
+
 def test_a_batch_worker_takes_the_review_task_its_job_queues(
         monkeypatch: pytest.MonkeyPatch) -> None:
     """Reviews are queued on the batch pool. Without a batch worker that knows the task no
     review ever finishes and G2 stays blocked (critical point B6)."""
-    import inspect
-
     from adaura.adapters.reviews import REVIEW_TASK
-    from adaura.workers import brokers, process
-    from adaura.workers.relay import ROUTES
+    from adaura.workers import brokers
 
-    fixed = WorkerSettings(_env_file=None, worker_database_url=DATABASE)  # type: ignore[call-arg]
-    monkeypatch.setattr(brokers, "settings", fixed)
-    monkeypatch.setattr(process, "serving", "batch")
-    modules = ("adaura.workers.resources", "adaura.workers.batch_tasks")
-    for name in modules:
-        sys.modules.pop(name, None)
-    try:
-        tasks = importlib.import_module("adaura.workers.batch_tasks")
-        assert ROUTES[REVIEW_TASK] == "batch"
+    with worker_tasks(monkeypatch, "batch") as tasks:
         assert brokers.batch.find_task(REVIEW_TASK) is not None
         assert brokers.interactive.find_task(REVIEW_TASK) is None
         # The relay sends the job's payload as keyword arguments.
         assert {"business_id", "job_id", "review_id"} <= set(
             inspect.signature(tasks.review_content.original_func).parameters)
         assert tasks.reviews is not None and tasks.reviews.calls is tasks.calls
-    finally:
-        for name in modules:
-            sys.modules.pop(name, None)

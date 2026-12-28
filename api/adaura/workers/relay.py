@@ -25,6 +25,7 @@ from taskiq.kicker import AsyncKicker
 
 from adaura.adapters.assets import VALIDATE_TASK
 from adaura.adapters.billing_events import PROCESS_TASK as PADDLE_TASK
+from adaura.adapters.email_deliveries import SEND_TASK as EMAIL_TASK
 from adaura.adapters.fittings import FITTING_TASK
 from adaura.adapters.generations import SET_TASK
 from adaura.adapters.models import MODEL_TASK
@@ -42,6 +43,7 @@ ROUTES: dict[str, str] = {
     RETRIEVE_TASK: "batch",
     REVIEW_TASK: "batch",
     PADDLE_TASK: "batch",
+    EMAIL_TASK: "batch",
     ADVANCE_TASK: "interactive",
     VALIDATE_TASK: "interactive",
     MODEL_TASK: "interactive",

@@ -7,6 +7,7 @@ emails, and the seeded addresses are labels of Resend's own test mailbox.
 
 import asyncio
 import re
+import time
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
@@ -34,6 +35,7 @@ from adaura.workers.email import EmailWorker
 from adaura.workers.occasion_emails import Site, scan_occasion_emails
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
 from tests.integration import test_planning_cloud as planning
+from tests.integration.processes import FIXTURE_AI, own_queue
 
 pytestmark = pytest.mark.integration
 urls = planning.urls
@@ -207,6 +209,32 @@ def test_an_email_is_sent_once_and_its_words_are_removed(
             assert await work.run(other.business_id, theirs) == "duplicate"
 
     planning.run(urls, scenario, tenants)
+
+
+def test_the_queue_delivers_an_email_to_the_batch_worker(
+    urls: tuple[str, str, str], tenants: Tenants
+) -> None:
+    """The whole path with real processes: the email's outbox row, the scheduler, Redis and the
+    batch worker, which keeps the email instead of sending it."""
+    with own_queue({**FIXTURE_AI, "ADAURA_EMAIL_PROVIDER": "fixture"}) as queue:
+        queue.start_workers("batch")
+
+        async def scenario(api: Pool, worker: Pool, t: Tenants) -> None:
+            async with desk(api, worker, t) as d:
+                await d.scan()
+                assert await queue_due(worker, datetime.now(UTC)) >= 2
+                deadline = time.monotonic() + 120
+                while True:
+                    rows = await d.rows()
+                    if {row["status"] for row in rows.values()} == {"sent"}:
+                        break
+                    assert time.monotonic() < deadline, rows
+                    await asyncio.sleep(1)
+                assert len(rows) == 2
+                assert all(row["attempts"] == 1 and row["content"] is None
+                           and row["message_id"].startswith("fixture-") for row in rows.values())
+
+        planning.run(urls, scenario, tenants)
 
 
 def test_a_failed_try_waits_and_a_lost_worker_is_replaced(
