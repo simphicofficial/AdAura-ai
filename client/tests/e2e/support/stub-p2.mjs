@@ -94,7 +94,7 @@ export function resetP2(options = {}) {
     failNextPlan: false,
     planStarts: [],
     // What happens to the next campaign create or plan request: a refusal code, or "lost" (done, answer never arrives).
-    nextWrite: { create: null, plan: null },
+    nextWrite: { create: null, plan: null, update: null },
     createKeys: [],
     failing: null,
     slowMs: 0,
@@ -319,9 +319,13 @@ const WRITE_REFUSALS = {
   idempotency_in_progress: [409, "The same request is still being processed."],
 };
 
-/** A campaign create or plan request that a test asked to go wrong, or null. */
+/** A campaign create, plan or update request that a test asked to go wrong, or null. */
 function troubledWrite(method, path, query, body, headers, ctx) {
-  const what = method !== "POST" ? null : path === "/v1/campaigns" ? "create" : /^\/v1\/campaigns\/[^/]+\/plans$/.test(path) ? "plan" : null;
+  const what = {
+    "POST /v1/campaigns": "create",
+    "POST /v1/campaigns/:id/plans": "plan",
+    "PATCH /v1/campaigns/:id": "update",
+  }[`${method} ${path.replace(/^(\/v1\/campaigns\/)[^/]+/, "$1:id")}`];
   if (!what) return null;
   if (what === "create") state.createKeys.push(headers["idempotency-key"]);
   const how = state.nextWrite[what];

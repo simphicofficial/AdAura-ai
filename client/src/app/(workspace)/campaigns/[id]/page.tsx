@@ -91,7 +91,10 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
 
   const c = campaign.data;
   const latest = plan?.data ?? null;
-  const failed = job?.data?.status === "failed" ? job.data : null;
+  const planUnread = !plans.data || (plan !== null && !plan.data);
+  // The address keeps naming the failed draft after a later one has succeeded.
+  const overtaken = Boolean(latest && job?.data?.finished_at && latest.created_at > job.data.finished_at);
+  const failed = job?.data?.status === "failed" && !overtaken ? job.data : null;
   const withdrawn = c.stage === "brief" && approvalWithdrawn(plans.data?.decisions ?? []);
   const upcoming = occasions.data?.occasions ?? null;
   const category = categoryFor(brand.data?.fields.fashion_category);
@@ -135,6 +138,11 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
           <FormMessage tone="error" role="alert">
             <p>The plan could not be drafted.</p>
             {failed.user_message && <p>{failed.user_message}</p>}
+          </FormMessage>
+        )}
+        {planUnread && (
+          <FormMessage tone="error" role="alert">
+            Your plan could not be loaded. The rest of the brief is up to date. <Link href={`/campaigns/${c.id}`}>Reload</Link> to try again.
           </FormMessage>
         )}
         {reviewing && !failed && (

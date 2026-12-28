@@ -100,6 +100,9 @@ export async function createCampaign(_previous: CreateState, form: FormData): Pr
   redirect(`/campaigns/${id}${query}`);
 }
 
+/** Refusals that mean the page is out of date: it is read again so that it shows where the campaign is now. */
+const MOVED_ON = new Set(["plan_in_progress", "generation_in_progress", "not_editable", "not_plannable", "idempotency_conflict"]);
+
 export type BriefState = ActionState & {
   /** What the campaign holds after this save, so that the next one carries the right revision. */
   saved?: StoredBrief;
@@ -110,7 +113,8 @@ export type BriefState = ActionState & {
 /**
  * Saves the details of an existing campaign (FR-095) and, when asked, requests its plan (FR-025). Only
  * fields that differ from what the page showed are sent, with the revision it showed, so a change made
- * elsewhere is never overwritten. A refused plan keeps the saved details, and `nextKey` makes a repeat safe.
+ * elsewhere is never overwritten. If the campaign already holds exactly these values, for example after an
+ * earlier save whose answer was lost, there is nothing to overwrite and it counts as saved. A refused plan keeps the saved details, and `nextKey` makes a repeat safe.
  */
 export async function saveBrief(_previous: BriefState, form: FormData): Promise<BriefState> {
   await requireSession();
@@ -123,15 +127,26 @@ export async function saveBrief(_previous: BriefState, form: FormData): Promise<
   if (problem) return { ...problem, nextKey };
   let saved: StoredBrief | undefined;
   let jobId: string;
+  const path = { campaign_id: campaignId };
   try {
     if (changed.length > 0) {
       const client = await getAuthorizedApiClient();
       const { data, error, response } = await client.PATCH("/v1/campaigns/{campaign_id}", {
-        params: { path: { campaign_id: campaignId } },
+        params: { path },
         body: { ...Object.fromEntries(changed.map((name) => [name, values[name]])), expected_revision: Number(form.get("expected_revision")) } as never,
       });
-      if (error || !response.ok || !data) return { ...refused(error, "The campaign could not be saved."), nextKey };
-      saved = storedBrief(data);
+      if (data && response.ok) {
+        saved = storedBrief(data);
+      } else {
+        const refusal = refused(error, "The campaign could not be saved.");
+        const current = refusal.code === "stale_revision" ? (await client.GET("/v1/campaigns/{campaign_id}", { params: { path } })).data : undefined;
+        const now = current && storedBrief(current);
+        if (!now || changed.some((name) => now.values[name] !== values[name])) {
+          if (MOVED_ON.has(refusal.code ?? "")) revalidatePath(`/campaigns/${campaignId}`);
+          return { ...refusal, nextKey };
+        }
+        saved = now;
+      }
       revalidatePath(`/campaigns/${campaignId}`);
       revalidatePath("/desk");
       revalidatePath("/campaigns");
@@ -139,8 +154,12 @@ export async function saveBrief(_previous: BriefState, form: FormData): Promise<
     if (form.get("intent") !== "plan") return { status: "saved", saved, nextKey };
     const plan = await startPlan(campaignId, form, nextKey);
     if ("refusal" in plan) {
-      // The campaign may have moved on, for example when a teammate asked for a plan first.
-      revalidatePath(`/campaigns/${campaignId}`);
+      const { code } = plan.refusal;
+      if (MOVED_ON.has(code ?? "")) revalidatePath(`/campaigns/${campaignId}`);
+      if (code === "idempotency_conflict") {
+        // The first request got through although its answer was lost.
+        return { ...plan.refusal, saved, message: "You already asked for a plan, so the new dates and budget were not used." };
+      }
       return { ...plan.refusal, saved, planRefused: true };
     }
     jobId = plan.jobId;

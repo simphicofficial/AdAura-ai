@@ -74,7 +74,7 @@ export function BriefForm({ campaign, plan, planning, occasions, category, idemp
   const [sent, setSent] = useState("");
   /** The campaign as last loaded or saved here: what a save is compared with. */
   const [base, setBase] = useState(() => storedBrief(campaign));
-  const [brief, setBrief] = useState<Brief>(() => {
+  const [typed, setTyped] = useState<Brief>(() => {
     const sentBefore = lastGuidance.get(campaign.id);
     return { ...storedBrief(campaign).values, ...(sentBefore && sentBefore.plan === plan?.version ? sentBefore.fields : planning) };
   });
@@ -83,6 +83,11 @@ export function BriefForm({ campaign, plan, planning, occasions, category, idemp
   const [adopting, setAdopting] = useState(false);
   const [dismissed, setDismissed] = useState<BriefState | null>(null);
 
+  const material = campaignFields.filter((name) => name !== "name");
+  const closed: readonly string[] = campaign.stage === "planning" || campaign.stage === "generating" ? material : [];
+  const locked = campaignFields.filter((name) => closed.includes(name) || !campaign.editable_fields.includes(name));
+  // A field that closed while it was being changed shows what is stored; what was typed returns if it opens again.
+  const brief: Brief = { ...typed, ...Object.fromEntries(locked.map((name) => [name, base.values[name]])) };
   const isDirty = (field: (typeof campaignFields)[number]) => brief[field].trim() !== base.values[field].trim();
   const dirty = campaignFields.some(isDirty);
 
@@ -92,21 +97,18 @@ export function BriefForm({ campaign, plan, planning, occasions, category, idemp
     if (state.nextKey) setKey(state.nextKey);
   } else if (seen.plan !== plan?.version) {
     setSeen({ ...seen, plan: plan?.version });
-    setBrief({ ...brief, ...planning });
+    setTyped({ ...typed, ...planning });
   } else if (campaign.revision > base.revision && (!dirty || adopting)) {
     // Newer details arrived. They replace what is shown only when nothing typed would be lost, or when asked.
     const latest = storedBrief(campaign);
     setBase(latest);
-    setBrief({ ...brief, ...latest.values });
+    setTyped({ ...typed, ...latest.values });
     setAdopting(false);
     setDismissed(state);
   }
 
-  const set = (field: BriefField, value: string) => setBrief((now) => ({ ...now, [field]: value }));
+  const set = (field: BriefField, value: string) => setTyped((now) => ({ ...now, [field]: value }));
   const planningStage = campaign.stage === "brief";
-  const material = campaignFields.filter((name) => name !== "name");
-  const closed: readonly string[] = campaign.stage === "planning" || campaign.stage === "generating" ? material : [];
-  const locked = campaignFields.filter((name) => closed.includes(name) || !campaign.editable_fields.includes(name));
   const withdraws = plan !== null && !planningStage && material.some(isDirty);
   const problem = state.status === "error" && state !== dismissed ? state : null;
   const note = lockedNote(campaign);
