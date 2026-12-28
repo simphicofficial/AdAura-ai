@@ -28,7 +28,7 @@ async def notify_job_outcome(conn: AsyncConnection, job_id: UUID) -> None:
     """Tell the person who started the job how it ended. Jobs without a starter (scheduled
     work) produce no notice. Runs in the worker's business transaction."""
     cursor = await conn.execute(
-        "select created_by, status::text, description, user_message from adaura.jobs"
+        "select created_by, kind, status::text, user_message from adaura.jobs"
         " where id = %s",
         (job_id,),
     )

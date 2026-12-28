@@ -61,17 +61,16 @@ ModelRefusal = Literal[
 
 # Why a generation ended without an image, in words for the member.
 FAILURE_MESSAGES = {
-    "model_refused": "The image model declined this request. Change the description or the "
-                     "photos and try again.",
-    "model_output_invalid": "The image model returned an image that could not be used. "
-                            "Try again.",
-    "model_unavailable": "The image model did not answer in time. Try again.",
-    "model_rate_limited": "The image model is busy. Try again in a few minutes.",
+    "model_refused": "This image could not be made from these details. Change the "
+                     "description or the photos and try again.",
+    "model_output_invalid": "The image could not be used. Try again.",
+    "model_unavailable": "The image took too long. Try again.",
+    "model_rate_limited": "AdAura is very busy right now. Try again in a few minutes.",
     "model_quota_exhausted": "AdAura has reached its limit for today. Try again tomorrow.",
-    "model_gone": "Image generation is not available right now.",
-    "generation_unavailable": "Image generation is not available right now.",
+    "model_gone": "New images are not available right now. Try again later.",
+    "generation_unavailable": "New images are not available right now. Try again later.",
     "ai_budget_reached": "Today's AI limit for this business was reached. Try again tomorrow.",
-    "ai_paused": "Image generation is paused for today.",
+    "ai_paused": "New images are paused for today. Try again tomorrow.",
     "read_only": "Billing needs attention before new images can be generated.",
     "inputs_changed": "The model or the main product image changed. Request a new fitting.",
     "storage_unavailable": "The image could not be stored. Try again.",

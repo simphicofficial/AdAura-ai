@@ -34,9 +34,10 @@ class JobResponse(BaseModel):
 async def get_job(request: Request, job_id: UUID, member: CurrentMember) -> JobResponse:
     store: JobStore | None = getattr(request.app.state, "jobs", None)
     if store is None:
-        raise ApiError(503, "jobs_unavailable", "Job status is not available right now.")
+        raise ApiError(503, "jobs_unavailable",
+                       "Progress is not available right now. Try again in a moment.")
     job = await store.get(member, job_id)
     if job is None:
         # Another business's job looks exactly like one that does not exist.
-        raise ApiError(404, "not_found", "That job is not available.")
+        raise ApiError(404, "not_found", "That is no longer available.")
     return JobResponse(**vars(job))

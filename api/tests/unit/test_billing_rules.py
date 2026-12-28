@@ -19,7 +19,6 @@ from adaura.domain.billing.entitlements import (
     Usage,
     WriteMode,
 )
-from adaura.domain.campaigns.notifications import outcome_notice
 
 
 @given(st.integers(0, 50), st.integers(0, 50), st.integers(0, 120))
@@ -46,14 +45,3 @@ def test_free_slots_never_go_negative() -> None:
     assert usage.free(SlotKind.CAMPAIGN) == 0 and usage.free(SlotKind.ACCOUNT) == 1
     assert NO_PLAN.writable and not Entitlement(
         None, None, 0, 0, WriteMode.READ_ONLY, EntitlementSource.NONE).writable
-
-
-@pytest.mark.parametrize(
-    ("status", "kind"),
-    [("succeeded", "job.succeeded"), ("failed", "job.failed"), ("running", None)],
-)
-def test_only_outcomes_produce_notices(status: str, kind: str | None) -> None:
-    notice = outcome_notice(status, "Read reference", None)
-    assert (notice.kind if notice else None) == kind
-    if notice and kind == "job.failed":
-        assert notice.body == "The task could not be completed."

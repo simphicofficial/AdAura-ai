@@ -69,7 +69,7 @@ REVIEW_MESSAGES: dict[ReviewFailure, str] = {
     "ai_paused": "Reviews are paused for today. Ask for a new review later.",
     "generation_unavailable": "Reviews are not available right now. Ask for a new review"
                               " later.",
-    "read_only": "The business is read-only, so nothing was reviewed.",
+    "read_only": "Billing needs attention before anything new can be reviewed.",
     "timed_out": "The review took too long. We will try again shortly.",
     "attempts_exhausted": "The review did not finish. Ask for a new review.",
 }

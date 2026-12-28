@@ -34,7 +34,7 @@ MESSAGES = {
                                      "tomorrow.",
     provider_errors.UNAVAILABLE: "The planner did not respond. We will try again.",
     provider_errors.REFUSED: "The planner could not draft this plan.",
-    provider_errors.OUTPUT_INVALID: "The planner returned an unreadable plan.",
+    provider_errors.OUTPUT_INVALID: "The plan could not be used. Try again.",
 }
 
 

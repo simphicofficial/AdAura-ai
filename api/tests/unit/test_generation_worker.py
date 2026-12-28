@@ -296,7 +296,7 @@ async def test_no_visual_at_all_fails_the_set_and_charges_nothing(state: State) 
     assert state.set is not None
     assert (state.set.status, state.set.failure_code) == (SetStatus.FAILED, "model_refused")
     assert (state.job, state.code) == (JobStatus.FAILED, "model_refused")
-    assert state.message == "The image model declined this request."
+    assert state.message == failure_message("model_refused")
     assert state.charged == 0 and state.still_held == []
     assert state.campaign.stage == STAGE_INPUT
     assert state.statuses(ItemKind.COPY) == ["ready"] * 3  # delivered text is kept, free

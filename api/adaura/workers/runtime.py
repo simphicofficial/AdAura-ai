@@ -54,7 +54,7 @@ from adaura.domain.campaigns.jobs import (
 log = logging.getLogger(__name__)
 WORKER_ID = f"{socket.gethostname()}:{os.getpid()}"
 UNEXPECTED_MESSAGE = "Something went wrong. We will try again."
-GAVE_UP_MESSAGE = "The task could not be completed after several attempts."
+GAVE_UP_MESSAGE = "This could not be finished. Please try again later."
 
 
 class LeaseLost(Exception):

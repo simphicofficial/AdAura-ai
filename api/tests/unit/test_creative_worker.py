@@ -48,6 +48,7 @@ from adaura.domain.creative.models import (
     ModelSource,
     ModelStatus,
     Pose,
+    failure_message,
 )
 from adaura.workers import backups, runtime
 from adaura.workers import creative as worker
@@ -510,7 +511,7 @@ async def test_a_call_without_a_usable_image_fails_at_once_and_charges_nothing(
 async def test_a_refused_call_is_metered_with_the_tokens_it_used(state: State) -> None:
     await make_model(state, REFUSED)
     assert (state.usage[0].input_tokens, state.usage[0].output_tokens) == (40, 2)
-    assert state.message is not None and "declined" in state.message
+    assert state.message == failure_message("model_refused")
 
 
 async def test_a_used_up_daily_limit_is_explained_to_the_member(state: State) -> None:
