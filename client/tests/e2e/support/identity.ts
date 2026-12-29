@@ -49,11 +49,12 @@ export async function continueWithCode(page: Page) {
 /**
  * Opens a page and waits until its code runs, so the first click or chosen file is not lost. In a
  * development instance Clerk also renews its cookies while it starts, and a form sent in that moment
- * is answered as signed out.
+ * is answered as signed out. Clerk's own `loaded` helper fails when the page moves on while it waits, as a
+ * campaign does to its current step.
  */
 export async function openReady(page: Page, url: string) {
   await page.goto(url);
-  await clerk.loaded({ page });
+  await page.waitForFunction(() => window.Clerk?.loaded);
 }
 
 export { setupClerkTestingToken };
