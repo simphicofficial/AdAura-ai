@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { choose } from "./support/select";
-import { clerkTestsEnabled } from "./support/identity";
+import { clerkTestsEnabled, openReady } from "./support/identity";
 import { control, decision, dialog, openAsOwner, origin, resetPlans, storedPlans, stubApi } from "./support/plan-page";
 
 // FR-025 to FR-030: the expanded plan and the G1 decision, against the stub API.
@@ -23,21 +23,21 @@ async function approve(page: Page) {
 }
 
 test("the plan shows its idea, schedule, budget and audience", async ({ page }) => {
-  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await openReady(page, `${origin}/campaigns/${id}/plan`);
   await expect(page.getByText("Version 1, drafted")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Introduce the autumn edit with quiet confidence." })).toBeVisible();
   await expect(timeline(page).getByText("23 Oct – 6 Nov", { exact: true })).toBeVisible();
   await expect(timeline(page).getByText("Phase 01 / 23 Oct – 26 Oct")).toBeVisible();
-  await expect(timeline(page).getByText("3 ads per week · PKR 24,000")).toBeVisible();
-  await expect(budget(page).getByText("PKR 60,000")).toBeVisible();
-  await expect(budget(page).getByText("PKR 4,000 daily average")).toBeVisible();
+  await expect(timeline(page).getByText("3 ads per week · $24,000")).toBeVisible();
+  await expect(budget(page).getByText("$60,000")).toBeVisible();
+  await expect(budget(page).getByText("$4,000 daily average")).toBeVisible();
   const audience = page.getByRole("region", { name: "Audience & placement" });
   await expect(audience.getByText("Facebook Feed, one picture")).toBeVisible();
   await expect(audience.getByText("Women 22–45 · Pakistan")).toBeVisible();
 });
 
 test("choosing a phase shows it in the timeline and in the budget", async ({ page }) => {
-  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await openReady(page, `${origin}/campaigns/${id}/plan`);
   await expect(budget(page).getByText("40%")).toBeVisible();
   await budget(page).getByRole("button", { name: /Bring the details closer/ }).click();
   await expect(timeline(page).getByText("Phase 02 / 27 Oct – 31 Oct")).toBeVisible();
@@ -49,7 +49,7 @@ test("choosing a phase shows it in the timeline and in the budget", async ({ pag
 });
 
 test("approving asks first, records G1 and moves on", async ({ page, request }) => {
-  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await openReady(page, `${origin}/campaigns/${id}/plan`);
   await decision(page).getByRole("button", { name: "Approve plan" }).click();
   await expect(dialog(page).getByText("does not publish anything or spend your ad budget")).toBeVisible();
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
@@ -59,14 +59,14 @@ test("approving asks first, records G1 and moves on", async ({ page, request }) 
   await approve(page);
   await expect(page).toHaveURL(new RegExp(`/campaigns/${id}/products$`));
 
-  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await openReady(page, `${origin}/campaigns/${id}/plan`);
   await expect(decision(page).getByRole("heading", { name: "Plan approved" })).toBeVisible();
   await expect(decision(page).getByRole("link", { name: "Continue to photos" })).toHaveAttribute("href", `/campaigns/${id}/products`);
   await expect(page.getByRole("button", { name: "Edit plan" })).toHaveCount(0);
 });
 
 test("approving an outdated version shows the reload message", async ({ page, request }) => {
-  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await openReady(page, `${origin}/campaigns/${id}/plan`);
   await control(request, "edit-plan-elsewhere", { campaignId: id });
   await approve(page);
   await expect(page.getByText("The plan changed since you loaded it. Reload and review it again.")).toBeVisible();
@@ -76,7 +76,7 @@ test("approving an outdated version shows the reload message", async ({ page, re
 });
 
 test("asking for a new draft names its cost, drafts a version and lists the history", async ({ page }) => {
-  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await openReady(page, `${origin}/campaigns/${id}/plan`);
   await decision(page).getByRole("button", { name: "Ask for a new draft" }).click();
   await expect(dialog(page).getByText("1 credit")).toHaveCount(2);
   await dialog(page).getByLabel("What should change?").fill("Use a bolder tone for the launch week.");
@@ -90,17 +90,17 @@ test("asking for a new draft names its cost, drafts a version and lists the hist
 });
 
 test("editing the plan keeps the phases in step with its dates and budget", async ({ page, request }) => {
-  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await openReady(page, `${origin}/campaigns/${id}/plan`);
   await decision(page).getByRole("button", { name: "Edit plan" }).click();
   const totals = dialog(page).getByRole("status");
-  await expect(totals).toContainText("PKR 60,000");
+  await expect(totals).toContainText("$60,000");
   await expect(totals).toContainText("Every day and the whole budget are covered.");
 
   await dialog(page).getByLabel("End date").fill("2026-11-11");
-  await dialog(page).getByLabel("Total budget (PKR)").fill("100000");
+  await dialog(page).getByLabel("Total budget (USD)").fill("100000");
   await expect(totals).toContainText("20 days");
-  await expect(totals).toContainText("PKR 100,000");
-  await expect(totals).toContainText("PKR 40,000 is not in a phase yet.");
+  await expect(totals).toContainText("$100,000");
+  await expect(totals).toContainText("$40,000 is not in a phase yet.");
   await expect(totals).toContainText("The phases do not cover every campaign day.");
 
   await dialog(page).getByRole("button", { name: "Fit phases to dates and budget" }).click();
@@ -111,22 +111,22 @@ test("editing the plan keeps the phases in step with its dates and budget", asyn
 
   await expect(page.getByText("Version 2, edited")).toBeVisible();
   await expect(dialog(page)).toHaveCount(0);
-  await expect(budget(page).getByText("PKR 100,000")).toBeVisible();
+  await expect(budget(page).getByText("$100,000")).toBeVisible();
   const saved = await (await request.get(`${stubApi}/v1/campaigns/${id}/plans/2`)).json();
   expect(saved.brief.phases.map((p: { allocation_minor: number }) => p.allocation_minor)).toEqual([4_000_000, 3_500_000, 2_500_000]);
 });
 
 test("a daily budget counts every campaign day while editing", async ({ page }) => {
-  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await openReady(page, `${origin}/campaigns/${id}/plan`);
   await decision(page).getByRole("button", { name: "Edit plan" }).click();
   await choose(dialog(page).getByLabel("Budget type"), "Daily");
   await dialog(page).getByLabel(/^Budget per day/).fill("3000");
-  await expect(dialog(page).getByRole("status")).toContainText("PKR 45,000");
-  await expect(dialog(page).getByRole("status")).toContainText("The phases hold PKR 15,000 too much.");
+  await expect(dialog(page).getByRole("status")).toContainText("$45,000");
+  await expect(dialog(page).getByRole("status")).toContainText("The phases hold $15,000 too much.");
 });
 
 test("saving without a change closes the editor and keeps the version", async ({ page, request }) => {
-  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await openReady(page, `${origin}/campaigns/${id}/plan`);
   await decision(page).getByRole("button", { name: "Edit plan" }).click();
   await dialog(page).getByRole("button", { name: "Save plan" }).click();
   await expect(dialog(page)).toHaveCount(0);
@@ -135,7 +135,7 @@ test("saving without a change closes the editor and keeps the version", async ({
 });
 
 test("cancelling an edit changes nothing", async ({ page, request }) => {
-  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await openReady(page, `${origin}/campaigns/${id}/plan`);
   await decision(page).getByRole("button", { name: "Edit plan" }).click();
   await dialog(page).getByLabel("Tone").fill("Loud");
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
@@ -146,7 +146,7 @@ test("cancelling an edit changes nothing", async ({ page, request }) => {
 
 test("an earlier version is shown read-only", async ({ page, request }) => {
   await control(request, "edit-plan-elsewhere", { campaignId: id });
-  await page.goto(`${origin}/campaigns/${id}/plan?version=1`);
+  await openReady(page, `${origin}/campaigns/${id}/plan?version=1`);
   await expect(page.getByText("This is an earlier version.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve plan" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Edit plan" })).toHaveCount(0);
@@ -154,7 +154,7 @@ test("an earlier version is shown read-only", async ({ page, request }) => {
 
 test("a Viewer sees the plan but no decision buttons", async ({ page, request }) => {
   id = await resetPlans(request, { role: "viewer" });
-  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await openReady(page, `${origin}/campaigns/${id}/plan`);
   await expect(page.getByText("Only an Owner or Editor can approve this plan.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve plan" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Edit plan" })).toHaveCount(0);

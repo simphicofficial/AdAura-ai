@@ -39,6 +39,8 @@ export async function readJobs(ids: string[]): Promise<WorkStatus | null> {
 export async function readDraft(campaignId: string, jobId?: string): Promise<WorkStatus | null> {
   await requireSession();
   if (!UUID.test(campaignId)) return null;
+  // Read before the campaign: a draft that ends between the two reads then shows in the campaign, not one check later.
+  const job = jobId ? await readJob(jobId) : null;
   try {
     const client = await getAuthorizedApiClient();
     const { data, response } = await client.GET("/v1/campaigns/{campaign_id}", { params: { path: { campaign_id: campaignId } } });
@@ -48,6 +50,5 @@ export async function readDraft(campaignId: string, jobId?: string): Promise<Wor
   } catch {
     return null;
   }
-  const job = jobId ? await readJob(jobId) : null;
   return job && job !== "done" ? job : "running";
 }

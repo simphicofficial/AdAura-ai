@@ -5,16 +5,16 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import type { Category } from "@/features/overview/categories";
-import { formatMoney } from "@/features/shared/format";
+import { DEFAULT_CURRENCY, formatMoney } from "@/features/shared/format";
 import type { components } from "@/server/api-schema";
 import { useCampaignLocals, type CampaignLocal } from "./campaign-local";
 import { ManageDialog } from "./manage-dialog";
-import type { PlanDates } from "./load";
 import { samplePhoto } from "./sample-photo";
 import { campaignState, campaignStates, nextStep, type CampaignState } from "./stages";
 
 export type Campaign = components["schemas"]["CampaignSummary"];
-type Plans = Promise<Record<string, PlanDates>>;
+/** Links to the campaigns' own pictures, by asset. */
+type Pictures = Promise<Record<string, string>>;
 
 /** The counts above the list; each one filters it. */
 const metrics: [status: "all" | CampaignState, label: string][] = [
@@ -25,7 +25,6 @@ const metrics: [status: "all" | CampaignState, label: string][] = [
 ];
 
 const shortDay = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
-const pkr = (amount: number) => formatMoney(amount * 100, "PKR");
 
 export function addDays(iso: string, days: number): string {
   const day = new Date(`${iso}T00:00:00Z`);
@@ -55,34 +54,44 @@ function focusOf<T extends { state: CampaignState }>(items: T[]): T | undefined 
   return items[0];
 }
 
-/** Dates or budget of a row: the schedule or brief kept here, else the newest plan. */
-function Planned({ id, local, plans, show }: { id: string; local: CampaignLocal; plans: Plans; show: "dates" | "budget" }) {
-  const plan = use(plans)[id];
-  const { schedule, brief } = local;
-  if (show === "dates") {
-    const days = Number(brief?.days) || 0;
-    const range = schedule
-      ? [schedule.start, schedule.end]
-      : plan
-        ? [plan.starts_on, plan.ends_on]
-        : brief?.starts_on && days
-          ? [brief.starts_on, addDays(brief.starts_on, days - 1)]
-          : null;
-    return range ? `${shortDay(range[0])} – ${shortDay(range[1])}` : "Not scheduled";
-  }
-  if (schedule) return pkr(schedule.total);
-  if (plan) return formatMoney(plan.total_minor, plan.currency);
-  const amount = Number(brief?.budget) || 0;
-  if (!amount) return "—";
-  return pkr(brief?.budget_kind === "lifetime" ? amount : amount * (Number(brief?.days) || 1));
+/** The schedule kept here, else what the plan, or before it the brief, says (FR-092). */
+function datesOf({ planned }: Campaign, { schedule }: CampaignLocal): string {
+  const [start, end] = schedule ? [schedule.start, schedule.end] : [planned?.starts_on, planned?.ends_on];
+  if (!start) return "Not scheduled";
+  return end ? `${shortDay(start)} – ${shortDay(end)}` : `From ${shortDay(start)}`;
 }
 
-function Photo({ product, category, index, big }: { product: string; category: Category; index: number; big?: boolean }) {
-  const { src, wide } = samplePhoto(product, category, index);
+function budgetOf({ planned }: Campaign, { schedule }: CampaignLocal): string {
+  if (schedule) return formatMoney(schedule.total * 100, planned?.currency ?? DEFAULT_CURRENCY);
+  return planned?.total_minor && planned.currency ? formatMoney(planned.total_minor, planned.currency) : "—";
+}
+
+type PhotoProps = { campaign: Campaign; category: Category; index: number; big?: boolean };
+
+function ExamplePhoto({ campaign, category, index, big }: PhotoProps) {
+  const { src, wide } = samplePhoto(campaign.product_name, category, index);
   return <Image src={src} alt="" title="Example photo" width={big ? 640 : 132} height={big ? 800 : 162} priority={big} className={wide ? "wide" : undefined} />;
 }
 
-export function CampaignList({ campaigns, canCreate, category, plans }: { campaigns: Campaign[]; canCreate: boolean; category: Category; plans: Plans }) {
+function OwnPhoto({ pictures, ...photo }: PhotoProps & { pictures: Pictures }) {
+  const src = use(pictures)[photo.campaign.picture_asset_id ?? ""];
+  // Signed links change on every visit and cannot go through the image optimizer.
+  // eslint-disable-next-line @next/next/no-img-element
+  return src ? <img src={src} alt="" /> : <ExamplePhoto {...photo} />;
+}
+
+/** The campaign's own picture, or an example while it has none. */
+function Photo(props: PhotoProps & { pictures: Pictures }) {
+  const { pictures, ...photo } = props;
+  if (!photo.campaign.picture_asset_id) return <ExamplePhoto {...photo} />;
+  return (
+    <Suspense fallback={<ExamplePhoto {...photo} />}>
+      <OwnPhoto {...props} pictures={pictures} />
+    </Suspense>
+  );
+}
+
+export function CampaignList({ campaigns, canCreate, category, pictures }: { campaigns: Campaign[]; canCreate: boolean; category: Category; pictures: Pictures }) {
   const params = useSearchParams();
   const asked = params.get("status") ?? "all";
   // Anything else typed into the address shows everything.
@@ -92,14 +101,10 @@ export function CampaignList({ campaigns, canCreate, category, plans }: { campai
 
   const ids = useMemo(() => campaigns.map((c) => c.id), [campaigns]);
   const locals = useCampaignLocals(ids);
-  const hidden = campaigns.filter((c) => locals[c.id]?.hidden);
-  const [showHidden, setShowHidden] = useState(false);
-  const items = campaigns
-    .filter((c) => showHidden || !locals[c.id]?.hidden)
-    .map((campaign, index) => {
-      const local = locals[campaign.id] ?? {};
-      return { campaign, local, index, state: stateOf(campaign, local), next: stepOf(campaign, local) };
-    });
+  const items = campaigns.map((campaign, index) => {
+    const local = locals[campaign.id] ?? {};
+    return { campaign, local, index, state: stateOf(campaign, local), next: stepOf(campaign, local) };
+  });
 
   // Filters live in the address, so a reload or a shared link shows the same list.
   function hrefWith(changes: Record<string, string>) {
@@ -157,7 +162,7 @@ export function CampaignList({ campaigns, canCreate, category, plans }: { campai
                 </button>
               </div>
             </div>
-            <Photo product={focus.campaign.product_name} category={category} index={0} big />
+            <Photo campaign={focus.campaign} pictures={pictures} category={category} index={0} big />
           </section>
 
           <section aria-labelledby="up-next-title" className="cm-agenda">
@@ -171,7 +176,7 @@ export function CampaignList({ campaigns, canCreate, category, plans }: { campai
               <Link key={campaign.id + post.id} href={`/campaigns/${campaign.id}/publish`} className="cm-slot">
                 <div>
                   <strong>{campaign.name}</strong>
-                  <p>{post.platform}</p>
+                  <p>Facebook</p>
                 </div>
                 <span>
                   {shortDay(post.date)} · {post.time}
@@ -191,14 +196,6 @@ export function CampaignList({ campaigns, canCreate, category, plans }: { campai
               <span role="status">
                 {shown.length} of {items.length} {items.length === 1 ? "campaign" : "campaigns"}
               </span>
-              {hidden.length > 0 && (
-                <>
-                  {" · "}
-                  <button type="button" className="cm-link" onClick={() => setShowHidden(!showHidden)}>
-                    {showHidden ? "Hide deleted" : `Show ${hidden.length} deleted`}
-                  </button>
-                </>
-              )}
             </p>
           </div>
           <div className="cm-filters">
@@ -225,7 +222,7 @@ export function CampaignList({ campaigns, canCreate, category, plans }: { campai
               {shown.map(({ campaign, local, index, state, next }) => (
                 <li key={campaign.id} className="cm-row">
                   <div className="cm-info">
-                    <Photo product={campaign.product_name} category={category} index={index} />
+                    <Photo campaign={campaign} pictures={pictures} category={category} index={index} />
                     <div>
                       <Link href={next.href} className="cm-name" title={campaign.name}>
                         {campaign.name}
@@ -236,15 +233,11 @@ export function CampaignList({ campaigns, canCreate, category, plans }: { campai
                   <span className={`cm-badge cm-${state}`}>{campaignStates[state]}</span>
                   <div className="cm-date">
                     <small>Dates</small>
-                    <Suspense fallback="…">
-                      <Planned id={campaign.id} local={local} plans={plans} show="dates" />
-                    </Suspense>
+                    {datesOf(campaign, local)}
                   </div>
                   <div className="cm-budget">
                     <small>Budget</small>
-                    <Suspense fallback="…">
-                      <Planned id={campaign.id} local={local} plans={plans} show="budget" />
-                    </Suspense>
+                    {budgetOf(campaign, local)}
                   </div>
                   <div className="cm-actions">
                     <Link href={next.href} className="cm-link">

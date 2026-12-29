@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { clerkTestsEnabled, dropSession, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
+import { clerkTestsEnabled, dropSession, loadFixtures, openReady, setupClerkTestingToken, signInTo } from "./support/identity";
 
 // FR-123 and FR-124: a plan being drafted is followed live, against the stub API and its event stream.
 test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
@@ -32,7 +32,7 @@ const connected = (request: APIRequestContext, count = 1) => expect.poll(async (
 /** A plan held in progress, open on the campaign, with its stream connected. */
 async function drafting(page: Page, request: APIRequestContext): Promise<string> {
   const id = await campaignId(request);
-  await page.goto(`${origin}/campaigns/${id}`);
+  await openReady(page, `${origin}/campaigns/${id}`);
   await page.getByRole("button", { name: /^Draft plan/ }).click();
   await expect(progress(page)).toBeVisible();
   await connected(request);
@@ -61,6 +61,15 @@ test("a finished plan appears at once, without waiting for the next check", asyn
   await expect(progress(page)).toHaveCount(0);
 });
 
+test("a finished plan appears on a slow connection too", async ({ page, request }) => {
+  test.setTimeout(60_000);
+  await drafting(page, request);
+  // Slower than the pause between two checks: a new check must not cut off the page that is loading the plan.
+  await post(request, "/__stub/campaign-trouble", { slowMs: 2500 });
+  await job(request, { finish: true });
+  await expect(finished(page)).toBeVisible({ timeout: 25_000 });
+});
+
 test("a second try is explained while it runs", async ({ page, request }) => {
   await drafting(page, request);
   await job(request, { status: "retrying" });
@@ -70,7 +79,7 @@ test("a second try is explained while it runs", async ({ page, request }) => {
 test("a plan a teammate asked for is followed without its link", async ({ page, request }) => {
   const id = await campaignId(request);
   await startElsewhere(request, id);
-  await page.goto(`${origin}/campaigns/${id}`);
+  await openReady(page, `${origin}/campaigns/${id}`);
   await expect(progress(page)).toBeVisible();
   await connected(request);
   await job(request, { finish: true });
@@ -83,7 +92,7 @@ test("the link of an earlier failed draft still follows the new one", async ({ p
   const first = await startElsewhere(request, id);
   await job(request, { finish: true });
   await startElsewhere(request, id);
-  await page.goto(`${origin}/campaigns/${id}?job=${first}`);
+  await openReady(page, `${origin}/campaigns/${id}?job=${first}`);
   await expect(progress(page)).toBeVisible();
   await connected(request);
   await job(request, { finish: true });
@@ -93,7 +102,7 @@ test("the link of an earlier failed draft still follows the new one", async ({ p
 test("the plan screen follows the draft too", async ({ page, request }) => {
   const id = await campaignId(request);
   await startElsewhere(request, id);
-  await page.goto(`${origin}/campaigns/${id}/plan`);
+  await openReady(page, `${origin}/campaigns/${id}/plan`);
   await expect(progress(page)).toBeVisible();
   await expect(page.getByText("No plan yet")).toHaveCount(0);
   await connected(request);
@@ -105,7 +114,7 @@ test("without live updates the page keeps checking by itself", async ({ page, re
   await post(request, "/__stub/events", { off: true });
   const id = await campaignId(request);
   await startElsewhere(request, id);
-  await page.goto(`${origin}/campaigns/${id}`);
+  await openReady(page, `${origin}/campaigns/${id}`);
   await expect(progress(page)).toBeVisible();
   await job(request, { finish: true });
   await expect(finished(page)).toBeVisible({ timeout: 10_000 });
@@ -179,7 +188,7 @@ test("a check that cannot get through says so, then recovers", async ({ page, re
   await post(request, "/__stub/events", { off: true });
   const id = await campaignId(request);
   await startElsewhere(request, id);
-  await page.goto(`${origin}/campaigns/${id}`);
+  await openReady(page, `${origin}/campaigns/${id}`);
   await expect(progress(page)).toBeVisible();
   await post(request, "/__stub/campaign-trouble", { fail: "detail" });
   await expect(progress(page).getByText("AdAura could not be reached. Checking again…")).toBeVisible({ timeout: 15_000 });
@@ -194,7 +203,7 @@ test("a slow draft is explained, and checking can be started again after a long 
   await startElsewhere(request, id);
   await page.clock.install();
   const firstCheck = page.waitForResponse((response) => response.request().method() === "POST" && response.url().includes(id));
-  await page.goto(`${origin}/campaigns/${id}`);
+  await openReady(page, `${origin}/campaigns/${id}`);
   await expect(progress(page)).toBeVisible();
   await firstCheck;
   await page.clock.fastForward("01:40");

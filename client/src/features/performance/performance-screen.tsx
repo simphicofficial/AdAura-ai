@@ -24,10 +24,10 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CostTag } from "@/features/preview/preview-notice";
 import { budgetProposal, rates } from "@/features/preview/sample";
 import { cn } from "@/lib/utils";
+import { dollars } from "@/features/shared/format";
 import { AdBars, metricMeta, Sparkline, TrendChart, WeekdayChart, type MetricKey, type TrendPoint } from "./charts";
 import { ads, allDates, campaigns, daily, daysBetween, LAST_DAY, plannedDailySpend, rates as rateOf, shiftDay, sum, type Totals } from "./data";
 
-const pkr = (n: number) => `PKR ${n.toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 const fmtDay = (iso: string) => formatDate(new Date(`${iso}T00:00:00`), "d MMM");
 const presets = [
   { id: "7", label: "7D", days: 7 },
@@ -154,8 +154,8 @@ const kpiDefs: { key: keyof Totals | "ctr" | "cpc"; label: string; icon: typeof 
   { key: "reach", label: "Reach", icon: ObjectiveIcon, good: true, format: (n) => Math.round(n).toLocaleString("en") },
   { key: "clicks", label: "Link clicks", icon: ChartIcon, good: true, format: (n) => Math.round(n).toLocaleString("en") },
   { key: "ctr", label: "CTR", icon: SparkleIcon, good: true, format: (n) => `${n.toFixed(2)}%` },
-  { key: "cpc", label: "Cost per click", icon: BudgetIcon, good: false, format: (n) => pkr(Math.round(n * 100) / 100) },
-  { key: "spend", label: "Ad spend", icon: TimingIcon, format: (n) => pkr(Math.round(n)) },
+  { key: "cpc", label: "Cost per click", icon: BudgetIcon, good: false, format: (n) => dollars(Math.round(n * 100) / 100) },
+  { key: "spend", label: "Ad spend", icon: TimingIcon, format: (n) => dollars(Math.round(n)) },
 ];
 
 function value(t: Totals, key: (typeof kpiDefs)[number]["key"]) {
@@ -169,8 +169,8 @@ function Derived({ totals }: { totals: Totals }) {
   const r = rateOf(totals);
   const rows = [
     { label: "CTR", value: `${r.ctr.toFixed(2)}%`, formula: `clicks ÷ impressions = ${totals.clicks.toLocaleString()} ÷ ${totals.impressions.toLocaleString()}` },
-    { label: "CPC", value: pkr(+r.cpc.toFixed(2)), formula: `spend ÷ clicks = ${totals.spend.toLocaleString()} ÷ ${totals.clicks.toLocaleString()}` },
-    { label: "CPM", value: pkr(+r.cpm.toFixed(0)), formula: "spend ÷ impressions × 1,000" },
+    { label: "CPC", value: dollars(+r.cpc.toFixed(2)), formula: `spend ÷ clicks = ${totals.spend.toLocaleString()} ÷ ${totals.clicks.toLocaleString()}` },
+    { label: "CPM", value: dollars(+r.cpm.toFixed(2)), formula: "spend ÷ impressions × 1,000" },
     { label: "Frequency", value: `${r.frequency.toFixed(2)}×`, formula: "impressions ÷ reach (daily reach summed)" },
   ];
   return (
@@ -191,7 +191,7 @@ function Derived({ totals }: { totals: Totals }) {
 /** The scenario estimator: the user's own units, price and margin beside actual spend (FR-108). Not a forecast. */
 function Estimator({ actualSpend }: { actualSpend: number }) {
   const [units, setUnits] = useState(24);
-  const [price, setPrice] = useState(8500);
+  const [price, setPrice] = useState(85);
   const [margin, setMargin] = useState(35);
   const spend = actualSpend;
   const revenue = units * price;
@@ -202,7 +202,7 @@ function Estimator({ actualSpend }: { actualSpend: number }) {
       <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]">
         {[
           { id: "units", label: "Orders you think came from ads", value: units, set: setUnits },
-          { id: "price", label: "Average price (PKR)", value: price, set: setPrice },
+          { id: "price", label: "Average price (USD)", value: price, set: setPrice },
           { id: "margin", label: "Margin (%)", value: margin, set: setMargin },
         ].map((f) => (
           <label key={f.id} className="grid gap-1.5 text-sm font-bold">
@@ -221,7 +221,7 @@ function Estimator({ actualSpend }: { actualSpend: number }) {
         </div>
         <div className="rounded-xl border border-border bg-muted/70 p-3.5">
           <dt className="text-sm font-bold">Estimated contribution</dt>
-          <dd className={cn("text-2xl font-extrabold tabular-nums", contribution < 0 && "text-danger")}>{pkr(Math.round(contribution))}</dd>
+          <dd className={cn("text-2xl font-extrabold tabular-nums", contribution < 0 && "text-danger")}>{dollars(Math.round(contribution))}</dd>
           <dd className="text-xs text-muted-foreground">orders × price × margin − actual spend</dd>
         </div>
       </dl>
@@ -331,7 +331,7 @@ function BudgetProposal({ canEdit }: { canEdit: boolean }) {
       tone="sun"
       title="Budget proposal"
       titleId="budget-title"
-      description={`Zariya Fashion · Main. Total daily budget stays ${pkr(before)}. Expires 13 Dec 2026.`}
+      description={`Zariya Fashion · Main. Total daily budget stays ${dollars(before)}. Expires 13 Dec 2026.`}
       action={<Badge variant="info">Needs approval</Badge>}
       contentClassName="flex flex-col gap-4"
     >
@@ -350,11 +350,11 @@ function BudgetProposal({ canEdit }: { canEdit: boolean }) {
               {budgetProposal.rows.map((r) => (
                 <TableRow key={r.campaign}>
                   <TableCell className="font-bold">{r.campaign}</TableCell>
-                  <TableCell className="text-right tabular-nums">{pkr(r.cpc)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{pkr(r.current)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{dollars(r.cpc)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{dollars(r.current)}</TableCell>
                   <TableCell className="text-right">
                     <span className="inline-grid justify-items-end gap-0.5">
-                      <span className="font-bold tabular-nums">{pkr(r.proposed)}</span>
+                      <span className="font-bold tabular-nums">{dollars(r.proposed)}</span>
                       <DeltaPill
                         delta={{
                           label: `${r.proposed > r.current ? "+" : "−"}${Math.abs(r.proposed - r.current).toLocaleString("en")}`,
@@ -369,7 +369,7 @@ function BudgetProposal({ canEdit }: { canEdit: boolean }) {
           </Table>
         </div>
         <p className="text-xs text-muted-foreground">
-          Why: Autumn edit gets clicks at 42% lower cost. Totals before and after are equal ({pkr(before)} → {pkr(after)}). Advice from reported metrics, not a promise of results.
+          Why: Autumn edit gets clicks at 42% lower cost. Totals before and after are equal ({dollars(before)} → {dollars(after)}). Advice from reported metrics, not a promise of results.
         </p>
         <div aria-live="polite" className="empty:hidden">
           {decision === "approved" && <FormMessage tone="success">Approved (G5). AdAura applies both budgets in Meta and confirms each one.</FormMessage>}
@@ -458,7 +458,7 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
     { label: "Link clicks", value: view.totals.clicks, note: `${rateOf(view.totals).ctr.toFixed(2)}% click-through` },
   ];
   const adMeasureFormat =
-    adMeasure === "ctr" ? (n: number) => `${n.toFixed(2)}%` : adMeasure === "spend" ? (n: number) => `PKR ${compactNumber(n)}` : (n: number) => n.toLocaleString("en");
+    adMeasure === "ctr" ? (n: number) => `${n.toFixed(2)}%` : adMeasure === "spend" ? (n: number) => `$${compactNumber(n)}` : (n: number) => n.toLocaleString("en");
 
   return (
     <div className="@container grid gap-6 [&>*]:min-w-0">
@@ -634,7 +634,7 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
               <div className={cn("h-full rounded-full", spendPace > 1.05 ? "bg-danger" : "bg-foreground")} style={{ width: `${Math.min(100, spendPace * 100)}%` }} />
             </div>
             <span className="text-xs text-muted-foreground">
-              {pkr(view.totals.spend)} of {pkr(plannedDailySpend * length)} planned for these {length} days
+              {dollars(view.totals.spend)} of {dollars(plannedDailySpend * length)} planned for these {length} days
             </span>
           </div>
         </SectionCard>
@@ -682,7 +682,7 @@ export function PerformanceScreen({ state, canEdit }: { state: "data" | "empty" 
                       {!tooNew && compare && ctrChange && <DeltaPill delta={ctrChange} />}
                     </span>
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{tooNew ? "—" : pkr(+r.cpc.toFixed(1))}</TableCell>
+                  <TableCell className="text-right tabular-nums">{tooNew ? "—" : dollars(+r.cpc.toFixed(2))}</TableCell>
                   <TableCell className="text-right">
                     <Badge variant={tooNew ? "muted" : declining ? "warning" : "success"}>{tooNew ? "Too new" : declining ? "Declining" : "Strong"}</Badge>
                   </TableCell>

@@ -99,13 +99,13 @@ export function StatusBadge({ status, children, className }: { status: string; c
   );
 }
 
-/** The dark panel for "the thing being decided": the selected campaign, the budget, the timing. */
-export function DecisionPanel({ className, light = false, ...props }: ComponentProps<"section"> & { light?: boolean }) {
+/** The dark panel for "the thing being decided": the selected campaign, the budget. */
+export function DecisionPanel({ className, ...props }: ComponentProps<"section">) {
   return (
     <section
       className={cn(
         "relative grid min-w-0 content-start gap-4 overflow-hidden rounded-[20px] p-5",
-          light ? "bg-linear-to-br from-seashell to-card text-foreground shadow-card" : "bg-panel text-panel-foreground [&_h2]:text-panel-foreground [&_h3]:text-panel-foreground",
+        "bg-panel text-panel-foreground [&_h2]:text-panel-foreground [&_h3]:text-panel-foreground",
         "[overflow-wrap:anywhere]",
         className,
       )}

@@ -48,6 +48,19 @@ export async function loadAds(campaignId: string, wanted?: string): Promise<{ da
   };
 }
 
+/** For each picture that carries text: the asset of the picture beneath it, so that a change can be shown before it is saved. */
+export async function loadCleanPictures(campaign_id: string, set: SetDetailOut | null): Promise<Record<string, string>> {
+  const carrying = (set?.items ?? []).filter((item) => item.version?.overlays.length);
+  const found = await Promise.all(
+    carrying.map(async ({ id, version }) => {
+      const { data } = await read((client) => client.GET("/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/history", { params: { path: { campaign_id, set_id: set!.id, item_id: id } } }));
+      const asset = data?.versions.find((entry) => entry.version.id === version!.parent_version_id)?.version.asset_id;
+      return asset ? [[id, asset] as const] : [];
+    }),
+  );
+  return Object.fromEntries(found.flat());
+}
+
 /** What a new set costs, for each number of pictures it may have. */
 export async function loadSetQuotes(campaignId: string): Promise<SetQuoteOut[]> {
   const quotes = await Promise.all(

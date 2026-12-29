@@ -31,7 +31,7 @@ test("the sidebar reaches performance, accounts, billing and notifications", asy
   await page.getByRole("link", { name: "Settings", exact: true }).first().click();
   await page.getByRole("link", { name: "Ad accounts", exact: true }).first().click();
   await expect(page).toHaveURL(/\/accounts$/);
-  await page.getByRole("link", { name: /Inbox \d+ unread/ }).click();
+  await page.getByRole("link", { name: /^Inbox/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Your inbox." })).toBeVisible();
 });
 
@@ -46,7 +46,24 @@ test("billing shows the real plan and turns read-only after a failed renewal", a
   await expect(prices.getByRole("row", { name: /Regenerate a visual/ })).toContainText("2");
   await expect(prices.getByRole("row", { name: /Replacement for a declining ad/ })).toContainText("3");
   await page.getByRole("button", { name: "Compare plans" }).click();
-  await expect(page.getByRole("article", { name: "Growth plan" })).toContainText("$49.00");
+  const card = (name: string) => page.getByRole("article", { name: `${name} plan` });
+  await expect(card("Growth")).toContainText("USD 49 / month");
+  // One card is dark, as on the landing page: the business's own plan.
+  await expect(page.locator(".price-grid .featured")).toHaveCount(1);
+  await expect(card("Starter")).toHaveClass("featured");
+  await expect(card("Starter")).toContainText("Current");
+  await expect(card("Scale")).toContainText("Custom");
+  await card("Scale").getByRole("button", { name: "Talk to us" }).click();
+  await expect(page.getByText("Scale is a custom plan.")).toBeVisible();
+  // The catalog's "SANDBOX TEST - " label is for the team, not for customers.
+  await expect(page.locator("body")).not.toContainText("SANDBOX TEST");
+  // Without a plan, the plans are already open and the dark card is the recommended one.
+  await request.post(`${stubApi}/__stub/billing?state=none`);
+  await page.goto(`${origin}/billing`);
+  await expect(card("Growth")).toHaveClass("featured");
+  await expect(card("Growth")).toContainText("Recommended");
+  await expect(card("Growth").getByRole("button", { name: "Choose Growth" })).toBeVisible();
+  await expect(page.locator(".price-grid .featured")).toHaveCount(1);
   // A cancel scheduled in the Paddle portal: the plan ends, it does not renew.
   await request.post(`${stubApi}/__stub/billing?state=canceling`);
   await page.goto(`${origin}/billing`);
@@ -108,78 +125,47 @@ test("the Owner upgrades, moves down at the renewal and undoes it", async ({ pag
   await request.post(`${stubApi}/__stub/billing?state=active`);
 });
 
-test("demo inbox filters, read state and keyboard navigation stay in sync", async ({ page }) => {
-  await page.goto(`${origin}/notifications`);
-  const events = page.locator(".ix-event");
-  const search = page.getByRole("searchbox");
-  const unread = page.getByRole("button", { name: "Unread", exact: true });
-  await expect(events).toHaveCount(6);
-  await search.fill("courtyard");
-  await expect(events).toHaveCount(2);
-  await page.getByRole("button", { name: /^Results/ }).click();
-  await expect(events).toHaveCount(1);
-  await search.fill("no-match-123");
-  await expect(page.getByText("No matching notifications")).toBeVisible();
-  await page.getByText("Show all notifications").click();
-  await unread.click();
-  await expect(events).toHaveCount(3);
-  await events.first().press("Enter");
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(unread).toBeFocused();
-  await expect(events).toHaveCount(2);
-  await expect(page.getByRole("link", { name: /Inbox 2 unread/ })).toBeVisible();
-  await events.first().click();
-  await page.getByRole("button", { name: "Mark as unread" }).click();
-  await expect(events).toHaveCount(2);
-  await page.getByRole("button", { name: "Mark all read" }).click();
-  await expect(page.getByText(/all caught up/)).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Mark all read" })).toBeDisabled();
-  await page.setViewportSize({ width: 390, height: 860 });
-  await page.getByRole("combobox", { name: "Notification category" }).selectOption("Schedule");
-  await expect(events).toHaveCount(1);
-  await events.first().click();
-  await expect(page.getByRole("dialog").getByRole("link")).toHaveAttribute("href", "/occasions");
-});
-
 test("performance filters update the chart, calculator and exported rows", async ({ page }) => {
   await page.goto(origin + "/performance");
+  await expect(page.getByLabel("Design preview")).toContainText("Preview");
   await expect(page.getByRole("button", { name: "Clicks 1,001" })).toHaveAttribute("aria-pressed", "true");
   await page.getByLabel("Campaign", { exact: true }).selectOption("textures");
-  await page.getByLabel("Platform", { exact: true }).selectOption("Instagram");
+  await expect(page.locator("main")).not.toContainText(/instagram/i);
   await page.getByLabel("Report period").selectOption("30");
   await page.getByLabel("Grouping").selectOption("Weekly");
   await page.getByRole("button", { name: /^ROAS [0-9]/ }).click();
   await expect(page.getByLabel("Chart metric")).toHaveValue("roas");
   await page.getByLabel("Explore ROAS").press("ArrowLeft");
   await page.getByLabel("Conversion rate (%)").fill("5");
-  await expect(page.getByText("PKR 68,950")).toBeVisible();
+  // 607 clicks × 5% × $35.
+  await expect(page.getByText("$1,062")).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: /Export CSV/ }).click();
   const csv = await (await download).createReadStream();
   const lines = (await csv.toArray()).join("").split("\r\n");
   expect(lines).toHaveLength(31);
-  expect(lines.slice(1).every(line => line.startsWith('"Winter textures","Instagram"'))).toBe(true);
+  expect(lines.slice(1).every(line => line.startsWith('"Winter textures","Facebook"'))).toBe(true);
   await page.goto(origin + "/performance?state=empty");
   await expect(page.getByRole("button", { name: /Export CSV/ })).toBeDisabled();
   await page.getByRole("button", { name: /Explore sample campaigns/ }).click();
   await expect(page.getByRole("heading", { name: "Performance trend" })).toBeVisible();
 });
 
-test("Ad accounts groups channels, supports demo edits and respects preview restrictions", async ({ page }) => {
+test("Ad accounts shows the Page and the ad account, supports demo edits and respects preview restrictions", async ({ page }) => {
   await page.goto(origin + "/accounts");
+  await expect(page.getByLabel("Design preview")).toContainText("Preview");
   const main = page.getByRole("region", { name: "Noor Threads, Main" });
   const bridal = page.getByRole("region", { name: "Noor Bridal" });
   await expect(main.getByRole("article")).toHaveCount(2);
   await expect(bridal.getByText("Expired", {exact:true})).toHaveCount(2);
   await page.getByRole("alert").getByRole("button", { name: "Reconnect" }).click();
   await expect(bridal.getByText("Connected", {exact:true})).toHaveCount(2);
-  await main.getByRole("button", {name:"Edit profile"}).click();
+  await expect(page.locator("main")).not.toContainText(/instagram/i);
+  await main.getByRole("button", {name:"Edit page"}).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Instagram profile").fill("@sample");
+  await dialog.getByLabel("Facebook Page").fill("Sample Page");
   await dialog.getByRole("button", {name:"Save changes"}).click();
-  await expect(main.getByText("@sample")).toBeVisible();
+  await expect(main.getByText("Sample Page")).toBeVisible();
   await main.getByRole("button", {name:"Manage account"}).click();
   await dialog.getByRole("button", {name:"Disconnect"}).click();
   await dialog.getByRole("button", {name:/Disconnect Noor/}).click();
@@ -190,5 +176,5 @@ test("Ad accounts groups channels, supports demo edits and respects preview rest
   await page.keyboard.press("Escape");
   await page.goto(origin + "/accounts?state=viewer");
   await expect(main.getByRole("button", {name:"View account"})).toBeVisible();
-  await expect(page.getByRole("button", {name:/Reconnect|Edit page|Edit profile|Connect account/})).toHaveCount(0);
+  await expect(page.getByRole("button", {name:/Reconnect|Edit page|^Manage$|Connect account/})).toHaveCount(0);
 });

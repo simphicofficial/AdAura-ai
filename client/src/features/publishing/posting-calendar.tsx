@@ -57,8 +57,7 @@ export function PostingCalendar({ schedule, money, onMove }: Props) {
         </div>
       </div>
       <div className="schedule-legend">
-        <span className="channel-fb">Facebook</span>
-        <span className="channel-ig">Instagram</span>
+        <span className="channel-fb">Facebook Feed</span>
         <p>Pakistan time</p>
       </div>
       <p>{ended ? "Campaign ended. Remaining posts were cancelled." : onMove ? "Drag a post to another day or select it to edit the date and time." : "An Owner or Editor can move posts."}</p>
@@ -92,7 +91,7 @@ export function PostingCalendar({ schedule, money, onMove }: Props) {
                   .filter((post) => post.date === date)
                   .map((post) => {
                     const time = post.now ? "Now" : post.time;
-                    const label = `${post.platform} · ${post.state} · ${post.date} ${time} · ${money(post.amount)}`;
+                    const label = `Facebook · ${post.state} · ${post.date} ${time} · ${money(post.amount)}`;
                     const still = !onMove || ended || locked(post);
                     return (
                       <button
@@ -103,7 +102,7 @@ export function PostingCalendar({ schedule, money, onMove }: Props) {
                         disabled={still}
                         draggable={!still}
                         data-state={post.state}
-                        className={`post-chip ${post.platform === "Facebook" ? "channel-fb" : "channel-ig"}`}
+                        className="post-chip channel-fb"
                         onClick={() => setEditing(post)}
                         onDragStart={(event) => {
                           event.dataTransfer.setData("text/plain", label);
@@ -114,7 +113,7 @@ export function PostingCalendar({ schedule, money, onMove }: Props) {
                           setOver(null);
                         }}
                       >
-                        <strong>{post.platform === "Facebook" ? "FB" : "IG"}</strong>
+                        <strong>FB</strong>
                         <span>{time}</span>
                         <span>{money(post.amount)}</span>
                       </button>
@@ -127,7 +126,7 @@ export function PostingCalendar({ schedule, money, onMove }: Props) {
       {editing && (
         <AskDialog
           title="Reschedule post"
-          description={`${editing.platform} · ${money(editing.amount)} · Pakistan time`}
+          description={`Facebook · ${money(editing.amount)} · Pakistan time`}
           fields={[
             { name: "date", label: "Date", type: "date", value: editing.date, min: start, max: end },
             { name: "time", label: "Time", type: "time", value: editing.time },

@@ -2,21 +2,24 @@ import { PreviewMenu } from "./preview-menu";
 import { cn } from "@/lib/utils";
 
 /**
- * A small marker that a screen shows sample data because its API is not connected yet.
+ * A small marker that a screen is a preview because its part of Meta is not connected yet.
  * `states` opens the screen's other designed states (empty, failed, read-only…) from a menu.
  */
 export function PreviewNotice({
   states,
   current,
+  note,
   className,
 }: {
   states?: { id: string; label: string; href: string }[];
   current?: string;
+  /** What the visitor should know, when it is not "sample data". */
+  note?: string;
   className?: string;
 }) {
   return (
     <aside aria-label="Design preview" className={cn("mb-5 flex justify-end", className)}>
-      <PreviewMenu states={states} current={current} />
+      <PreviewMenu states={states} current={current} note={note} />
     </aside>
   );
 }

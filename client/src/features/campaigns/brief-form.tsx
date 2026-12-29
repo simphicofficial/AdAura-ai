@@ -12,7 +12,7 @@ import type { CampaignDetail, OccurrenceOut, PlanOut } from "@/features/shared/a
 import { sending } from "@/features/shared/sending";
 import { saveBrief, type BriefState } from "./actions";
 import { BillingHint } from "./billing-hint";
-import { campaignFields, planProblem, planningFields, storedBrief, type Brief, type BriefField, type Planning, type PlanningField } from "./brief";
+import { campaignFields, planningFrom, planProblem, planningFields, storedBrief, wishFields, type Brief, type BriefField, type Planning, type PlanningField } from "./brief";
 import { CampaignSections, FromBrand, PlanningSection, type BrandFacts } from "./brief-sections";
 import { BriefSummary } from "./brief-summary";
 import { useCampaignLocal } from "./campaign-local";
@@ -23,7 +23,7 @@ type Props = {
   campaign: CampaignDetail;
   /** The newest plan, if there is one. */
   plan: PlanOut | null;
-  /** Audience, dates and budget of that plan, or the starting values. */
+  /** Audience, dates and budget as saved with the campaign, of that plan, or the starting values. */
   planning: Planning;
   currency: string;
   /** Null when they could not be read. */
@@ -42,8 +42,7 @@ const LIVE = new Set(["active", "paused"]);
 const sendBrief = sending(saveBrief);
 
 /** Why some fields are closed, in the member's words. */
-function lockedNote({ status, stage, editable_fields }: CampaignDetail): string | null {
-  if (editable_fields.length === 0) return "This campaign is finished, so its brief can no longer change.";
+function lockedNote({ status, stage }: CampaignDetail): string | null {
   if (LIVE.has(status)) return "Only the name can change now that this campaign has been published.";
   if (stage === "planning") return "Your plan is being drafted from this brief. Only the name can change until it is ready.";
   if (stage === "generating") return "Your ads are being created from this brief. Only the name can change until they are ready.";
@@ -55,8 +54,8 @@ function lockedNote({ status, stage, editable_fields }: CampaignDetail): string 
  * revision that was loaded, so a teammate's change is never overwritten. Drafting a plan saves changed
  * details first, then asks for the plan of this same campaign (FR-025).
  *
- * The audience and budget fields are kept in this browser with the plan they were meant to replace: the
- * campaign does not store them, and a newer plan's own values win over them.
+ * What is typed in the audience and budget fields waits in this browser until it is saved, with the plan it
+ * was meant to replace: a newer plan's own values win over it. The occasion and the notes always stay here.
  */
 export function BriefForm({ campaign, plan, planning, currency, occasions, category, brand, photo, idempotencyKey, failed }: Props) {
   const router = useRouter();
@@ -89,7 +88,7 @@ export function BriefForm({ campaign, plan, planning, currency, occasions, categ
   const material = campaignFields.filter((name) => name !== "name");
   const closed: readonly string[] = campaign.stage === "planning" || campaign.stage === "generating" ? material : [];
   const locked: string[] = campaignFields.filter((name) => closed.includes(name) || !campaign.editable_fields.includes(name));
-  if (closed.length || LIVE.has(campaign.status) || campaign.editable_fields.length === 0) locked.push(...planningFields);
+  if (closed.length || LIVE.has(campaign.status)) locked.push(...planningFields);
   // A field that closed while it was being changed shows what is stored; what was typed returns if it opens again.
   const brief: Brief = {
     ...typed,
@@ -99,7 +98,9 @@ export function BriefForm({ campaign, plan, planning, currency, occasions, categ
   };
   const isDirty = (field: (typeof campaignFields)[number]) => brief[field].trim() !== base.values[field].trim();
   const dirty = campaignFields.some(isDirty);
-  const replanned = planningFields.some((name) => brief[name] !== planning[name]);
+  const unsaved = dirty || wishFields.some((name) => brief[name].trim() !== planning[name].trim());
+  const drafted = plan && planningFrom(plan.brief);
+  const replanned = planningFields.some((name) => brief[name] !== (drafted ?? planning)[name]);
 
   if (seen !== state) {
     setSeen(state);
@@ -116,7 +117,7 @@ export function BriefForm({ campaign, plan, planning, currency, occasions, categ
 
   function set(field: BriefField, value: string) {
     if ((planningFields as readonly string[]).includes(field)) {
-      change({ brief: { ...planning, ...kept, [field as PlanningField]: value }, briefPlan: version });
+      change({ brief: { ...kept, [field as PlanningField]: value }, briefPlan: version });
     } else setTyped((now) => ({ ...now, [field]: value }));
   }
 
@@ -124,8 +125,8 @@ export function BriefForm({ campaign, plan, planning, currency, occasions, categ
   const note = lockedNote(campaign);
   // A plan that still stands is opened, not drafted again, until something in the brief is different.
   const current = plan !== null && campaign.stage !== "brief" && !dirty && !replanned;
-  const canPlan = !closed.length && campaign.editable_fields.length > 0 && !LIVE.has(campaign.status);
-  useHeaderStatus(dirty ? "Unsaved changes" : state.status === "saved" ? "Saved just now" : null);
+  const canPlan = !closed.length && !LIVE.has(campaign.status);
+  useHeaderStatus(unsaved ? "Unsaved changes" : state.status === "saved" ? "Saved just now" : null);
 
   // The buttons sit below a long form, so bring a refusal to the member.
   const message = useRef<HTMLDivElement>(null);
@@ -133,6 +134,13 @@ export function BriefForm({ campaign, plan, planning, currency, occasions, categ
     if (problem) message.current?.scrollIntoView({ block: "center" });
     else if (state.status === "saved") toast("Draft saved.", "success");
   }, [problem, state]);
+
+  // Once saved, the campaign has the audience, dates and budget, and a teammate may change them.
+  const settled = state.saved ?? (state.status === "saved" ? state : null);
+  useEffect(() => {
+    if (settled && kept) change({ brief: { occasion: brief.occasion, notes: brief.notes }, briefPlan: version });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each save
+  }, [settled]);
 
   // Sent by hand so that React does not reset the fields after the action.
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -147,8 +155,6 @@ export function BriefForm({ campaign, plan, planning, currency, occasions, categ
       form.querySelector<HTMLElement>(`[name="${wrong.field}"]`)?.focus();
       return;
     }
-    // Kept with the plan it replaces, so that a failed draft loses nothing.
-    if (intent === "plan") change({ brief: Object.fromEntries(planningFields.map((name) => [name, brief[name]])), briefPlan: version });
     setSent(intent);
     startTransition(() => formAction(data));
   }
@@ -204,6 +210,9 @@ export function BriefForm({ campaign, plan, planning, currency, occasions, categ
           {campaignFields.map((name) => (
             <input key={name} type="hidden" name={`original_${name}`} value={base.values[name]} />
           ))}
+          {wishFields.map((name) => (
+            <input key={name} type="hidden" name={`original_${name}`} value={planning[name]} />
+          ))}
           <CampaignSections {...shared} category={category} />
           <PlanningSection {...shared} occasions={occasions} currency={currency} notes>
             <FromBrand brand={brand} />
@@ -224,12 +233,10 @@ export function BriefForm({ campaign, plan, planning, currency, occasions, categ
           <p>Changes require a new plan approval. Your previous versions are kept.</p>
         </div>
         <div className="footer-buttons">
-          {campaign.editable_fields.length > 0 && (
-            // First, so that Enter saves and never spends a credit.
-            <button type="submit" form={FORM} name="intent" value="save" className="secondary" disabled={pending} aria-busy={busy("save") || undefined}>
-              {busy("save") ? "Saving…" : "Save draft"}
-            </button>
-          )}
+          {/* First, so that Enter saves and never spends a credit. */}
+          <button type="submit" form={FORM} name="intent" value="save" className="secondary" disabled={pending} aria-busy={busy("save") || undefined}>
+            {busy("save") ? "Saving…" : "Save draft"}
+          </button>
           {current ? (
             <Link href={`/campaigns/${campaign.id}/plan`} className="primary">
               View current plan →

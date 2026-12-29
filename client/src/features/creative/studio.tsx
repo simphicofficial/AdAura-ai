@@ -15,6 +15,7 @@ import { Artboard, BackdropSwatch } from "./artboard";
 import type { Ads } from "./load-ads";
 import type { SavedImages } from "./load-product-images";
 import { UploadModel } from "./new-model";
+import { shownText, storedText, textChange } from "./picture-text";
 import { credits, PriceNote } from "./price";
 import { StepFailure } from "./step-rail";
 import { prepareAds } from "./studio-actions";
@@ -34,8 +35,14 @@ type Props = {
   chosenModel: string | null;
   ads: Ads;
   pictures: Record<string, string>;
+  /** By picture that carries text: the asset of the same picture without it. */
+  clean: Record<string, string>;
+  /** The brand's colour, which the text on a picture is set on. */
+  accent: string | null;
   consent: { statement_version: string; text: string } | null;
   modelQuote: QuoteOut | null;
+  /** What rewriting one text costs. */
+  rewriteQuote: QuoteOut | null;
   canEdit: boolean;
   /** Opened at the texts, from "Edit content" on the review. */
   startAtContent: boolean;
@@ -96,10 +103,11 @@ function backdropsOf({ made, picture }: ImageLocal): Backdrop[] {
 /**
  * Photos & ads, as in the prototype's studio: photos, model, background and text on the left, the picture on
  * the right, then the texts. Photos, models, pictures and texts are the campaign's own on the API. The
- * background's look and the text on the picture stay in this browser (docs/agent/CONFLICTS.md).
+ * background's look stays in this browser (docs/agent/CONFLICTS.md). The text on the picture is shown here
+ * and becomes part of the picture with "Continue to review" (FR-050).
  */
 export function Studio(props: Props) {
-  const { campaign, saved, models, moreModels, chosenModel, ads, pictures, consent, modelQuote, canEdit, startAtContent } = props;
+  const { campaign, saved, models, moreModels, chosenModel, ads, pictures, clean, accent, consent, modelQuote, canEdit, startAtContent } = props;
   const { set } = ads;
   const router = useRouter();
   const { local, change } = useCampaignLocal(campaign.id);
@@ -131,15 +139,17 @@ export function Studio(props: Props) {
   const mainPhoto = held.find((each) => each.key === main || each.assetId === main) ?? held[0];
   const allBackdrops = backdropsOf(image);
   const backdrop = allBackdrops.find((each) => each.name === image.background) ?? allBackdrops[0];
-  const spot = image.overlay ?? "None";
-  const overlayText = image.overlayText ?? "";
+  const stored = storedText(ready ? picture : undefined);
+  const { spot, text: overlayText } = shownText(stored, image);
+  const newText = textChange(stored, { spot, text: overlayText });
+  const cleanPicture = picture && pictures[clean[picture.id] ?? ""];
   const prompt = describe ?? image.describe ?? "";
   const scene: Scene = {
-    finished: ready ? pictures[picture!.version!.asset_id!] : undefined,
+    finished: ready ? ((newText !== undefined && cleanPicture) || pictures[picture!.version!.asset_id!]) : undefined,
     photo: mainPhoto?.src ?? undefined,
     model: models.find((each) => each.id === model)?.src,
     backdrop,
-    overlay: { spot, text: overlayText },
+    overlay: newText ? { ...newText, colour: accent } : undefined,
   };
   const art = <Artboard scene={scene} label={ready ? `${itemName(picture!)} of your ad` : "Preview of your photo on the chosen background"} />;
 
@@ -245,7 +255,7 @@ export function Studio(props: Props) {
         {follow}
         <div className="gs">
           {tabs}
-          <StudioContent {...{ campaign, brand: props.brand, set: set!, picture, texts, selection: ads.selection, canEdit, art }} onEditImage={() => show("image")} />
+          <StudioContent {...{ campaign, brand: props.brand, set: set!, picture, texts, selection: ads.selection, quote: props.rewriteQuote, canEdit, art, newText }} onEditImage={() => show("image")} />
         </div>
       </>
     );

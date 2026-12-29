@@ -1,24 +1,49 @@
 /** The values of the campaign brief and the choices it offers (FR-024, FR-025). */
 
-import type { BriefOut, CampaignDetail, OccurrenceOut } from "@/features/shared/api-types";
+import type { BriefOut, CampaignDetail, OccurrenceOut, PlanOut } from "@/features/shared/api-types";
+import { DEFAULT_CURRENCY, formatMoney } from "@/features/shared/format";
 
 /** What the campaign itself stores. */
 export const campaignFields = ["name", "objective", "product_name", "product_description", "presentation_mode"] as const;
-/** Audience and budget. The API takes them with a plan request and does not store them on the campaign. */
+/** What the brief asks of the plan, which the campaign stores too, for the whole team (FR-025). */
+export const wishFields = ["audience", "starts_on", "days", "budget_kind", "budget"] as const;
+/** The whole planning part. The platform is fixed; the occasion and the notes only go with a plan request. */
 export const planningFields = ["audience", "platform", "occasion", "starts_on", "days", "budget_kind", "budget", "notes"] as const;
 
 export type CampaignField = (typeof campaignFields)[number];
 export type PlanningField = (typeof planningFields)[number];
+export type WishField = (typeof wishFields)[number];
 export type BriefField = CampaignField | PlanningField;
 export type Planning = Record<PlanningField, string>;
 export type Brief = Record<BriefField, string>;
 
 /** A campaign's own values at one revision. */
-export type StoredBrief = { revision: number; values: Record<CampaignField, string> };
+export type StoredBrief = { revision: number; values: Record<CampaignField, string>; wishes: Record<WishField, string> };
 
 export function storedBrief(campaign: CampaignDetail): StoredBrief {
   const values = Object.fromEntries(campaignFields.map((name) => [name, campaign[name] ?? ""])) as StoredBrief["values"];
-  return { revision: campaign.revision, values };
+  return { revision: campaign.revision, values, wishes: storedWishes(campaign) };
+}
+
+/** Empty where the brief says nothing. */
+function storedWishes(campaign: CampaignDetail): Record<WishField, string> {
+  return {
+    audience: campaign.audience ?? "",
+    starts_on: campaign.starts_on ?? "",
+    days: campaign.days ? String(campaign.days) : "",
+    budget_kind: campaign.budget_kind ?? "",
+    budget: campaign.budget_minor ? String(Math.round(campaign.budget_minor / 100)) : "",
+  };
+}
+
+/** What the planning fields begin with: the newest plan's values, under any the team saved after it. */
+export function planningOf(campaign: CampaignDetail, plan: PlanOut | null, today: string, audience: string): { planning: Planning; currency: string } {
+  const planning = plan ? planningFrom(plan.brief) : startPlanning(today, audience);
+  const currency = plan?.brief.budget.currency ?? DEFAULT_CURRENCY;
+  const saved = campaign.wishes_saved_at;
+  if (!saved || (plan && Date.parse(plan.created_at) >= Date.parse(saved))) return { planning, currency };
+  const wishes = Object.entries(storedWishes(campaign)).filter(([, value]) => value);
+  return { planning: { ...planning, ...Object.fromEntries(wishes) }, currency: campaign.currency ?? currency };
 }
 
 export const occasionRef = (o: { occasion_id: string; occurrence: string }) => `${o.occasion_id}|${o.occurrence}`;
@@ -33,7 +58,7 @@ export function offeredOccasion(occasions: OccurrenceOut[] | null, wanted?: stri
 
 /** The prototype's starting values: today, two weeks and a small daily budget. */
 export function startPlanning(today: string, audience = ""): Planning {
-  return { audience, platform: "Facebook", occasion: "", starts_on: today, days: "14", budget_kind: "daily", budget: "4000", notes: "" };
+  return { audience, platform: "Facebook", occasion: "", starts_on: today, days: "14", budget_kind: "daily", budget: "10", notes: "" };
 }
 
 /** A plan's own dates and budget, as the starting point for the next draft. */
@@ -50,14 +75,17 @@ export function planningFrom(plan: BriefOut): Planning {
   };
 }
 
+/** The longest plan the API drafts (FR-025). */
+export const MAX_DAYS = 90;
+
 /** The prototype's checks before a plan is drafted. Returns the first field to correct and why. */
 export function planProblem(brief: Brief, currency: string): { field: BriefField; message: string } | null {
   const required: [BriefField, string][] = [["name", "campaign name"], ["product_name", "product or collection"], ["objective", "campaign goal"], ["starts_on", "start date"], ["days", "duration in days"], ["budget", "budget"]];
   for (const [field, label] of required) if (!brief[field].trim()) return { field, message: `Enter ${label}.` };
   const days = Number(brief.days);
-  if (!Number.isInteger(days) || days < 1 || days > 365) return { field: "days", message: "Choose a duration of 1 to 365 days." };
+  if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) return { field: "days", message: `Choose a duration of 1 to ${MAX_DAYS} days.` };
   const budget = Number(brief.budget);
-  if (!Number.isInteger(budget) || budget < 1 || budget > 100_000_000) return { field: "budget", message: `Use a whole budget between ${currency} 1 and 100,000,000.` };
+  if (!Number.isInteger(budget) || budget < 1 || budget > 100_000_000) return { field: "budget", message: `Use a whole budget between ${formatMoney(100, currency)} and ${formatMoney(10_000_000_000, currency)}.` };
   return null;
 }
 

@@ -32,7 +32,7 @@ export const adAccounts = [
     id: "acc-1",
     name: "Zariya Fashion · Main",
     externalId: "act_94820133",
-    currency: "PKR",
+    currency: "USD",
     timezone: "Asia/Karachi",
     page: "Zariya Official",
     status: "connected" as const,
@@ -42,7 +42,7 @@ export const adAccounts = [
     id: "acc-2",
     name: "Zariya Bridal",
     externalId: "act_77319022",
-    currency: "PKR",
+    currency: "USD",
     timezone: "Asia/Karachi",
     page: "Zariya Bridal",
     status: "expired" as const,
@@ -53,7 +53,7 @@ export const adAccounts = [
 export const publishSteps = [
   { key: "validate", label: "Checked the approved package", detail: "Selection and plan match approval G2" },
   { key: "campaign", label: "Created the Meta campaign", detail: "Campaign 120210441902760133" },
-  { key: "adset", label: "Created the ad set", detail: "Facebook Feed only · daily budget PKR 4,000" },
+  { key: "adset", label: "Created the ad set", detail: "Facebook Feed only · daily budget $40" },
   { key: "creative", label: "Uploaded the image and text", detail: "Creative 120210441902990133" },
   { key: "ad", label: "Created the ad", detail: "Sent for Meta's review" },
 ];
@@ -61,12 +61,12 @@ export const publishSteps = [
 export const performance = {
   range: "4–10 Dec 2026",
   retrieved: "2026-12-11T08:45:00Z",
-  currency: "PKR",
+  currency: "USD",
   kpis: [
     { label: "Impressions", value: 48210, change: 14.2 },
     { label: "Reach", value: 31400, change: 9.1 },
     { label: "Clicks", value: 1180, change: -5.8 },
-    { label: "Ad spend", value: 28500, money: true },
+    { label: "Ad spend", value: 285, money: true },
   ],
   daily: [
     { day: "4 Dec", clicks: 162, previous: 175 },
@@ -78,8 +78,8 @@ export const performance = {
     { day: "10 Dec", clicks: 155, previous: 160 },
   ],
   creatives: [
-    { name: "Lifestyle courtyard", campaign: "Autumn edit · Emerald", src: sampleImages.editorial, ctr: 2.85, cpc: 19.4, signal: "strong" as const },
-    { name: "Studio front", campaign: "Autumn edit · Emerald", src: sampleImages.studio, ctr: 1.3, cpc: 38.2, signal: "decline" as const },
+    { name: "Lifestyle courtyard", campaign: "Autumn edit · Emerald", src: sampleImages.editorial, ctr: 2.85, cpc: 0.19, signal: "strong" as const },
+    { name: "Studio front", campaign: "Autumn edit · Emerald", src: sampleImages.studio, ctr: 1.3, cpc: 0.38, signal: "decline" as const },
     { name: "Flat lay", campaign: "Winter textures", src: sampleImages.flatlay, ctr: null, cpc: null, signal: "new" as const },
   ],
 };
@@ -87,8 +87,8 @@ export const performance = {
 export const budgetProposal = {
   expires: "2026-12-13T19:00:00Z",
   rows: [
-    { campaign: "Autumn edit · Emerald", current: 4000, proposed: 5000, cpc: 24.15 },
-    { campaign: "Winter textures", current: 3000, proposed: 2000, cpc: 41.8 },
+    { campaign: "Autumn edit · Emerald", current: 40, proposed: 50, cpc: 0.24 },
+    { campaign: "Winter textures", current: 30, proposed: 20, cpc: 0.42 },
   ],
 };
 
@@ -108,62 +108,3 @@ export const billing = {
     { date: "2026-10-24", what: "Growth · monthly", status: "Paid (test)" },
   ],
 };
-
-// Demo timeline only. These records never identify a real campaign or recipient.
-export type Notice = {
-  id: string;
-  category: "Approvals" | "Results" | "Schedule" | "Account";
-  glyph: "check" | "trend" | "date" | "account" | "image" | "bolt";
-  group: "Today" | "Yesterday" | "Earlier";
-  title: string;
-  subject: string;
-  body: string;
-  time: string;
-  href: string;
-  action: string;
-  photo?: string;
-  unread?: boolean;
-  facts: [string, string][];
-};
-
-export const notices: Notice[] = [
-  {
-    id: "review", category: "Approvals", glyph: "check", group: "Today", time: "2:10 PM", unread: true,
-    title: "Your ad is ready for review", subject: "Winter wedding edit",
-    body: "Check the courtyard photo, Roman Urdu caption and delivery claim before approving. Approval alone won\u2019t publish the ad.",
-    href: "/campaigns?status=approval", action: "View campaigns", photo: "/sample/editorial.webp",
-    facts: [["Placement", "Facebook Feed"], ["Daily budget", "PKR 4,000"]],
-  },
-  {
-    id: "clicks", category: "Results", glyph: "trend", group: "Today", time: "1:50 PM", unread: true,
-    title: "Clicks are slowing down", subject: "Autumn edit, Emerald",
-    body: "Clicks fell from 159 on Wednesday to 97 on Thursday in the sample report. Compare each platform before replacing the creative.",
-    href: "/performance", action: "View performance", photo: "/sample/studio.webp",
-    facts: [["Clicks over 7 days", "854"], ["Report period", "4 – 10 Dec"]],
-  },
-  {
-    id: "new-year", category: "Schedule", glyph: "date", group: "Today", time: "5:00 AM",
-    title: "Plan your New Year campaign", subject: "Seasonal reminder",
-    body: "Choose a launch date and leave time for creative review before your New Year promotion.",
-    href: "/occasions", action: "Open calendar", facts: [["Occasion", "New Year"], ["Time zone", "Pakistan time"]],
-  },
-  {
-    id: "meta", category: "Account", glyph: "account", group: "Yesterday", time: "4:15 PM", unread: true,
-    title: "Reconnect your ad account", subject: "Noor Bridal",
-    body: "Meta authorization has expired. Reconnect the account before scheduling another campaign.",
-    href: "/accounts", action: "Manage accounts", facts: [["Account", "Noor Bridal"], ["Connection", "Expired"]],
-  },
-  {
-    id: "photos", category: "Results", glyph: "image", group: "Yesterday", time: "11:20 AM",
-    title: "3 of 4 photos are ready", subject: "Winter wedding edit",
-    body: "Compare the studio and courtyard shots. Choose a main image before you finalize the ad copy.",
-    href: "/campaigns", action: "View campaigns", photo: "/sample/studio.webp",
-    facts: [["Photos ready", "3 of 4"], ["Product", "Chiffon suits"]],
-  },
-  {
-    id: "credits", category: "Account", glyph: "bolt", group: "Earlier", time: "Tue",
-    title: "166 credits remaining", subject: "Plan usage",
-    body: "Check your remaining credits and recent activity before generating new campaign assets.",
-    href: "/billing", action: "View billing", facts: [["Plan", "Growth"], ["Balance", "166 credits"]],
-  },
-];

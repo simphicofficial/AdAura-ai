@@ -31,7 +31,6 @@
 .pub-fields{gap:16px}
 .pub-dates{grid-template-columns:1.1fr .9fr 1.1fr;gap:14px}
 .pub-a :is(.pub-dates,.pub-pair){grid-template-columns:minmax(0,1fr);gap:12px}
-.pub-identities:has([hidden]){grid-template-columns:minmax(0,1fr)}
 .pub-field{font-weight:550;font-size:13px}
 .pub-field :is(input,select){display:block;margin-top:6px;height:45px;min-width:0;width:100%;border:1px solid #16161a40;border-radius:12px;background:white;font:400 14px var(--font-sans);color:var(--onyx);padding:0 12px}
 .pub-field input:disabled{opacity:.6;background:var(--bright-snow)}
@@ -137,7 +136,6 @@
 .schedule-nav strong{text-align:center;min-width:125px}
 .schedule-legend{gap:18px;font-size:13px}
 .channel-fb{--ink:var(--onyx);--surface:#ececef}
-.channel-ig{--ink:var(--rusty-spice);--surface:var(--seashell)}
 .schedule-legend span:before{content:'';display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:var(--ink)}
 .schedule-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:14px;overflow:hidden}
 .schedule-days>strong,.schedule-day{padding:8px;font-size:12px;background:white}

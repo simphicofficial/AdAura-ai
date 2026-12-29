@@ -50,6 +50,22 @@ async function handleEmail(request, response, path) {
   return send(response, 200, { ...choices, occasions: body.occasions });
 }
 
+// A member's own notifications (FR-126). POST /__stub/notifications sets the list; `failures` refuses the next marks.
+let inbox = { notifications: [], failures: 0 };
+const unreadCount = () => inbox.notifications.filter((each) => !each.read_at).length;
+
+async function markNotification(request, response, id) {
+  await readJson(request);
+  if (inbox.failures > 0) {
+    inbox.failures -= 1;
+    return send(response, 503, { code: "service_unavailable", message: "This service is not available. Try again.", request_id: "stub" });
+  }
+  const found = inbox.notifications.find((each) => each.id === id);
+  if (!found) return send(response, 404, { code: "not_found", message: "That notification was not found.", request_id: "stub" });
+  found.read_at ??= new Date().toISOString();
+  return send(response, 200, found);
+}
+
 function brandView() {
   const missing = requiredBrand.filter((name) => !brand.fields[name]);
   return {
@@ -95,9 +111,9 @@ function saveBrand(request, response) {
 // change (FR-139) follows the API: an upgrade at once, a downgrade waiting for the renewal.
 const billingPlans = {
   plans: [
-    { code: "sandbox_starter", name: "Starter", kind: "subscription", price_minor: 1900, currency: "USD", monthly_credits: 100, top_up_credits: 0, campaign_slots: 3, connected_accounts: 1, tier_rank: 1 },
-    { code: "sandbox_growth", name: "Growth", kind: "subscription", price_minor: 4900, currency: "USD", monthly_credits: 400, top_up_credits: 0, campaign_slots: 10, connected_accounts: 3, tier_rank: 2 },
-    { code: "sandbox_top_up_50", name: "50 credits", kind: "top_up", price_minor: 1000, currency: "USD", monthly_credits: 0, top_up_credits: 50, campaign_slots: null, connected_accounts: null, tier_rank: null },
+    { code: "sandbox_starter", name: "SANDBOX TEST - Starter", kind: "subscription", price_minor: 1900, currency: "USD", monthly_credits: 100, top_up_credits: 0, campaign_slots: 3, connected_accounts: 1, tier_rank: 1 },
+    { code: "sandbox_growth", name: "SANDBOX TEST - Growth", kind: "subscription", price_minor: 4900, currency: "USD", monthly_credits: 400, top_up_credits: 0, campaign_slots: 10, connected_accounts: 3, tier_rank: 2 },
+    { code: "sandbox_top_up_50", name: "SANDBOX TEST - 50 credits", kind: "top_up", price_minor: 1000, currency: "USD", monthly_credits: 0, top_up_credits: 50, campaign_slots: null, connected_accounts: null, tier_rank: null },
   ],
 };
 let billingState = "active";
@@ -118,11 +134,12 @@ function billingUsage() {
   const paid = billingPlans.plans.find((p) => p.code === paidPlan);
   const next = billingPlans.plans.find((p) => p.code === nextPlan);
   const upgraded = paidPlan === "sandbox_growth";
+  const none = billingState === "none";
   return {
-    plan: { code: paid.code, name: paid.name, source: "subscription", write_mode: readOnly ? "read_only" : "full" },
+    plan: { code: none ? null : paid.code, name: none ? null : paid.name, source: none ? "none" : "subscription", write_mode: readOnly ? "read_only" : "full" },
     campaign_slots: paid.campaign_slots, campaign_slots_used: upgraded ? 4 : 1, connected_accounts: paid.connected_accounts, connected_accounts_used: 1,
     monthly_credits: upgraded ? 212 : 62, monthly_credits_granted: upgraded ? 250 : 100, top_up_credits: 50,
-    subscription: {
+    subscription: none ? null : {
       status: readOnly ? "past_due" : "active", current_period_end: "2027-01-15T10:00:00Z", next_billed_at: readOnly || canceling ? null : "2027-01-15T10:00:00Z",
       scheduled_change: canceling ? "cancel" : null, scheduled_change_at: canceling ? "2027-01-15T10:00:00Z" : null, renewal_failed_at: readOnly ? "2026-12-14T10:00:00Z" : null,
       waiting_plan: paidPlan === nextPlan ? null : { code: next.code, name: next.name, starts_at: "2027-01-15T10:00:00Z" },
@@ -183,6 +200,9 @@ function readJson(request) {
   });
 }
 
+// POST /__stub/busy {paths}: the next read of each path ending so is refused once, like an API without a free connection.
+let busy = [];
+
 async function handleP2(request, response, url) {
   const method = request.method ?? "GET";
   const body = method === "GET" || method === "DELETE" ? {} : await readJson(request);
@@ -217,6 +237,13 @@ const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://stub");
   const path = url.pathname;
   if (serveStorage(request, response, path)) return;
+  if (path === "/__stub/busy") return readJson(request).then((body) => send(response, 200, { left: (busy = body.paths ?? busy) }));
+  const refused = request.method === "GET" ? busy.findIndex((each) => path.endsWith(each)) : -1;
+  if (refused >= 0) {
+    busy.splice(refused, 1);
+    response.setHeader("Retry-After", "1");
+    return send(response, 503, { code: "temporarily_unavailable", message: "AdAura is busy right now. Try again in a moment.", request_id: "stub" });
+  }
   if (path === "/health") return send(response, 200, { status: "ok", service: "adaura-api" });
   if (request.method === "POST" && path === "/__stub/pending") {
     pending = true;
@@ -239,7 +266,7 @@ const server = createServer((request, response) => {
   if (path === "/v1/billing/rates") return send(response, 200, billingRates);
   if (path === "/v1/workspace") {
     return send(response, 200, { business_id: me.business_id, business_name: "Noor Threads", user_id: me.user_id, role: me.role,
-      capabilities: me.capabilities, usage: billingUsage(), unread_notifications: 0, last_event_id: 0 });
+      capabilities: me.capabilities, usage: billingUsage(), unread_notifications: unreadCount(), last_event_id: 0 });
   }
   if (path === "/v1/billing/portal" && request.method === "POST") {
     return me.role === "owner"
@@ -266,6 +293,11 @@ const server = createServer((request, response) => {
   if (path === "/v1/brand") {
     return request.method === "PUT" ? saveBrand(request, response) : send(response, 200, brandView());
   }
+  if (request.method === "POST" && path === "/__stub/notifications") {
+    return readJson(request).then((change) => send(response, 200, (inbox = { notifications: [], failures: 0, ...change })));
+  }
+  if (path === "/v1/notifications") return send(response, 200, { notifications: inbox.notifications });
+  if (request.method === "PATCH" && path.startsWith("/v1/notifications/")) return markNotification(request, response, path.split("/").pop());
   if (request.method === "POST" && path === "/__stub/email") {
     return readJson(request).then((change) => send(response, 200, Object.assign(resetEmail(), change)));
   }

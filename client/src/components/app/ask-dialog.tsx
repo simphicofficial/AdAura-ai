@@ -14,6 +14,7 @@ export function AskDialog({
   fields = [],
   submit,
   destructive = false,
+  ready = true,
   pending = false,
   pendingText,
   error,
@@ -26,6 +27,8 @@ export function AskDialog({
   fields?: AskField[];
   submit: string;
   destructive?: boolean;
+  /** False while what the text says is still being read: the action waits, Cancel does not. */
+  ready?: boolean;
   pending?: boolean;
   pendingText?: string;
   error?: ReactNode;
@@ -80,7 +83,7 @@ export function AskDialog({
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" className={destructive ? "bg-rusty-spice" : undefined} loading={pending} loadingText={pendingText}>
+            <Button type="submit" className={destructive ? "bg-rusty-spice" : undefined} disabled={!ready} loading={pending} loadingText={pendingText}>
               {submit}
             </Button>
           </DialogFooter>

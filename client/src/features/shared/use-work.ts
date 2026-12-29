@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useState, useTransition } from "react";
 import type { WorkStatus } from "./job-actions";
 
 const CHECK_MS = 2_000;
@@ -37,7 +37,9 @@ export function useWork(check: () => Promise<WorkStatus | null>): Work {
   const [slow, setSlow] = useState(false);
   const [lost, setLost] = useState(false);
   const [stopped, setStopped] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
   const read = useEffectEvent(() => check().catch(() => null));
+  const isRefreshing = useEffectEvent(() => refreshing);
 
   useEffect(() => {
     const started = Date.now();
@@ -56,13 +58,18 @@ export function useWork(check: () => Promise<WorkStatus | null>): Work {
         lookAgain = true;
         return;
       }
+      // A check or a second refresh would cut off the one that is loading the result, on a slow connection for ever.
+      if (isRefreshing()) {
+        timer = setTimeout(look, CHECK_MS);
+        return;
+      }
       looking = true;
       const status = await read();
       looking = false;
       if (ended) return;
       misses = status ? 0 : misses + 1;
       setLost(misses >= LOST_AFTER);
-      if (status === "done") router.refresh();
+      if (status === "done") startRefresh(() => router.refresh());
       else if (status) setState(status);
       const age = Date.now() - started;
       setSlow(age > SLOW_AFTER_MS);

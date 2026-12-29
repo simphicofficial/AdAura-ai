@@ -1,9 +1,9 @@
-// Reproduce the prototype's fixed 90-day example. These are not provider measurements.
+// The prototype's fixed 90-day example, for Facebook only. These are not provider measurements.
+import { dollars } from "@/features/shared/format";
 export const campaigns = [
   { id: "emerald", name: "Autumn edit, Emerald", image: "/sample/studio.webp" },
   { id: "textures", name: "Winter textures", image: "/sample/midnight.png" },
 ];
-export const platforms = ["Facebook", "Instagram"];
 export const labels = {
   spend: "Ad spend", clicks: "Clicks", ctr: "Click-through rate", orders: "Conversions",
   roas: "ROAS", reach: "Reach", views: "Impressions", revenue: "Revenue",
@@ -15,24 +15,23 @@ export const day = (offset: number) => new Date(Date.UTC(2026, 11, 10 - offset))
 export const date = (offset: number) => day(offset).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 export const number = (value: number) => Math.round(value).toLocaleString("en-US");
 export function format(metric: Metric, value: number) {
-  if (metric === "spend" || metric === "revenue") return "PKR " + number(value);
+  if (metric === "spend" || metric === "revenue") return dollars(Math.round(value));
   if (metric === "ctr") return value.toFixed(2) + "%";
   if (metric === "roas") return value.toFixed(2) + "×";
   return number(value);
 }
 
-export const records = campaigns.flatMap((campaign, j) => platforms.flatMap((platform, k) =>
+export const records = campaigns.flatMap((campaign, j) =>
   Array.from({ length: 90 }, (_, offset) => {
     const factor = 1 - Math.floor(offset / 7) * 0.02;
     const baseline = j ? [17, 21, 14, 29, 22, 20, 24] : [97, 159, 128, 86, 142, 114, 128];
-    const share = j ? (k ? 0.65 : 0.35) : (k ? 0.43 : 0.57);
-    const clicks = Math.round(baseline[offset % 7] * factor * share);
-    const spend = Math.round((j ? 1200 : 2772) * factor * (k ? 0.44 : 0.56));
-    const views = Math.round(clicks / (j ? 0.013 : 0.024) * (k ? 0.92 : 1.07));
-    const orders = Math.round(clicks * (j ? 0.042 : k ? 0.039 : 0.027));
-    return { campaign, platform, offset, clicks, spend, views, orders, revenue: orders * (j ? 2700 : 3400), reach: Math.round(views * 0.65) };
+    const clicks = Math.round(baseline[offset % 7] * factor);
+    const spend = Math.round((j ? 1200 : 2772) * factor) / 100;
+    const views = Math.round(clicks / (j ? 0.013 : 0.024));
+    const orders = Math.round(clicks * (j ? 0.042 : 0.032));
+    return { campaign, offset, clicks, spend, views, orders, revenue: orders * (j ? 27 : 34), reach: Math.round(views * 0.65) };
   })
-));
+);
 export type Sample = (typeof records)[number];
 
 export function sum(rows: Sample[]) {
@@ -46,7 +45,7 @@ export function sum(rows: Sample[]) {
 export function exportReport(rows: Sample[]) {
   const values = rows.map(row => {
     const totals = sum([row]);
-    return [row.campaign.name, row.platform, day(row.offset).toISOString().slice(0, 10), ...metrics.map(key => +totals[key].toFixed(3))];
+    return [row.campaign.name, "Facebook", day(row.offset).toISOString().slice(0, 10), ...metrics.map(key => +totals[key].toFixed(3))];
   });
   const csv = [["Campaign", "Platform", "Date", ...Object.values(labels)], ...values]
     .map(line => line.map(value => '"' + value + '"').join(",")).join("\r\n");

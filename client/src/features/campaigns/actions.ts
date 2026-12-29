@@ -2,14 +2,21 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { planHints, planningWords } from "@/features/planning/hints";
+import { briefWishes, planHints, planningWords } from "@/features/planning/hints";
+import { isUuid } from "@/lib/uuid";
 import { type ActionState, idempotencyKeyFrom, nextKeyAfter, refused, requireSession, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 import type { CampaignDetail, PlanOut } from "@/features/shared/api-types";
-import { campaignFields, storedBrief, type CampaignField, type StoredBrief } from "./brief";
+import { campaignFields, storedBrief, wishFields, type CampaignField, type StoredBrief } from "./brief";
 
 function typed(form: FormData): Record<string, string> {
   return Object.fromEntries(campaignFields.map((name) => [name, String(form.get(name) ?? "").trim()]));
+}
+
+/** The API names the amount `budget_minor`; the form's field is `budget`. */
+function atTheirFields(refusal: ActionState): ActionState {
+  const { budget_minor, ...others } = refusal.fieldErrors ?? {};
+  return budget_minor ? { ...refusal, fieldErrors: { ...others, budget: budget_minor } } : refusal;
 }
 
 export type CreateState = ActionState & {
@@ -18,7 +25,6 @@ export type CreateState = ActionState & {
   nextPlanKey?: string;
 };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REQUIRED: CampaignField[] = ["name", "objective", "product_name", "presentation_mode"];
 
 /** The browser accepts spaces alone; the API does not, in words not meant for customers. */
@@ -79,7 +85,7 @@ export async function createCampaign(_previous: CreateState, form: FormData): Pr
   const values = typed(form);
   const keys = { nextKey: idempotencyKeyFrom(form), nextPlanKey: idempotencyKeyFrom(form, "plan_idempotency_key") };
   const carried = String(form.get("campaign_id") ?? "");
-  let id = UUID.test(carried) ? carried : null;
+  let id = isUuid(carried) ? carried : null;
   let jobId: string | null = null;
   if (!id) {
     const problem = missing(values);
@@ -96,10 +102,11 @@ export async function createCampaign(_previous: CreateState, form: FormData): Pr
           product_name: values.product_name,
           product_description: values.product_description || null,
           presentation_mode: values.presentation_mode as never,
+          ...briefWishes(form),
         },
       });
       if (error || !response.ok || !data) {
-        const refusal = refused(error, "The campaign could not be created.");
+        const refusal = atTheirFields(refused(error, "The campaign could not be created."));
         if (refusal.code === "idempotency_conflict") {
           refusal.message = "You already saved a campaign from this form. Look for it in Campaigns, or save again to create another.";
         }
@@ -143,25 +150,29 @@ export async function saveBrief(_previous: BriefState, form: FormData): Promise<
   const values = typed(form);
   // A field that cannot change now is disabled, and so is not in the form.
   const changed = campaignFields.filter((name) => form.has(name) && values[name] !== String(form.get(`original_${name}`) ?? "").trim());
+  // The audience, dates and budget are one answer: when any of them changed, all are saved, so that the
+  // campaign never mixes them with older ones.
+  const wish = (name: string) => String(form.get(name) ?? "").trim();
+  const replanned = form.has("days") && wishFields.some((name) => wish(name) !== wish(`original_${name}`));
   const problem = missing(values, REQUIRED.filter((name) => form.has(name)));
   if (problem) return { ...problem, nextKey };
   let saved: StoredBrief | undefined;
   let jobId: string;
   const path = { campaign_id: campaignId };
   try {
-    if (changed.length > 0) {
+    if (changed.length > 0 || replanned) {
       const client = await getAuthorizedApiClient();
       const { data, error, response } = await client.PATCH("/v1/campaigns/{campaign_id}", {
         params: { path },
-        body: { ...Object.fromEntries(changed.map((name) => [name, values[name]])), expected_revision: Number(form.get("expected_revision")) } as never,
+        body: { ...Object.fromEntries(changed.map((name) => [name, values[name]])), ...(replanned ? briefWishes(form) : {}), expected_revision: Number(form.get("expected_revision")) } as never,
       });
       if (data && response.ok) {
         saved = storedBrief(data);
       } else {
-        const refusal = refused(error, "The campaign could not be saved.");
+        const refusal = atTheirFields(refused(error, "The campaign could not be saved."));
         const current = refusal.code === "stale_revision" ? (await client.GET("/v1/campaigns/{campaign_id}", { params: { path } })).data : undefined;
         const now = current && storedBrief(current);
-        if (!now || changed.some((name) => now.values[name] !== values[name])) {
+        if (!now || changed.some((name) => now.values[name] !== values[name]) || (replanned && wishFields.some((name) => now.wishes[name] !== wish(name)))) {
           if (MOVED_ON.has(refusal.code ?? "")) revalidatePath(`/campaigns/${campaignId}`);
           return { ...refusal, nextKey };
         }
@@ -201,7 +212,7 @@ export type CampaignDetails =
 export async function readCampaignDetails(id: string): Promise<CampaignDetails> {
   await requireSession();
   // The id comes from the address.
-  if (!UUID.test(id)) return { state: "not_found" };
+  if (!isUuid(id)) return { state: "not_found" };
   try {
     const client = await getAuthorizedApiClient();
     const [selected, plans] = await Promise.all([

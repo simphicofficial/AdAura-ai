@@ -2,6 +2,7 @@
 
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Line, ComposedChart, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+import { dollars } from "@/features/shared/format";
 
 /**
  * Performance charts on Recharts through shadcn's ChartContainer. Colours are the validated
@@ -14,7 +15,7 @@ export type MetricKey = "clicks" | "impressions" | "spend" | "ctr";
 export const metricMeta: Record<MetricKey, { label: string; format: (n: number) => string; short: (n: number) => string }> = {
   clicks: { label: "Link clicks", format: (n) => Math.round(n).toLocaleString("en"), short: (n) => compact(n) },
   impressions: { label: "Impressions", format: (n) => Math.round(n).toLocaleString("en"), short: (n) => compact(n) },
-  spend: { label: "Spend", format: (n) => `PKR ${Math.round(n).toLocaleString("en")}`, short: (n) => compact(n) },
+  spend: { label: "Spend", format: (n) => dollars(Math.round(n)), short: (n) => compact(n) },
   ctr: { label: "CTR", format: (n) => `${n.toFixed(2)}%`, short: (n) => `${n.toFixed(1)}%` },
 };
 

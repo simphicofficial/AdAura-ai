@@ -45,7 +45,8 @@
 .rv-platforms{background:white;border:1px solid var(--border);border-radius:28px;padding:3px;gap:2px}
 .rv-toggle{border-radius:28px;padding:8px 13px;font-size:12px}
 .rv-toggle:hover{background:var(--seashell)}
-.rv-toggle[aria-pressed=true]{background:var(--onyx);color:white}
+.rv-toggle.rv-only{cursor:default;text-align:center}
+.rv-toggle.rv-only,.rv-toggle[aria-pressed=true]{background:var(--onyx);color:white}
 .rv-feed{padding:0;overflow:hidden;border-radius:15px;display:flex;flex-direction:column;flex:1}
 .rv-brand,.rv-caption,.rv-foot{padding:14px 16px}
 .rv-brand b{background:var(--onyx);color:white;width:36px;height:36px}
@@ -55,7 +56,6 @@
 .rv-caption .rv-edit{color:var(--rusty-spice);padding:5px 0 0}
 .rv-tags,.rv-caption p{margin-top:8px}
 .rv-tags{color:var(--rusty-spice)}
-.rv-ig .rv-caption{padding-top:14px}
 .rv-foot{justify-content:space-between;background:var(--bright-snow)}
 .rv-cta{flex:none;max-width:44%;font-weight:600;font-size:13px;color:var(--onyx);background:white;text-decoration:none;border-radius:10px;border:1px solid var(--border);padding:9px 13px}
 .rv-feed a:hover{color:var(--rusty-spice)}

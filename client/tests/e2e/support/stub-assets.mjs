@@ -31,12 +31,13 @@ const xml = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 function drawn(sample, { overlays, square, focus }) {
   const height = square ? 1080 : 1350;
   const at = { discount: [713, 43, 324, 120], limited_offer: [43, 43, 626, 95], cta: [270, height - 43 - 108, 540, 108] };
-  const boxes = overlays.map(({ kind, text }) => {
-    const [x, y, w, h] = at[kind];
+  const place = { top_left: 43, centre: (height - 94) / 2, bottom_left: height - 43 - 94 };
+  const boxes = overlays.map(({ kind, text, spot }) => {
+    const [x, y, w, h] = at[kind] ?? [43, place[spot], 994, 94];
     return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="#18181b"/><text x="${x + w / 2}" y="${y + h / 2 + 15}" text-anchor="middle" font-family="Arial" font-size="44" font-weight="700" fill="#fff">${xml(text)}</text>`;
   });
-  const place = focus < 0.34 ? "YMin" : focus > 0.66 ? "YMax" : "YMid";
-  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 ${height}" width="1080" height="${height}"><image href="data:image/webp;base64,${sampleFile(sample).toString("base64")}" width="1080" height="${height}" preserveAspectRatio="xMid${place} slice"/>${boxes.join("")}</svg>`);
+  const cut = focus < 0.34 ? "YMin" : focus > 0.66 ? "YMax" : "YMid";
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 ${height}" width="1080" height="${height}"><image href="data:image/webp;base64,${sampleFile(sample).toString("base64")}" width="1080" height="${height}" preserveAspectRatio="xMid${cut} slice"/>${boxes.join("")}</svg>`);
 }
 
 /** A ready picture that no browser uploaded: one of the sample photos the app ships, as it is or `edited`. */

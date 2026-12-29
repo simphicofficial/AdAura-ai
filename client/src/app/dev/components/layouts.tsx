@@ -2,7 +2,7 @@
 import { ChartCard } from "@/components/app/chart-card";
 import { MetricStrip, Pagination } from "@/components/app/data";
 import { Columns, Crumbs, PageContainer, SectionHeading, StickyPanel } from "@/components/app/layout";
-import { CreditsCard, NavLabel, NavLink, SwitcherButton, UserRow } from "@/components/app/nav";
+import { CountBadge, CreditsCard, NavLabel, NavLink, SwitcherButton, UserRow } from "@/components/app/nav";
 import { Eyebrow, Facts, PageTitle } from "@/components/app/page";
 import { StepThread } from "@/components/app/sunny";
 import { SectionCard } from "@/components/app/surface";
@@ -21,8 +21,8 @@ const steps = [
 ];
 
 const rows = [
-  { name: "Winter wedding edit", product: "Embroidered chiffon suits", status: "Needs approval", variant: "secondary", dot: "crimson", budget: "PKR 72,000" },
-  { name: "Autumn edit, Emerald with an unusually long campaign name", product: "Embroidered chiffon", status: "Live", variant: "default", dot: "crimson", budget: "PKR 24,000" },
+  { name: "Winter wedding edit", product: "Embroidered chiffon suits", status: "Needs approval", variant: "secondary", dot: "crimson", budget: "$720" },
+  { name: "Autumn edit, Emerald with an unusually long campaign name", product: "Embroidered chiffon", status: "Live", variant: "default", dot: "crimson", budget: "$240" },
   { name: "Everyday elegance", product: "Lawn suits", status: "Draft", variant: "muted", dot: "onyx", budget: "Not set" },
 ] as const;
 
@@ -34,7 +34,7 @@ export function Layouts() {
         <SwitcherButton name="Noor Threads" />
         <nav aria-label="Sample" className="flex flex-col gap-1">
           <NavLink href="#top" label="Campaign desk" icon={HangerIcon} current />
-          <NavLink href="#top" label="Notifications" icon={BellIcon} count={3} />
+          <NavLink href="#top" label="Notifications" icon={BellIcon} badge={<CountBadge count={3} />} />
           <NavLink href="#top" label="Performance" icon={ChartIcon} />
           <NavLink href="#top" label="Occasion calendar" icon={OccasionIcon} />
           <NavLink href="#top" label="Brand profile" icon={SwatchIcon} />
@@ -61,7 +61,7 @@ export function Layouts() {
             label="Sample figures"
             items={[
               { label: "Drafts", figure: { value: 0 }, icon: HangerIcon },
-              { label: "Planned spend", figure: { value: "PKR 72,000" }, note: "Daily budget", icon: BudgetIcon },
+              { label: "Planned spend", figure: { value: "$720" }, note: "Daily budget", icon: BudgetIcon },
               { label: "Reach", figure: { value: "18,400", estimated: true }, icon: ChartIcon },
               { label: "Clicks", figure: { value: null, reason: "Not available" }, note: "Nothing published yet" },
             ]}

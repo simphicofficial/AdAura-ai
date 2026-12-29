@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { AskDialog } from "@/components/app/ask-dialog";
 import { toast } from "@/components/app/toast";
-import { useCampaignLocal } from "./campaign-local";
 import { duplicateCampaign, renameCampaign } from "./manage-actions";
 
 type Props = { id: string; name: string; onClose: () => void };
@@ -41,26 +40,6 @@ export function NameDialog({ id, name, copy = false, onClose }: Props & { copy?:
       pendingText={copy ? "Copying…" : "Saving…"}
       error={problem}
       onSubmit={(values) => send(values.name)}
-      onClose={onClose}
-    />
-  );
-}
-
-/** Takes a campaign out of this browser's list. AdAura cannot delete a campaign yet, and says so. */
-export function RemoveDialog({ id, name, onClose }: Props) {
-  const router = useRouter();
-  const { change } = useCampaignLocal(id);
-  return (
-    <AskDialog
-      title="Delete campaign?"
-      description={`“${name}” leaves the campaign list in this browser. Your team still sees it, and you can bring it back from the list.`}
-      submit="Confirm"
-      destructive
-      onSubmit={() => {
-        change({ hidden: true });
-        onClose();
-        router.push("/campaigns");
-      }}
       onClose={onClose}
     />
   );

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Facts, FormMessage, PageTitle } from "@/components/app/page";
-import { planningFrom, startPlanning, storedBrief } from "@/features/campaigns/brief";
+import { planningOf, storedBrief } from "@/features/campaigns/brief";
 import { BriefForm } from "@/features/campaigns/brief-form";
 import { BriefSection } from "@/features/campaigns/brief-sections";
 import { BriefSummary } from "@/features/campaigns/brief-summary";
@@ -18,6 +18,7 @@ import { DraftProgress } from "@/features/planning/draft-progress";
 import { ProposalSummary } from "@/features/planning/proposal-summary";
 import type { ApprovalOut } from "@/features/shared/api-types";
 import { objectiveLabels, presentationLabels, todayInPakistan } from "@/features/shared/format";
+import { isUuid } from "@/lib/uuid";
 import { newIdempotencyKey } from "@/server/actions";
 import { getAuthorizedApiClient, toFailure } from "@/server/api";
 
@@ -27,7 +28,6 @@ export const metadata: Metadata = { title: "Campaign brief" };
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{ job?: string }>;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** True when the newest G1 approval was withdrawn by a later change and nothing replaced it (FR-095). */
 function approvalWithdrawn(decisions: ApprovalOut[]): boolean {
@@ -45,8 +45,8 @@ async function mainPhoto(campaignId: string): Promise<string | null> {
 export default async function CampaignBriefPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { id } = await params;
   const query = await searchParams;
-  if (!UUID.test(id)) return <NotFound />;
-  const jobId = query.job && UUID.test(query.job) ? query.job : undefined;
+  if (!isUuid(id)) return <NotFound />;
+  const jobId = query.job && isUuid(query.job) ? query.job : undefined;
 
   let loaded;
   try {
@@ -97,9 +97,9 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
   const upcoming = occasions.data?.occasions ?? null;
   const category = categoryFor(brand.data?.fields.fashion_category);
   const profile = brand.data?.fields;
-  const planning = latest ? planningFrom(latest.brief) : startPlanning(todayInPakistan(), profile?.target_audience ?? "");
-  const currency = latest?.brief.budget.currency ?? "PKR";
+  const { planning, currency } = planningOf(c, latest, todayInPakistan(), profile?.target_audience ?? "");
   const reviewing = c.stage === "plan_review" && latest !== null;
+  const finished = c.status === "completed";
   const settled = c.stage !== "brief" && c.stage !== "planning" && !reviewing && latest !== null;
   // The draft this page was following is ready: show it, as the prototype does.
   if (jobId && reviewing && !failed && c.can_edit) redirect(`/campaigns/${c.id}/plan`);
@@ -176,12 +176,16 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
                   </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    {c.stage === "planning" ? "A plan is being drafted." : "No plan yet. An Owner or Editor can ask AdAura to draft one."}
+                    {c.stage === "planning"
+                      ? "A plan is being drafted."
+                      : finished
+                        ? "This campaign has no plan."
+                        : "No plan yet. An Owner or Editor can ask AdAura to draft one."}
                   </p>
                 )}
               </BriefSection>
             </div>
-            <BriefSummary brief={{ ...storedBrief(c).values, ...planning }} category={category} currency={currency} photo={photo} note="Only an Owner or Editor can change this brief." />
+            <BriefSummary brief={{ ...storedBrief(c).values, ...planning }} category={category} currency={currency} photo={photo} note={finished ? "This campaign is finished, so its brief can no longer change." : "Only an Owner or Editor can change this brief."} />
           </div>
         </div>
       )}

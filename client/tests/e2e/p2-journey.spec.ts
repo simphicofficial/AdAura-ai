@@ -32,14 +32,15 @@ test("a first-time member reaches G1 through the guided journey", async ({ page,
   await expect(page.getByRole("heading", { name: "Plan your first campaign" })).toBeVisible();
   await page.getByRole("link", { name: "Business details" }).click();
   await page.getByRole("checkbox", { name: "Clothing" }).check();
+  await page.getByLabel("What makes your products special?").fill("Printed lawn, stitched in Lahore");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Brand name").fill("Noor Threads");
+  await page.getByLabel("Who do you want to reach?").fill("Women who buy lawn suits");
+  await page.getByLabel("Primary market").fill("Lahore, Pakistan");
+  await page.getByLabel("Monthly ad budget in USD").fill("150,000");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Finish setup" }).click();
   await expect(page).toHaveURL(`${origin}/desk`, { timeout: 15000 });
-  // Browser setup does not yet write the server brand required by G1.
-  await request.post(`${stubApi}/__stub/p2-reset`, { data: { campaigns: 0, brandComplete: true } });
-  await page.reload();
   await page.getByRole("link", { name: "New campaign" }).first().click();
   await page.getByLabel("Campaign name").fill("Lawn launch");
   await page.getByRole("radio", { name: /^Traffic/ }).check();
@@ -52,7 +53,7 @@ test("a first-time member reaches G1 through the guided journey", async ({ page,
 test("a returning member reaches G1 through fast launch from the calendar", async ({ page, request }) => {
   await request.post(`${stubApi}/__stub/p2-reset`, { data: { campaigns: 3, brandComplete: true } });
   await page.goto(`${origin}/occasions`);
-  await page.getByRole("link", { name: "Plan this campaign" }).click();
+  await page.getByRole("link", { name: "Plan a campaign →" }).click();
   await expect(page).toHaveURL(/\/campaigns\/new\?occasion=/);
   await expect(page.getByLabel("Occasion")).toHaveValue("Autumn edit launch");
   await expect(page.getByLabel("Product or collection")).not.toHaveValue("");

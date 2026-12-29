@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CampaignHeader } from "@/features/campaigns/campaign-header";
-import { loadAds } from "@/features/creative/load-ads";
+import { loadAds, loadCleanPictures } from "@/features/creative/load-ads";
 import { contentEditable, loadCampaign, onModel, planApproved } from "@/features/creative/load-campaign";
 import { loadFittings, loadModels, loadQuote, pictureLinks, read } from "@/features/creative/load-creative";
 import { loadProductImages } from "@/features/creative/load-product-images";
@@ -32,13 +32,14 @@ export default async function ProductsPage({ params, searchParams }: { params: P
 }
 
 async function PhotosAndAds({ campaign: c, startAtContent }: { campaign: CampaignDetail; startAtContent: boolean }) {
-  const [saved, library, inputs, ads, consent, modelQuote, brand] = await Promise.all([
+  const [saved, library, inputs, ads, consent, modelQuote, rewriteQuote, brand] = await Promise.all([
     loadProductImages(c.id),
     loadModels(),
     loadFittings(c.id),
     loadAds(c.id),
     read((client) => client.GET("/v1/models/consent")),
     loadQuote("model.generate"),
+    loadQuote("creative.copy_regenerate"),
     read((client) => client.GET("/v1/brand")),
   ]);
   if ("failure" in saved) return routeFailure(saved.failure);
@@ -49,7 +50,8 @@ async function PhotosAndAds({ campaign: c, startAtContent }: { campaign: Campaig
   // The chosen model comes first, so it is never among those left out.
   const shown = [...usable.filter((each) => each.id === chosen?.id), ...usable.filter((each) => each.id !== chosen?.id)].slice(0, MODELS_SHOWN);
   const { set } = ads.data!;
-  const pictures = await pictureLinks([...shown.map((each) => each.asset_id), ...(set?.items ?? []).map((item) => item.version?.asset_id)]);
+  const clean = await loadCleanPictures(c.id, set);
+  const pictures = await pictureLinks([...Object.values(clean), ...shown.map((each) => each.asset_id), ...(set?.items ?? []).map((item) => item.version?.asset_id)]);
   return (
     <Studio
       campaign={{ id: c.id, name: c.name, product: c.product_name, objective: c.objective, onModel: onModel(c) }}
@@ -60,8 +62,11 @@ async function PhotosAndAds({ campaign: c, startAtContent }: { campaign: Campaig
       chosenModel={chosen?.id ?? null}
       ads={ads.data!}
       pictures={pictures}
+      clean={clean}
+      accent={brand.data?.fields.accent_color ?? null}
       consent={consent.data ?? null}
       modelQuote={modelQuote}
+      rewriteQuote={rewriteQuote}
       canEdit={saved.canEdit && contentEditable(c)}
       startAtContent={startAtContent}
     />

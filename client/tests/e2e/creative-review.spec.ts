@@ -27,7 +27,7 @@ test("the shown ad is approved after the check, and nothing is published or spen
   await open(id);
   await expect(page.getByRole("figure", { name: "Facebook ad preview" })).toContainText("Har lamha, kuch khaas.");
   await expect(page.getByText("Check this claim.")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Campaign summary" })).toContainText("PKR 60,000");
+  await expect(page.getByRole("region", { name: "Campaign summary" })).toContainText("$60,000");
   await advice().click();
   await expect(page.getByText("9 out of 10").first()).toBeVisible();
   await expect(approve()).toBeDisabled();
@@ -129,12 +129,11 @@ test("without a choice or a plan the step says what comes first, and a Viewer ca
   await expect(rail().getByRole("button")).toHaveCount(0);
 });
 
-test("the ad is seen as each platform shows it, and can be kept for later", async ({ request }) => {
+test("the ad is seen as Facebook Feed shows it, and can be kept for later", async ({ request }) => {
   const id = await seedAds(request, "selected");
   await open(id);
-  await page.getByRole("button", { name: "Instagram" }).click();
-  await expect(page.getByRole("figure", { name: "Instagram ad preview" })).toBeVisible();
-  await expect(page.getByText("Preview only · Approval stays on Facebook")).toBeVisible();
+  await expect(page.getByRole("figure", { name: "Facebook ad preview" })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/instagram/i);
   await rail().getByRole("button", { name: "Save for later" }).click();
   await expect(page).toHaveURL(/\/campaigns$/);
   expect((await contentState(request, id)).selection.decisions).toHaveLength(0);

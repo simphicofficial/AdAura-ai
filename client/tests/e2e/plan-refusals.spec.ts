@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clerkTestsEnabled } from "./support/identity";
+import { clerkTestsEnabled, openReady } from "./support/identity";
 import { campaignId, control, decision, dialog, openAsOwner, origin, resetPlans, storedPlans, stubApi, stubState } from "./support/plan-page";
 
 // FR-027 to FR-031: what the plan screen says and keeps when something goes wrong, against the stub API.
@@ -14,7 +14,7 @@ const planUrl = (campaign = id) => `${origin}/campaigns/${campaign}/plan`;
 const save = (page: Page) => dialog(page).getByRole("button", { name: "Save plan" });
 
 async function openEditor(page: Page) {
-  await page.goto(planUrl());
+  await openReady(page, planUrl());
   await decision(page).getByRole("button", { name: "Edit plan" }).click();
 }
 
@@ -26,7 +26,7 @@ async function askForDraft(page: Page, notes: string) {
 test("a refused edit marks each field, in plain words, and keeps what was typed", async ({ page, request }) => {
   await openEditor(page);
   await dialog(page).getByLabel("Start date", { exact: true }).fill("2026-10-19");
-  await dialog(page).getByLabel("Total budget (PKR)").fill("70000");
+  await dialog(page).getByLabel("Total budget (USD)").fill("70000");
   await dialog(page).getByLabel("Tone").fill("   ");
   await dialog(page).getByLabel("Hashtags").fill("#New-Collection");
   await save(page).click();
@@ -38,7 +38,7 @@ test("a refused edit marks each field, in plain words, and keeps what was typed"
   await expect(dialog(page).getByRole("group", { name: "Phase 1" }).getByLabel("Phase start")).toHaveAccessibleDescription("Phases must follow each other without gaps.");
   await expect(dialog(page).getByRole("alert")).toContainText("The phase budgets do not add up to the planned spend.");
   await expect(dialog(page).getByText("6000000")).toHaveCount(0);
-  await expect(dialog(page).getByLabel("Total budget (PKR)")).toHaveValue("70000");
+  await expect(dialog(page).getByLabel("Total budget (USD)")).toHaveValue("70000");
   expect((await storedPlans(request, id)).versions).toHaveLength(1);
 });
 
@@ -52,7 +52,7 @@ test("too many hashtags are explained in plain words", async ({ page }) => {
 
 test("a cleared date or budget is caught before saving", async ({ page, request }) => {
   await openEditor(page);
-  for (const label of ["End date", "Total budget (PKR)"]) {
+  for (const label of ["End date", "Total budget (USD)"]) {
     const field = dialog(page).getByLabel(label);
     const before = await field.inputValue();
     await field.fill("");
@@ -105,7 +105,7 @@ test("offline, an edit and the notes for a new draft are kept", async ({ page, c
 });
 
 test("no credits for a new draft shows the way to more, and a lost answer after it is safe to repeat", async ({ page, request }) => {
-  await page.goto(planUrl());
+  await openReady(page, planUrl());
   await decision(page).getByRole("button", { name: "Ask for a new draft" }).click();
   await control(request, "next-write", { decide: "insufficient_credits" });
   await askForDraft(page, "Bolder launch week");
@@ -122,7 +122,7 @@ test("no credits for a new draft shows the way to more, and a lost answer after 
 
 for (const [trouble, words] of [["idempotency_in_progress", "still being recorded"], ["internal_error", "Something went wrong"]] as const) {
   test(`approving again after "${trouble}" repeats the same request`, async ({ page, request }) => {
-    await page.goto(planUrl());
+    await openReady(page, planUrl());
     await control(request, "next-write", { decide: trouble });
     for (let i = 0; i < 2; i++) {
       await decision(page).getByRole("button", { name: "Approve plan" }).click();
@@ -137,7 +137,7 @@ for (const [trouble, words] of [["idempotency_in_progress", "still being recorde
 }
 
 test("a decision someone else already made is explained", async ({ page, request }) => {
-  await page.goto(planUrl());
+  await openReady(page, planUrl());
   const { versions } = await storedPlans(request, id);
   await request.post(`${stubApi}/v1/campaigns/${id}/decisions`, {
     headers: { "Idempotency-Key": crypto.randomUUID() },
@@ -150,7 +150,7 @@ test("a decision someone else already made is explained", async ({ page, request
 });
 
 test("a version that does not exist is not called a missing plan", async ({ page }) => {
-  await page.goto(`${planUrl()}?version=9`);
+  await openReady(page, `${planUrl()}?version=9`);
   await expect(page.getByRole("heading", { name: "Version not found" })).toBeVisible();
   await expect(page.getByText("No plan yet")).toHaveCount(0);
   await page.getByRole("link", { name: "See the latest plan" }).click();
@@ -159,7 +159,7 @@ test("a version that does not exist is not called a missing plan", async ({ page
 
 test("a plan that cannot be read is not called a missing plan", async ({ page, request }) => {
   await control(request, "campaign-trouble", { fail: "version" });
-  await page.goto(planUrl());
+  await openReady(page, planUrl());
   await expect(page.getByRole("heading", { name: "The plan could not be loaded" })).toBeVisible();
   await expect(page.getByText("No plan yet")).toHaveCount(0);
   await control(request, "campaign-trouble");
@@ -168,16 +168,16 @@ test("a plan that cannot be read is not called a missing plan", async ({ page, r
 });
 
 test("opening the plan step early, or of an unknown campaign, says what to do", async ({ page, request }) => {
-  await page.goto(planUrl(await campaignId(request, "Everyday elegance")));
+  await openReady(page, planUrl(await campaignId(request, "Everyday elegance")));
   await expect(page.getByRole("heading", { name: "No plan yet" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Go to the brief" })).toBeVisible();
   await expect(decision(page)).toHaveCount(0);
-  await page.goto(planUrl(crypto.randomUUID()));
+  await openReady(page, planUrl(crypto.randomUUID()));
   await expect(page.getByRole("heading", { name: "Campaign not found" })).toBeVisible();
 });
 
 test("a member whose role changed cannot approve from an open page", async ({ page, request }) => {
-  await page.goto(planUrl());
+  await openReady(page, planUrl());
   await control(request, "next-write", { decide: "forbidden" });
   await decision(page).getByRole("button", { name: "Approve plan" }).click();
   await dialog(page).getByRole("button", { name: "Approve plan" }).click();
@@ -198,7 +198,7 @@ test("the longest plan fits every width", async ({ page, request }) => {
   await control(request, "long-plan", { campaignId: id });
   for (const width of [1440, 900, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(planUrl());
+    await openReady(page, planUrl());
     await expect(page.getByRole("region", { name: "Campaign timeline" }).getByRole("button")).toHaveCount(6);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     // Neither a label nor an amount may break inside a word: each stays on one line box.
@@ -210,7 +210,7 @@ test("the longest plan fits every width", async ({ page, request }) => {
         range.setEnd(node, node.textContent!.length);
         return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
       });
-    for (const text of ["Audience", "Hashtags", "PKR 10,000,000,000"]) expect(await lines(text), `${text} at ${width}`).toBe(1);
+    for (const text of ["Audience", "Hashtags", "$10,000,000,000"]) expect(await lines(text), `${text} at ${width}`).toBe(1);
     if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/long-${width}.png`, fullPage: true });
   }
   await resetPlans(request);

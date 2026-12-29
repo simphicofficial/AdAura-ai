@@ -49,13 +49,7 @@ export function AdText({ campaignId, setId, objective, item, quote, canEdit, app
         ) : (
           <>
             <Words copy={copy} />
-            {item.operation?.status === "running" && (
-              <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Spinner className="size-3.5" aria-hidden="true" />
-                Making the new version. This one stays until it is ready.
-              </p>
-            )}
-            {item.operation?.status === "failed" && <FormMessage tone="error">{item.operation.failure_message ?? "The change was not made."} This version stays, and nothing was charged.</FormMessage>}
+            <RewriteStatus item={item} />
             <div className="flex flex-wrap gap-2">
               {canEdit && (
                 <>
@@ -81,6 +75,19 @@ export function AdText({ campaignId, setId, objective, item, quote, canEdit, app
       {notes}
     </div>
   );
+}
+
+/** Where the latest rewrite of a text stands, while it runs and when it failed. */
+export function RewriteStatus({ item }: { item: ItemOut }) {
+  if (item.operation?.status === "running")
+    return (
+      <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Spinner className="size-3.5" aria-hidden="true" />
+        Making the new version. This one stays until it is ready.
+      </p>
+    );
+  if (item.operation?.status === "failed") return <FormMessage tone="error">{item.operation.failure_message ?? "The change was not made."} This version stays, and nothing was charged.</FormMessage>;
+  return null;
 }
 
 function Words({ copy }: { copy: AdTextOut }) {
@@ -248,7 +255,7 @@ function Rewrite({ at, item, quote, tone, approvalNote }: { at: Parameters<typeo
             disabled={!quote?.affordable}
             loading={running !== null}
             loadingText="Starting…"
-            onClick={() => quote && run("rewrite", { tone: wanted, over: at.version }, (key) => makeAgain(key, at, quote.rate_version, (tones as readonly string[]).includes(wanted) ? wanted : undefined), () => setOpen(false))}
+            onClick={() => quote && run("rewrite", { tone: wanted, over: at.version }, (key) => makeAgain(key, at, quote.rate_version, { tone: (tones as readonly string[]).includes(wanted) ? wanted : undefined }), () => setOpen(false))}
           >
             {quote ? `Rewrite for ${credits(quote.credits)}` : "Rewrite"}
           </Button>

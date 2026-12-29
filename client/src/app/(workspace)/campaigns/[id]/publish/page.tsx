@@ -6,6 +6,7 @@ import { CampaignHeader } from "@/features/campaigns/campaign-header";
 import { ctaLabels } from "@/features/creative/ad-words";
 import { loadAds } from "@/features/creative/load-ads";
 import { loadCampaign, planApproved } from "@/features/creative/load-campaign";
+import { destination } from "@/features/creative/drafts";
 import { pictureLinks, read } from "@/features/creative/load-creative";
 import { LockedStep } from "@/features/creative/locked-step";
 import { routeFailure } from "@/features/identity/route-failure";
@@ -73,6 +74,7 @@ async function Publish({ campaign: c }: { campaign: CampaignDetail }) {
       brand={brand.data?.fields.brand_name ?? ""}
       plan={{ audience, starts_on, days, total: Math.round(total_minor / 100), currency: budget.currency, occasion: occasion?.name ?? "" }}
       ad={{ src: asset ? (await pictureLinks([asset]))[asset] : undefined, headline: copy.headline, caption: copy.primary_text, description: copy.description, hashtags: copy.hashtags.join(" "), cta: ctaLabels[copy.cta] ?? copy.cta }}
+      url={destination(selection.destination_url ?? "")}
       canEdit={c.can_edit}
     />
   );

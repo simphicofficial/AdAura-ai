@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { FormMessage } from "@/components/app/page";
 import { AutoGrid, SectionCard } from "@/components/app/surface";
-import { FacebookIcon, InstagramIcon, LockIcon, TeamIcon, WarningIcon } from "@/components/icons";
+import { CreditsIcon, FacebookIcon, LockIcon, TeamIcon, WarningIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { PreviewNotice } from "@/features/preview/preview-notice";
 import { adAccounts, billing } from "@/features/preview/sample";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SettingsLinks } from "../organization/settings-links";
@@ -19,7 +20,6 @@ import { cn } from "@/lib/utils";
 // The presentation follows the reference. The existing local demo is still the only source.
 type Account = Omit<(typeof adAccounts)[number], "status"> & {
   status: "connected" | "expired" | "disconnected";
-  instagram: string;
 };
 
 type Role = "editor" | "viewer";
@@ -72,11 +72,10 @@ export function AccountsScreen({ canManage, limitReached, preview }: {
     ...item,
     name: i === 0 ? "Noor Threads, Main" : "Noor Bridal",
     page: i === 0 ? "Noor Threads" : "Noor Bridal",
-    instagram: i === 0 ? "@noorthreads" : "@noorbridal",
   })));
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState("");
-  const [panel, setPanel] = useState<"manage" | "page" | "instagram" | "disconnect" | "connect" | "roles" | null>(null);
+  const [panel, setPanel] = useState<"manage" | "page" | "disconnect" | "connect" | "roles" | null>(null);
   const [busy, setBusy] = useState(false);
   const used = accounts.filter(a => a.status !== "disconnected").length;
   const limit = limitReached ? billing.accounts.used : billing.accounts.total;
@@ -84,7 +83,7 @@ export function AccountsScreen({ canManage, limitReached, preview }: {
   const current = accounts.find(a => a.id === selected);
   const primary = accounts.find(a => a.status === "connected");
 
-  function open(account: Account, view: "manage" | "page" | "instagram") {
+  function open(account: Account, view: "manage" | "page") {
     setSelected(account.id);
     setPanel(view);
   }
@@ -111,6 +110,7 @@ export function AccountsScreen({ canManage, limitReached, preview }: {
       <header>
         <div><small>Workspace settings</small><h1>Ad <em>accounts.</em></h1></div>
         <div className="ac-controls">
+          <PreviewNotice className="mb-0" />
           <div className="ac-usage">
             <div className="ac-slots" aria-hidden>{Array.from({ length: limit }, (_, i) =>
               <div key={i} className={i < used ? "ac-filled" : ""} />)}</div>
@@ -149,7 +149,7 @@ export function AccountsScreen({ canManage, limitReached, preview }: {
               </button>
             </div>
             <div className="ac-pair">
-              {(["page", "instagram"] as const).map(field => {
+              {(["page", "account"] as const).map(field => {
                 const fb = field === "page";
                 const connected = account.status === "connected";
                 const status = connected ? "Connected" : account.status === "expired" ? "Expired" : "Disconnected";
@@ -157,21 +157,21 @@ export function AccountsScreen({ canManage, limitReached, preview }: {
                   <div className="ac-row">
                     <div className="ac-inline">
                       <span aria-hidden className={fb ? "ac-icon ac-Facebook" : "ac-icon"}>
-                        {fb ? <FacebookIcon size={21} /> : <InstagramIcon size={21} />}
+                        {fb ? <FacebookIcon size={21} /> : <CreditsIcon size={21} />}
                       </span>
-                      <h2>{fb ? "Facebook" : "Instagram"}</h2>
+                      <h2>{fb ? "Facebook" : "Meta ads"}</h2>
                     </div>
                     <span className={"ac-status ac-" + status}>{status}</span>
                   </div>
                   <div className="ac-copy">
-                    <small>{fb ? "Facebook Page" : "Instagram profile"}</small>
-                    <strong>{account[field]}</strong>
+                    <small>{fb ? "Facebook Page" : "Ad account"}</small>
+                    <strong>{fb ? account.page : account.name}</strong>
                   </div>
                   <div className="ac-row">
                     <p>{connected ? "Not synced yet" : "Publishing unavailable"}</p>
                     {canManage ? <button className="cm-link" disabled={busy}
-                      onClick={() => connected ? open(account, field) : reconnect(account)}>
-                      {connected ? fb ? "Edit page" : "Edit profile" : "Reconnect"}
+                      onClick={() => connected ? open(account, fb ? "page" : "manage") : reconnect(account)}>
+                      {connected ? fb ? "Edit page" : "Manage" : "Reconnect"}
                     </button> : <p>View only</p>}
                   </div>
                 </article>;
@@ -186,7 +186,7 @@ export function AccountsScreen({ canManage, limitReached, preview }: {
           <DialogTitle>{panel === "roles" ? "Roles & permissions" :
             panel === "connect" ? used >= limit ? "Account limit reached" : "Connect account" :
             panel === "disconnect" ? "Disconnect account?" :
-            panel === "page" ? "Edit Facebook Page" : panel === "instagram" ? "Edit Instagram profile" : current?.name}
+            panel === "page" ? "Edit Facebook Page" : current?.name}
           </DialogTitle>
           <DialogDescription>Preview only. Changes reset when you reload. No Meta login or live data is used.</DialogDescription>
           {panel === "connect" && (used >= limit ?
@@ -207,14 +207,14 @@ export function AccountsScreen({ canManage, limitReached, preview }: {
             onClick={() => update(current, { status:"disconnected" }, current.name + " disconnected in this preview.")}>
             Disconnect {current.name}
           </Button>}
-          {current && (panel === "page" || panel === "instagram") && (
+          {current && panel === "page" && (
             <form className="grid gap-5" onSubmit={event => {
               event.preventDefault();
               const value = String(new FormData(event.currentTarget).get("label")).trim();
-              if (value) update(current, { [panel]: value }, "Preview updated.");
+              if (value) update(current, { page: value }, "Preview updated.");
             }}>
-              <label className="bs-field">{panel === "page" ? "Facebook Page" : "Instagram profile"}
-                <input name="label" required pattern=".*\S.*" maxLength={80} defaultValue={current[panel]} />
+              <label className="bs-field">Facebook Page
+                <input name="label" required pattern=".*\S.*" maxLength={80} defaultValue={current.page} />
               </label>
               <Button type="submit">Save changes</Button>
             </form>

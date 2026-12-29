@@ -77,7 +77,7 @@ export default function DesignSystemPage() {
         <Card className="gap-4 px-6">
           <p className="text-[33px] leading-10 font-semibold tracking-tight">Hero, 33</p>
           <p className="text-[30px] leading-9 font-semibold tracking-tight">Page title, 30</p>
-          <p className="text-[28px] leading-8 font-semibold tabular-nums">PKR 27,804</p>
+          <p className="text-[28px] leading-8 font-semibold tabular-nums">$27,804</p>
           <p className="text-[19px] leading-[26px] font-semibold">Section title, 19</p>
           <p className="text-sm leading-[21px]">Body text is 14 on a 21 line. Labels never go below 12.</p>
           <p className="text-sm text-muted-foreground">Supporting text uses the same size in grey.</p>

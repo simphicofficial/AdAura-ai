@@ -15,7 +15,18 @@ export function NavLabel({ children }: { children: ReactNode }) {
   return <p className="px-2.5 text-[10px] font-semibold tracking-[0.15em] text-muted-foreground uppercase">{children}</p>;
 }
 
-export function NavLink({ href, label, icon: Icon, current = false, count }: { href: string; label: string; icon: AppIcon; current?: boolean; count?: number }) {
+/** The number of unread things beside a page. Nothing at zero. */
+export function CountBadge({ count }: { count: number }) {
+  if (!count) return null;
+  return (
+    <span className="grid h-5 min-w-5 place-items-center rounded-full bg-rusty-spice px-1.5 text-xs font-semibold text-white">
+      {count}
+      <span className="sr-only"> unread</span>
+    </span>
+  );
+}
+
+export function NavLink({ href, label, icon: Icon, current = false, badge }: { href: string; label: string; icon: AppIcon; current?: boolean; badge?: ReactNode }) {
   return (
     <Link
       href={href}
@@ -28,12 +39,7 @@ export function NavLink({ href, label, icon: Icon, current = false, count }: { h
       {/* The open page's icon is filled and drawn a little heavier. */}
       <Icon className={cn("size-[19px] shrink-0", current && "fill-current [fill-opacity:0.16] [stroke-width:2]")} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {!!count && (
-        <span className="grid h-5 min-w-5 place-items-center rounded-full bg-rusty-spice px-1.5 text-xs font-semibold text-white">
-          {count}
-          <span className="sr-only"> unread</span>
-        </span>
-      )}
+      {badge}
     </Link>
   );
 }

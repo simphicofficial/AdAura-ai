@@ -87,13 +87,10 @@ type Props = {
 
 /** Content review and its approval, G2 (FR-066 to FR-077), as in the prototype: the exact picture and text a person approves. It publishes nothing. */
 export function ReviewAd({ campaign, brand, photo, ads: { selection, reviews }, picture, text, src, facts, plan, fitting, quotes, canDecide }: Props) {
-  const { local } = useCampaignLocal(campaign.id);
   const { organization } = useOrganization();
   const name = organization?.name ?? (brand || "Your business");
   const copy = text.version!.copy_text!;
-  const { overlay = "None", overlayText = "" } = local.image ?? {};
-  const placement = local.content?.platform === "Instagram" ? "Instagram" : "Facebook";
-  const url = destination(local.content?.url ?? "");
+  const url = destination(selection.destination_url ?? "");
   const studio = `/campaigns/${campaign.id}/products`;
   const size = usePictureSize(src);
 
@@ -137,9 +134,9 @@ export function ReviewAd({ campaign, brand, photo, ads: { selection, reviews }, 
         </section>
 
         <Stage
-          {...{ name, placement, url, copy }}
+          {...{ name, url, copy }}
           addLink={canDecide ? `${studio}?edit=content` : null}
-          art={src ? <Artboard scene={{ finished: src, backdrop: backdrops[0], overlay: { spot: overlay, text: overlayText } }} label={`${itemName(picture)} for ${campaign.product}`} /> : <p className="p-6">The picture cannot be shown now. Reload to try again.</p>}
+          art={src ? <Artboard scene={{ finished: src, backdrop: backdrops[0] }} label={`${itemName(picture)} for ${campaign.product}`} /> : <p className="p-6">The picture cannot be shown now. Reload to try again.</p>}
         />
 
         <section aria-labelledby="summary-title" className="rv-card rv-summary">
@@ -180,7 +177,6 @@ export function ReviewAd({ campaign, brand, photo, ads: { selection, reviews }, 
         <details className="rv-more mt-2">
           <summary>What you&apos;re approving</summary>
           <p>{versions.join(" · ")}</p>
-          {overlay !== "None" && overlayText.trim() && <p>The text on the picture is kept in this browser and is not part of the approval yet.</p>}
           {selection.decisions.length > 0 && (
             <ol aria-label="Earlier decisions on the ad" className="grid gap-1.5">
               {selection.decisions.map((each) => (
@@ -195,7 +191,7 @@ export function ReviewAd({ campaign, brand, photo, ads: { selection, reviews }, 
           </Check>
         </section>
 
-        <Decision {...{ campaign, selection, placement, canDecide }} />
+        <Decision {...{ campaign, selection, canDecide }} />
       </div>
     </>
   );
@@ -217,24 +213,14 @@ function Check({ name, info, ok, children }: { name: string; info: string; ok: b
   );
 }
 
-/** The ad as a post, on the platform chosen above it. */
-function Stage({ name, placement, url, copy, addLink, art }: { name: string; placement: string; url: string; copy: { headline: string; primary_text: string; description: string; hashtags: string[]; cta: string }; addLink: string | null; art: ReactNode }) {
-  const [platform, setPlatform] = useState(placement);
-  const [seen, setSeen] = useState(placement);
-  if (seen !== placement) {
-    // The choice kept in this browser arrives after the first render.
-    setSeen(placement);
-    setPlatform(placement);
-  }
-  const instagram = platform === "Instagram";
-  const caption = <Caption key={platform} text={copy.primary_text} description={instagram ? copy.description : ""} tags={copy.hashtags.join(" ")} />;
-  const picture = <div className="demo-art">{art}</div>;
+/** The ad as a Facebook Feed post, the one place AdAura publishes to. */
+function Stage({ name, url, copy, addLink, art }: { name: string; url: string; copy: { headline: string; primary_text: string; description: string; hashtags: string[]; cta: string }; addLink: string | null; art: ReactNode }) {
   const button = ctaLabels[copy.cta] ?? copy.cta;
   const foot = (
     <div className="rv-foot">
       <div dir="auto">
         <strong>{copy.headline}</strong>
-        <p>{instagram ? "" : copy.description}</p>
+        <p>{copy.description}</p>
       </div>
       {url ? (
         <a href={url} target="_blank" rel="noopener noreferrer" className="rv-cta">
@@ -252,16 +238,12 @@ function Stage({ name, placement, url, copy, addLink, art }: { name: string; pla
   return (
     <section aria-label="Ad preview" className="rv-stage">
       <div className="rv-stage-head">
-        <div role="group" aria-label="Preview platform" className="rv-platforms">
-          {["Facebook", "Instagram"].map((each) => (
-            <button key={each} type="button" aria-pressed={each === platform} onClick={() => setPlatform(each)} className="rv-toggle">
-              {each}
-            </button>
-          ))}
+        <div className="rv-platforms">
+          <span className="rv-toggle rv-only">Facebook Feed</span>
         </div>
-        <p aria-live="polite">{platform === placement ? "Selected for approval" : `Preview only · Approval stays on ${placement}`}</p>
+        <p>Selected for approval</p>
       </div>
-      <figure aria-label={`${platform} ad preview`} className={instagram ? "rv-feed rv-ig" : "rv-feed"}>
+      <figure aria-label="Facebook ad preview" className="rv-feed">
         <div className="rv-brand">
           <b aria-hidden="true">{name.slice(0, 1).toUpperCase()}</b>
           <div>
@@ -269,17 +251,16 @@ function Stage({ name, placement, url, copy, addLink, art }: { name: string; pla
             <p>Sponsored</p>
           </div>
         </div>
-        {!instagram && caption}
-        {picture}
+        <Caption text={copy.primary_text} tags={copy.hashtags.join(" ")} />
+        <div className="demo-art">{art}</div>
         {foot}
-        {instagram && caption}
       </figure>
     </section>
   );
 }
 
 /** Four lines of the caption, and the rest on request when there is more. */
-function Caption({ text, description, tags }: { text: string; description: string; tags: string }) {
+function Caption({ text, tags }: { text: string; tags: string }) {
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
   const words = useRef<HTMLDivElement>(null);
@@ -295,7 +276,6 @@ function Caption({ text, description, tags }: { text: string; description: strin
     <div className="rv-caption">
       <div ref={words} dir="auto" className={open ? "rv-copy rv-expanded" : "rv-copy"}>
         <span>{text}</span>
-        {description && <p>{description}</p>}
         {tags && <div className="rv-tags">{tags}</div>}
       </div>
       {long && (
@@ -307,7 +287,7 @@ function Caption({ text, description, tags }: { text: string; description: strin
   );
 }
 
-function Decision({ campaign, selection, placement, canDecide }: { campaign: Props["campaign"]; selection: Ads["selection"]; placement: string; canDecide: boolean }) {
+function Decision({ campaign, selection, canDecide }: { campaign: Props["campaign"]; selection: Ads["selection"]; canDecide: boolean }) {
   const router = useRouter();
   const { run, running, error } = useCommand();
   const { local, change } = useCampaignLocal(campaign.id);
@@ -336,7 +316,7 @@ function Decision({ campaign, selection, placement, canDecide }: { campaign: Pro
 
   return (
     <aside aria-label="Approval" className="rv-card rv-approval">
-      <small>{placement} · Selected placement</small>
+      <small>Facebook Feed · Selected placement</small>
       <h2>{selection.approved ? "This ad is approved" : returned ? "Changes were asked for" : "Approve this ad?"}</h2>
       <p>
         {selection.approved

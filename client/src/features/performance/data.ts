@@ -57,14 +57,14 @@ export const adDays: AdDay[] = (() => {
       if (ad.id === "studio" && i >= DAYS - 7) ctr = 0.013;
       ctr *= 0.9 + rand() * 0.2;
       const clicks = Math.round(impressions * ctr);
-      const cpm = 560 + rand() * 90;
+      const cpm = 5.6 + rand() * 0.9;
       rows.push({
         ad: ad.id,
         date,
         impressions,
         reach: Math.round(impressions * (0.62 + rand() * 0.08)),
         clicks,
-        spend: Math.round((impressions / 1000) * cpm),
+        spend: Math.round((impressions / 1000) * cpm * 100) / 100,
       });
     }
   }
@@ -111,4 +111,4 @@ export function daily(from: string, to: string, campaign: string, ad?: AdId): Da
   return out;
 }
 
-export const plannedDailySpend = 7000;
+export const plannedDailySpend = 70;

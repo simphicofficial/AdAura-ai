@@ -8,9 +8,10 @@ import { Spinner } from "@/components/ui/spinner";
 import type { Category } from "@/features/overview/categories";
 import type { OccurrenceOut, PrefillOut } from "@/features/shared/api-types";
 import { sending } from "@/features/shared/sending";
+import { DEFAULT_CURRENCY } from "@/features/shared/format";
 import { createCampaign, type CreateState } from "./actions";
 import { BillingHint } from "./billing-hint";
-import { campaignFields, planProblem, planningFields, startPlanning, type Brief, type BriefField, type Planning } from "./brief";
+import { campaignFields, planProblem, startPlanning, type Brief, type BriefField } from "./brief";
 import { CampaignSections, PlanningSection } from "./brief-sections";
 import { BriefSummary } from "./brief-summary";
 import { useCampaignLocal } from "./campaign-local";
@@ -84,13 +85,14 @@ export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, o
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const data = new FormData(form, submitter);
     const intent = String(data.get("intent") ?? "save");
-    const problem = intent === "plan" ? planProblem(brief, "PKR") : null;
+    const problem = intent === "plan" ? planProblem(brief, DEFAULT_CURRENCY) : null;
     if (problem) {
       toast(problem.message, "warning");
       form.querySelector<HTMLElement>(`[name="${problem.field}"]`)?.focus();
       return;
     }
-    change({ brief: Object.fromEntries(planningFields.map((name) => [name, brief[name]])) as Planning });
+    // The campaign stores the rest.
+    change({ brief: { occasion: brief.occasion, notes: brief.notes } });
     setSent(intent);
     startTransition(() => formAction(data));
   }
@@ -134,9 +136,9 @@ export function NewCampaignForm({ prefill, idempotencyKey, planIdempotencyKey, o
       <div className="work">
         <div className="editor">
           <CampaignSections brief={brief} set={set} errors={state.fieldErrors} locked={saved ? campaignFields : []} category={category} />
-          <PlanningSection brief={brief} set={set} occasions={occasions} currency="PKR" />
+          <PlanningSection brief={brief} set={set} occasions={occasions} currency={DEFAULT_CURRENCY} />
         </div>
-        <BriefSummary brief={brief} category={category} currency="PKR" note="Your plan uses 1 credit. No ads will be published." />
+        <BriefSummary brief={brief} category={category} currency={DEFAULT_CURRENCY} note="Your plan uses 1 credit. No ads will be published." />
       </div>
 
       <footer className="campaign-footer">

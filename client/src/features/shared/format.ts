@@ -1,9 +1,16 @@
 /** Display helpers shared by the campaign, planning and occasion screens. */
 
-/** Minor units and an ISO currency code, shown without decimals: 6000000 PKR → "PKR 60,000". */
+/** The currency of every new amount (D72). A campaign saved in another one keeps it. */
+export const DEFAULT_CURRENCY = "USD";
+
+/** Minor units and an ISO currency code, with cents only where there are some: 6000000 USD → "$60,000", 1050 → "$10.50". */
 export function formatMoney(minor: number, currency: string): string {
-  return new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(minor / 100);
+  const digits = Math.round(minor) % 100 ? 2 : 0;
+  return new Intl.NumberFormat("en", { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(minor / 100);
 }
+
+/** A whole or decimal amount in the default currency: 24.15 → "$24.15". */
+export const dollars = (amount: number) => formatMoney(amount * 100, DEFAULT_CURRENCY);
 
 /** An ISO date (YYYY-MM-DD) as "23 Oct 2026", read in UTC so the day never shifts. */
 export function formatDay(iso: string): string {

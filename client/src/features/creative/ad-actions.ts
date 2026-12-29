@@ -29,13 +29,13 @@ export async function makeMissing(key: string, campaignId: string, setId: string
   );
 }
 
-/** Chooses the picture and text of the ad. Choosing others withdraws a standing approval. */
-export async function chooseAd(key: string, campaignId: string, pictureVersion: string, textVersion: string, revision: number): Promise<CommandResult> {
+/** Chooses the picture and text of the ad and, when it is given, the page its button opens. Choosing others withdraws a standing approval. */
+export async function chooseAd(key: string, campaignId: string, pictureVersion: string, textVersion: string, revision: number, link?: string): Promise<CommandResult> {
   return command(campaignId, key, "Your choice could not be saved.", (client, headers) =>
     client.PUT("/v1/campaigns/{campaign_id}/selection", {
       params: { path: { campaign_id: campaignId } },
       headers,
-      body: { visual_version_id: pictureVersion, copy_version_id: textVersion, expected_revision: revision },
+      body: { visual_version_id: pictureVersion, copy_version_id: textVersion, destination_url: link, expected_revision: revision },
     }),
   );
 }
@@ -65,16 +65,16 @@ export async function readAds(campaignId: string, setId: string, mark: string): 
   return setMark(data) === mark ? "running" : "done";
 }
 
-type Item = { campaignId: string; setId: string; itemId: string; version: number };
+export type Item = { campaignId: string; setId: string; itemId: string; version: number };
 const itemPath = ({ campaignId, setId, itemId }: Item) => ({ path: { campaign_id: campaignId, set_id: setId, item_id: itemId } });
 
-/** Paid: a new picture, or a rewritten text in the given tone. */
-export async function makeAgain(key: string, item: Item, rateVersion: number, tone?: string): Promise<CommandResult> {
+/** Paid: a new picture, or a rewritten text, in another tone or with what the member wants it to say. */
+export async function makeAgain(key: string, item: Item, rateVersion: number, wanted: { tone?: string; guidance?: string } = {}): Promise<CommandResult> {
   return command(item.campaignId, key, "The new version could not be started.", (client, headers) =>
     client.POST("/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/regenerate", {
       params: itemPath(item),
       headers,
-      body: { expected_version: item.version, rate_version: rateVersion, tone: tone ?? null },
+      body: { expected_version: item.version, rate_version: rateVersion, ...wanted },
     }),
   );
 }
@@ -100,7 +100,7 @@ export async function cropPicture(key: string, item: Item, crop: { aspect: strin
   );
 }
 
-export async function addPictureText(key: string, item: Item, overlay: { kind: string; percent: number | null; text: string | null }): Promise<CommandResult> {
+export async function addPictureText(key: string, item: Item, overlay: { kind: string; percent?: number | null; text?: string | null; spot?: string }): Promise<CommandResult> {
   return command(item.campaignId, key, "The text could not be added.", (client, headers) =>
     client.POST("/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/overlays", {
       params: itemPath(item),

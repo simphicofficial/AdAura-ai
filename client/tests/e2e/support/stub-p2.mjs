@@ -2,7 +2,7 @@
 // jobs, occasions and business settings. Each rule mirrors the FastAPI behavior the screens
 // depend on; the API's own tests cover the real rules. Test controls live under /__stub/.
 import { createHash, randomUUID } from "node:crypto";
-import { controlContent, resetContent, routeContent, syncContent } from "./stub-content.mjs";
+import { controlContent, resetContent, routeContent, shownPicture, syncContent } from "./stub-content.mjs";
 import { createEvents } from "./stub-events.mjs";
 import { controlModels, loseAnswer, resetModels, routeModels } from "./stub-models.mjs";
 
@@ -27,7 +27,8 @@ const NEXT = {
   content_approved: "The ad is approved. Set up publishing next.",
 };
 const MATERIAL = ["objective", "product_name", "product_description", "presentation_mode"];
-const EDITABLE = ["name", "objective", "product_name", "product_description", "presentation_mode"];
+const WISHES = ["audience", "starts_on", "days", "budget_minor", "budget_kind", "currency"];
+const EDITABLE = ["name", "objective", "product_name", "product_description", "presentation_mode", ...WISHES];
 
 const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
@@ -149,6 +150,7 @@ function newCampaign(fields) {
     id: randomUUID(), ...fields, status: "draft", stage: "brief", revision: 1, updated_at: at, created_at: at,
     brand_version_id: "00000000-0000-4000-8000-0000000000b1", brand_version: 1, created_by: "usr_stub", updated_by: null,
     history: [{ from_status: null, to_status: "draft", changed_by: "usr_stub", changed_at: at }],
+    wishes_saved_at: WISHES.some((name) => fields[name] != null) ? at : null,
   };
   state.campaigns.unshift(campaign);
   state.plans.set(campaign.id, []);
@@ -168,9 +170,18 @@ function guide(stage, mode) {
   };
 }
 
+/** The plan's dates and spend once it is past drafting, the brief's own before that (FR-092). */
+function planned(c) {
+  const plan = ["brief", "planning"].includes(c.stage) ? null : state.plans.get(c.id)?.at(-1)?.brief;
+  if (plan) return { starts_on: plan.starts_on, ends_on: plan.ends_on, total_minor: plan.total_minor, currency: plan.budget.currency, source: "plan" };
+  const total = c.budget_minor && (c.budget_kind === "lifetime" || c.days) ? totalOf({ amount_minor: c.budget_minor, kind: c.budget_kind }, c.days) : null;
+  if (!c.starts_on && !total) return null;
+  return { starts_on: c.starts_on ?? null, ends_on: c.starts_on && c.days ? addDays(c.starts_on, c.days - 1) : null, total_minor: total, currency: total ? c.currency : null, source: "brief" };
+}
+
 const summary = (c) => ({
   id: c.id, name: c.name, objective: c.objective, product_name: c.product_name, presentation_mode: c.presentation_mode,
-  status: c.status, stage: c.stage, revision: c.revision, updated_at: c.updated_at,
+  status: c.status, stage: c.stage, revision: c.revision, updated_at: c.updated_at, planned: planned(c), picture_asset_id: shownPicture(c),
 });
 
 // As the API: everything before publishing, the name while live, nothing once finished.
@@ -178,8 +189,9 @@ const editable = (c) => (c.status === "completed" ? [] : c.status === "active" |
 
 const detail = (c) => ({
   ...summary(c), product_description: c.product_description ?? null, brand_version_id: c.brand_version_id,
+  ...Object.fromEntries(WISHES.map((name) => [name, c[name] ?? null])), wishes_saved_at: c.wishes_saved_at ?? null,
   brand_version: c.brand_version, created_by: c.created_by, updated_by: c.updated_by, created_at: c.created_at,
-  editable_fields: editable(c), can_edit: state.role !== "viewer", status_history: c.history, guide: guide(c.stage, c.presentation_mode),
+  editable_fields: editable(c), can_edit: state.role !== "viewer" && editable(c).length > 0, can_delete: state.role !== "viewer", status_history: c.history, guide: guide(c.stage, c.presentation_mode),
 });
 
 function occurrenceDate(o) {
@@ -190,7 +202,7 @@ function draftBrief(start) {
   const starts = start.starts_on ?? addDays(TODAY, 3);
   const ends = addDays(starts, 14);
   const amount = start.budget_minor ?? 6_000_000;
-  const currency = start.currency ?? "PKR";
+  const currency = start.currency ?? "USD";
   const occasion = start.occasion_id ? state.occasions.find((o) => o.id === start.occasion_id) : null;
   const kind = start.budget_kind ?? "lifetime";
   const total = totalOf({ amount_minor: amount, kind }, DAYS_DRAFTED);
@@ -502,11 +514,23 @@ function answer(method, path, query, body, headers, ctx) {
         campaign.updated_at = now();
         campaign.updated_by = "usr_stub";
       }
+      if (changed.some((f) => WISHES.includes(f))) campaign.wishes_saved_at = now();
       if (material && ["plan_review", "creative_input", "content_review", "content_approved"].includes(campaign.stage)) {
         for (const d of state.decisions.get(campaign.id)) if (d.standing) Object.assign(d, { standing: false, superseded_at: now() });
         campaign.stage = "brief";
       }
       return { status: 200, body: detail(campaign) };
+    }
+    if ((rest === "" && method === "DELETE") || (rest === "/deletion" && method === "GET")) {
+      if (state.role === "viewer") return err(403, "forbidden", "Your role does not allow this.");
+      const blocked_by = !["draft", "review", "completed"].includes(campaign.status) ? "campaign_live" : ["planning", "generating"].includes(campaign.stage) ? "work_in_progress" : null;
+      const used = campaign.status !== "completed" && state.plans.get(campaign.id).some((version) => version.source === "fixture");
+      const counts_until = used ? "2027-01-15T07:00:00Z" : null;
+      if (method === "GET") return { status: 200, body: { blocked_by, counts_until, revision: campaign.revision } };
+      if (Number(query.get("expected_revision")) !== campaign.revision) return err(409, "stale_revision", "The campaign changed since you loaded it. Reload and try again.");
+      if (blocked_by) return err(409, blocked_by, "This campaign cannot be deleted now.");
+      state.campaigns = state.campaigns.filter((each) => each !== campaign);
+      return { status: 200, body: { counts_until } };
     }
     if (rest === "/plans" && method === "POST") return idem(headers, body, () => {
       state.planStarts.push(body);

@@ -13,6 +13,7 @@ import { DraftProgress } from "@/features/planning/draft-progress";
 import { PlanDecision } from "@/features/planning/plan-decision";
 import { PlanHistory, PlanView } from "@/features/planning/plan-view";
 import { languageLabel } from "@/features/brand/language-label";
+import { isUuid } from "@/lib/uuid";
 import { getAuthorizedApiClient, toFailure } from "@/server/api";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,6 @@ export const metadata: Metadata = { title: "Review your campaign plan" };
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{ version?: string }>;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** In place of the plan when there is none to show, with the way on. */
 function PlanMissing({ title, action, children }: { title: string; action: ReactNode; children: ReactNode }) {
@@ -46,7 +46,7 @@ function PlanMissing({ title, action, children }: { title: string; action: React
 export default async function PlanPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { id } = await params;
   const { version: rawVersion } = await searchParams;
-  if (!UUID.test(id)) return <NotFound />;
+  if (!isUuid(id)) return <NotFound />;
   const asked = /^[1-9]\d*$/.test(rawVersion ?? "") ? Number(rawVersion) : undefined;
 
   let loaded;

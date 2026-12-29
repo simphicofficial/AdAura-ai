@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { campaigns, date, day, exportReport, format, labels, metrics, number, platforms, primary, records, sum, type Metric, type Sample } from "./report-data";
+import { PreviewNotice } from "@/features/preview/preview-notice";
+import { campaigns, date, day, exportReport, format, labels, metrics, number, primary, records, sum, type Metric, type Sample } from "./report-data";
 
 function Trend({ rows, metric, onMetric }: { rows: Sample[]; metric: Metric; onMetric: (m: Metric) => void }) {
   const [group, setGroup] = useState("Daily");
@@ -81,14 +82,14 @@ function Mix({ rows }: { rows: Sample[] }) {
   const total = sum(rows);
   return (
     <section className="pa-panel">
-      <div className="pa-row"><h2>Platform mix</h2><small>Click share</small></div>
-      {platforms.map(platform => {
-        const matches = rows.filter(r => r.platform === platform);
+      <div className="pa-row"><h2>Campaign mix</h2><small>Click share</small></div>
+      {campaigns.map(campaign => {
+        const matches = rows.filter(r => r.campaign === campaign);
         if (!matches.length) return null;
         const stats = sum(matches);
         const share = total.clicks ? stats.clicks * 100 / total.clicks : 0;
-        return <div key={platform} className="pa-break">
-          <div className="pa-row"><strong>{platform}</strong><strong>{share.toFixed(1)}%</strong></div>
+        return <div key={campaign.id} className="pa-break">
+          <div className="pa-row"><strong>{campaign.name}</strong><strong>{share.toFixed(1)}%</strong></div>
           <Bar percent={share} />
           <div className="pa-row"><p>{number(stats.clicks)} clicks</p><p>{format("roas", stats.roas)} ROAS</p></div>
         </div>;
@@ -105,10 +106,10 @@ function Breakdown({ rows }: { rows: Sample[] }) {
   const [order, setOrder] = useState("-spend");
   const desc = order.startsWith("-");
   const sort = order.replace("-", "") as Metric;
-  const items = campaigns.flatMap(campaign => platforms.flatMap(platform => {
-    const subset = rows.filter(r => r.campaign === campaign && r.platform === platform);
-    return subset.length ? [{ campaign, platform, ...sum(subset) }] : [];
-  })).sort((a,b) => (a[sort] - b[sort]) * (desc ? -1 : 1));
+  const items = campaigns.flatMap(campaign => {
+    const subset = rows.filter(r => r.campaign === campaign);
+    return subset.length ? [{ campaign, ...sum(subset) }] : [];
+  }).sort((a,b) => (a[sort] - b[sort]) * (desc ? -1 : 1));
   return (
     <section className="pa-panel">
       <div className="pa-row">
@@ -120,16 +121,16 @@ function Breakdown({ rows }: { rows: Sample[] }) {
       </div>
       <div className="pa-table">
         <div className="pa-line pa-head">
-          <p>Campaign / Platform</p>
+          <p>Campaign</p>
           {primary.map(m => <button key={m} className="cm-link" onClick={() => setOrder((sort === m && desc ? "" : "-") + m)}>
             {m === "ctr" ? "CTR" : labels[m]}{sort === m && (desc ? " ↓" : " ↑")}
           </button>)}
         </div>
         {items.map(item => (
-          <div key={item.campaign.id + item.platform} className="pa-line">
+          <div key={item.campaign.id} className="pa-line">
             <div className="pa-name">
               <Image src={item.campaign.image} alt="" width={42} height={50} unoptimized className="pa-thumb" />
-              <div><strong>{item.campaign.name}</strong><p>{item.platform}</p></div>
+              <div><strong>{item.campaign.name}</strong><p>Facebook Feed</p></div>
             </div>
             {primary.map(m => <div key={m} className="pa-cell">
               <p>{labels[m]}</p><strong aria-label={labels[m] + " " + format(m, item[m])}>{format(m, item[m])}</strong>
@@ -156,13 +157,13 @@ function Weekdays({ rows }: { rows: Sample[] }) {
 
 function Calculator({ clicks }: { clicks: number }) {
   const [rate, setRate] = useState("2");
-  const [order, setOrder] = useState("3500");
+  const [order, setOrder] = useState("35");
   const revenue = clicks * Math.min(100, Math.max(0, Number(rate))) * Math.min(1e9, Math.max(0, Number(order))) / 100;
   return <section className="pa-panel">
     <h2>Revenue calculator</h2><p>Estimate revenue from {number(clicks)} clicks.</p>
     <div className="pa-row">
       <label>Conversion rate (%)<input type="number" min={0} max={100} step="any" value={rate} onChange={e => setRate(e.target.value)} /></label>
-      <label>Average order (PKR)<input type="number" min={0} max={1e9} value={order} onChange={e => setOrder(e.target.value)} /></label>
+      <label>Average order (USD)<input type="number" min={0} max={1e9} value={order} onChange={e => setOrder(e.target.value)} /></label>
     </div>
     <small>Estimated revenue</small><h2 aria-live="polite">{format("revenue", revenue)}</h2>
   </section>;
@@ -170,16 +171,16 @@ function Calculator({ clicks }: { clicks: number }) {
 
 export function ExecutiveReport({ state, initialCampaign }: { state: string; initialCampaign?: string }) {
   const [campaign, setCampaign] = useState(state === "empty" ? "empty" : initialCampaign ?? "");
-  const [platform, setPlatform] = useState("");
   const [period, setPeriod] = useState(7);
   const [metric, setMetric] = useState<Metric>("clicks");
-  const rows = records.filter(r => r.offset < period && (!campaign || r.campaign.id === campaign) && (!platform || r.platform === platform));
+  const rows = records.filter(r => r.offset < period && (!campaign || r.campaign.id === campaign));
   const total = sum(rows);
   return (
     <div className="pa">
       <header>
         <div><small>Analytics · Sample data</small><h1>Campaign <em>performance.</em></h1></div>
         <div className="cm-actions">
+          <PreviewNotice className="mb-0" />
           <button className="pa-outline" disabled={!rows.length} onClick={() => window.print()}>Print / PDF</button>
           <button className="cm-primary" disabled={!rows.length} onClick={() => exportReport(rows)}>Export CSV ↓</button>
         </div>
@@ -189,10 +190,6 @@ export function ExecutiveReport({ state, initialCampaign }: { state: string; ini
           <option value="">All sample campaigns</option>
           {campaigns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           {!rows.length && <option value={campaign}>No sample results</option>}
-        </select>
-        <select aria-label="Platform" value={platform} onChange={e => setPlatform(e.target.value)}>
-          <option value="">Both platforms</option>
-          {platforms.map(p => <option key={p}>{p}</option>)}
         </select>
         <select aria-label="Report period" value={period} onChange={e => setPeriod(Number(e.target.value))}>
           {[7, 30, 90].map(n => <option key={n} value={n}>Last {n} days</option>)}

@@ -5,7 +5,7 @@ import { useId, type ReactNode } from "react";
 import Image from "next/image";
 import type { Category } from "@/features/overview/categories";
 import type { OccurrenceOut } from "@/features/shared/api-types";
-import { goals, occasionNamed, occasionRef, photoStyles, type Brief, type BriefField } from "./brief";
+import { goals, MAX_DAYS, occasionNamed, occasionRef, photoStyles, type Brief, type BriefField } from "./brief";
 import { stylePhoto } from "./sample-photo";
 
 const goalIcons: Record<string, string> = {
@@ -134,7 +134,7 @@ export function CampaignSections({ brief, set, errors = {}, locked = [], categor
   );
 }
 
-/** Audience, dates and budget. They guide the plan and stay in this browser until it is drafted. */
+/** Audience, dates and budget. They are saved with the campaign and guide its plan. */
 export function PlanningSection({ brief, set, errors = {}, locked = [], occasions, currency, notes, children }: Shared & { occasions: OccurrenceOut[] | null; currency: string; notes?: boolean; children?: ReactNode }) {
   const list = useId();
   const shared = { errors, locked };
@@ -169,7 +169,7 @@ export function PlanningSection({ brief, set, errors = {}, locked = [], occasion
           {(control) => <input {...control} {...typed("starts_on")} type="date" />}
         </Field>
         <Field name="days" label="Duration in days" {...shared}>
-          {(control) => <input {...control} {...typed("days")} type="number" min={1} max={365} step={1} />}
+          {(control) => <input {...control} {...typed("days")} type="number" min={1} max={MAX_DAYS} step={1} />}
         </Field>
         <Field name="budget_kind" label="Budget type" {...shared}>
           {(control) => (
@@ -190,7 +190,7 @@ export function PlanningSection({ brief, set, errors = {}, locked = [], occasion
       </div>
       <input type="hidden" name="occasion_ref" value={known ? occasionRef(known) : ""} />
       <input type="hidden" name="currency" value={currency} />
-      <p className="note">Choose 1–365 days. A lifetime budget covers the entire campaign.</p>
+      <p className="note">Choose 1–{MAX_DAYS} days. A lifetime budget covers the entire campaign.</p>
       {children}
     </BriefSection>
   );

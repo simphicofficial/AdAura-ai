@@ -26,7 +26,7 @@ const REWRITES = { roman_urdu: ["Nayi shaam, naya andaaz.", "Emerald chiffon jo 
 const REFUSED = {
   generation_in_progress: [409, "Content is already being generated for this campaign."], set_stale: [409, "The campaign changed after this was generated. Generate a new set."],
   item_not_ready: [409, "This item has nothing to change yet."], item_in_progress: [409, "This is still being worked on. Try again when it is done."],
-  stale_version: [409, "This changed since you loaded it. Reload and try again."], invalid_overlay: [422, "Check the overlay's kind, percentage and text."],
+  stale_version: [409, "This changed since you loaded it. Reload and try again."], invalid_overlay: [422, "Use plain words without links for the text on the picture."],
   invalid_instruction: [422, "Write the change in 3 to 300 characters, without links."], invalid_edit: [422, "The text does not fit Facebook Feed. Check the findings."],
   nothing_to_change: [409, "That is what the item already shows."], crop_not_possible: [409, "This picture is too small to crop to that shape."],
   already_current: [409, "The item already shows that version."], already_decided: [409, "This recommendation was already accepted or rejected."],
@@ -64,7 +64,7 @@ const inputsOf = (campaign, deps) => JSON.stringify([deps.plan(campaign)?.id, in
 function fingerprint(campaign, desk, deps) {
   const [visual, copy] = [shown(desk.choice.visual), shown(desk.choice.copy)];
   const parts = [visual, copy, visual?.review?.status === "reviewed" && visual.review, copy?.review?.status === "reviewed" && copy.review, deps.plan(campaign)];
-  return parts.every(Boolean) ? createHash("sha256").update(parts.map((part) => part.id).join()).digest("hex") : null;
+  return parts.every(Boolean) ? createHash("sha256").update([...parts.map((part) => part.id), desk.choice.link].join()).digest("hex") : null;
 }
 
 /** What the database's triggers do: stale sets leave the selection, a changed selection withdraws G2, the stage follows. */
@@ -86,6 +86,9 @@ export function syncContent(campaign, deps) {
 
 function addVersion(desk, item, fields) {
   const version = { id: randomUUID(), number: item.versions.length + 1, at: new Date().toISOString(), by: "usr_stub", overlays: [], crop: null, aspect: "4:5", asset: null, copy: null, source: null, review: { id: randomUUID(), status: "pending", reads: 0, decision: null }, ...fields };
+  // A drawn picture keeps the clean one it was drawn from.
+  const clean = (version.overlays.length || version.crop) && item.versions.findLast((each) => each.source === version.source && !each.overlays.length && !each.crop);
+  version.parent = clean ? clean.id : null;
   item.versions.push(version);
   Object.assign(item, { shown: item.versions.length - 1, status: "ready", failure: null, revision: item.revision + 1 });
   if (desk.choice.visual === item || desk.choice.copy === item) desk.choice.revision += 1;
@@ -152,7 +155,7 @@ function finishReview(item, review) {
 }
 
 const versionView = (v) => ({
-  id: v.id, number: v.number, origin: v.origin, parent_version_id: null, asset_id: v.asset, width: v.asset ? 1080 : null, height: v.asset ? (v.aspect === "1:1" ? 1080 : 1350) : null, aspect: v.asset ? v.aspect : null,
+  id: v.id, number: v.number, origin: v.origin, parent_version_id: v.parent, asset_id: v.asset, width: v.asset ? 1080 : null, height: v.asset ? (v.aspect === "1:1" ? 1080 : 1350) : null, aspect: v.asset ? v.aspect : null,
   copy_text: v.copy, overlays: v.overlays, crop: v.crop && { aspect: v.crop.aspect, focus_x: v.crop.x, focus_y: v.crop.y }, derivative: Boolean(v.overlays.length || v.crop), overlay_coverage_high: v.overlays.length > 2,
   model: null, prompt_version: null, format_check: { profile: "facebook_feed.v1", outcome: "passed", findings: [] }, created_by: v.by, created_at: v.at,
 });
@@ -184,6 +187,9 @@ const reviewView = (campaign, v, deps) => ({
   policy_checklist: "meta_policy.v1", policy_label: "AdAura advice, not Meta's review decision", plan_version_id: deps.plan(campaign).id, brand_version: 1, failure_code: v.review.failure ? "model_unavailable" : null, failure_message: v.review.failure ?? null, retry_at: null, created_at: v.at, finished_at: null,
 });
 
+/** The selected picture, or the main product photo before one is selected (FR-092). */
+export const shownPicture = (campaign) => shown(deskOf(campaign).choice.visual)?.asset ?? inputOf(campaign.id).primary_asset_id ?? null;
+
 function selectionView(campaign, desk, deps) {
   const blockers = campaign.stage === "generating" ? ["generation_in_progress"] : [];
   const side = (name) => {
@@ -198,7 +204,7 @@ function selectionView(campaign, desk, deps) {
   };
   const [visual, copy_text] = [side("visual"), side("copy")];
   return {
-    campaign_id: campaign.id, id: desk.choice.id, revision: desk.choice.revision, visual, copy_text, stage: campaign.stage, fingerprint: fingerprint(campaign, desk, deps), blockers, approved: campaign.stage === "content_approved",
+    campaign_id: campaign.id, id: desk.choice.id, revision: desk.choice.revision, visual, copy_text, destination_url: desk.choice.link ?? null, stage: campaign.stage, fingerprint: fingerprint(campaign, desk, deps), blockers, approved: campaign.stage === "content_approved",
     ready_for_approval: blockers.length === 0 && campaign.stage === "content_review", prioritized_review_id: visual.review_id, decisions: [...desk.decisions].reverse(),
   };
 }
@@ -279,6 +285,8 @@ export function routeContent(method, path, query, body, headers, deps) {
     if (item.status !== "ready") return refuse("item_not_ready");
     if (args.expected_version !== undefined && args.expected_version !== now.number) return refuse("stale_version");
     if (item.op?.status === "running") return refuse("item_in_progress");
+    if (args.guidance && (item.kind !== "copy" || args.guidance.length > 600 || LINK.test(args.guidance))) return refuse("invalid_request", { fields: ["guidance"] });
+    if (args.guidance) item.guidance = args.guidance;
     let rate = null;
     let make;
     const clean = () => picture(SAMPLES[(SAMPLES.indexOf(now.source) + 1) % SAMPLES.length]);
@@ -293,9 +301,13 @@ export function routeContent(method, path, query, body, headers, deps) {
       make = () => picture(now.source, now.overlays, crop);
     } else if (action === "overlays") {
       if (args.kind === "discount" && !args.text && !(args.percent >= 1 && args.percent <= 90)) return refuse("invalid_overlay", { fields: ["percent"] });
-      if ((args.text ?? "").length > 40 || LINK.test(args.text ?? "")) return refuse("invalid_overlay", { fields: ["text"] });
+      if (args.kind === "none" && !now.overlays.length) return refuse("nothing_to_change");
+      if (args.kind === "message" && !(args.text?.trim() && ["top_left", "centre", "bottom_left"].includes(args.spot))) return refuse("invalid_overlay", { fields: ["spot"] });
+      if ((args.text ?? "").length > (args.kind === "message" ? 55 : 40) || LINK.test(args.text ?? "")) return refuse("invalid_overlay", { fields: ["text"] });
       const text = args.text?.trim() || { discount: `${args.percent}% OFF`, limited_offer: "LIMITED OFFER", cta: CTA_TEXT[CTAS[campaign.objective][0]] }[args.kind];
-      make = () => picture(now.source, [...now.overlays.filter((each) => each.kind !== args.kind), { kind: args.kind, text }], now.crop);
+      // A message and the badges replace each other, as in overlays.py `merge`.
+      const kept = now.overlays.filter((each) => args.kind !== "message" && each.kind !== "message" && each.kind !== args.kind);
+      make = () => picture(now.source, args.kind === "none" ? [] : [...kept, { kind: args.kind, text, spot: args.spot ?? null }], now.crop);
     } else if (action === "edit") {
       const copy = { ...now.copy, ...Object.fromEntries(["primary_text", "headline", "description", "hashtags", "cta"].filter((f) => args[f] != null).map((f) => [f, args[f]])) };
       if (JSON.stringify(copy) === JSON.stringify(now.copy)) return refuse("nothing_to_change");
@@ -370,7 +382,8 @@ export function routeContent(method, path, query, body, headers, deps) {
   if (route[2] === "selection") return idem(headers, { ...body, campaign: campaign.id }, () => {
     if (campaign.stage === "generating") return err(409, "generation_in_progress", "Content is being generated. Try again when it is done.");
     if (body.expected_revision !== desk.choice.revision) return err(409, "stale_revision", "The selection changed since you loaded it. Reload and try again.");
-    const next = { visual: desk.choice.visual, copy: desk.choice.copy };
+    if (body.destination_url && !URL.canParse(body.destination_url)) return err(422, "invalid_link", "Check the website link and try again.", { field_errors: { destination_url: "Enter the full address of a page on your website, such as https://yourstore.com/product." } });
+    const next = { visual: desk.choice.visual, copy: desk.choice.copy, link: body.destination_url ?? desk.choice.link };
     for (const [side, id] of [["visual", body.visual_version_id], ["copy", body.copy_version_id]]) {
       if (!id) continue;
       const found = items.find(({ item }) => item.kind === side && shown(item)?.id === id);
@@ -378,7 +391,7 @@ export function routeContent(method, path, query, body, headers, deps) {
       next[side] = found.item;
     }
     const before = campaign.stage;
-    if (next.visual !== desk.choice.visual || next.copy !== desk.choice.copy) Object.assign(desk.choice, next, { id: desk.choice.id ?? randomUUID(), revision: desk.choice.revision + 1 });
+    if (["visual", "copy", "link"].some((part) => next[part] !== desk.choice[part])) Object.assign(desk.choice, next, { id: desk.choice.id ?? randomUUID(), revision: desk.choice.revision + 1 });
     syncContent(campaign, deps);
     return { status: 200, body: { ...selectionView(campaign, desk, deps), approval_withdrawn: before === "content_approved" && campaign.stage !== before } };
   });
@@ -402,7 +415,7 @@ export function controlContent(method, path, body, query, deps) {
   if (method === "GET") {
     const campaign = deps.campaign(query.get("campaignId"));
     const desk = syncContent(campaign, deps);
-    return { status: 200, body: { stage: campaign.stage, sets: desk.sets.map((set) => summary(campaign, set)), selection: selectionView(campaign, desk, deps), versions: desk.sets.flatMap((set) => set.items.map((item) => item.versions.length)) } };
+    return { status: 200, body: { stage: campaign.stage, sets: desk.sets.map((set) => summary(campaign, set)), selection: selectionView(campaign, desk, deps), versions: desk.sets.flatMap((set) => set.items.map((item) => item.versions.length)), pictureText: desk.choice.visual ? shown(desk.choice.visual).overlays : null, guidance: desk.sets.flatMap((set) => set.items).find((item) => item.guidance)?.guidance ?? null } };
   }
   const campaign = deps.campaign(body.campaignId);
   if (body.language) language = body.language;

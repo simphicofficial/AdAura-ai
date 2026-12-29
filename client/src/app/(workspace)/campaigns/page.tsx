@@ -5,7 +5,7 @@ import { PageTitle } from "@/components/app/page";
 import { TableSkeleton } from "@/components/app/skeletons";
 import { CampaignDetailsSheet } from "@/features/campaigns/campaign-details-sheet";
 import { CampaignList } from "@/features/campaigns/campaign-list";
-import { loadAllCampaigns, loadPlanDates } from "@/features/campaigns/load";
+import { loadAllCampaigns, loadCampaignPictures } from "@/features/campaigns/load";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { categoryFor } from "@/features/overview/categories";
@@ -15,12 +15,12 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Campaigns" };
 
 export default async function CampaignsPage() {
-  let me, loaded, brand, plans;
+  let me, loaded, brand, pictures;
   try {
     const client = await getAuthorizedApiClient();
     [me, loaded, brand] = await Promise.all([getMe(), loadAllCampaigns(client), client.GET("/v1/brand")]);
-    // Not awaited: the rows show first and their dates and budget follow.
-    plans = loadPlanDates(client, loaded.campaigns ?? []);
+    // Not awaited: the rows show first and their pictures follow.
+    pictures = loadCampaignPictures(loaded.campaigns ?? []);
   } catch {
     return (
       <>
@@ -58,7 +58,7 @@ export default async function CampaignsPage() {
       {loaded.campaigns ? (
         <>
           <Suspense fallback={<TableSkeleton />}>
-            <CampaignList campaigns={loaded.campaigns} canCreate={canCreate} category={categoryFor(brand.data?.fields.fashion_category)} plans={plans} />
+            <CampaignList campaigns={loaded.campaigns} canCreate={canCreate} category={categoryFor(brand.data?.fields.fashion_category)} pictures={pictures} />
           </Suspense>
           {loaded.more && <p className="text-sm text-muted-foreground">Showing the newest {loaded.campaigns.length} campaigns.</p>}
         </>

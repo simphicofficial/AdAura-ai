@@ -105,7 +105,7 @@ export function Primitives() {
             <Input id="f-count" type="number" defaultValue={4} />
           </FormField>
           <FormField label="Daily budget" htmlFor="f-budget">
-            <AffixInput id="f-budget" prefix="PKR" type="number" defaultValue={2500} />
+            <AffixInput id="f-budget" prefix="$" type="number" defaultValue={25} />
           </FormField>
           <FormField label="Launch date" htmlFor="f-date">
             <Input id="f-date" type="date" defaultValue="2027-01-15" />

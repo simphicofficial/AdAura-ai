@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PlanOut } from "@/features/shared/api-types";
-import { toMinor } from "@/features/shared/format";
+import { DEFAULT_CURRENCY, toMinor } from "@/features/shared/format";
 import { formValues } from "@/features/shared/sending";
 import { type ActionState, idempotencyKeyFrom, nextKeyAfter, refused, requireSession, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
@@ -34,7 +34,7 @@ export async function editPlan(_previous: ActionState, form: FormData): Promise<
   await requireSession();
   const campaignId = String(form.get("campaign_id") ?? "");
   const version = Number(form.get("version"));
-  const currency = String(form.get("currency") ?? "PKR");
+  const currency = String(form.get("currency") ?? DEFAULT_CURRENCY);
   const count = Math.min(Number(form.get("phase_count")) || 0, 12);
   const phases = Array.from({ length: count }, (_, i) => ({
     name: String(form.get(`phases.${i}.name`) ?? "").trim(),
@@ -57,7 +57,7 @@ export async function editPlan(_previous: ActionState, form: FormData): Promise<
     tone: String(form.get("tone") ?? "").trim(),
     starts_on: formDay(form, "starts_on"),
     ends_on: formDay(form, "ends_on"),
-    budget: budget ? { amount_minor: budget, currency: currency as "PKR", kind: kind as "daily" | "lifetime" } : null,
+    budget: budget ? { amount_minor: budget, currency: currency as "USD", kind: kind as "daily" | "lifetime" } : null,
     phases,
     hashtags,
   };

@@ -1,3 +1,4 @@
+import { RESUME_SETUP } from "@/features/brand/setup";
 import { auth } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -71,7 +72,7 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
             Complete the brand profile before creating a campaign.
           </FormMessage>
           <Button asChild>
-            <Link href="/onboarding">Finish brand setup</Link>
+            <Link href={RESUME_SETUP}>Finish brand setup</Link>
           </Button>
         </div>
       </Blocked>

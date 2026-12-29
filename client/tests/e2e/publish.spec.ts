@@ -23,15 +23,20 @@ test("an ad that is not approved cannot be scheduled", async ({ request }) => {
   await expect(page.getByRole("button", { name: "Generate posting schedule" })).toHaveCount(0);
 });
 
-test("a schedule splits the whole budget, checks the ad and says that nothing was sent", async ({ request }) => {
+test("a schedule spreads the whole budget over Facebook posts, checks the ad and says that nothing was sent", async ({ request }) => {
   const id = await seedAds(request, "approved");
   await open(id);
-  await page.getByRole("button", { name: "PKR 20,000" }).click();
+  await expect(page.getByLabel("Design preview")).toContainText("nothing is sent to Meta");
+  await page.getByRole("button", { name: "$200" }).click();
   await generate();
-  await expect(page.getByText(/^Facebook · \d+ posts$/).locator("..")).toContainText("PKR 10,000");
+  await expect(page.getByText(/^Facebook Feed · \d+ posts$/).locator("..")).toContainText("$200");
   await page.getByRole("button", { name: /Discovery/ }).click();
-  await expect(page.getByText(/^Facebook · \d+ posts$/).locator("..")).toContainText("PKR 7,000");
-  await expect(page.getByRole("region", { name: "Campaign score" })).toContainText("out of 100");
+  await expect(page.getByLabel("Posts per week")).toHaveValue("5");
+  await expect(page.getByText(/^Facebook Feed · \d+ posts$/).locator("..")).toContainText("$200");
+  const checklist = page.getByRole("region", { name: "Launch checklist" });
+  await expect(checklist).toContainText(/\d+ of \d+ checks done/);
+  await expect(checklist).not.toContainText("out of 100");
+  await expect(page.locator("main")).not.toContainText(/instagram/i);
   const submit = final().getByRole("button", { name: "Validate & schedule" });
   await expect(submit).toBeDisabled();
   await final().getByRole("checkbox").check();
@@ -41,6 +46,13 @@ test("a schedule splits the whole budget, checks the ad and says that nothing wa
 
   await openReady(page, `${origin}/campaigns/${id}/products?edit=content`);
   await page.getByLabel("Destination link").fill("https://shop.example.com");
+  // The link is part of the approved ad, so the ad with the link needs its own approval.
+  await page.getByRole("button", { name: "Continue to review" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Change the ad" }).click();
+  await expect(page).toHaveURL(/\/review$/);
+  await page.getByLabel("I've checked picture and text.").check();
+  await page.getByRole("button", { name: "Approve ad" }).click();
+  await expect(page.getByRole("heading", { name: "This ad is approved" })).toBeVisible();
   await open(id);
   await final().getByRole("checkbox").check();
   await final().getByRole("button", { name: "Validate & schedule" }).click();

@@ -9,9 +9,7 @@ import { remember, useLocalValue, useLocalValues } from "@/features/brand/brand-
  * They stay in this browser, apart for every member, business and campaign, and are never sent as if saved.
  */
 export type CampaignLocal = {
-  /** Removed from this browser's list. The API has no delete. */
-  hidden?: boolean;
-  /** The brief's audience and budget fields. */
+  /** The brief's audience and budget fields while they are not saved; its occasion and notes always. */
   brief?: Partial<Record<"audience" | "platform" | "occasion" | "starts_on" | "days" | "budget_kind" | "budget" | "notes", string>>;
   /** The plan version those fields were typed for; "0" before the first plan. */
   briefPlan?: string;
@@ -38,38 +36,31 @@ export type ContentLocal = {
   difference?: string;
   competitor?: string;
   focus?: string;
-  platform?: string;
   url?: string;
   savedForLater?: boolean;
   /** Texts not sent for review yet, and the set of ads they belong to. */
   set?: string;
   active?: number;
-  drafts?: Copy[];
-  previous?: Copy[];
+  /** What the member changed in each text; null where the stored text stands. */
+  drafts?: (Copy | null)[];
   own?: Copy;
-  round?: number;
 };
 export type Copy = { style: string; headline: string; caption: string; description: string; hashtags: string; cta: string };
 
-export type Channel = "Facebook" | "Instagram";
-export type Post = { id: string; platform: Channel; date: string; time: string; amount: number; now?: boolean; state: "Planned" | "Scheduled" | "Posted" | "Cancelled" };
+export type Post = { id: string; date: string; time: string; amount: number; now?: boolean; state: "Planned" | "Scheduled" | "Posted" | "Cancelled" };
 export type ScheduleLocal = {
   start: string;
   end: string;
   /** Whole currency units. */
   total: number;
-  /** Posts a week for each platform. */
+  /** Posts a week. */
   frequency: number;
   variant: number;
-  /** Facebook's part of the budget, in per cent. */
-  share: number;
-  channels: Channel[];
   /** Empty until a schedule is generated. */
   posts: Post[];
   status: "Draft" | "Scheduled" | "Paused" | "Ended";
-  instagram?: string;
   now?: boolean;
-  /** Research notes for the campaign score. */
+  /** Research notes for the launch checklist. */
   notes?: Record<string, string>;
 };
 

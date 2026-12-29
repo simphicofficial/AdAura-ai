@@ -42,38 +42,19 @@ export const sameText = (copy: Copy, text: AdTextOut, objective: string) => {
   return wanted.headline === text.headline && wanted.primary_text === text.primary_text && wanted.description === text.description && wanted.cta === text.cta && wanted.hashtags.join() === text.hashtags.join();
 };
 
-/** Cuts at a word, so that a draft always fits. */
-function short(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const cut = text.slice(0, max - 1);
-  const space = cut.lastIndexOf(" ");
-  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,.;:]+$/, "")}…`;
-}
+type Direction = { intent: string; difference: string; competitor: string; focus: string };
 
-type Direction = { product: string; brand: string; name: string; difference: string; focus: string; intent: string; objective: string; round: number };
-
-/**
- * The prototype's three directions, written in the browser from the member's own words. The competitor's
- * theme picks the opening line; nothing is claimed about them.
- */
-export function writeDrafts({ product, brand, name, difference, focus, intent, objective, round }: Direction): Copy[] {
-  const detail = difference.trim().replace(/[.!]+$/, "");
-  const theme = /price|sale|discount|cost|budget/i.test(focus) ? "value" : /trend|style|look|design/i.test(focus) ? "style" : /material|craft|quality|detail/i.test(focus) ? "craft" : focus.trim() ? "contrast" : "standard";
-  const hook = { value: "Look beyond the price tag.", style: "What makes a look your own?", craft: "Take a closer look.", contrast: "Here’s what sets us apart.", standard: "One detail makes the difference." }[theme];
-  const question = { value: "What makes a piece worth keeping?", style: "How would you style this?", craft: "Which detail catches your eye?", contrast: "What matters most to you?", standard: `What do you look for in ${product.toLowerCase()}?` }[theme];
-  const lead = ["Find your next favourite", "Meet the collection", "See the full edit", "Which would you choose?"][intents.indexOf(intent)] ?? "Find your next favourite";
-  const offered = (ctasFor[objective] ?? ["LEARN_MORE"]).map((code) => ctaLabels[code]);
-  const key = (text: string) => text.replace(/[^\p{L}\p{M}\p{N}]/gu, "");
-  const tags = formatTags(`${key(brand)} ${key(product)}`).join(" ");
-  const captions =
-    round % 2
-      ? [`${detail}.\n${hook} ${lead} with ${brand}.`, `Behind the look\n\n${product} from ${brand}. ${detail}.`, `On your wish list? ${product} might be the one.\n${detail}.`]
-      : [`${hook} ${lead} with ${brand}.`, `${hook}\n\n${detail}. Discover ${product} in our latest edit.`, `${question}\n${detail}. ${lead}.`];
+/** The member's direction as one request for the rewrite. A competitor's website is named, not sent as a link. */
+export function guidanceFrom({ intent, difference, competitor, focus }: Direction): string {
+  const rival = competitor.trim().replace(/^https?:\/\//i, "").replace(/^www\./i, "").split(/[./]/)[0];
   return [
-    { style: styles[0], headline: short(lead, LIMITS.headline), caption: short(captions[0], LIMITS.caption), description: short(detail, LIMITS.description), hashtags: tags, cta: offered[0] },
-    { style: styles[1], headline: short(`The ${brand} edit`, LIMITS.headline), caption: short(captions[1], LIMITS.caption), description: short(`${product} · ${name}`, LIMITS.description), hashtags: `${tags} #TheEdit`, cta: offered[1] ?? offered[0] },
-    { style: styles[2], headline: short(product, LIMITS.headline), caption: short(captions[2], LIMITS.caption), description: short(`${brand} · ${product}`, LIMITS.description), hashtags: `${tags} #MyStyle`, cta: offered[0] },
-  ];
+    `Goal: ${intent}.`,
+    `What makes the product different: ${difference.trim()}`,
+    rival && `Set it apart from ${rival}, without naming them.`,
+    focus.trim() && `What competitors emphasize: ${focus.trim()}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 /** A full web address without a sign-in in it, or nothing. */

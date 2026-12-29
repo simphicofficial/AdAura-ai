@@ -51,32 +51,53 @@ function cover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, 
   ctx.drawImage(img, (img.width - sw) * across, (img.height - sh) * down, sw, sh, x, y, width, height);
 }
 
-function drawOverlay(ctx: CanvasRenderingContext2D, text: string, spot: Spot, w: number, h: number) {
-  ctx.font = "600 60px Arial";
-  const lines: string[] = [];
-  let line = "";
-  for (const char of text) {
-    if (ctx.measureText(line + char).width > w - 190) {
-      const split = line.lastIndexOf(" ") > 6 ? line.lastIndexOf(" ") : line.length;
-      lines.push(line.slice(0, split));
-      line = line.slice(split).trimStart();
-    }
-    line += char;
-  }
-  lines.push(line);
-  const centred = spot === "Centre";
-  const height = lines.length * 72 + 42;
-  const top = spot === "Top left" ? 46 : centred ? (h - height) / 2 : h - height - 46;
-  const width = Math.max(...lines.map((each) => ctx.measureText(each).width)) + 74;
-  const x = centred ? (w - width) / 2 : 46;
-  ctx.fillStyle = "rgba(22,22,26,.88)";
-  ctx.beginPath();
-  ctx.roundRect(x, top, width, height, 20);
-  ctx.fill();
-  ctx.fillStyle = "white";
-  ctx.textAlign = centred ? "center" : "left";
-  lines.forEach((each, i) => ctx.fillText(each, centred ? w / 2 : x + 37, top + 78 + i * 72));
+/** The text in two lines, broken at the space nearest its middle. */
+function halves(text: string): string[] {
+  const spaces = Array.from(text.matchAll(/ /g), (space) => space.index);
+  if (!spaces.length) return [text];
+  const middle = spaces.reduce((best, at) => (Math.abs(at - text.length / 2) < Math.abs(best - text.length / 2) ? at : best));
+  return [text.slice(0, middle), text.slice(middle + 1)];
 }
+
+/** Black or white, whichever reads better on the colour. */
+function inkOn(colour: string): string {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const part = parseInt(colour.slice(at, at + 2), 16) / 255;
+    return part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "black" : "white";
+}
+
+/** Shows the text where and how the API draws it into the picture (image_processing.py `render`). */
+function drawOverlay(ctx: CanvasRenderingContext2D, { spot, text, colour }: Overlay, w: number, h: number) {
+  const fill = /^#[0-9a-f]{6}$/i.test(colour ?? "") ? colour! : "#111111";
+  const margin = Math.round(w * 0.04);
+  const height = Math.round(h * 0.14) / 2;
+  const room = w - 2 * margin;
+  let size = height * 0.56;
+  let lines = [text];
+  const widest = () => {
+    ctx.font = `700 ${size}px Inter, Arial, sans-serif`;
+    return Math.max(...lines.map((line) => ctx.measureText(line).width));
+  };
+  if (widest() > room * 0.88) lines = halves(text);
+  while (widest() > room * 0.88 && size > 12) size -= 2;
+  const width = Math.min(room, widest() + height * 0.8);
+  const tall = height * lines.length;
+  const x = spot === "Centre" ? (w - width) / 2 : margin;
+  const top = spot === "Top left" ? margin : spot === "Centre" ? (h - tall) / 2 : h - margin - tall;
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.roundRect(x, top, width, tall, height / 4);
+  ctx.fill();
+  ctx.fillStyle = inkOn(fill);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  lines.forEach((line, index) => ctx.fillText(line, x + width / 2, top + tall / 2 + (index - (lines.length - 1) / 2) * height * 0.8));
+}
+
+/** Text shown over the picture before it is part of it. */
+export type Overlay = { spot: Exclude<Spot, "None">; text: string; colour?: string | null };
 
 export type Scene = {
   /** A finished picture, shown as it is. Without one, the photo is laid out on the backdrop. */
@@ -84,7 +105,7 @@ export type Scene = {
   photo?: string;
   model?: string;
   backdrop: Backdrop;
-  overlay: { spot: Spot; text: string };
+  overlay?: Overlay;
 };
 
 /** `stale` says whether a newer drawing has begun, so a slow picture never replaces a later one. */
@@ -118,7 +139,7 @@ export async function drawScene(canvas: HTMLCanvasElement, scene: Scene, stale: 
       cover(ctx, portrait, w - margin - mw, (h - mh) / 2, mw, mh, 0.5, 0.22);
     }
   }
-  if (overlay.spot !== "None" && overlay.text.trim()) drawOverlay(ctx, overlay.text.trim(), overlay.spot, w, h);
+  if (overlay) drawOverlay(ctx, overlay, w, h);
 }
 
 /** A small copy of an uploaded background, light enough to keep in this browser. */

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo, dropSession } from "./support/identity";
+import { clerkTestsEnabled, dropSession, loadFixtures, openReady, setupClerkTestingToken, signInTo } from "./support/identity";
 
 // FR-092, FR-093 and FR-095 on the campaign list, against the stub API.
 test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
@@ -39,7 +39,7 @@ const row = (page: Page, name: string) => rows(page).filter({ hasText: name });
 const metric = (page: Page, name: string) => page.getByRole("group", { name: "Campaign counts" }).getByRole("button", { name: new RegExp(`^${name}`) });
 
 test("the sidebar opens the list, with each campaign's status and next step", async ({ page }) => {
-  await page.goto(`${origin}/desk`);
+  await openReady(page, `${origin}/desk`);
   await page.getByRole("link", { name: "Campaigns", exact: true }).click();
   await expect(page).toHaveURL(`${origin}/campaigns`);
   await expect(page.getByRole("heading", { level: 1, name: "Your campaigns." })).toBeVisible();
@@ -53,7 +53,7 @@ test("the sidebar opens the list, with each campaign's status and next step", as
 
 test("counts, status and search filter the list, survive a reload and can be cleared", async ({ page, request }) => {
   await reset(request, { campaigns: 3, delivered: true });
-  await page.goto(`${origin}/campaigns`);
+  await openReady(page, `${origin}/campaigns`);
   await expect(metric(page, "All campaigns")).toContainText("6");
   await expect(metric(page, "Live")).toContainText("1");
   await expect(metric(page, "Needs approval")).toContainText("1");
@@ -78,7 +78,7 @@ test("counts, status and search filter the list, survive a reload and can be cle
 });
 
 test("resume opens the campaign waiting for approval at its plan", async ({ page }) => {
-  await page.goto(`${origin}/campaigns`);
+  await openReady(page, `${origin}/campaigns`);
   const focus = page.getByRole("region", { name: "Pick up where you left off" });
   await expect(focus).toContainText("Autumn edit · Emerald");
   await focus.getByRole("link", { name: "View plan" }).click();
@@ -86,12 +86,12 @@ test("resume opens the campaign waiting for approval at its plan", async ({ page
 });
 
 test("Manage shows the details, and closing returns to the list", async ({ page }) => {
-  await page.goto(`${origin}/campaigns?status=approval`);
+  await openReady(page, `${origin}/campaigns?status=approval`);
   const details = await openDetails(page, "Autumn edit · Emerald");
   await expect(details.getByText("Traffic")).toBeVisible();
   // The panel names the status as the list does: a waiting plan is not called a draft there.
   await expect(details.getByText("Status", { exact: true }).locator("..")).toHaveText("StatusNeeds approval");
-  await expect(details.getByText("PKR 60,000")).toBeVisible();
+  await expect(details.getByText("$60,000")).toBeVisible();
   await expect(details.getByRole("heading", { name: "Status history" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(details).toBeHidden();
@@ -100,7 +100,7 @@ test("Manage shows the details, and closing returns to the list", async ({ page 
 
 test("a business with no campaigns is asked to create the first one", async ({ page, request }) => {
   await reset(request, { campaigns: 0 });
-  await page.goto(`${origin}/campaigns`);
+  await openReady(page, `${origin}/campaigns`);
   await expect(page.getByText("Create your first campaign")).toBeVisible();
   await page.getByRole("link", { name: "Start a brief" }).click();
   await expect(page).toHaveURL(`${origin}/campaigns/new`);
@@ -108,22 +108,22 @@ test("a business with no campaigns is asked to create the first one", async ({ p
 
 test("a Viewer reads the list and cannot create", async ({ page, request }) => {
   await reset(request, { campaigns: 3, role: "viewer" });
-  await page.goto(`${origin}/campaigns`);
+  await openReady(page, `${origin}/campaigns`);
   await expect(rows(page)).toHaveCount(3);
   await expect(page.getByRole("link", { name: "New campaign" })).toHaveCount(0);
-  await page.goto(`${origin}/campaigns?campaign=${await idOf(request, "Autumn edit · Emerald")}`);
+  await openReady(page, `${origin}/campaigns?campaign=${await idOf(request, "Autumn edit · Emerald")}`);
   await expect(page.getByRole("dialog", { name: "Campaign details" }).getByText("Traffic")).toBeVisible();
   await reset(request, { role: "owner" });
 });
 
 test("every campaign is counted, past the first page of fifty", async ({ page, request }) => {
   await reset(request, { campaigns: 60 });
-  await page.goto(`${origin}/campaigns`);
+  await openReady(page, `${origin}/campaigns`);
   await expect(page.getByText("60 of 60 campaigns")).toBeVisible();
 });
 
 test("typing in the middle of a search keeps the cursor where it is", async ({ page }) => {
-  await page.goto(`${origin}/campaigns`);
+  await openReady(page, `${origin}/campaigns`);
   const search = page.getByRole("searchbox", { name: "Search campaigns or products" });
   await search.pressSequentially("khddar");
   for (let i = 0; i < 4; i++) await search.press("ArrowLeft");
@@ -133,7 +133,7 @@ test("typing in the middle of a search keeps the cursor where it is", async ({ p
 });
 
 test("details open at once on a slow connection, and the list stays", async ({ page, request }) => {
-  await page.goto(`${origin}/campaigns`);
+  await openReady(page, `${origin}/campaigns`);
   await trouble(request, { slowMs: 4000 });
   const details = await openDetails(page, "Autumn edit · Emerald");
   await expect(details.getByRole("status")).toContainText("Loading campaign details", { timeout: 2000 });
@@ -145,7 +145,7 @@ test("details open at once on a slow connection, and the list stays", async ({ p
 });
 
 test("details that cannot be read say so, and can be tried again", async ({ page, request }) => {
-  await page.goto(`${origin}/campaigns`);
+  await openReady(page, `${origin}/campaigns`);
   await trouble(request, { fail: "detail" });
   const details = await openDetails(page, "Autumn edit · Emerald");
   await expect(details.getByRole("alert")).toContainText("We couldn't load these details.");
@@ -156,27 +156,27 @@ test("details that cannot be read say so, and can be tried again", async ({ page
 });
 
 test("a plan that cannot be read is not reported as missing", async ({ page, request }) => {
-  await page.goto(`${origin}/campaigns`);
+  await openReady(page, `${origin}/campaigns`);
   await trouble(request, { fail: "plan" });
   const details = await openDetails(page, "Autumn edit · Emerald");
   await expect(details.getByText("Planned budget").locator("..")).toHaveText("Planned budgetCould not load");
 });
 
 test("an address naming a campaign that is not there says so", async ({ page }) => {
-  await page.goto(`${origin}/campaigns?campaign=00000000-0000-4000-8000-000000000000`);
+  await openReady(page, `${origin}/campaigns?campaign=00000000-0000-4000-8000-000000000000`);
   await expect(page.getByRole("dialog", { name: "Campaign details" })).toContainText("Campaign not found");
 });
 
 test("a list that cannot be read is reported, not shown as empty", async ({ page, request }) => {
   await trouble(request, { fail: "list" });
-  await page.goto(`${origin}/campaigns`);
+  await openReady(page, `${origin}/campaigns`);
   await expect(page.getByRole("alert").filter({ hasText: "Try again" })).toBeVisible();
   await expect(page.getByText("Create your first campaign")).toHaveCount(0);
   await expect(list(page)).toHaveCount(0);
 });
 
 test("a slow list shows a loading state", async ({ page, request }) => {
-  await page.goto(`${origin}/occasions`);
+  await openReady(page, `${origin}/occasions`);
   await trouble(request, { slowMs: 3000 });
   await page.getByRole("link", { name: "Campaigns", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Loading your campaigns" })).toBeVisible({ timeout: 2000 });
@@ -184,7 +184,7 @@ test("a slow list shows a loading state", async ({ page, request }) => {
 });
 
 test("an unknown status in the address shows everything, and the sidebar clears the filters", async ({ page }) => {
-  await page.goto(`${origin}/campaigns?status=bogus`);
+  await openReady(page, `${origin}/campaigns?status=bogus`);
   await expect(rows(page)).toHaveCount(3);
   await expect(page.getByRole("combobox", { name: "Filter by status" })).toHaveValue("all");
 
@@ -203,4 +203,18 @@ test("signed out goes to sign-in, and an unreachable service says so", async ({ 
   await dropSession(page);
   await page.goto(`${origin}/campaigns`);
   await expect(page).toHaveURL(/\/sign-in/);
+});
+
+test("each row shows its dates and budget in its saved currency: the brief's own, then the plan's", async ({ page, request }) => {
+  const id = await idOf(request, "Everyday elegance");
+  await openReady(page, `${origin}/campaigns`);
+  await expect(row(page, "Everyday elegance")).toContainText("Not scheduled");
+  const { revision } = (await (await request.get(`${stubApi}/v1/campaigns/${id}`)).json()) as { revision: number };
+  await request.patch(`${stubApi}/v1/campaigns/${id}`, { data: { expected_revision: revision, starts_on: "2027-02-01", days: 10, budget_minor: 250_000, budget_kind: "daily", currency: "PKR" } });
+  await page.reload();
+  await expect(row(page, "Everyday elegance")).toContainText("1 Feb – 10 Feb");
+  await expect(row(page, "Everyday elegance")).toContainText("PKR 25,000");
+  const { campaigns } = (await (await request.get(`${stubApi}/v1/campaigns`)).json()) as { campaigns: { name: string; planned: { source: string } | null }[] };
+  expect(campaigns.find((c) => c.name.startsWith("Autumn edit"))!.planned!.source).toBe("plan");
+  await expect(row(page, "Autumn edit")).toContainText("–");
 });

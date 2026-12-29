@@ -7,6 +7,7 @@ import { ReadOnlyBanner } from "@/features/billing/read-only-banner";
 import { clerkConfigured } from "@/features/identity/clerk-config";
 import { AppSidebar, MenuButton } from "@/features/shell/app-sidebar";
 import { SidebarCredits } from "@/features/shell/sidebar-credits";
+import { UnreadCount } from "@/features/shell/unread-count";
 
 export default async function WorkspaceLayout({ children }: Readonly<{ children: ReactNode }>) {
   if (!clerkConfigured()) {
@@ -32,6 +33,11 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
         credits={
           <Suspense fallback={<span className="h-[68px] animate-pulse rounded-[14px] bg-card" aria-hidden="true" />}>
             <SidebarCredits />
+          </Suspense>
+        }
+        unread={
+          <Suspense fallback={null}>
+            <UnreadCount />
           </Suspense>
         }
       />

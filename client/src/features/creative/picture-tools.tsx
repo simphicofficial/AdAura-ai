@@ -192,7 +192,7 @@ const kinds = [
 /** One text of each kind can be on a picture; adding the same kind again replaces it. */
 function AddText({ item, at, approvalNote }: { item: ItemOut; at: ItemAt; approvalNote: string | null }) {
   const [kind, setKind] = useState("discount");
-  const there = item.version?.overlays.find((overlay) => overlay.kind === kind);
+  const there = item.version?.overlays.find((overlay) => overlay.kind === kind || overlay.kind === "message");
   return (
     <Tool
       icon={<span aria-hidden="true" className="text-base leading-none font-semibold">T</span>}

@@ -15,17 +15,17 @@ import { cn } from "@/lib/utils";
 const pill = "inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed border-foreground/25 bg-card px-3 text-xs font-bold";
 
 /** The Preview pill; with designed states it opens a menu to switch between them. */
-export function PreviewMenu({ states, current }: { states?: { id: string; label: string; href: string }[]; current?: string }) {
+export function PreviewMenu({ states, current, note = "sample data" }: { states?: { id: string; label: string; href: string }[]; current?: string; note?: string }) {
   const label = (
     <>
       <Eye className="size-3.5" aria-hidden="true" />
       Preview
-      <span className="font-semibold text-muted-foreground">· sample data</span>
+      <span className="font-semibold text-muted-foreground">· {note}</span>
     </>
   );
   if (!states?.length) {
     return (
-      <span className={pill} title="Not connected to AdAura's backend yet: nothing here is saved or charged.">
+      <span className={pill} title="Not connected to Meta yet: nothing here is sent, spent or charged.">
         {label}
       </span>
     );
