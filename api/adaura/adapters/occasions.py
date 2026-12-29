@@ -272,13 +272,16 @@ async def record_alert(conn: AsyncConnection, business_id: UUID, occasion_id: UU
 
 async def handled_occasions(conn: AsyncConnection, kind: str) -> set[tuple[str, str]]:
     """Occasions this business was already told about in this way, and those the latest plan
-    of one of its campaigns is made for. Pairs of occasion ID and occurrence."""
+    of one of its campaigns is made for. A deleted campaign leaves its occasion open. Pairs of
+    occasion ID and occurrence."""
     cursor = await conn.execute(
         "select coalesce(occasion_id, business_occasion_id)::text, occurrence"
         " from adaura.occasion_alerts where kind = %s"
         " union select o ->> 'occasion_id', o ->> 'occurrence' from ("
-        "  select distinct on (campaign_id) brief -> 'occasion' as o from adaura.plan_versions"
-        "  order by campaign_id, version desc) latest"
+        "  select distinct on (p.campaign_id) p.brief -> 'occasion' as o"
+        "  from adaura.plan_versions p join adaura.campaigns c"
+        "    on c.business_id = p.business_id and c.id = p.campaign_id and c.deleted_at is null"
+        "  order by p.campaign_id, p.version desc) latest"
         " where jsonb_typeof(o) = 'object'", (kind,))
     return {(row[0], row[1]) for row in await cursor.fetchall()}
 

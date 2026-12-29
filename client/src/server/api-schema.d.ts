@@ -431,7 +431,11 @@ export interface paths {
         get: operations["get_campaign"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Campaign
+         * @description Delete the campaign for the whole business. Used credits are not returned (D66).
+         */
+        delete: operations["delete_campaign"];
         options?: never;
         head?: never;
         /**
@@ -498,6 +502,26 @@ export interface paths {
          *     the selected content (G2, FR-077). A G2 answer carries ``job_id: null``.
          */
         post: operations["record_decision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Campaign Deletion
+         * @description What deleting the campaign would do now. Show it before asking for the decision.
+         */
+        get: operations["get_campaign_deletion"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1726,6 +1750,8 @@ export interface components {
             budget_kind: ("daily" | "lifetime") | null;
             /** Budget Minor */
             budget_minor: number | null;
+            /** Can Delete */
+            can_delete: boolean;
             /** Can Edit */
             can_edit: boolean;
             /**
@@ -2036,6 +2062,24 @@ export interface components {
             job_id: string | null;
             /** Stage */
             stage: string;
+        };
+        /** DeletedOut */
+        DeletedOut: {
+            /** Counts Until */
+            counts_until: string | null;
+        };
+        /**
+         * DeletionOut
+         * @description What deleting would do now. ``counts_until`` says how long the campaign would still count
+         *     against the plan's limit; null means that its place is free at once.
+         */
+        DeletionOut: {
+            /** Blocked By */
+            blocked_by: ("campaign_live" | "work_in_progress") | null;
+            /** Counts Until */
+            counts_until: string | null;
+            /** Revision */
+            revision: number;
         };
         /** DescriptionOut */
         DescriptionOut: {
@@ -4727,6 +4771,39 @@ export interface operations {
             };
         };
     };
+    delete_campaign: {
+        parameters: {
+            query: {
+                expected_revision: number;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_campaign: {
         parameters: {
             query?: never;
@@ -4884,6 +4961,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DecisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_campaign_deletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionOut"];
                 };
             };
             /** @description Validation Error */

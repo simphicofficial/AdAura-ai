@@ -45,7 +45,7 @@ class PostgresEntitlementStore:
         async with tenant_transaction(self._pool, member) as conn:
             entitlement = await current_entitlement(conn)
             cursor = await conn.execute(
-                "select coalesce(u.campaign_slots_used, 0), coalesce(u.connected_accounts_used, 0),"
+                "select adaura.campaign_slots_in_use(), coalesce(u.connected_accounts_used, 0),"
                 " b.monthly_available, b.top_up_available, b.monthly_granted"
                 " from adaura.credit_balances b"
                 " left join adaura.quota_usage u on u.business_id = b.business_id"

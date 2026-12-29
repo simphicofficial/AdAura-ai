@@ -11,6 +11,7 @@ to the API. Needs ``ADAURA_TEST_OPS_DATABASE_URL`` to grant test credits. Never 
 import asyncio
 import os
 from collections.abc import Awaitable, Callable, Iterator
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -33,6 +34,7 @@ from adaura.adapters.tenancy import Member, resolve_member, tenant_transaction
 from adaura.domain.brand.rules import plan_save
 from adaura.domain.campaigns.campaigns import (
     CampaignInputs,
+    CampaignRefused,
     Objective,
     PresentationMode,
     plan_edit,
@@ -298,5 +300,40 @@ def test_runtime_roles_keep_to_their_grants(
                     " target_version, fingerprint, decision) values (%s, %s, 'g1', %s, 1,"
                     " repeat('a', 64), 'approved')",
                     (owner.business_id, campaign, campaign))
+
+    run(urls, scenario, tenants)
+
+
+def test_a_deleted_campaign_that_used_credits_still_counts_against_the_plan(
+    urls: tuple[str, str, str], tenants: Tenants
+) -> None:
+    """D66: using a campaign, deleting it and starting again does not pass the plan's limit."""
+
+    async def scenario(api: AsyncConnectionPool, wk: AsyncConnectionPool, t: Tenants) -> None:
+        owner = await member_of(api, t, "a", "u1")
+        campaign = await campaign_for(api, urls[2], owner)
+        plans, store = PostgresPlanStore(api), PostgresCampaignStore(api)
+        plan = PostgresEntitlementStore(api)
+        start = await credits(api, owner)
+        job = await plans.start(owner, campaign, PlanRequest())
+        working = await store.deletion(owner, campaign)
+        assert working is not None and working.blocked_by == "work_in_progress"
+        with pytest.raises(CampaignRefused, match="work_in_progress"):
+            await store.delete(owner, campaign, working.revision)
+
+        async with Worker(wk, urls[1], FixturePlanner()) as worker:
+            assert await worker.advance(owner.business_id, job) == "succeeded"
+        asked = await store.deletion(owner, campaign)
+        assert asked is not None and asked.blocked_by is None
+        assert asked.counts_until is not None and asked.counts_until > datetime.now(UTC)
+        counts_until = await store.delete(owner, campaign, asked.revision)
+        assert counts_until is not None
+
+        assert await store.get(owner, campaign) is None
+        assert await plans.versions(owner, campaign) is None
+        with pytest.raises(PlanRefused, match="not_found"):
+            await plans.start(owner, campaign, PlanRequest())
+        assert (await plan.usage(owner)).campaign_slots_used == 1
+        assert await credits(api, owner) == start - 1  # used credits are not returned
 
     run(urls, scenario, tenants)

@@ -5,6 +5,10 @@ and reads as "not found". Draft creation snapshots the current complete brand ve
 a campaign slot (``adaura.allocate_slot``) in one transaction: if any step fails, nothing is
 kept. The ``campaigns_core`` migration sets the creator and editor from the context, guards
 immutable columns and the lifecycle, and records status history.
+
+A deleted campaign keeps its row and is invisible here through the same policy. The database
+decides whether it may go and whether it still counts against the plan (``campaign_deletion``
+migration, D66).
 """
 
 from dataclasses import dataclass
@@ -14,6 +18,7 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from psycopg import AsyncConnection
+from psycopg import errors as pg_errors
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
@@ -32,6 +37,7 @@ from adaura.domain.campaigns.campaigns import (
     Objective,
     Planned,
     PresentationMode,
+    RefusalCode,
     total_spend,
 )
 from adaura.domain.campaigns.lifecycle import CampaignStatus
@@ -53,6 +59,17 @@ class Page:
     next_cursor: Cursor | None
 
 
+@dataclass(frozen=True)
+class Deletion:
+    """What deleting a campaign would do now."""
+
+    blocked_by: str | None
+    # Until when it would still count against the plan's campaign limit; ``None`` when its
+    # place is free at once.
+    counts_until: datetime | None
+    revision: int
+
+
 class CampaignStore(Protocol):
     async def create(self, member: Member, inputs: CampaignInputs) -> Campaign: ...
 
@@ -68,6 +85,16 @@ class CampaignStore(Protocol):
     async def update(self, member: Member, campaign_id: UUID, plan: EditPlan,
                      expected_revision: int) -> Campaign: ...
 
+    async def deletion(self, member: Member, campaign_id: UUID) -> Deletion | None: ...
+
+    async def delete(self, member: Member, campaign_id: UUID,
+                     expected_revision: int) -> datetime | None: ...
+
+
+_DELETE_REFUSALS: dict[str, RefusalCode] = {
+    "P0002": "not_found", "AD008": "campaign_live", "AD009": "work_in_progress",
+    "AD010": "stale_revision",
+}
 
 # A member's own fields are named once, in the domain, and are columns of the same names.
 _ENUMS = {"objective": "adaura.campaign_objective",
@@ -288,3 +315,29 @@ class PostgresCampaignStore:
                           "fittings_superseded": [str(f) for f in superseded],
                           "sets_stale": [str(s) for s in stale]})
         return campaign
+
+    async def deletion(self, member: Member, campaign_id: UUID) -> Deletion | None:
+        async with tenant_transaction(self._pool, member) as conn:
+            cursor = await conn.execute(
+                "select blocked_by, counts_until, revision from adaura.campaign_deletion(%s)",
+                (campaign_id,))
+            row = await cursor.fetchone()
+        return Deletion(row[0], row[1], int(row[2])) if row else None
+
+    async def delete(self, member: Member, campaign_id: UUID,
+                     expected_revision: int) -> datetime | None:
+        """Hide the campaign for good. Returns until when it still counts against the plan."""
+        try:
+            async with tenant_transaction(self._pool, member) as conn:
+                cursor = await conn.execute("select adaura.delete_campaign(%s, %s)",
+                                            (campaign_id, expected_revision))
+                row = await cursor.fetchone()
+                counts_until: datetime | None = row[0] if row else None
+                await _audit(conn, member, "campaign.deleted", campaign_id, {
+                    "counts_until": counts_until.isoformat() if counts_until else None})
+        except pg_errors.Error as error:
+            code = _DELETE_REFUSALS.get(error.sqlstate or "")
+            if code is None:
+                raise
+            raise CampaignRefused(code) from error
+        return counts_until

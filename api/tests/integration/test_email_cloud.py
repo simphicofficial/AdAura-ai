@@ -19,6 +19,7 @@ from psycopg import errors as pg_errors
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
+from adaura.adapters.campaigns import PostgresCampaignStore
 from adaura.adapters.email import EmailError, EmailSender
 from adaura.adapters.email.local import FixtureSender
 from adaura.adapters.email_deliveries import (
@@ -167,8 +168,8 @@ def test_an_occasion_with_a_plan_is_left_out(
         async with desk(api, worker, t) as d:
             campaign = await planning.campaign_for(api, urls[2], d.owner)
             occasion = str(uuid4())
-            for brief in ({"occasion": {"occasion_id": occasion, "occurrence": "1448"}},
-                          {"occasion": None}):
+            planned = {"occasion": {"occasion_id": occasion, "occurrence": "1448"}}
+            for brief in (planned, {"occasion": None}, planned):
                 async with tenant_transaction(api, d.owner) as conn:
                     await conn.execute(
                         "insert into adaura.plan_versions (business_id, campaign_id, source,"
@@ -180,6 +181,13 @@ def test_an_occasion_with_a_plan_is_left_out(
                     found = await handled_occasions(conn, "email")
                     # The newest plan counts: dropping the occasion makes it due again.
                     assert ((occasion, "1448") in found) is (brief["occasion"] is not None)
+            # So does deleting the campaign (D66).
+            campaigns = PostgresCampaignStore(api)
+            asked = await campaigns.deletion(d.owner, campaign)
+            assert asked is not None
+            await campaigns.delete(d.owner, campaign, asked.revision)
+            async with business_transaction(worker, d.owner.business_id) as conn:
+                assert (occasion, "1448") not in await handled_occasions(conn, "email")
 
     planning.run(urls, scenario, tenants)
 
