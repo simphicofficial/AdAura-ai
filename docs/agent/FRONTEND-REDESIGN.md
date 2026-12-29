@@ -16,7 +16,7 @@ The owner's latest direction replaces the Agent OS theme (D50, 13 December 2026)
 | F2 | Fonts: Geist for controls, Instrument Serif italic for heading accents. Drop Manrope? | Yes. | Changes `layout.tsx` and the type scale in `design.md`. |
 | F3 | Stage colours (brief, approval, photos and ads, live) | Keep the four stage families, retuned to the warm palette. | The stage chips depend on them. |
 | F4 | Screen count. The guide maps 41 screens (S-01 to S-41). The repo contract (`UI-CONTRACT.md`) has 15 primary screens and 5 states. | Use the guide's 41 entries. Map each one to the existing routes. | Sets the scope of Phases 3 to 11. |
-| F5 | The guide's IDs (S-xx, UC-xx, CON-x, NFR-xx, CI-x) and FR-141 are not in this repo. The register ends at FR-140. | Keep the guide's IDs in the screen table only. FR numbers come from the traceability register. | Acceptance evidence must use the register. |
+| F5 | The guide's IDs (S-xx, UC-xx, CON-x, NFR-xx, CI-x) are not in this repo. The guide's FR-141 is not our FR-141, which is campaign deletion (added on 28 December 2026). | Keep the guide's IDs in the screen table only. FR numbers come from the traceability register. | Acceptance evidence must use the register. |
 
 ## 2. Conflicts between the guide and the backend
 
@@ -28,11 +28,11 @@ These are the frontend and backend conflicts. Each needs an owner decision or an
 | C2 | Roles Owner, Editor, Viewer, **plus Admin and Analyst** in some screen rows | API roles are Owner, Editor and Viewer (D13). Any other role is refused. | Team screens (S-06, S-33) use three roles only. |
 | C3 | Facebook and **Instagram** eligibility (item 4 of the guide) | Facebook Feed only (D1, revised 4 December 2026). Instagram is out of scope. | Placement UI shows Facebook Feed only. |
 | C4 | Scores **1 to 10** per item (FR-072, S-23). The prototype example is 92/100. | 1 to 10 per item, exactly one recommendation (FR-073 to FR-075). | Use the 1 to 10 scale. Remove the 92/100 example. |
-| C5 | Onboarding has **three** steps (S-04) | The brand setup has **four** steps (`/onboarding`, README). | Keep four steps unless the owner changes D14. |
+| C5 | Onboarding has **three** steps (S-04) | The brand setup has **four** steps (`/onboarding`, README). | Decided: three steps, and the business is created inside them (D75). |
 | C6 | Prototype prices and plan names are sample data | Billing reads `GET /v1/billing/plans` and `/rates` (sandbox USD placeholders). | Billing must not show sample prices. |
 | C7 | Publishing (S-25 to S-30), performance (S-31, S-32), ad accounts (S-06, S-07, S-34, S-35), and notifications have full designs | Their APIs are not built (P4 and P5 are planned). | These screens ship as designed states on sample data, labelled as preview, until P4 and P5 exist. |
 | C8 | Live progress for jobs (CI-2, SSE with polling fallback) | `GET /v1/events` (SSE, replay from `Last-Event-ID`) and `GET /v1/jobs/{id}` exist. Jobs report status and a message, not a percentage. | Show indeterminate progress unless the API supplies a real percentage. |
-| C9 | Currency: the guide and prototype show PKR | The API accepts PKR, INR, BDT and USD. Billing is in USD sandbox. | Format money from the API currency; do not hard-code PKR. |
+| C9 | Currency: the guide and prototype show PKR | The API accepts PKR, INR, BDT and USD. Billing is in USD sandbox. | US dollars everywhere (D72). Format money from the API currency, so campaigns saved in another one stay correct. |
 
 ## 3. Phases
 
@@ -77,7 +77,7 @@ Acceptance: a `components/` preview page under the stub API; keyboard focus orde
 ### Phase 4: Entry and setup
 
 - S-01 sign-in, S-02 sign-up, S-03 password reset: Clerk, with the restyled shell.
-- S-04 onboarding (four steps, see C5), S-05 business and brand profile.
+- S-04 onboarding (three steps, D75), S-05 business and brand profile.
 
 ### Phase 5: Team and accounts
 
@@ -86,7 +86,7 @@ Acceptance: a `components/` preview page under the stub API; keyboard focus orde
 
 ### Phase 6: Campaign planning
 
-- S-09 occasion calendar (server-provided dates, the estimated lunar label).
+- S-09 occasion calendar (server-provided dates, the estimated lunar label; layout as the design, D74).
 - S-10 campaign brief (one schema for guided and fast launch), S-11 budget (currency from the API, C9).
 - S-12 plan approval (G1, `ApprovalPanel`).
 

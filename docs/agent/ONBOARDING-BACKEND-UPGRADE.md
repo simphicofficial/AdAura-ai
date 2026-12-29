@@ -1,15 +1,15 @@
 # AdAura three-step onboarding backend upgrade
 
-**Status** Frontend placeholder implemented. Backend work pending. Applies to FR-016 through FR-023.
+**Status** Connected to the brand profile on 28 December 2026. The three steps save through `PUT /v1/brand`, with no new endpoint. The field contract and sequence below are what a later upgrade can still add. Applies to FR-016 through FR-023.
 
-The approved UI is [the three-step preview](../../client/src/app/onboarding/setup-preview.tsx). Its visual source is the local AdAura-Prototype-Reference/pages/onboarding.html, onboarding.css and onboarding.js. Preserve the three steps and the existing Clerk sign-in and business selection. This document proposes backend work. It does not describe an implemented endpoint.
+The approved UI is [the three-step setup](../../client/src/app/onboarding/setup-form.tsx). Its visual source is AdAura-Prototype-Reference/pages/onboarding.html, onboarding.css and onboarding.js. Preserve the three steps and the existing Clerk sign-in and business selection.
 
 ## Current behaviour
 
-- /onboarding checks Clerk membership and the active business. GET /v1/brand still gates edit access. The preview does not call PUT /v1/brand or update Clerk.
-- Save and finish later stores the current step and answers in this browser under a key scoped to user and organization. Reopening restores a partial draft. Skip setup goes to the desk without saving new input. Finish stores a local completion flag, shows the workspace transition when motion is enabled, and opens the desk.
-- The preview requires one or more products before advancing past step 1. Free text is optional. Completing a preview never grants permissions, creates a campaign or consumes credits.
-- The desk and campaign gates still read server brand completeness. They may continue to request setup. Until integration, use /brand to complete the real profile. Local storage is readable from the browser profile and should only contain demo data.
+- Continue, Back, Save and finish later and Finish save the answers to the brand profile with its revision, so an unfinished setup opens where it was left on any device. A Viewer is sent to the desk.
+- Step 1 also asks for a product description and step 2 for a monthly budget, because every campaign needs them (FR-017). The mapping between the answers and the API's fields is in `client/src/features/brand/setup.ts`.
+- Picture styles are Lifestyle, Studio and Promotional, as FR-044 names them. Product only is a choice of each campaign, not of the brand.
+- Your role, team size, your name and main goal have no place in the API. They stay in this browser, where the overview uses them, and guide no plan or picture.
 
 ## Field contract to add
 

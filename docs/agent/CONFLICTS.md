@@ -10,8 +10,8 @@ The last column is what the backend team needs to add or decide. Items marked **
 
 | The prototype has | What the frontend does today | Needed from the backend |
 | --- | --- | --- |
-| Delete a campaign | Hides it in this browser only. The campaign stays on the server and still counts against the plan. | Delete or archive a campaign, with rules for running ones. |
-| Budget, dates and a picture on each card | The list answer has none of them. Dates and budget come from one extra plan request for each campaign, or from what was typed in this browser. The picture is a sample for the product. | Budget, start and end date and a thumbnail link in the list answer. |
+| Delete a campaign | Real: it is deleted for the whole team, after a message that says what happens to the plan limit. | Resolved (D66, FR-141). |
+| Budget, dates and a picture on each card | **Closed (D65).** The list answer has them. The first 12 campaigns show their own picture, and a campaign without one shows an example photo. | Nothing. |
 | Pause, resume and end | Changes the plan kept in this browser. Nothing is sent to Meta. | Delivery commands with permission checks, and the state read back from Meta. |
 | Upcoming posts | Counts the posts planned in this browser. | Scheduled posts, see Publish. |
 
@@ -19,7 +19,8 @@ The last column is what the backend team needs to add or decide. Items marked **
 
 | The prototype has | What the frontend does today | Needed from the backend |
 | --- | --- | --- |
-| Target audience, duration in days, an occasion in free words | Sent to the planner as sentences inside `notes`. An occasion from the business calendar is sent by its id. The typed values stay in this browser. | `audience`, `days` and a free-text occasion in the plan request, stored on the campaign. Start date and budget should be stored there too. |
+| Target audience, duration in days, start date and budget | **Closed (D63).** Saved with the campaign and sent to the planner as fields. A plan lasts 1 to 90 days, where the prototype allows 365. | Nothing. |
+| An occasion in free words | Sent to the planner inside `notes` and kept in this browser. An occasion from the business calendar is sent by its id. | A free-text occasion stored on the campaign. |
 | Drafting again after changing only the dates, budget or audience | While the plan waits for approval, it is turned down with the new values as notes, which drafts a new version for 1 credit. | A redraft request with typed fields. |
 | The same change after the plan is approved | The API refuses it (`not_plannable`). The member is told what to change instead. | A way to draft a new plan for an approved campaign. |
 | Lifestyle as a third photo style | Not selectable. The brief offers On a model and Product only, as the prototype's brief does. | See Brand profile, point 1. |
@@ -31,7 +32,7 @@ The last column is what the backend team needs to add or decide. Items marked **
 | --- | --- | --- |
 | WebP photos | Converted to PNG or JPG in the browser before upload. | Accept WebP, or confirm that the conversion stays. |
 | Background presets, a described background and an uploaded one | The preview shows them. Only words are sent, as `scene` (200 characters). The uploaded picture itself is never sent. | Preset ids, a background asset and a generated background. |
-| Free text on the picture in a chosen place | Shown in the previews in this browser. It is not part of the stored picture. The API's own three overlays stay available under the picture tools. | Free text with a position, and removing one overlay alone. |
+| Free text on the picture in a chosen place | **Closed (D70).** Drawn into the stored picture with "Continue to review", and part of the approval. "Clear" takes it off. | Nothing. |
 | One picture for each generation | The API makes 3 to 5 pictures and 3 texts in one set. All are shown. | **Owner:** confirm the number of pictures and the price of a single one. |
 | Switching between model and product only inside the studio | The photo style belongs to the brief, and changing it withdraws the approved plan. The studio leads to the brief. | **Owner:** decide whether the style may change without a new plan. |
 
@@ -39,10 +40,10 @@ The last column is what the backend team needs to add or decide. Items marked **
 
 | The prototype has | What the frontend does today | Needed from the backend |
 | --- | --- | --- |
-| Drafts from an intent, a product difference, a competitor and their message | Written in the browser from the member's own words, free of charge. No model is called. Rewriting a stored text uses the API and 1 credit. | The four fields in the text request, and a request for texts without pictures. |
+| Drafts from an intent, a product difference, a competitor and their message | **Closed (D68).** AdAura's text model writes the chosen draft again from these answers, as a new version, for 1 credit. The prototype changes all three drafts at once and shows no price. A competitor's website is sent as a name; no website is read here. | Nothing. |
 | Caption up to 1,500 and description up to 500 characters | The API allows 125 and 30, a headline of 40 and 5 hashtags. Longer text can be typed but must be shortened before review. | **Owner:** confirm the limits for each placement. |
 | Any call to action | Only the buttons the API offers for the campaign's goal are accepted. | **Owner:** confirm the list for each goal. |
-| Destination link | Kept in this browser and shown on the ad previews. | A checked link stored with the ad and included in its approval. Publishing cannot work without it. |
+| Destination link | **Closed (D64).** Checked and stored with the ad, and part of its approval. | The publishing package must refuse an ad without a link (P4). |
 | Instagram | Previewed only. | **Owner:** the PRD publishes to Facebook Feed only. Decide whether Instagram is in scope. |
 
 ### Review
@@ -50,8 +51,8 @@ The last column is what the backend team needs to add or decide. Items marked **
 | The prototype has | What the frontend does today | Needed from the backend |
 | --- | --- | --- |
 | Save for later | A mark in this browser. | A saved state on the campaign, if the team should see it. |
-| Approving everything on the ad | The approval covers the picture and text versions. It does not cover the link, the free text on the picture or Instagram. | Those values inside the approved version, so that a later change withdraws the approval. |
-| Scores out of 100 | The API's own 1 to 10 is shown. | **Owner:** choose one scale. |
+| Approving everything on the ad | The approval covers the picture and text versions. It covers the website link too (D64) and the text on the picture (D70). | Nothing. |
+| Scores out of 100 | **Decided.** Reviews keep 1 to 10. Only the launch checklist on Publish counts to 100. | Nothing. |
 
 ### Publish
 
@@ -72,10 +73,12 @@ The approved reference is AdAura-Prototype-Reference. Keep its three tabs and co
 
 ### 1. Product only picture style
 
-- The prototype offers Lifestyle, Studio and Product only. GET and PUT /v1/brand currently support lifestyle, studio and promotional.
-- The editor omits visual_treatment when Product only is selected. After a successful save it stores that choice in this browser for the current Clerk user and organization. Other devices, other members and generation still see the previous server style. Without a saved style, setup can remain incomplete and block planning.
-- Add product_only to validation, persistence, snapshots, completeness checks, generated types and downstream creative prompts. Agree how to handle legacy promotional profiles before migration. Never silently convert promotional to product_only.
-- Verify a new business can finish setup with Product only, another authorized member reads it, a stale update fails, and the selected campaign version generates a product shot without a model.
+- **Decided, 28 December 2026.** The brand has the three styles of FR-044: Lifestyle, Studio and Promotional. Product only is a choice of each campaign (FR-042), so setup and the brand editor do not offer it.
+
+### Questions the setup has and the prototype does not
+
+- **Monthly ad budget** (step 2). FR-017 says it is collected during onboarding. It uses the prototype's own field style.
+- **What makes your products special?** (step 1). It is the profile's product description, which the API needs before the setup is complete and the first campaign can start, and which the plan and the ads are written from. [The onboarding plan](ONBOARDING-BACKEND-UPGRADE.md) wanted both on the Brand page only; a new customer would then finish the setup and still be sent to another page. **Owner:** say so if this question should move to the Brand page.
 
 ### 2. Competitor names
 
@@ -109,7 +112,7 @@ The approved reference is AdAura-Prototype-Reference. Keep its three tabs and co
 
 ### Billing (/billing)
 
-- The prototype shows sample PKR prices, a Pro tier, payment method and invoices. Use the actual catalog, usage, rates and Paddle sandbox state for purchases. Scale is an inquiry preview only. Agree the third plan, currency, limits and prices before provisioning it. A local business currency selection must never change checkout amounts.
+- The prototype shows sample PKR prices, a Pro tier, payment method and invoices. Use the actual catalog, usage, rates and Paddle sandbox state for purchases. Scale is a custom plan by inquiry on both the landing page and Billing (D73). Agree the third plan, currency, limits and prices before provisioning it. A local business currency selection must never change checkout amounts.
 - Payments currently opens the Paddle portal for eligible owners. To render payment history inline, supply authorized masked method details and paginated receipts. Never expose full payment credentials. Verify cancellation dates, failed renewals and entitlement changes after a verified webhook.
 
 ## Sign-in and landing page

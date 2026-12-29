@@ -7,7 +7,7 @@ The November 2026 functional specification is the acceptance baseline for the fi
 | Source | What it establishes | How to use it |
 | --- | --- | --- |
 | Project owner's brief, 30 November 2026 | Next.js web and thin server actions, FastAPI main backend, LangGraph, Supabase database, Clerk Organizations and locally persisted users | Takes precedence over older technology proposals. Record subsequent owner decisions here with date and affected FRs. |
-| [FRS v2.3, November 2026](../AdAura_FRS_v2_3_Final%28withRevision%29.docx) | §§1–3 define the release boundary and removal history. §§4.1–4.15 contain FR-001 through FR-140 | Use current section 4 IDs in code changes, tickets and evidence. Earlier revision-table IDs are historical even where the numeric label occurs again. |
+| [FRS v2.4, December 2026](../AdAura_FRS_v2_4.docx); [v2.3](../AdAura_FRS_v2_3_Final%28withRevision%29.docx) is kept as source evidence | §§1–3 define the release boundary and removal history. §§4.1–4.15 contain FR-001 through FR-141. V2.4 only adds FR-141, campaign deletion, as a team-approved change (D66) | Use current section 4 IDs in code changes, tickets and evidence. Earlier revision-table IDs are historical even where the numeric label occurs again. |
 | [FYP scope v1.0 with revisions](../AdAura_fyp_scope_document-final_with_revision_history.docx) | Eight objectives, ten modules, module-local FE numbers, ten limitations, draft work allocation, WBS, Gantt and embedded mockups | Cite features as module + FE. Use business intent, constraints and traceable academic context. More specific approved FRS revisions settle feature conflicts. |
 | [Architecture v3](../AdAura%20architecture.html) | Process topology, FastAPI request lanes, queues, tenancy, storage, billing and publish/recovery boundaries | Read the embedded Mermaid source if the host-specific renderer is unavailable. Its S-01 to S-41 label supplies no 41-screen catalog. |
 | [Agent workflow v2](../adaura_agent_workflow.html) | Parts A and B describe creative preparation and post-launch improvement, including gates G1–G5 | Use the graph definitions, edge labels and failure paths. The runtime can depend on remote assets. The render-independent [workflow contract](AGENT-WORKFLOW.md) translates the flow into worker behavior. |
@@ -139,7 +139,7 @@ Each entry has a lead time, a tone and hashtags. Lunar dates are labeled estimat
 
 **D29 · Campaign stage drives planning and G1 · Working default, 5 December 2026 · FR-025–031, FR-095.** The campaign's `stage` records where planning stands: `brief` → `planning` (a draft is being made) → `plan_review` (waiting for G1) → `creative_input` (approved). Owners and Editors decide G1, which matches the AGENT-WORKFLOW gate table. A decision names the plan version and its fingerprint, and the database rechecks the role, the stage, the latest version and the fingerprint before it stores the decision. Every new plan version, generated or edited, supersedes the standing G1 approval. A material campaign edit (objective, product, description, presentation) is refused while a draft is being made. In `plan_review` or `creative_input` it returns the campaign to `brief` and withdraws the approval. Renaming changes nothing. A draft that fails for good returns the campaign to the stage it came from.
 
-**D30 · Plan rules and charging · Working default, 5 December 2026 · FR-025–029.** A plan is Facebook Feed single image only. It starts no earlier than tomorrow on the business's local date and runs for at most 90 days (91 calendar dates). The budget is an integer in minor units with a currency (PKR, INR, BDT or USD, defaulting to the region's), either daily or for the whole campaign. One to six phases cover the dates in order without gaps. Each phase has 1–14 ads a week and a positive allocation, and the allocations add up to the total spend. There are at most 10 hashtags. The objective, occasion and placement always come from the campaign, never the model. A model draft that breaks a rule gets one corrected attempt with the problems listed; a second failure fails the job. One `plan.generate` credit is held when a draft is asked for (including after a rejection) and charged only when a plan version is stored. Approvals and edits are free.
+**D30 · Plan rules and charging · Working default, 5 December 2026 · FR-025–029.** A plan is Facebook Feed single image only. It starts no earlier than tomorrow on the business's local date and runs for at most 90 days (91 calendar dates). The budget is an integer in minor units with a currency (USD by default since D72; PKR, INR and BDT are still accepted), either daily or for the whole campaign. One to six phases cover the dates in order without gaps. Each phase has 1–14 ads a week and a positive allocation, and the allocations add up to the total spend. There are at most 10 hashtags. The objective, occasion and placement always come from the campaign, never the model. A model draft that breaks a rule gets one corrected attempt with the problems listed; a second failure fails the job. One `plan.generate` credit is held when a draft is asked for (including after a rejection) and charged only when a plan version is stored. Approvals and edits are free.
 
 **D31 · LangGraph checkpoints and planning threads · Working default, 5 December 2026 · FR-030, FR-031, AGENT-WORKFLOW G1.** This carries out the plan's move of the checkpointer from P3 to P2. Checkpoints live in schema `adaura_checkpoint`, whose DDL is pinned from `langgraph-checkpoint-postgres` 3.2 (migrations 0–9); the runtime never calls `setup()`. Only `adaura_worker` has usage on it, through its own small pool (autocommit, no prepared statements, `search_path` set per connection). Each campaign has one planning thread, a `workflow_runs` row. The graph state holds IDs only; brand, product and plan content stays in RLS tables. G1 is an `interrupt()`. The thread resumes with a job ID, and the gate reloads that job and its approval from Postgres instead of trusting the resume value. Gemini is used when `ADAURA_AI_PROVIDER=gemini` and a key is set; `fixture` drafts deterministically (labeled `fixture-planner-v1`); `off` fails planning jobs with a clear message.
 
@@ -235,7 +235,7 @@ The approved plan, with a reason for every practice, is [AZURE-STUDENT-PLAN.md](
 - **Logo colours are read in the browser.** The logo is not uploaded or stored.
 - **Business switcher and Business settings are AdAura's own UI** over Clerk's organization API (name, logo, invitations, leaving). Member roles still change through `PATCH /v1/members/{id}`.
 - **Preview assumption: per-role permissions.** Accounts & team shows a permission grid where an Owner ticks what Editors and Viewers may do; Owners always have everything. It is sample state only. The API still enforces the fixed Owner, Editor and Viewer capabilities; configurable permissions need a backend decision and API work before the grid can be saved.
-- **Preview assumption: a third plan.** Billing shows Starter and Growth from the D23 sandbox catalog and a third plan, **Scale**, marked "Preview" and "not yet in the catalog", with no price ("Custom", "Talk to us"). Catalog plans show "Test price" because the catalog has no prices yet. Adding Scale needs a catalog and entitlement decision.
+- **Preview assumption: a third plan (shown as a custom plan since D73).** Billing shows Starter and Growth from the D23 sandbox catalog and a third plan, **Scale**, marked "Preview" and "not yet in the catalog", with no price ("Custom", "Talk to us"). Catalog plans show "Test price" because the catalog has no prices yet. Adding Scale needs a catalog and entitlement decision.
 - **Preview assumption: email preferences** on Notifications are sample state only.
 - **Less text, a fuller desk (owner request, 12 December 2026).** The owner asked that screens speak for themselves. Page headers drop their eyebrow and description. The Preview strip became a small pill with a menu of designed states. Performance goes from the title straight to its filters and charts. Card subtitles that only explained the content were removed. On the desk, the large brand setup strip appears only while the profile is incomplete; once complete it is a small brand chip in the header. The desk is a main column and a side rail that fill the width at every size.
 - **Tabs and gap-free grids (owner request, 12 December 2026).** Brand profile sections are tabs beside the snapshot (all fields still save together). Performance cards stretch to fill each row with no empty space. Navigation shows the route's skeleton at once, never a spinner on the link (owner correction the same day).
@@ -378,7 +378,8 @@ Evidence, read on 26 December 2026: in [LinkedIn's one-week test](https://www.li
 - **Why a route in Next.js.** The browser's `EventSource` cannot send the bearer token, and a token must not stand in an address. The route reads the Clerk session, adds the token and passes the stream on. The TECHNICAL-PLAN prefers a stream straight from the API; that needs the API's public address in the browser and a fetch-based client, and can replace the route later without changing `useWork`.
 - **Events only say when to look.** The page then reads the campaign or the job, so repeated, late or missed events cannot show anything wrong. A stream lasts 55 seconds; the browser reconnects with a fresh session and the last event ID.
 - **Fallback.** Without a stream the page checks every 2 seconds, every 10 after 90 seconds, and stops after 15 minutes with **Check again**. With a stream it also checks every 15 seconds.
-- **The campaign decides.** Drafting is over when the campaign has left the `planning` stage, not when the job in the address has ended, because that job may be missing or older.
+- **A page that is loading its result is left alone.** While the refresh after "done" is on its way, `useWork` neither checks nor refreshes again. Before 29 December 2026 it did so after 2 seconds, which cut the refresh off, so on a slow connection the finished plan never appeared.
+- **The campaign decides.** Drafting is over when the campaign has left the `planning` stage, not when the job in the address has ended, because that job may be missing or older. The job is read first and the campaign after it, so a draft that ends between the two reads is seen at once and not at the next check.
 
 **D62 · Editing and approving a plan in the browser · Working default, 28 December 2026 · FR-027 to FR-030.** The plan screen has the prototype's three actions.
 - **Approve** asks for confirmation first and says that nothing is published or spent. The confirmation opens on Cancel.
@@ -388,6 +389,93 @@ Evidence, read on 26 December 2026: in [LinkedIn's one-week test](https://www.li
 - **A repeated save** is not a conflict when the newest plan already holds exactly the same edit, as in the campaign brief. Any other newer version refuses the edit, and nothing is overwritten.
 - **Refused edits** are shown at their field. The API's own sentences are used for plan rules (`invalid_plan`); its technical input errors (`invalid_input`) are reworded in `features/planning/edit-errors.ts`. A new plan rule in the API needs a look at that file.
 
+**D63 · The brief keeps its audience, dates and budget · Approved by the owner, 28 December 2026 · FR-025, FR-079, FR-087.** The campaign stores the target audience, start date, length in days and budget (amount, kind and currency), so every device and teammate sees them.
+- **They guide the plan; they are not the plan.** Changing them never withdraws an approval. The approved plan alone decides dates and spend.
+- **What the planner uses, in order:** the values of the request sent now, then the brief's, then those of the earlier request.
+- **A budget is whole:** an amount with its kind and currency, or nothing. A plan lasts 1 to 90 days.
+- **The screen shows the newer of the two:** the plan's values, or the brief's when they were saved after that plan (`wishes_saved_at`).
+
+**D64 · The website link belongs to the approved ad · Approved by the owner, 28 December 2026 · FR-055, FR-077, FR-078.** The page that opens from the ad's button is saved with the selected picture and text.
+- **It is part of the approval.** A new link withdraws G2. The fingerprint recipe is `g2.v2` when a link is set and stays `g2.v1` without one, so approvals from before this change stand.
+- **Only public web pages** are accepted, by the same check as competitor websites (`domain/web_address.py`). The API does not open the page.
+- **G2 does not require a link, publishing will.** The publishing package (P4) must refuse an approved ad that has none.
+
+**D65 · The campaign list carries dates, budget and picture · Approved by the owner, 28 December 2026 · FR-092, FR-127.** `planned` comes from the newest plan, or from the brief before there is one, and says which. The picture is the selected ad picture, or the main product photo. This replaces up to two extra requests for each campaign.
+
+**D66 · A campaign can be deleted, and the plan limit cannot be passed that way · Approved by the owner, 28 December 2026 · FR-141 (added in FRS v2.4), FR-094, FR-132, FR-135.**
+
+| Campaign | On delete |
+| --- | --- |
+| Draft that used no credits | It disappears and its place is free at once |
+| Used credits | It disappears and keeps counting until the next monthly renewal (`counts_until`). A test entitlement has no billing period, so there it counts for one month |
+| Completed | It disappears. Its place was already free (D5) |
+| Live: every status except Draft, Review and Completed | Refused with `campaign_live`. End it first |
+| A plan, fitting, picture or text is being made | Refused with `work_in_progress`. A free review does not hold it up |
+
+- **Used credits are never returned**, and the confirmation says so before the member decides.
+- **Owner or Editor, for the whole business.** The row, plans, approvals, content history and billing records stay (FR-094). `deleted_at` hides the campaign from every API read and command through one policy, so a new route cannot show it by mistake. Nobody can restore it in the app.
+- **Nothing runs at renewal.** The count is the open campaigns plus the deleted ones whose `counts_until` is in the future.
+- **For P4:** a Failed or Rejected campaign counts as live here, because something may exist at Meta. When publishing is built, decide whether one with nothing at Meta can be deleted.
+- **For P7:** data purge must decide when the hidden rows and their files are removed.
+
+**D68 · The studio's drafts are rewritten by the text model · Owner decision, 29 December 2026 · FR-057, FR-060, FR-063.** The owner asked for real AI everywhere, so "Regenerate draft" on Photos & ads no longer builds sentences in the browser.
+- **What it does.** The member's goal, product difference, competitor and their message become one `guidance` text on the existing `regenerate` action. The model gets it in the same data section as a reviewer's suggestion (`copy.revise.v3`), never as an instruction.
+- **One text, one credit.** FR-063 regenerates a chosen item. The two other drafts stay as they are, the price is on the button, and nothing is charged when no usable text comes back.
+- **Going back** uses the version history that every item already has (FR-065).
+
+**D69 · A plan keeps the member's dates and budget, and speaks of money as people do · Working default, 29 December 2026 · FR-025, FR-027, FR-028.** The first run of the whole path with a real text model wrote "daily budget of 400,000 PKR" for a budget of PKR 4,000, because the request reached it in minor units. It also moved the chosen start date by three days and mentioned limited stock that nobody had told it about.
+- **What the model reads (`planner.v2`, now `planner.v3`, D72).** The budget in words ("PKR 4,000 daily"), a start date that is allowed (tomorrow at the earliest), and the rule to invent no stock, price, discount or claim.
+- **What the worker checks.** `unmet_wishes` looks for amounts in minor units inside the text, and for dates or a budget other than the member asked for. It uses the one corrected draft that broken plan rules already had. Reviewer feedback may change dates and budget on purpose.
+- **Never worse than before.** A first draft that is valid is kept when the correction is not usable or gets no answer, so this check cannot fail a plan. Invented claims are only prevented by the instruction; the member still approves every plan.
+
+**D70 · The member's own words on the picture, only when they ask · Owner decision, 29 December 2026 · FR-050, extends D36.** The studio's "Text overlay" section only drew in the browser, so the ad that was reviewed and approved did not carry the text. The owner asked for it to be real, and only "if user say".
+- **What it does.** A fourth overlay kind, `message`, holds up to 55 characters at a place the member chooses: `top_left`, `centre` or `bottom_left`. Our own code draws it on the brand's colour, in one line or two. No image model writes letters, so spelling is exact and it costs nothing.
+- **Never by itself.** The section starts at "None". Without both a place and words, nothing is added. `none` takes all text off again.
+- **When it is saved.** With "Continue to review", in one new version, so the review and the approval (G2) see the picture that is published. Until then the preview draws the same label in the browser.
+- **One or the other.** A message and the discount, limited-offer and call-to-action badges replace each other, so text is never drawn over text.
+- **To change it later.** Places and sizes are in `overlays.py` `box`, the drawing in `image_processing.py` `render`, and the preview's copy of both in `studio-canvas.ts` `drawOverlay`. Change them together. The overlays are JSON on the version, so a new place needs no migration.
+
+**D71 · Accounts use Google or a one-time code by email, never a password · Owner decision, 29 December 2026 · changes FR-001.** Sign-in already worked this way, but sign-up still asked for a password that nothing used.
+- **What changed.** Passwords are switched off in the Clerk development instance (`auth_password.enabled` and `required` are false), which the MVP site also uses. The code stays required at sign-up, so every address is verified. The forms follow Clerk's settings and needed no code.
+- **Existing accounts** keep working: anyone who once set a password signs in with the emailed code or Google.
+- **For production:** a new Clerk instance needs the same settings: `email_code` for sign-in and verification, Google with its own keys, passwords off.
+- **FRS.** FR-001 still says "email address and password". Its wording needs the team's change.
+
+**D72 · Money is in US dollars · Owner decision, 29 December 2026 · changes D30 and the design's PKR.** The prototype shows PKR and a plan took the currency of the business's region, while Billing was already in dollars.
+- **What changed.** Every new budget, plan, estimate and sample figure is in USD, whatever the region. A new brief starts at $10 a day. A plan made with no budget at all uses $140, which is $10 a day for two weeks.
+- **What the model is told (`planner.v3`).** "Money is in USD." The worker asks for one corrected draft when a plan comes back in another currency.
+- **Campaigns saved in PKR, INR or BDT keep their currency**, also when their plan is revised. The API still accepts the four codes, so no migration is needed.
+- **Brand budgets have no currency column.** `brand_profiles.monthly_budget` is now read as dollars, so a budget typed in rupees before this change must be typed again. Only test businesses have one.
+- **To change it later.** The default lives in two places: `DEFAULT_CURRENCY` in `plans.py` (API and planner) and in `features/shared/format.ts` (website). The field labels say "USD" in words. The Meta slice (P4) must compare it with the ad account's currency (FR-011) before publishing.
+
+**D73 · The landing page and Billing show the same plan cards, with a custom plan · Owner decision, 29 December 2026 · FR-128, amends D49.** The landing page had only the two plans in the catalogue, and Billing drew its own cards.
+- **One card.** `components/app/price-card.tsx` and its CSS draw the plans on both pages; Billing shows them smaller, as the prototype does.
+- **One dark card.** On the landing page it is Growth, marked "Recommended". In Billing it is the business's own plan, or Growth while it has none.
+- **The custom plan is Scale.** It has no price and no limits in the catalogue, so both pages say "Custom" and it cannot be bought. "Talk to us" in Billing explains that it is agreed with the AdAura team; a contact address is still to be chosen by the owner.
+- **Plain plan names.** The catalog rows begin with "SANDBOX TEST - ", a label for the team. `features/billing/plan-name.ts` removes it wherever a plan name enters the website; Billing already says that payments are in test mode.
+- **To change it later.** Names and words are in `price-card.tsx`. The landing page's two prices are in `pricing.tsx` and must change with the catalogue.
+
+**D74 · The calendar page holds only the design's parts · Owner decision, 29 December 2026 · FR-033–039, amends D46.** Our page had four blocks under the calendar that the design does not have. Nothing was dropped from the requirements:
+
+| Block removed | Where it is now |
+| --- | --- |
+| Looking ahead | "Next in this period" or "Coming up" in the day's details |
+| Your timing plan | A dialog opened with "Timing plan" on an occasion, with the planning date, hashtags and removal. A reminder's link opens it at once |
+| Occasion reminders | Already on the Overview and in Notifications |
+| Region and timezone | Already in Settings, under Business |
+
+- Each campaign with a start date shows on that day with its status, as in the design. The website reads this from the campaign list; the API did not change.
+- **Not built:** posting times and "Suggested times" on My calendar need publishing (P4), so they stay in the sample. A custom occasion can be removed and added again but not edited, because the API has no edit.
+
+**D75 · A new person sets up their business in the three steps · Owner decision, 29 December 2026 · FR-001, FR-016, amends D14.** Clerk's own "create a business" screen stood between sign-up and our setup, and then led to the dashboard without it.
+
+- **New person:** sign-up → three steps → loading screen → dashboard. The business is created when the brand name is given (step 2), with that name. Before that, the answers stay in this browser.
+- **"Skip setup" and "Save and finish later"** still work. The dashboard needs a business, so one is created with the brand name, else from the person's name, else "My business". It can be renamed in Settings.
+- **Somebody with a business or an invitation** still chooses on `/select-business`, and then goes to the dashboard. They see the setup only if they may edit a business that has not started it.
+- **Two addresses.** `/onboarding` is where Clerk sends everybody who has no business open (`taskUrls` in `app/layout.tsx`). It must stay the setup's own address: Clerk opens it again while a business becomes active, and another page there would throw the typed answers away. `/onboarding?resume=1` opens a setup that was started; without it such a business goes to the dashboard.
+- Clerk still creates the business, its Owner and its isolation; the API records it on the first request, as before.
+- The three-part tracker on sign-up (D14) is removed: the design has none.
+
 **D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
 
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.
@@ -395,7 +483,7 @@ These are changeable product or engineering defaults. Version policies used by e
 | Key | Default and verification |
 | --- | --- |
 | D4 · Tenant and permissions | One Clerk Organization maps to one business with one current brand. A person may belong to several businesses. Owner manages team, accounts, money and all gates. Editor prepares work and may approve G1/G2. Viewer reads. Test each role against the same endpoints, including revocation and organization switching. |
-| D5 · Catalog and metering | Seed explicit, labeled Paddle sandbox price IDs and test allowances. Treat a campaign as occupying a slot from creation through all nonterminal states, including recoverable Failed, Rejected and Paused. Completed campaigns release their slot. Reconnection of the same association reuses its account slot. An unfinished abandoned draft still occupies a slot under this default. Rates for model generation, fitting, studio and individual regeneration live in a versioned operation catalog. Reserve a quoted amount only for configured billable work. An unpriced cost-bearing operation stays disabled outside fixtures. |
+| D5 · Catalog and metering | Seed explicit, labeled Paddle sandbox price IDs and test allowances. Treat a campaign as occupying a slot from creation through all nonterminal states, including recoverable Failed, Rejected and Paused. Completed campaigns release their slot. Reconnection of the same association reuses its account slot. An unfinished abandoned draft occupies a slot until it is deleted (D66). Rates for model generation, fitting, studio and individual regeneration live in a versioned operation catalog. Reserve a quoted amount only for configured billable work. An unpriced cost-bearing operation stays disabled outside fixtures. |
 | D6 · Languages and dates | Start acceptance fixtures with English, Urdu script and Roman Urdu. Preserve script and direction through review, preview and overlays. The working lunar-date default is Unicode ICU’s `islamic-civil` tabular calculation with its Friday civil epoch. Persist the method/version, region and estimated Gregorian date. The round-trip fixture is 1 Shawwal 1447 AH ↔ 20 March 2026. Show this as a planning estimate. A business-specific regional override supplies the displayed planning date and retains the original estimate for reference. [Unicode ICU calendar definitions](https://unicode-org.github.io/icu-docs/apidoc/dev/icu4j/com/ibm/icu/util/IslamicCalendar.CalculationType.html) |
 | D7 · Analytics policy | Initial test profile uses adjacent non-overlapping seven-complete-day windows in account time, both at least 1,000 impressions, CTR deterioration of at least 20% relative to a positive prior CTR, and a seven-day item cooldown. Pull active metrics every six hours, allow 24 hours from last successful retrieval for freshness, and mark partially supplied periods separately. Run a weekly digest even without usable metrics. Use only comparable currency, objective, budget period and cost-per-result definition for budget proposals. These are proposed test values, subject to calibration. |
 | D8 · Service levels and catalogs | Operating targets and recovery checks in the [technical plan](TECHNICAL-PLAN.md) are engineering test objectives. Provider model IDs, Graph API version, format rules, quota rates, thresholds and retention intervals are pinned configuration with named owners. Capture verified values at integration setup. |

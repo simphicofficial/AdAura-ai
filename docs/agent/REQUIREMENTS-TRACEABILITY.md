@@ -2,7 +2,7 @@
 
 Use this register to find the test that demonstrates a requirement. Each delivery row uses the November 2026 FRS v2.3 number. Its section identifies the receiving feature and the corresponding scope module. All 140 rows are **planned** at baseline. A fixture or a prototype interaction can demonstrate a design, while an implementation pass requires evidence against the application. Record the run, result, environment and remaining provider dependency in [progress](PROGRESS.md).
 
-The source of the numbered obligations is the [final functional requirements specification](../AdAura_FRS_v2_3_Final%28withRevision%29.docx). The [revised scope](../AdAura_fyp_scope_document-final_with_revision_history.docx) supplies objectives BO-1 to BO-8, features FE-1 onward within each module, limitations LI-1 to LI-10 and the academic work breakdown. Qualify an FE with its module, since the numbers restart. The folder contains a scope and an FRS. It contains no separately titled SRS. The [prototype design history](../../Adaura-Design-Prototype/docs/requirements-and-design.md) cites an older 135-requirement draft and an apparent missing FR-104. Use the v2.3 identifiers below for code, tickets and acceptance.
+The source of the numbered obligations is the [functional requirements specification v2.4](../AdAura_FRS_v2_4.docx). It is [v2.3](../AdAura_FRS_v2_3_Final%28withRevision%29.docx) plus FR-141, a team-approved addition (D66). The [revised scope](../AdAura_fyp_scope_document-final_with_revision_history.docx) supplies objectives BO-1 to BO-8, features FE-1 onward within each module, limitations LI-1 to LI-10 and the academic work breakdown. Qualify an FE with its module, since the numbers restart. The folder contains a scope and an FRS. It contains no separately titled SRS. The [prototype design history](../../Adaura-Design-Prototype/docs/requirements-and-design.md) cites an older 135-requirement draft and an apparent missing FR-104. Use the v2.4 identifiers below for code, tickets and acceptance.
 
 **Owner decision D1, revised 4 December 2026.** FRS §2 specifies Meta (Facebook) only. The release baseline is a single-image paid ad on **Facebook Feed** through one Meta integration. A 30 November amendment adding Instagram Feed was withdrawn. The acceptance tests below cover Facebook Feed only. [Alignment decisions](ALIGNMENT.md)
 
@@ -29,7 +29,7 @@ Scope M1 FE-1–3 and FE-5. Clerk establishes identity and active organization. 
 
 | FRS ID | Behavior | Acceptance evidence to collect |
 | --- | --- | --- |
-| FR-001 | Email registration | Register a new user with an accepted email/password pair. Reject invalid input and keep credentials with Clerk. |
+| FR-001 | Email registration | Register a new user with Google or a one-time code sent by email; no page asks for a password (D71). Reject invalid input and keep credentials with Clerk. |
 | FR-002 | Protected access | Open a protected screen and call its API with and without valid credentials. Only a valid authorized session receives business data. |
 | FR-003 | Session lifetime | Log out and simulate expiry. A subsequent protected request cannot continue under the terminated session. |
 | FR-004 | Business membership | Give two users membership in one organization and one user membership in a second organization. Verify shared business data and correct isolation after switching. |
@@ -59,7 +59,7 @@ Scope M2 FE-1–4. Onboarding and Brand Profile edit the same organization-owned
 | FRS ID | Behavior | Acceptance evidence to collect |
 | --- | --- | --- |
 | FR-016 | Guided onboarding | Check the [three-step placeholder](ONBOARDING-BACKEND-UPGRADE.md) and local resume. Verify server persistence separately after integration. |
-| FR-017 | Brand attributes | Save and reload brand name, fashion category, target audience, preferred language, visual preferences and approximate monthly ad budget. |
+| FR-017 | Brand attributes | Save and reload brand name, fashion category, target audience, preferred language, visual preferences and approximate monthly ad budget in US dollars (D72). |
 | FR-018 | Shared brand context | Trace the saved brand revision into planner, generator, reviewer and reporting inputs. |
 | FR-019 | Edit a profile | Change each onboarding attribute from the profile using a permitted member. Reload and verify all saved values. |
 | FR-020 | Future campaign inheritance | Create A, edit the brand, then create B. A keeps its original configuration and content. B uses the edited profile. |
@@ -113,7 +113,7 @@ Scope BO-3 and M4 FE-1–5. Use fashion product images, the campaign and brand s
 | FR-047 | Three to five variants | A new generation request returns 3–5 selectable visual variants inclusive. Exercise both configured boundaries. |
 | FR-048 | Select a visual | Select one result, reload, and confirm review uses that exact version. |
 | FR-049 | Regenerate one visual | Regenerate a single unsuitable variant. Other variants remain available and the replacement has a distinct version. |
-| FR-050 | Branded text overlays | Exercise discount, limited-offer and CTA overlays. Inspect text, brand font and colors on the generated output. |
+| FR-050 | Branded text overlays | Exercise discount, limited-offer and CTA overlays, and the member's own words at each place (D70). Confirm that nothing is added unasked. Inspect text, brand font and colors on the generated output. |
 
 ### 4.7 Copy and captions
 
@@ -194,6 +194,7 @@ Scope M9 FE-1, FE-2 and FE-6. Preserve the per-campaign record as it moves acros
 | FR-093 | Campaign details | Inspect a campaign’s complete configuration, generated content, current status and provider resource mappings. |
 | FR-094 | Content history | Review generated content history after replacement, resubmission and campaign completion. |
 | FR-095 | Eligible modifications | For each supported setting change, verify role and lifecycle eligibility server-side. An ineligible change produces a clear refusal. |
+| FR-141 | Campaign deletion | Delete an unused draft and create another at once. Delete a campaign that used credits and verify that it still counts until the renewal and that no credit returns. Verify refusals for a live campaign, running work, a stale revision, a Viewer and another business, and that the records stay. |
 
 ### 4.12 Performance tracking
 
@@ -282,7 +283,7 @@ Numbers in the middle column are current **v2.3** FR numbers. A business objecti
 | M6 Review | FE-1 → 069–071. FE-2 → 073–074. FE-3 → 075–076. FE-4 → 072. FE-5 → 027. FE-6 → 028–029. FE-7 → 025–029. | FR-077 requires human approval. FE-5–7 are satisfied by the approved plan under the FRS revision decision. Content review does not generate a second schedule, allocation or media plan. |
 | M7 Publishing | FE-1 → 066–068. FE-2 → 078–086, 090. FE-3 → 087–089. FE-4 → 091. | Direct submission of a supported single-image ad requires confirmation for Facebook Feed. |
 | M8 Performance | FE-1 → 096–107. FE-2 → 109–112. FE-3 → 108. FE-4 → 115–116. FE-5 → 117–118. FE-6 → 113–114. | Reviews apply to replacements. Budget comparisons can occur between eligible campaigns on the single supported platform. |
-| M9 Coordination and UI | FE-1 → 092–095, 119–123. FE-2 → 092–093, 127. FE-3 → 031. FE-4 → 032. FE-5 → 123–126. FE-6 → 092–095, 127. | Fast launch prefills from brand/history and still requires human approval. |
+| M9 Coordination and UI | FE-1 → 092–095, 119–123. FE-2 → 092–093, 127. FE-3 → 031. FE-4 → 032. FE-5 → 123–126. FE-6 → 092–095, 127, 141. | FR-141 is a team-approved addition. Fast launch prefills from brand/history and still requires human approval. |
 | M10 Billing | FE-1 → 128–130, 137. FE-2 → 131–133, 136. FE-3 → 134. FE-4 → 135. FE-5 → 140. FE-6 → 138. FE-7 → 139. | Billing is functional in Paddle test mode. Limits and credits apply to the organization. |
 
 ### Retired IDs and stale references
