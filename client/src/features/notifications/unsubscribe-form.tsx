@@ -21,7 +21,7 @@ export function UnsubscribeForm({ token }: { token: string }) {
           inside AdAura.
         </p>
         <Button asChild variant="outline" className="mt-6">
-          <Link href="/notifications">Change this in AdAura</Link>
+          <Link href="/organization#emails">Change this in AdAura</Link>
         </Button>
       </div>
     );
@@ -30,9 +30,9 @@ export function UnsubscribeForm({ token }: { token: string }) {
     return (
       <div role="status">
         <PageTitle>This link does not work</PageTitle>
-        <p className={lead}>It may be incomplete. Sign in to AdAura and turn occasion emails off on the Notifications page.</p>
+        <p className={lead}>It may be incomplete. Sign in to AdAura and turn occasion emails off in Business settings.</p>
         <Button asChild className="mt-6">
-          <Link href="/notifications">Open Notifications</Link>
+          <Link href="/organization#emails">Open Business settings</Link>
         </Button>
       </div>
     );

@@ -85,6 +85,7 @@
 .ix-b .ix-cat[aria-pressed=true]{background:var(--onyx);color:white;box-shadow:none}
 .ix-b .ix-cat:hover:not([aria-pressed=true]){background:white}
 .ix-b .ix-cat{justify-content:center;flex:auto}
+.ix-more{text-align:center}
 .ix-empty{justify-items:center;padding:50px 15px;text-align:center}
 dialog.ix-modal{display:none;color:var(--onyx);font-family:inherit;width:min(94vw,500px);max-height:90dvh;overflow:auto;border:0;padding:20px;border-radius:20px}
 dialog.ix-modal[open]{display:grid;margin:auto}

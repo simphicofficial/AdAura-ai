@@ -72,7 +72,7 @@ test.describe("signed in", () => {
   });
 
   test("the choice is saved, and goes back when it was not", async ({ page, request }) => {
-    await page.goto(`${origin}/notifications`);
+    await page.goto(`${origin}/organization`);
     const choice = page.getByRole("switch", { name: /Occasions coming up/ });
     await expect(choice).toBeChecked();
     await choice.click();
@@ -95,7 +95,7 @@ test.describe("signed in", () => {
     ];
     for (const [state, words] of states) {
       await stub(request, state);
-      await page.goto(`${origin}/notifications`);
+      await page.goto(`${origin}/organization`);
       await expect(page.getByText(words)).toBeVisible();
     }
     await expect(page.getByRole("switch", { name: /Occasions coming up/ })).toBeDisabled();
@@ -110,6 +110,7 @@ test.describe("signed in", () => {
     await page.goto(`${origin}/open?${new URLSearchParams({ business: businessB.id, to })}`);
     await expect(page).toHaveURL(`${origin}${to}`);
     await expect(page.getByRole("region", { name: "Your timing plan" }).getByRole("heading", { name: wanted.name })).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Open business switcher" })).toContainText(businessB.name);
   });
 

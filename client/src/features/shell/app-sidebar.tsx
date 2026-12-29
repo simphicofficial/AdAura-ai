@@ -11,13 +11,11 @@ import { cn } from "@/lib/utils";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { BusinessSwitcher, roleName } from "@/features/organization/business-switcher";
-import { useDemoInbox } from "@/features/notifications/use-demo-inbox";
 
-type Item = { href: string; label: string; icon: AppIcon; count?: number };
+type Item = { href: string; label: string; icon: AppIcon };
 
 const main: Item[] = [
   { href: "/desk", label: "Overview", icon: ({ className, ...props }) => <OverviewIcon className={cn(className, "size-[18px] fill-none")} {...props} /> },
-  // The unread count is sample data until notifications are wired.
   { href: "/notifications", label: "Inbox", icon: props => <Inbox aria-hidden strokeWidth={1.75} {...props} /> },
   { href: "/campaigns", label: "Campaigns", icon: props => <Megaphone aria-hidden strokeWidth={1.75} {...props} /> },
   { href: "/performance", label: "Performance", icon: ChartIcon },
@@ -40,9 +38,8 @@ export function MenuButton() {
 }
 
 /** The prototype's sidebar: wordmark, business switcher, pages, then credits and who is signed in. A sheet on phones. */
-export function AppSidebar({ credits }: { credits: ReactNode }) {
+export function AppSidebar({ credits, unread }: { credits: ReactNode; unread: ReactNode }) {
   const pathname = usePathname();
-  const { unread } = useDemoInbox();
   const { setOpenMobile } = useSidebar();
   const { user } = useUser();
   const { membership } = useOrganization();
@@ -51,13 +48,13 @@ export function AppSidebar({ credits }: { credits: ReactNode }) {
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
 
   const links = (items: Item[]) =>
-    items.map((item) => <NavLink key={item.href} {...item} count={item.href === "/notifications" ? unread.size : item.count} current={pathname === item.href || pathname.startsWith(`${item.href}/`) || (item.href === "/organization" && (pathname === "/accounts" || pathname === "/billing"))} />);
+    items.map((item) => <NavLink key={item.href} {...item} badge={item.href === "/notifications" && unread} current={pathname === item.href || pathname.startsWith(`${item.href}/`) || (item.href === "/organization" && (pathname === "/accounts" || pathname === "/billing"))} />);
 
   return (
     <Sidebar variant="inset" aria-label="Workspace navigation" className="px-0 pt-1.5 pb-0.5">
       <SidebarHeader className="gap-[30px] p-0 px-1 max-md:px-4 max-md:pt-6">
         <TwinLogo href="/desk" className="self-start px-[7px] text-foreground" />
-        <div className="grid gap-3.5">
+        <div className="grid grid-cols-1 gap-3.5">
           <NavLabel>Workspace</NavLabel>
           <BusinessSwitcher />
         </div>
