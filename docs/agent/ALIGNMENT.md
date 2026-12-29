@@ -420,6 +420,12 @@ Evidence, read on 26 December 2026: in [LinkedIn's one-week test](https://www.li
 - **One or the other.** A message and the discount, limited-offer and call-to-action badges replace each other, so text is never drawn over text.
 - **To change it later.** Places and sizes are in `overlays.py` `box`, the drawing in `image_processing.py` `render`, and the preview's copy of both in `studio-canvas.ts` `drawOverlay`. Change them together. The overlays are JSON on the version, so a new place needs no migration.
 
+**D71 · Accounts use Google or a one-time code by email, never a password · Owner decision, 29 December 2026 · changes FR-001.** Sign-in already worked this way, but sign-up still asked for a password that nothing used.
+- **What changed.** Passwords are switched off in the Clerk development instance (`auth_password.enabled` and `required` are false), which the MVP site also uses. The code stays required at sign-up, so every address is verified. The forms follow Clerk's settings and needed no code.
+- **Existing accounts** keep working: anyone who once set a password signs in with the emailed code or Google.
+- **For production:** a new Clerk instance needs the same settings: `email_code` for sign-in and verification, Google with its own keys, passwords off.
+- **FRS.** FR-001 still says "email address and password". Its wording needs the team's change.
+
 **D72 · Money is in US dollars · Owner decision, 29 December 2026 · changes D30 and the design's PKR.** The prototype shows PKR and a plan took the currency of the business's region, while Billing was already in dollars.
 - **What changed.** Every new budget, plan, estimate and sample figure is in USD, whatever the region. A new brief starts at $10 a day. A plan made with no budget at all uses $140, which is $10 a day for two weeks.
 - **What the model is told (`planner.v3`).** "Money is in USD." The worker asks for one corrected draft when a plan comes back in another currency.

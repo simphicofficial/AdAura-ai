@@ -14,7 +14,6 @@ test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
 test.describe.configure({ mode: "serial" });
 
 const stubApi = "http://127.0.0.1:8109";
-const strongPassword = "Linen-Lawn-Season-2026!";
 
 test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
@@ -28,20 +27,17 @@ test.describe("FR-001 sign-up", () => {
     if (user) await deleteUser(user.id);
   });
 
-  test("weak password shows a field error", async ({ page }) => {
-    await page.goto("/sign-up");
-    await page.getByLabel("Email address").fill(`weak.${email}`);
-    await page.getByLabel("Password", { exact: true }).fill("short");
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+  for (const path of ["/sign-in", "/sign-up"])
+    test(`${path} offers Google and an email code, never a password`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.getByLabel("Email address")).toBeVisible();
+      await expect(page.getByRole("button", { name: /Google/ })).toBeVisible();
+      await expect(page.locator('input[type="password"]:visible')).toHaveCount(0);
+    });
 
-    await expect(page.locator("#error-password")).toContainText(/characters|password/i);
-    await expect(page).toHaveURL(/\/sign-up/);
-  });
-
-  test("sign up with email and password lands on business creation", async ({ page }) => {
+  test("sign up with an emailed code lands on business creation", async ({ page }) => {
     await page.goto("/sign-up");
     await page.getByLabel("Email address").fill(email);
-    await page.getByLabel("Password", { exact: true }).fill(strongPassword);
     await continueWithCode(page);
 
     await expect(page).toHaveURL(/\/select-business/);

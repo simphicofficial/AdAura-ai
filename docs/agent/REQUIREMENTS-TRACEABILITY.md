@@ -29,7 +29,7 @@ Scope M1 FE-1–3 and FE-5. Clerk establishes identity and active organization. 
 
 | FRS ID | Behavior | Acceptance evidence to collect |
 | --- | --- | --- |
-| FR-001 | Email registration | Register a new user with an accepted email/password pair. Reject invalid input and keep credentials with Clerk. |
+| FR-001 | Email registration | Register a new user with Google or a one-time code sent by email; no page asks for a password (D71). Reject invalid input and keep credentials with Clerk. |
 | FR-002 | Protected access | Open a protected screen and call its API with and without valid credentials. Only a valid authorized session receives business data. |
 | FR-003 | Session lifetime | Log out and simulate expiry. A subsequent protected request cannot continue under the terminated session. |
 | FR-004 | Business membership | Give two users membership in one organization and one user membership in a second organization. Verify shared business data and correct isolation after switching. |
