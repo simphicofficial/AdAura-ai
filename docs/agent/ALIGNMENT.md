@@ -7,7 +7,7 @@ The November 2026 functional specification is the acceptance baseline for the fi
 | Source | What it establishes | How to use it |
 | --- | --- | --- |
 | Project owner's brief, 30 November 2026 | Next.js web and thin server actions, FastAPI main backend, LangGraph, Supabase database, Clerk Organizations and locally persisted users | Takes precedence over older technology proposals. Record subsequent owner decisions here with date and affected FRs. |
-| [FRS v2.3, November 2026](../AdAura_FRS_v2_3_Final%28withRevision%29.docx) | §§1–3 define the release boundary and removal history. §§4.1–4.15 contain FR-001 through FR-140 | Use current section 4 IDs in code changes, tickets and evidence. Earlier revision-table IDs are historical even where the numeric label occurs again. |
+| [FRS v2.4, December 2026](../AdAura_FRS_v2_4.docx); [v2.3](../AdAura_FRS_v2_3_Final%28withRevision%29.docx) is kept as source evidence | §§1–3 define the release boundary and removal history. §§4.1–4.15 contain FR-001 through FR-141. V2.4 only adds FR-141, campaign deletion, as a team-approved change (D66) | Use current section 4 IDs in code changes, tickets and evidence. Earlier revision-table IDs are historical even where the numeric label occurs again. |
 | [FYP scope v1.0 with revisions](../AdAura_fyp_scope_document-final_with_revision_history.docx) | Eight objectives, ten modules, module-local FE numbers, ten limitations, draft work allocation, WBS, Gantt and embedded mockups | Cite features as module + FE. Use business intent, constraints and traceable academic context. More specific approved FRS revisions settle feature conflicts. |
 | [Architecture v3](../AdAura%20architecture.html) | Process topology, FastAPI request lanes, queues, tenancy, storage, billing and publish/recovery boundaries | Read the embedded Mermaid source if the host-specific renderer is unavailable. Its S-01 to S-41 label supplies no 41-screen catalog. |
 | [Agent workflow v2](../adaura_agent_workflow.html) | Parts A and B describe creative preparation and post-launch improvement, including gates G1–G5 | Use the graph definitions, edge labels and failure paths. The runtime can depend on remote assets. The render-independent [workflow contract](AGENT-WORKFLOW.md) translates the flow into worker behavior. |
@@ -139,7 +139,7 @@ Each entry has a lead time, a tone and hashtags. Lunar dates are labeled estimat
 
 **D29 · Campaign stage drives planning and G1 · Working default, 5 December 2026 · FR-025–031, FR-095.** The campaign's `stage` records where planning stands: `brief` → `planning` (a draft is being made) → `plan_review` (waiting for G1) → `creative_input` (approved). Owners and Editors decide G1, which matches the AGENT-WORKFLOW gate table. A decision names the plan version and its fingerprint, and the database rechecks the role, the stage, the latest version and the fingerprint before it stores the decision. Every new plan version, generated or edited, supersedes the standing G1 approval. A material campaign edit (objective, product, description, presentation) is refused while a draft is being made. In `plan_review` or `creative_input` it returns the campaign to `brief` and withdraws the approval. Renaming changes nothing. A draft that fails for good returns the campaign to the stage it came from.
 
-**D30 · Plan rules and charging · Working default, 5 December 2026 · FR-025–029.** A plan is Facebook Feed single image only. It starts no earlier than tomorrow on the business's local date and runs for at most 90 days (91 calendar dates). The budget is an integer in minor units with a currency (PKR, INR, BDT or USD, defaulting to the region's), either daily or for the whole campaign. One to six phases cover the dates in order without gaps. Each phase has 1–14 ads a week and a positive allocation, and the allocations add up to the total spend. There are at most 10 hashtags. The objective, occasion and placement always come from the campaign, never the model. A model draft that breaks a rule gets one corrected attempt with the problems listed; a second failure fails the job. One `plan.generate` credit is held when a draft is asked for (including after a rejection) and charged only when a plan version is stored. Approvals and edits are free.
+**D30 · Plan rules and charging · Working default, 5 December 2026 · FR-025–029.** A plan is Facebook Feed single image only. It starts no earlier than tomorrow on the business's local date and runs for at most 90 days (91 calendar dates). The budget is an integer in minor units with a currency (USD by default since D72; PKR, INR and BDT are still accepted), either daily or for the whole campaign. One to six phases cover the dates in order without gaps. Each phase has 1–14 ads a week and a positive allocation, and the allocations add up to the total spend. There are at most 10 hashtags. The objective, occasion and placement always come from the campaign, never the model. A model draft that breaks a rule gets one corrected attempt with the problems listed; a second failure fails the job. One `plan.generate` credit is held when a draft is asked for (including after a rejection) and charged only when a plan version is stored. Approvals and edits are free.
 
 **D31 · LangGraph checkpoints and planning threads · Working default, 5 December 2026 · FR-030, FR-031, AGENT-WORKFLOW G1.** This carries out the plan's move of the checkpointer from P3 to P2. Checkpoints live in schema `adaura_checkpoint`, whose DDL is pinned from `langgraph-checkpoint-postgres` 3.2 (migrations 0–9); the runtime never calls `setup()`. Only `adaura_worker` has usage on it, through its own small pool (autocommit, no prepared statements, `search_path` set per connection). Each campaign has one planning thread, a `workflow_runs` row. The graph state holds IDs only; brand, product and plan content stays in RLS tables. G1 is an `interrupt()`. The thread resumes with a job ID, and the gate reloads that job and its approval from Postgres instead of trusting the resume value. Gemini is used when `ADAURA_AI_PROVIDER=gemini` and a key is set; `fixture` drafts deterministically (labeled `fixture-planner-v1`); `off` fails planning jobs with a clear message.
 
@@ -373,6 +373,59 @@ Evidence, read on 26 December 2026: in [LinkedIn's one-week test](https://www.li
 - **The reviewer gets the approved fitting and the product photo with every ad picture**, and compares ten points: color, pattern, shape and pieces of the garment; face, skin tone and body; setting; writing; and whether everything looks real. The background and the pose are new on purpose and are not compared.
 - **Our code turns differences into the score** (`rubric.v3`): one small difference leaves 8 for its criterion, several leave 7, a clear one 4. Another person, garment or festival ends at 4 or lower; unreadable letters or a deformed hand at 6 or lower. A model likes to give 10 to a picture in which it has just named a clear fault. For a clear difference the advice is our own sentence.
 - **A review from before this change is not reused** for a crop or an overlay; the picture is reviewed again.
+
+**D63 · The brief keeps its audience, dates and budget · Approved by the owner, 28 December 2026 · FR-025, FR-079, FR-087.** The campaign stores the target audience, start date, length in days and budget (amount, kind and currency), so every device and teammate sees them.
+- **They guide the plan; they are not the plan.** Changing them never withdraws an approval. The approved plan alone decides dates and spend.
+- **What the planner uses, in order:** the values of the request sent now, then the brief's, then those of the earlier request.
+- **A budget is whole:** an amount with its kind and currency, or nothing. A plan lasts 1 to 90 days.
+- **The screen shows the newer of the two:** the plan's values, or the brief's when they were saved after that plan (`wishes_saved_at`).
+
+**D64 · The website link belongs to the approved ad · Approved by the owner, 28 December 2026 · FR-055, FR-077, FR-078.** The page that opens from the ad's button is saved with the selected picture and text.
+- **It is part of the approval.** A new link withdraws G2. The fingerprint recipe is `g2.v2` when a link is set and stays `g2.v1` without one, so approvals from before this change stand.
+- **Only public web pages** are accepted, by the same check as competitor websites (`domain/web_address.py`). The API does not open the page.
+- **G2 does not require a link, publishing will.** The publishing package (P4) must refuse an approved ad that has none.
+
+**D65 · The campaign list carries dates, budget and picture · Approved by the owner, 28 December 2026 · FR-092, FR-127.** `planned` comes from the newest plan, or from the brief before there is one, and says which. The picture is the selected ad picture, or the main product photo. This replaces up to two extra requests for each campaign.
+
+**D66 · A campaign can be deleted, and the plan limit cannot be passed that way · Approved by the owner, 28 December 2026 · FR-141 (added in FRS v2.4), FR-094, FR-132, FR-135.**
+
+| Campaign | On delete |
+| --- | --- |
+| Draft that used no credits | It disappears and its place is free at once |
+| Used credits | It disappears and keeps counting until the next monthly renewal (`counts_until`). A test entitlement has no billing period, so there it counts for one month |
+| Completed | It disappears. Its place was already free (D5) |
+| Live: every status except Draft, Review and Completed | Refused with `campaign_live`. End it first |
+| A plan, fitting, picture or text is being made | Refused with `work_in_progress`. A free review does not hold it up |
+
+- **Used credits are never returned**, and the confirmation says so before the member decides.
+- **Owner or Editor, for the whole business.** The row, plans, approvals, content history and billing records stay (FR-094). `deleted_at` hides the campaign from every API read and command through one policy, so a new route cannot show it by mistake. Nobody can restore it in the app.
+- **Nothing runs at renewal.** The count is the open campaigns plus the deleted ones whose `counts_until` is in the future.
+- **For P4:** a Failed or Rejected campaign counts as live here, because something may exist at Meta. When publishing is built, decide whether one with nothing at Meta can be deleted.
+- **For P7:** data purge must decide when the hidden rows and their files are removed.
+
+**D68 · The studio's drafts are rewritten by the text model · Owner decision, 29 December 2026 · FR-057, FR-060, FR-063.** The owner asked for real AI everywhere, so "Regenerate draft" on Photos & ads no longer builds sentences in the browser.
+- **What it does.** The member's goal, product difference, competitor and their message become one `guidance` text on the existing `regenerate` action. The model gets it in the same data section as a reviewer's suggestion (`copy.revise.v3`), never as an instruction.
+- **One text, one credit.** FR-063 regenerates a chosen item. The two other drafts stay as they are, the price is on the button, and nothing is charged when no usable text comes back.
+- **Going back** uses the version history that every item already has (FR-065).
+
+**D69 · A plan keeps the member's dates and budget, and speaks of money as people do · Working default, 29 December 2026 · FR-025, FR-027, FR-028.** The first run of the whole path with a real text model wrote "daily budget of 400,000 PKR" for a budget of PKR 4,000, because the request reached it in minor units. It also moved the chosen start date by three days and mentioned limited stock that nobody had told it about.
+- **What the model reads (`planner.v2`, now `planner.v3`, D72).** The budget in words ("PKR 4,000 daily"), a start date that is allowed (tomorrow at the earliest), and the rule to invent no stock, price, discount or claim.
+- **What the worker checks.** `unmet_wishes` looks for amounts in minor units inside the text, and for dates or a budget other than the member asked for. It uses the one corrected draft that broken plan rules already had. Reviewer feedback may change dates and budget on purpose.
+- **Never worse than before.** A first draft that is valid is kept when the correction is not usable or gets no answer, so this check cannot fail a plan. Invented claims are only prevented by the instruction; the member still approves every plan.
+
+**D70 · The member's own words on the picture, only when they ask · Owner decision, 29 December 2026 · FR-050, extends D36.** The studio's "Text overlay" section only drew in the browser, so the ad that was reviewed and approved did not carry the text. The owner asked for it to be real, and only "if user say".
+- **What it does.** A fourth overlay kind, `message`, holds up to 55 characters at a place the member chooses: `top_left`, `centre` or `bottom_left`. Our own code draws it on the brand's colour, in one line or two. No image model writes letters, so spelling is exact and it costs nothing.
+- **Never by itself.** The section starts at "None". Without both a place and words, nothing is added. `none` takes all text off again.
+- **When it is saved.** With "Continue to review", in one new version, so the review and the approval (G2) see the picture that is published. Until then the preview draws the same label in the browser.
+- **One or the other.** A message and the discount, limited-offer and call-to-action badges replace each other, so text is never drawn over text.
+- **To change it later.** Places and sizes are in `overlays.py` `box`, the drawing in `image_processing.py` `render`, and the preview's copy of both in `studio-canvas.ts` `drawOverlay`. Change them together. The overlays are JSON on the version, so a new place needs no migration.
+
+**D72 · Money is in US dollars · Owner decision, 29 December 2026 · changes D30 and the design's PKR.** The prototype shows PKR and a plan took the currency of the business's region, while Billing was already in dollars.
+- **What changed.** Every new budget, plan, estimate and sample figure is in USD, whatever the region. A new brief starts at $10 a day. A plan made with no budget at all uses $140, which is $10 a day for two weeks.
+- **What the model is told (`planner.v3`).** "Money is in USD." The worker asks for one corrected draft when a plan comes back in another currency.
+- **Campaigns saved in PKR, INR or BDT keep their currency**, also when their plan is revised. The API still accepts the four codes, so no migration is needed.
+- **Brand budgets have no currency column.** `brand_profiles.monthly_budget` is now read as dollars, so a budget typed in rupees before this change must be typed again. Only test businesses have one.
+- **To change it later.** The default lives in two places: `DEFAULT_CURRENCY` in `plans.py` (API and planner) and in `features/shared/format.ts` (website). The field labels say "USD" in words. The Meta slice (P4) must compare it with the ad account's currency (FR-011) before publishing.
 
 **D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
 

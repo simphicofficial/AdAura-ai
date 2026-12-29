@@ -49,7 +49,7 @@ Proposed prefix is `/v1`. In the table, `/campaigns/{campaign_id}` is shortened 
 
 **Example** — an Owner submits `POST /v1/campaigns/c1/decisions` with a session bearer, `Idempotency-Key: launch-17` and `{"gate":"G3","action":"approve","target_id":"pkg17","expected_version":4,"fingerprint":"<server-issued digest>"}`. The API reloads pkg17 and verifies its digest and inputs, records the approval/outbox intent, and returns the operation reference. A second click with the same key returns that operation. A changed body under the same key or a stale package returns a conflict. The client retrieves the latest preview for a new decision.
 
-Use predictable machine-readable errors with `code`, safe `message`, `request_id`, optional field errors and current version where appropriate. Distinguish `401` expired session, `403` forbidden capability/read-only, `404` inaccessible resource, `409` stale state/idempotency/quota conflict, `422` invalid input and `429` rate limit. Report provider failures against the accepted operation using safe messages and retry guidance. Every failure has this one shape, also those of the framework (28 December 2026): `404 not_found` and `405 method_not_allowed` for an address that does not exist, `413 too_large` for a body over 1 MiB (`MAX_BODY_BYTES`; photos go straight to storage), `503 temporarily_unavailable` with `Retry-After: 2` when the database gives no connection or no answer in time, and `500 unexpected_error` for a fault of ours. Only the log holds the cause. A caller that hangs up while its body is read is logged as `499` and gets nothing. Cache authenticated responses only under their full tenant and access scope.
+Use predictable machine-readable errors with `code`, safe `message`, `request_id`, optional field errors and current version where appropriate. Distinguish `401` expired session, `403` forbidden capability/read-only, `404` inaccessible resource, `409` stale state/idempotency/quota conflict, `422` invalid input and `429` rate limit. Report provider failures against the accepted operation using safe messages and retry guidance. Every failure has this one shape, also those of the framework (28 December 2026): `404 not_found` and `405 method_not_allowed` for an address that does not exist, `413 too_large` for a body over 1 MiB (`MAX_BODY_BYTES`; photos go straight to storage), `503 temporarily_unavailable` with `Retry-After: 2` when the database gives no connection or no answer in time (the new design's website asks a read once more after that wait, and never repeats a command), and `500 unexpected_error` for a fault of ours. Only the log holds the cause. A caller that hangs up while its body is read is logged as `499` and gets nothing. Cache authenticated responses only under their full tenant and access scope.
 
 ## Brand profile contract (FR-016–020)
 
@@ -176,6 +176,8 @@ A billing refusal is stored for the key, so a repeat replays it.
 
 **Reads.**
 - `GET /v1/campaigns` returns newest change first. It filters by `status` and pages with an opaque cursor over `(updated_at, id)`, up to 100 per page. A malformed cursor returns 422 `invalid_cursor`.
+- Each campaign in the list and the detail has `planned` (`starts_on`, `ends_on`, `total_minor`, `currency` and `source`: `plan` or `brief`; null when nothing is known) and `picture_asset_id`: the selected picture, or the main product photo (D65).
+- The detail also has the brief's `audience`, `starts_on`, `days`, `budget_minor`, `budget_kind` and `currency`, with `wishes_saved_at`, the time any of them last changed (D63).
 - `GET /v1/campaigns/{id}` adds the brand version, the status history, `editable_fields` and `can_edit`. A foreign ID returns 404, the same as an unknown one.
 - `GET /v1/campaigns/prefill` (Owner, Editor) suggests fast-launch values (FR-032) and saves nothing:
   - From the brand: the name (`{brand} {Month YYYY}`) and the product description.
@@ -194,7 +196,17 @@ Which fields each status allows (FR-095):
 - **After Review:** only the name.
 - **Completed:** nothing.
 
+The audience, start date, days (1 to 90) and budget can be sent on create and edit. They are not material: they never return the campaign to Draft or withdraw an approval (D63). A budget needs its amount, kind and currency together.
+
 An unchanged edit writes nothing.
+
+**Deletion (FR-141, D66).** Owner or Editor. `can_delete` on the campaign detail says whether the member's role allows it.
+- `GET /v1/campaigns/{id}/deletion` answers `{blocked_by, counts_until, revision}`: what deleting would do now. `blocked_by` is `campaign_live`, `work_in_progress` or null. `counts_until` is null when the place is free at once. Show this before asking for the decision.
+- `DELETE /v1/campaigns/{id}?expected_revision=` deletes it and answers `{counts_until}`. Errors: 404 `not_found`, also when it is deleted already, so a client that lost the answer may treat a repeat as done; 409 `stale_revision`, `campaign_live` or `work_in_progress`.
+- Both use `adaura.campaign_deletion()`, so the preview and the command cannot disagree. `delete_campaign()` locks the campaign first, as every command that starts paid work does.
+- A deleted campaign is hidden from `adaura_api` by the `campaigns_in_context` policy. Workers and definer functions still see it. A new definer function that reads campaigns for a customer must check `deleted_at` itself.
+- `campaign_slots_used` in `GET /v1/billing/usage` includes deleted campaigns that still count (`campaign_slots_in_use()`). `quota_usage.campaign_slots_used` holds only the ones that exist.
+- The audit log records `campaign.deleted` with `counts_until`.
 
 **Database guards.** The API role may insert and update only the listed columns. It cannot delete, change the business or brand version, or write history.
 - **Insert trigger:** `guard_campaign_write` takes the creator from the transaction context. It sets the revision and timestamps on insert.
@@ -255,7 +267,7 @@ Running the scan again sends nothing new. Deleting a custom occasion removes its
 
 | Route | Who | Behavior |
 | --- | --- | --- |
-| `POST /v1/campaigns/{id}/plans` | Owner, Editor | 202 with `job_id`. Optional hints: `occasion_id`, `occurrence`, `starts_on`, `budget_minor`, `budget_kind`, `currency`, `notes`. Needs `Idempotency-Key`. Allowed from `brief` or `plan_review`, or from `planning` when the previous job has ended. In one transaction it locks the campaign, enqueues an interactive `planning.generate` job, holds one credit under `plan.generate:{job}` and sets the stage to `planning`. Errors: 409 `plan_in_progress`, 409 `not_plannable` with `stage`, 422 `unknown_occasion`, 402 `insufficient_credits`, 403 `read_only`. |
+| `POST /v1/campaigns/{id}/plans` | Owner, Editor | 202 with `job_id`. Optional hints: `occasion_id`, `occurrence`, `audience`, `starts_on`, `days`, `budget_minor`, `budget_kind`, `currency`, `notes`. Needs `Idempotency-Key`. Allowed from `brief` or `plan_review`, or from `planning` when the previous job has ended. In one transaction it locks the campaign, enqueues an interactive `planning.generate` job, holds one credit under `plan.generate:{job}` and sets the stage to `planning`. Errors: 409 `plan_in_progress`, 409 `not_plannable` with `stage`, 422 `unknown_occasion`, 402 `insufficient_credits`, 403 `read_only`. The planner keeps the asked start (tomorrow at the earliest), days and budget; a draft that misses them, comes back in another currency, or writes money in minor units, is asked for once more (D69). `currency` is USD when it is left out; a revised plan keeps the currency of the one before (D72). |
 | `GET /v1/campaigns/{id}/plans` | Any member | Versions, newest first (up to 50), and the decisions on them, with `standing`. |
 | `GET /v1/campaigns/{id}/plans/{version}` | Any member | The plan in full: dates, `days`, budget and `total_minor`, phases, hashtags, occasion, rationale, `fingerprint` and `input_refs`. |
 | `PATCH /v1/campaigns/{id}/plans/{version}` | Owner, Editor | Edits the latest version while the campaign is in `plan_review`. The editable fields are audience, key message, tone, dates, budget, phases and hashtags. The result is validated and stored as a new `edited` version; an unchanged result returns the current one. Errors: 409 `stale_version` with `current_version`, 409 `not_reviewable`, 422 `invalid_plan` with `field_errors`. |
@@ -483,10 +495,10 @@ Everything a member does to one delivered item is the same thing: an **item oper
 
 | Route | Body (besides `expected_version`) | Rate bucket |
 | --- | --- | --- |
-| `POST …/regenerate` | `rate_version?`, `tone?` (text only) | generation |
+| `POST …/regenerate` | `rate_version?`; for a text also `tone?` and `guidance?` (what it should say, 3 to 600 characters, no links; D68) | generation |
 | `POST …/instruct` | `instruction` (3 to 300 characters, no links), `rate_version?` | generation |
 | `POST …/crop` | `aspect` (`1:1`, `4:5`), `focus_x?`, `focus_y?` (shares of the picture, 0 to 1) | free edit |
-| `POST …/overlays` | `kind`, `percent?`, `text?` (unchanged from P3.3) | free edit |
+| `POST …/overlays` | `kind` (`discount`, `limited_offer`, `cta`, `message`, `none`), `percent?`, `text?` (40 characters; a `message` needs it, up to 55), `spot?` (a `message` needs it: `top_left`, `centre`, `bottom_left`). `message` replaces the other kinds and they replace it; `none` takes all text off; 409 `nothing_to_change` when the picture has it already (D70) | free edit |
 | `POST …/restore` | `version_id` | free edit |
 | `POST …/edit` | any of `primary_text`, `headline`, `description`, `hashtags`, `cta` | free edit |
 | `GET …/history` | | read; every member |
@@ -537,7 +549,7 @@ A campaign reaches `content_approved` when one visual and one text are **reviewe
 | --- | --- | --- |
 | `content_reviews` | One review of one exact version: `number` (1 to 5 per version), `status` (`pending`, `reviewed`, `review_failed`, `skipped`), `job_id`, `reused_from`, `score` (1 to 10, checked), `explanation` (≤ 280), `recommendation_kind` and `recommendation_text` (two plain columns, so a second recommendation cannot exist), `criteria`, `brand_findings`, `channel_findings`, `policy_flags`, `policy_checklist`, `plan_version_id`, `brand_version`, `model`, `prompt_version`, `failure_code`, `retry_at` | The worker queues and ends them. A member may insert a `pending` one ("review again"). Ending is once: `pending` → a final status |
 | `recommendation_decisions` | `accepted` or `rejected` for one review, the `operation_id` an acceptance started, `voided_at` | The API inserts as an Owner or Editor. Only the database voids one, when its accepted action fails |
-| `content_selections` | One row per campaign: the selected visual and text (item and version each) and `revision` | The API for a member. Two changes are made by database triggers only: "follow the item" and "clear the side" |
+| `content_selections` | One row per campaign: the selected visual and text (item and version each), `destination_url` and `revision` | The API for a member. Two changes are made by database triggers only: "follow the item" and "clear the side" |
 | `item_operations.review_id` | The review whose recommendation an action carries out | The API, on an acceptance |
 
 At most one `pending` or `reviewed` review per version (partial unique index). Failed and skipped reviews stay as history.
@@ -550,7 +562,7 @@ At most one `pending` or `reviewed` review per version (partial unique index). F
 | `POST /v1/campaigns/{id}/reviews` | `version_id` | 202 `review_id`, `job_id` ("review again") | free edit |
 | `POST /v1/campaigns/{id}/reviews/{review}/recommendation` | `decision`, `rate_version?` | accept: 202 with the started action; reject: 200 | generation |
 | `GET /v1/campaigns/{id}/selection` | | Both sides (item, version, review id, review status, score), `revision`, `fingerprint`, `blockers`, `ready_for_approval`, `approved`, `prioritized_review_id`, every G2 decision | read |
-| `PUT /v1/campaigns/{id}/selection` | `visual_version_id?`, `copy_version_id?`, `expected_revision` (0 before the first selection) | 200, the selection plus `approval_withdrawn` | free edit |
+| `PUT /v1/campaigns/{id}/selection` | `visual_version_id?`, `copy_version_id?`, `destination_url?` (left out: the saved one stays; it may be sent alone; 422 `invalid_link` when it is not a public web page), `expected_revision` (0 before the first selection) | 200, the selection plus `approval_withdrawn` | free edit |
 | `POST /v1/campaigns/{id}/decisions` (existed for G1) | `gate: "g2"`, `target_version` = the selection's `revision`, `fingerprint`, `decision`, `feedback?` | 202; `job_id` is null for G2 because nothing runs after it | decision |
 
 Set detail (`GET …/generations/{set}`) now carries a compact `review {id, status, score}` and `selected` on each item. The full review is read from `GET reviews`; the selection's sides are compact for the same reason. A recommendation's price is not repeated on the review: its `operation` is quoted through the existing `GET /v1/billing/quote`.
@@ -605,14 +617,14 @@ The scheduler queues a new review only when `retry_at` has passed, the version i
 
 `blockers`, in this fixed order: `plan_not_approved`, `generation_in_progress`, then for the visual and for the text `no_visual` / `no_copy`, `…_in_progress`, `…_review_missing`, `…_review_pending` or `…_review_failed`. A decision is refused for the most lasting reason first (`decision_refusal`), so a member is told to reload only when a reload would help: `already_approved`, `plan_not_approved`, `generation_in_progress`, `not_in_review`, `selection_invalid` (with `reasons`), then `stale_approval` (with `current_revision` and `current_fingerprint`).
 
-**The fingerprint (`g2.v1`).** sha256 over the recipe name, the campaign, the visual version, the text version, the review of each, and the approved plan version, in that order; null while any is missing. The recipe exists twice: `adaura.selection_fingerprint(business, campaign)` in SQL (the guard uses it) and `selection_fingerprint(...)` in `domain/creative/selection.py` (what a member is shown). **Change both together and rename the recipe.** `Desk.sound` in `tests/integration/review_desk.py` compares them after every step of the cloud tests.
+**The fingerprint (`g2.v1`, and `g2.v2` with a website link).** sha256 over the recipe name, the campaign, the visual version, the text version, the review of each, the approved plan version and, in `g2.v2`, the website link, in that order; null while any but the link is missing. The recipe exists twice: `adaura.selection_fingerprint(business, campaign)` in SQL (the guard uses it) and `selection_fingerprint(...)` in `domain/creative/selection.py` (what a member is shown). **Change both together and rename the recipe.** `Desk.sound` in `tests/integration/review_desk.py` compares them after every step of the cloud tests.
 
 **What withdraws G2.** Only the database does it (`withdraw_content_approval`), so no route or worker can forget. It marks the standing approval superseded, moves `content_approved` back to `content_review` and writes the audit row `content.approval_withdrawn` with `details.reason`.
 
 | Change | Trigger | Reason | Effect |
 | --- | --- | --- | --- |
 | A selected item shows a new version | `creative_items_selection_follows` | `item_changed` | The selection follows the item, `revision` + 1, G2 withdrawn |
-| A different version is selected | `content_selections_withdraw` | `selection_changed` | G2 withdrawn |
+| A different version or website link is selected | `content_selections_withdraw` | `selection_changed` | G2 withdrawn |
 | A set with a selected item becomes `stale` | `generation_sets_selection_leaves` | `set_stale` | That side is cleared, `revision` + 1, G2 withdrawn |
 | An input changes while a selected item's set is running again ("retry missing") | `invalidate_content` clears the side in the member's transaction | `set_stale` | G2 withdrawn at once; the worker later closes that set as stale |
 | A new plan version | `supersede_on_new_plan` | `new_plan` | G1 and G2 withdrawn |
