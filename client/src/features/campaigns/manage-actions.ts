@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { type ActionState, refused, requireSession, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
+import type { components } from "@/server/api-schema";
 
 export type ManageResult = { id: string } | { problem: string };
 
@@ -28,22 +29,52 @@ export async function renameCampaign(id: string, name: string): Promise<ManageRe
   return { id };
 }
 
-/** A new draft with another campaign's brief. It starts without a plan, an approval or posts. */
+/** A new draft with another campaign's brief, without its start date. It starts without a plan, an approval or posts. */
 export async function duplicateCampaign(id: string, name: string, key: string): Promise<ManageResult> {
   await requireSession();
   try {
     const client = await getAuthorizedApiClient();
     const { data: from, error } = await client.GET("/v1/campaigns/{campaign_id}", path(id));
     if (!from) return failed(refused(error, "The campaign could not be read."));
-    const { objective, product_name, product_description, presentation_mode } = from;
+    const { objective, product_name, product_description, presentation_mode, audience, days, budget_minor, budget_kind, currency } = from;
     const made = await client.POST("/v1/campaigns", {
       headers: { "Idempotency-Key": /^[0-9a-f-]{36}$/i.test(key) ? key : randomUUID() },
-      body: { name: name.trim(), objective, product_name, product_description, presentation_mode },
+      body: { name: name.trim(), objective, product_name, product_description, presentation_mode, audience, days, budget_minor, budget_kind, currency },
     });
     if (!made.data) return failed(refused(made.error, "The campaign could not be copied."));
     revalidatePath("/campaigns");
     revalidatePath("/desk");
     return { id: made.data.id };
+  } catch {
+    return failed(unavailable);
+  }
+}
+
+export type DeletionRead = components["schemas"]["DeletionOut"] | { problem: string };
+
+/** What deleting the campaign would do now, to show before the member decides (D66). */
+export async function readDeletion(id: string): Promise<DeletionRead> {
+  await requireSession();
+  try {
+    const client = await getAuthorizedApiClient();
+    const { data, error } = await client.GET("/v1/campaigns/{campaign_id}/deletion", path(id));
+    return data ?? { problem: refused(error, "The campaign could not be read.").message ?? "Try again." };
+  } catch {
+    return { problem: unavailable.message ?? "Try again." };
+  }
+}
+
+/**
+ * Deletes a campaign for the whole business. A campaign that is gone already counts as deleted: an earlier
+ * answer may have been lost. Nothing is revalidated here, because that would render this campaign's own page
+ * once more, which no longer exists; the list reads again when it opens.
+ */
+export async function deleteCampaign(id: string, revision: number): Promise<ManageResult> {
+  await requireSession();
+  try {
+    const client = await getAuthorizedApiClient();
+    const { response, error } = await client.DELETE("/v1/campaigns/{campaign_id}", { params: { path: { campaign_id: id }, query: { expected_revision: revision } } });
+    return response.ok || response.status === 404 ? { id } : failed(refused(error, "The campaign could not be deleted."));
   } catch {
     return failed(unavailable);
   }

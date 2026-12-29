@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { CampaignDetail } from "@/features/shared/api-types";
 import { cn } from "@/lib/utils";
-import { NameDialog, RemoveDialog } from "./name-dialog";
+import { DeleteDialog } from "./delete-dialog";
+import { NameDialog } from "./name-dialog";
 
 const actions = ["Rename", "Duplicate", "Delete", "See every step"] as const;
 
@@ -16,7 +17,8 @@ export function CampaignOptions({ campaign }: { campaign: CampaignDetail }) {
   const [open, setOpen] = useState<"menu" | (typeof actions)[number] | null>(null);
   const close = () => setOpen(null);
   const shared = { id: campaign.id, name: campaign.name, onClose: close };
-  const offered = campaign.can_edit ? actions : (["See every step"] as const);
+  // An ended campaign can no longer be edited, but it can still be deleted.
+  const offered = actions.filter((action) => action === "See every step" || (action === "Delete" ? campaign.can_delete : campaign.can_edit));
   return (
     <>
       <button type="button" className="more-actions" aria-label="More actions" aria-haspopup="dialog" onClick={() => setOpen("menu")}>
@@ -27,7 +29,7 @@ export function CampaignOptions({ campaign }: { campaign: CampaignDetail }) {
       )}
       {open === "Rename" && <NameDialog {...shared} />}
       {open === "Duplicate" && <NameDialog {...shared} copy />}
-      {open === "Delete" && <RemoveDialog {...shared} />}
+      {open === "Delete" && <DeleteDialog {...shared} />}
       {open === "See every step" && <Guide guide={campaign.guide} onClose={close} />}
     </>
   );
