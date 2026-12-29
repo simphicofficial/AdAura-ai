@@ -928,6 +928,76 @@
       },
       "CampaignCreate": {
         "properties": {
+          "audience": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "budget_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "daily",
+                  "lifetime"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Kind"
+          },
+          "budget_minor": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Minor"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PKR",
+                  "INR",
+                  "BDT",
+                  "USD"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
           "name": {
             "maxLength": 120,
             "minLength": 1,
@@ -959,6 +1029,18 @@
             "pattern": "\\S",
             "title": "Product Name",
             "type": "string"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
           }
         },
         "required": [
@@ -972,6 +1054,17 @@
       },
       "CampaignDetail": {
         "properties": {
+          "audience": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
           "brand_version": {
             "title": "Brand Version",
             "type": "integer"
@@ -980,6 +1073,32 @@
             "format": "uuid",
             "title": "Brand Version Id",
             "type": "string"
+          },
+          "budget_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "daily",
+                  "lifetime"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Kind"
+          },
+          "budget_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Minor"
           },
           "can_edit": {
             "title": "Can Edit",
@@ -994,6 +1113,34 @@
             "format": "uuid",
             "title": "Created By",
             "type": "string"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PKR",
+                  "INR",
+                  "BDT",
+                  "USD"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
           },
           "editable_fields": {
             "items": {
@@ -1016,6 +1163,28 @@
           },
           "objective": {
             "$ref": "#/components/schemas/Objective"
+          },
+          "picture_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Asset Id"
+          },
+          "planned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlannedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "presentation_mode": {
             "$ref": "#/components/schemas/PresentationMode"
@@ -1043,6 +1212,18 @@
             "title": "Stage",
             "type": "string"
           },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
           "status": {
             "$ref": "#/components/schemas/CampaignStatus"
           },
@@ -1069,6 +1250,18 @@
               }
             ],
             "title": "Updated By"
+          },
+          "wishes_saved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wishes Saved At"
           }
         },
         "required": [
@@ -1081,7 +1274,16 @@
           "stage",
           "revision",
           "updated_at",
+          "planned",
+          "picture_asset_id",
           "product_description",
+          "audience",
+          "starts_on",
+          "days",
+          "budget_minor",
+          "budget_kind",
+          "currency",
+          "wishes_saved_at",
           "brand_version_id",
           "brand_version",
           "created_by",
@@ -1096,8 +1298,78 @@
         "type": "object"
       },
       "CampaignEdit": {
-        "description": "Only the fields sent are changed. A blank description clears it.",
+        "description": "Only the fields sent are changed. A blank description or audience clears it.",
         "properties": {
+          "audience": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "budget_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "daily",
+                  "lifetime"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Kind"
+          },
+          "budget_minor": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Minor"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PKR",
+                  "INR",
+                  "BDT",
+                  "USD"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
           "expected_revision": {
             "minimum": 1.0,
             "title": "Expected Revision",
@@ -1158,6 +1430,18 @@
               }
             ],
             "title": "Product Name"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
           }
         },
         "required": [
@@ -1225,6 +1509,28 @@
           "objective": {
             "$ref": "#/components/schemas/Objective"
           },
+          "picture_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Asset Id"
+          },
+          "planned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlannedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "presentation_mode": {
             "$ref": "#/components/schemas/PresentationMode"
           },
@@ -1258,7 +1564,9 @@
           "status",
           "stage",
           "revision",
-          "updated_at"
+          "updated_at",
+          "planned",
+          "picture_asset_id"
         ],
         "title": "CampaignSummary",
         "type": "object"
@@ -4340,8 +4648,20 @@
         "type": "object"
       },
       "PlanStart": {
-        "description": "Every field is optional guidance for the draft.",
+        "description": "Every field is optional guidance for the draft. What is left out is taken from the\ncampaign's own brief.",
         "properties": {
+          "audience": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
           "budget_kind": {
             "anyOf": [
               {
@@ -4386,6 +4706,19 @@
               }
             ],
             "title": "Currency"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
           },
           "notes": {
             "anyOf": [
@@ -4486,6 +4819,74 @@
           "created_at"
         ],
         "title": "PlanSummary",
+        "type": "object"
+      },
+      "PlannedOut": {
+        "description": "Dates and total spend: the plan's once there is one, the brief's before that. What\nneither says is null.",
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "source": {
+            "enum": [
+              "plan",
+              "brief"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
+          "total_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Minor"
+          }
+        },
+        "required": [
+          "starts_on",
+          "ends_on",
+          "total_minor",
+          "currency",
+          "source"
+        ],
+        "title": "PlannedOut",
         "type": "object"
       },
       "PortalOut": {
@@ -5641,6 +6042,17 @@
             "title": "Decisions",
             "type": "array"
           },
+          "destination_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Url"
+          },
           "fingerprint": {
             "anyOf": [
               {
@@ -5698,6 +6110,7 @@
           "revision",
           "visual",
           "copy_text",
+          "destination_url",
           "stage",
           "fingerprint",
           "blockers",
@@ -5738,6 +6151,17 @@
             "title": "Decisions",
             "type": "array"
           },
+          "destination_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Url"
+          },
           "fingerprint": {
             "anyOf": [
               {
@@ -5795,6 +6219,7 @@
           "revision",
           "visual",
           "copy_text",
+          "destination_url",
           "stage",
           "fingerprint",
           "blockers",
@@ -5807,7 +6232,7 @@
         "type": "object"
       },
       "SelectionRequest": {
-        "description": "A side left out keeps what it has.",
+        "description": "What is left out keeps what it has.",
         "properties": {
           "copy_version_id": {
             "anyOf": [
@@ -5820,6 +6245,18 @@
               }
             ],
             "title": "Copy Version Id"
+          },
+          "destination_url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Url"
           },
           "expected_revision": {
             "minimum": 0.0,
@@ -9911,7 +10348,7 @@
         ]
       },
       "put": {
-        "description": "Select a visual, a text or both: each the version its item shows now, from a set made\nfrom the campaign as it stands. A selected version without a review gets one. Selecting\nwhat is already selected changes nothing and leaves an approval standing.",
+        "description": "Select a visual, a text and the page the ad opens, together or one by one. A visual or\na text is the version its item shows now, from a set made from the campaign as it stands;\none without a review gets it. Selecting what is already selected changes nothing and\nleaves an approval standing; any other change withdraws it.",
         "operationId": "put_selection",
         "parameters": [
           {

@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI
@@ -18,6 +18,7 @@ from adaura.domain.campaigns.campaigns import (
     CampaignRefused,
     Cursor,
     EditPlan,
+    Planned,
 )
 from adaura.domain.campaigns.lifecycle import CampaignStatus
 from adaura.domain.identity.roles import MemberRole
@@ -260,3 +261,47 @@ def test_store_not_configured_is_503() -> None:
     client.app.state.campaigns = None  # type: ignore[attr-defined]
     response = client.get("/v1/campaigns")
     assert response.status_code == 503 and response.json()["code"] == "campaigns_unavailable"
+
+
+WISHES = {"audience": " Women 25-40 ", "starts_on": "2027-01-04", "days": 21,
+          "budget_minor": 400_000, "budget_kind": "daily", "currency": "PKR"}
+
+
+def test_the_briefs_audience_dates_and_budget_are_saved_and_read_back() -> None:
+    client, _ = build()
+    created = create(client, **WISHES).json()
+    assert {name: created[name] for name in WISHES} == {**WISHES, "audience": "Women 25-40"}
+    assert set(WISHES) <= set(created["editable_fields"])
+    path = f"/v1/campaigns/{created['id']}"
+    edited = client.patch(path, json={"days": 7, "audience": " ", "expected_revision": 1}).json()
+    assert (edited["days"], edited["audience"], edited["currency"]) == (7, None, "PKR")
+    assert client.get(path).json()["days"] == 7
+
+
+def test_the_briefs_wishes_are_optional_and_checked() -> None:
+    client, _ = build()
+    assert create(client).json()["budget_minor"] is None
+    wrong = {"days": 91, "budget_minor": 0, "budget_kind": "hourly", "currency": "EUR",
+             "audience": "x" * 501}
+    answer = create(client, **wrong)
+    assert answer.status_code == 422 and set(wrong) <= set(answer.json()["field_errors"])
+    alone = create(client, budget_minor=5_000)
+    assert (alone.status_code, alone.json()["code"]) == (422, "required")
+    assert set(alone.json()["field_errors"]) == {"budget_kind", "currency"}
+
+
+def test_the_list_carries_dates_budget_and_picture() -> None:
+    client, store = build()
+    create(client, **WISHES)
+    [row] = client.get("/v1/campaigns").json()["campaigns"]
+    assert row["planned"] == {"starts_on": "2027-01-04", "ends_on": "2027-01-24",
+                              "total_minor": 8_400_000, "currency": "PKR", "source": "brief"}
+    assert row["picture_asset_id"] is None
+    [(campaign_id, stored)] = store.rows.items()
+    picture = uuid4()
+    store.rows[campaign_id] = replace(
+        stored, picture_asset_id=picture,
+        plan=Planned(date(2027, 2, 1), date(2027, 2, 9), 90_000, "USD", "plan"))
+    [row] = client.get("/v1/campaigns").json()["campaigns"]
+    assert row["planned"]["source"] == "plan" and row["planned"]["total_minor"] == 90_000
+    assert row["picture_asset_id"] == str(picture)

@@ -71,7 +71,9 @@ SELECTION_REFUSALS: dict[SelectionRefusal, tuple[int, str]] = {
     "already_approved": (409, "This content is already approved."),
     "plan_not_approved": (409, "Approve the campaign plan first."),
     "gate_unavailable": (409, "This approval step is not available yet."),
+    "invalid_link": (422, "Check the website link and try again."),
 }
+LINK_HELP = "Enter the full address of a page on your website, such as https://yourstore.com/product."
 
 
 def selection_refused(refusal: SelectionRefused) -> ApiError:
@@ -82,6 +84,8 @@ def selection_refused(refusal: SelectionRefused) -> ApiError:
     extra: dict[str, Any] = {}
     if refusal.reasons:
         extra["reasons"] = list(refusal.reasons)
+    if refusal.code == "invalid_link":
+        extra["field_errors"] = {"destination_url": LINK_HELP}
     if refusal.revision is not None:
         extra["current_revision"] = refusal.revision
     if refusal.fingerprint is not None:

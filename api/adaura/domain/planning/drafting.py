@@ -30,11 +30,13 @@ def _dates(inputs: PlanningInput) -> tuple[date, date]:
     requested = inputs.request.starts_on
     if inputs.occasion is not None and inputs.occasion.date >= earliest:
         ends = inputs.occasion.date
-        lead = inputs.occasion_lead_days or DEFAULT_DAYS
+        # Asked to run for some days: they end on the occasion. Otherwise its own lead time.
+        lead = (inputs.request.days - 1 if inputs.request.days
+                else inputs.occasion_lead_days or DEFAULT_DAYS)
         starts = max(earliest, requested or ends - timedelta(days=lead))
     else:
         starts = max(earliest, requested or earliest)
-        ends = starts + timedelta(days=DEFAULT_DAYS - 1)
+        ends = starts + timedelta(days=(inputs.request.days or DEFAULT_DAYS) - 1)
     starts = min(starts, ends)
     return starts, min(ends, starts + timedelta(days=MAX_DAYS))
 
@@ -111,12 +113,13 @@ def draft(inputs: PlanningInput) -> Brief:
     description = inputs.product_description or brand.get("product_description") or ""
     key_message = f"{inputs.product_name}: {description}".strip(": ")[:300]
     tone = inputs.occasion_tone or brand.get("brand_voice") or "Warm and clear"
-    audience = brand.get("target_audience") or "People interested in the brand's fashion"
+    asked = inputs.request.audience
+    audience = asked or brand.get("target_audience") or "People interested in the brand's fashion"
     hashtags = suggest_hashtags(inputs.occasion_hashtags, brand.get("brand_name"))
 
     reasons = [
         f"Objective: {inputs.objective.value}.",
-        f"Audience from the brand profile: {audience}.",
+        f"Audience from the {'brief' if asked else 'brand profile'}: {audience}.",
         f"Product: {inputs.product_name} ({inputs.presentation_mode.replace('_', ' ')}).",
         f"Runs {days} days from {starts.isoformat()} to {ends.isoformat()}.",
     ]

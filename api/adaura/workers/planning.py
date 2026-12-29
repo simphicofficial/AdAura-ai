@@ -157,8 +157,11 @@ class PlanningRuntime:
         if job is None or facts is None:
             raise JobFailure(FailureClass.INVALID_INPUT, "campaign_missing", GONE)
         previous = await latest_plan(conn, campaign_id)
-        raw_request = job.request or (previous.input_refs.get("request", {}) if previous else {})
-        request = PlanRequest.from_payload(raw_request)
+        # What was asked with this draft comes first, then what the brief says now (D63). Asking
+        # again without new wishes, as a rejection does, keeps those of the plan before it.
+        earlier = previous.input_refs.get("request", {}) if previous and not job.request else {}
+        request = (PlanRequest.from_payload(job.request).over(facts.wishes)
+                   .over(PlanRequest.from_payload(earlier)))
         feedback = None
         if job.approval_id is not None:
             approval = await load_approval(conn, job.approval_id)

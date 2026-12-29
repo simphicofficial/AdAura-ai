@@ -15,7 +15,7 @@ write stays inside the business's row-level security.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any, Literal, Protocol
 from uuid import UUID
@@ -437,12 +437,15 @@ class CampaignFacts:
     presentation_mode: str
     brand_version: int
     stage: str
+    # What the campaign's brief asks of a plan now (D63).
+    wishes: PlanRequest = field(default_factory=PlanRequest)
 
 
 async def load_campaign_facts(conn: AsyncConnection, campaign_id: UUID) -> CampaignFacts | None:
     cursor = await conn.execute(
         "select c.name, c.objective::text, c.product_name, c.product_description,"
-        " c.presentation_mode::text, v.version, c.stage from adaura.campaigns c"
+        " c.presentation_mode::text, v.version, c.stage, c.starts_on, c.budget_minor,"
+        " c.budget_kind, c.currency, c.audience, c.days from adaura.campaigns c"
         " join adaura.brand_versions v"
         "   on v.business_id = c.business_id and v.id = c.brand_version_id"
         " where c.id = %s",
@@ -453,7 +456,10 @@ async def load_campaign_facts(conn: AsyncConnection, campaign_id: UUID) -> Campa
         return None
     return CampaignFacts(name=row[0], objective=row[1], product_name=row[2],
                          product_description=row[3], presentation_mode=row[4],
-                         brand_version=int(row[5]), stage=row[6])
+                         brand_version=int(row[5]), stage=row[6],
+                         wishes=PlanRequest(starts_on=row[7], budget_minor=row[8],
+                                            budget_kind=row[9], currency=row[10],
+                                            audience=row[11], days=row[12]))
 
 
 async def plan_for_job(conn: AsyncConnection, job_id: UUID) -> UUID | None:

@@ -6,7 +6,7 @@ checkpointer. Postgres behaviour (RLS, triggers, the ledger) is covered by the c
 
 import contextlib
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -30,7 +30,7 @@ from adaura.adapters.planning import (
 from adaura.domain.brand.context import BrandContext
 from adaura.domain.campaigns.jobs import FailureClass, JobFailure
 from adaura.domain.planning.occasions import DEFAULT_SETTINGS
-from adaura.domain.planning.plans import Brief, PlanningInput, fingerprint
+from adaura.domain.planning.plans import Brief, PlanningInput, PlanRequest, fingerprint
 from adaura.workers import planning as worker
 from adaura.workers.backups import Lineup
 
@@ -56,6 +56,8 @@ class World:
     outcomes: list[tuple[str, str, str | None]] = field(default_factory=list)
     attempt: int = 1
     campaign_exists: bool = True
+    # What the campaign's brief says now (D63).
+    wishes: PlanRequest = field(default_factory=PlanRequest)
 
     def job(self, kind: str, charged: bool, from_stage: str = "brief",
             approval: UUID | None = None, request: dict[str, Any] | None = None) -> UUID:
@@ -169,7 +171,8 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
         "settle_credits": settle,
         "set_run_status": set_run_status,
         "load_planning_job": lambda conn, job_id: _async(w.jobs.get(job_id)),
-        "load_campaign_facts": lambda conn, cid: _async(facts if w.campaign_exists else None),
+        "load_campaign_facts": lambda conn, cid: _async(
+            replace(facts, wishes=w.wishes) if w.campaign_exists else None),
         "workflow_run": lambda conn, b, c: _async(run),
         "latest_plan": lambda conn, cid: _async(w.plans[-1] if w.plans else None),
         "plan_for_job": lambda conn, job_id: _async(
@@ -236,6 +239,23 @@ async def test_a_rejection_redrafts_with_the_feedback(world: World) -> None:
     assert planner.seen[1].previous == world.plans[0].brief
     assert world.settled[-1] == (world.holds[credit_key(reject)], 1)
     assert world.stage == "plan_review"
+
+
+async def test_a_draft_follows_the_request_and_then_what_the_brief_says_now(
+        world: World) -> None:
+    planner = FlakyPlanner()
+    rt = runtime(planner)
+    world.wishes = PlanRequest(days=21, audience="Students")
+    await rt.advance(BUSINESS, world.job(KIND_GENERATE, True, request={"days": 10}))
+    first = planner.seen[0].request
+    assert (first.days, first.audience) == (10, "Students")
+    # The brief was changed before a new draft was asked for: the new numbers are used, and
+    # what it no longer says is taken from the earlier request.
+    world.wishes = PlanRequest(days=30)
+    await rt.advance(BUSINESS, world.decide("rejected", "Run it longer."))
+    second = planner.seen[1].request
+    assert (second.days, second.audience) == (30, "Students")
+    assert world.plans[-1].brief.days == 30
 
 
 async def test_a_stale_decision_changes_nothing(world: World) -> None:

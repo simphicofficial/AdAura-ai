@@ -205,3 +205,30 @@ def test_the_guide_follows_the_stage() -> None:
     assert "fitting" in on_model and "model" in on_model
     assert "fitting" not in guide("creative_input", "product_only").next_action
     assert guide("brief", "on_model").next_action == "Generate a plan."
+
+
+# What the brief asks for (FR-025, FR-079, D63) --------------------------------------------------
+
+
+def test_the_example_plan_runs_for_the_days_and_the_audience_asked_for() -> None:
+    asked = draft(inputs(request=PlanRequest(starts_on=START, days=30, audience="Students")))
+    assert (asked.starts_on, asked.days, asked.audience) == (START, 30, "Students")
+    assert validate(asked, TODAY).days == 30
+    assert draft(inputs()).days == 14
+
+
+def test_an_occasion_still_decides_the_last_day() -> None:
+    day = START + timedelta(days=20)
+    eid = OccasionRef(uuid4(), False, "2027", "Eid", day)
+    timed = draft(inputs(occasion=eid, request=PlanRequest(days=10)))
+    assert (timed.starts_on, timed.ends_on) == (day - timedelta(days=9), day)
+
+
+def test_a_request_is_completed_by_what_was_said_before() -> None:
+    earlier = PlanRequest(days=14, notes="Calm", budget_minor=100, budget_kind="daily",
+                          currency="PKR")
+    now = PlanRequest(days=30, budget_minor=900, budget_kind="lifetime", currency="PKR")
+    merged = now.over(earlier)
+    assert (merged.days, merged.notes) == (30, "Calm")
+    assert (merged.budget_minor, merged.budget_kind) == (900, "lifetime")
+    assert PlanRequest.from_payload(merged.to_payload()) == merged

@@ -11,8 +11,8 @@
 A campaign of another business answers 404, the same as an unknown one.
 """
 
-from datetime import UTC, datetime
-from typing import Annotated
+from datetime import UTC, date, datetime
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -22,12 +22,14 @@ from pydantic import BaseModel, Field
 from adaura.adapters.brand import BrandStore
 from adaura.adapters.campaigns import CampaignStore, StatusChange
 from adaura.adapters.tenancy import Member
+from adaura.api.brief_fields import Audience, BudgetKind, BudgetMinor, Currency, Days, StartDay
 from adaura.api.dependencies.auth import current_member
 from adaura.api.dependencies.guards import EDITORS, READS, WRITES, WritableMember, run_idempotent
 from adaura.api.errors import BILLING_ERRORS, ApiError
 from adaura.domain.billing.credits import BillingError
 from adaura.domain.brand.profile import SetupState
 from adaura.domain.campaigns.campaigns import (
+    WISH_FIELDS,
     Campaign,
     CampaignInputs,
     CampaignRefused,
@@ -54,7 +56,19 @@ CurrentMember = Annotated[Member, Depends(current_member)]
 VISIBLE = r"\S"
 
 
-class CampaignCreate(BaseModel):
+class BriefWishes(BaseModel):
+    """What the brief asks of the plan (FR-025, FR-079). A plan draft starts from it. A budget
+    is an amount with its kind and currency; clearing the amount clears all three."""
+
+    audience: Audience | None = None
+    starts_on: StartDay | None = None
+    days: Days | None = None
+    budget_minor: BudgetMinor | None = None
+    budget_kind: BudgetKind | None = None
+    currency: Currency | None = None
+
+
+class CampaignCreate(BriefWishes):
     name: str = Field(min_length=1, max_length=120, pattern=VISIBLE)
     objective: Objective
     product_name: str = Field(min_length=1, max_length=120, pattern=VISIBLE)
@@ -62,8 +76,8 @@ class CampaignCreate(BaseModel):
     presentation_mode: PresentationMode
 
 
-class CampaignEdit(BaseModel):
-    """Only the fields sent are changed. A blank description clears it."""
+class CampaignEdit(BriefWishes):
+    """Only the fields sent are changed. A blank description or audience clears it."""
 
     name: str | None = Field(default=None, max_length=120)
     objective: Objective | None = None
@@ -80,6 +94,17 @@ class StatusChangeOut(BaseModel):
     changed_at: datetime
 
 
+class PlannedOut(BaseModel):
+    """Dates and total spend: the plan's once there is one, the brief's before that. What
+    neither says is null."""
+
+    starts_on: date | None
+    ends_on: date | None
+    total_minor: int | None
+    currency: str | None
+    source: Literal["plan", "brief"]
+
+
 class CampaignSummary(BaseModel):
     id: UUID
     name: str
@@ -90,6 +115,10 @@ class CampaignSummary(BaseModel):
     stage: str
     revision: int
     updated_at: datetime
+    planned: PlannedOut | None
+    # The selected picture, or the main product photo before one is selected. Read it with
+    # ``GET /v1/assets/{asset_id}/view``.
+    picture_asset_id: UUID | None
 
 
 class GuideStageOut(BaseModel):
@@ -109,6 +138,14 @@ class GuideOut(BaseModel):
 
 class CampaignDetail(CampaignSummary):
     product_description: str | None
+    audience: str | None
+    starts_on: date | None
+    days: int | None
+    budget_minor: int | None
+    budget_kind: BudgetKind | None
+    currency: Currency | None
+    # When one of the six fields above last changed. A plan made later has newer values.
+    wishes_saved_at: datetime | None
     brand_version_id: UUID
     brand_version: int
     created_by: UUID
@@ -190,6 +227,8 @@ def _summary(c: Campaign) -> CampaignSummary:
         id=c.id, name=c.inputs.name, objective=c.inputs.objective,
         product_name=c.inputs.product_name, presentation_mode=c.inputs.presentation_mode,
         status=c.status, stage=c.stage, revision=c.revision, updated_at=c.updated_at,
+        planned=PlannedOut(**vars(c.planned)) if c.planned else None,
+        picture_asset_id=c.picture_asset_id,
     )
 
 
@@ -199,6 +238,8 @@ def _detail(c: Campaign, member: Member, history: list[StatusChange]) -> Campaig
     return CampaignDetail(
         **_summary(c).model_dump(),
         product_description=c.inputs.product_description,
+        **{name: getattr(c.inputs, name) for name in WISH_FIELDS},
+        wishes_saved_at=c.wishes_saved_at,
         brand_version_id=c.brand_version_id,
         brand_version=c.brand_version,
         created_by=c.created_by,

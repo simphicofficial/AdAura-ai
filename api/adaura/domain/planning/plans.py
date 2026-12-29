@@ -21,7 +21,7 @@ from datetime import date, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
-from adaura.domain.campaigns.campaigns import Objective
+from adaura.domain.campaigns.campaigns import Objective, total_spend
 from adaura.domain.planning.occasions import OccasionRefused, Region, normalize_hashtag
 
 PLACEMENT = "facebook_feed"
@@ -90,9 +90,7 @@ class Brief:
     @property
     def total_minor(self) -> int:
         """Planned spend for the whole campaign."""
-        if self.budget.kind == "lifetime":
-            return self.budget.amount_minor
-        return self.budget.amount_minor * self.days
+        return total_spend(self.budget.kind, self.budget.amount_minor, self.days)
 
 
 # Validation ----------------------------------------------------------------------------------
@@ -261,6 +259,16 @@ class PlanRequest:
     budget_kind: BudgetKind | None = None
     currency: str | None = None
     notes: str | None = None
+    audience: str | None = None
+    # How many days to run. An occasion still decides the last day.
+    days: int | None = None
+
+    def over(self, earlier: "PlanRequest") -> "PlanRequest":
+        """This request, completed by an earlier one where it says nothing."""
+        said = {name: value for name, value in vars(self).items() if value is not None}
+        if self.occasion_id is not None:  # a date belongs to its own occasion
+            said["occurrence"] = self.occurrence
+        return replace(earlier, **said)
 
     def to_payload(self) -> dict[str, Any]:
         return {k: (v.isoformat() if isinstance(v, date) else str(v) if isinstance(v, UUID)
@@ -276,6 +284,8 @@ class PlanRequest:
             budget_kind=raw.get("budget_kind"),
             currency=raw.get("currency"),
             notes=raw.get("notes"),
+            audience=raw.get("audience"),
+            days=raw.get("days"),
         )
 
 

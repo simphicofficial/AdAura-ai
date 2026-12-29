@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 from adaura.adapters.planning import PlanRefused, PlanStore, PlanVersion
 from adaura.adapters.tenancy import Member
 from adaura.api.approvals import ApprovalOut, DecisionOut, approval_out, decide_content
+from adaura.api.brief_fields import Audience, BudgetKind, BudgetMinor, Currency, Days, StartDay
 from adaura.api.dependencies.auth import current_member
 from adaura.api.dependencies.guards import (
     APPROVERS,
@@ -47,17 +48,19 @@ router = APIRouter(prefix="/v1", tags=["planning"])
 
 CurrentMember = Annotated[Member, Depends(current_member)]
 VersionNumber = Annotated[int, Path(ge=1, le=100_000)]
-Currency = Literal["PKR", "INR", "BDT", "USD"]
-BudgetKind = Literal["daily", "lifetime"]
 
 
 class PlanStart(BaseModel):
-    """Every field is optional guidance for the draft."""
+    """Every field is optional guidance for the draft. What is left out is taken from the
+    campaign's own brief."""
 
     occasion_id: UUID | None = None
     occurrence: str | None = Field(default=None, max_length=40, pattern=r"^[0-9A-Za-z\-]+$")
-    starts_on: Day | None = None
-    budget_minor: int | None = Field(default=None, ge=1, le=MAX_BUDGET_MINOR)
+    audience: Audience | None = None
+    starts_on: StartDay | None = None
+    # An occasion decides the last day; without one the plan runs for this many days.
+    days: Days | None = None
+    budget_minor: BudgetMinor | None = None
     budget_kind: BudgetKind | None = None
     currency: Currency | None = None
     notes: str | None = Field(default=None, max_length=1000)

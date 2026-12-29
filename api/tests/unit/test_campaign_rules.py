@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -20,6 +20,7 @@ from adaura.domain.campaigns.campaigns import (
     encode_cursor,
     normalize_inputs,
     plan_edit,
+    planned_by_brief,
     prefill,
 )
 from adaura.domain.campaigns.lifecycle import CampaignStatus
@@ -160,3 +161,57 @@ def test_a_material_edit_waits_while_a_plan_is_drafted() -> None:
         plan_edit(current, {"objective": "awareness", "name": "x"}, 3, MemberRole.EDITOR)
     assert refused.value.fields == ("objective",)
     assert plan_edit(current, {"name": "Renamed"}, 3, MemberRole.EDITOR).stage == "planning"
+
+
+# The brief's own audience, dates and budget (FR-025, D63) -------------------------------------
+
+START = date(2027, 1, 4)
+WISHES = {"audience": "Women 25-40 in Lahore", "starts_on": START, "days": 21,
+          "budget_minor": 400_000, "budget_kind": "daily", "currency": "PKR"}
+
+
+def test_the_briefs_wishes_are_saved_without_withdrawing_an_approved_plan() -> None:
+    approved = replace(campaign(), stage="content_review")
+    plan = plan_edit(approved, WISHES, 3, MemberRole.EDITOR)
+    assert plan.changed == tuple(WISHES) and plan.withdraw_approvals is False
+    assert plan.stage == "content_review" and plan.inputs.days == 21
+
+
+@pytest.mark.parametrize("stage", ["planning", "generating"])
+def test_the_briefs_wishes_can_change_while_a_draft_is_made(stage: str) -> None:
+    plan = plan_edit(replace(campaign(), stage=stage), {"days": 7}, 3, MemberRole.EDITOR)
+    assert plan.changed == ("days",)
+
+
+def test_a_budget_is_whole_or_absent() -> None:
+    with pytest.raises(CampaignRefused) as refused:
+        plan_edit(campaign(), {"budget_minor": 5_000}, 3, MemberRole.OWNER)
+    assert refused.value.code == "required"
+    assert refused.value.fields == ("budget_kind", "currency")
+    stored = replace(campaign(), inputs=replace(INPUTS, **WISHES))  # type: ignore[arg-type]
+    cleared = plan_edit(stored, {"budget_minor": None}, 3, MemberRole.OWNER)
+    assert (cleared.inputs.budget_kind, cleared.inputs.currency) == (None, None)
+    assert cleared.changed == ("budget_minor", "budget_kind", "currency")
+    with pytest.raises(CampaignRefused, match="required"):
+        normalize_inputs(replace(INPUTS, budget_minor=5_000))
+
+
+def test_the_list_shows_the_briefs_own_numbers_until_a_plan_stands() -> None:
+    brief = replace(INPUTS, **WISHES)  # type: ignore[arg-type]
+    shown = planned_by_brief(brief)
+    assert shown is not None and shown.source == "brief"
+    assert (shown.starts_on, shown.ends_on) == (START, START + timedelta(days=20))
+    assert (shown.total_minor, shown.currency) == (21 * 400_000, "PKR")
+    whole = planned_by_brief(replace(brief, budget_kind="lifetime"))
+    assert whole is not None and whole.total_minor == 400_000
+
+
+def test_the_list_guesses_nothing_the_brief_does_not_say() -> None:
+    assert planned_by_brief(INPUTS) is None
+    dates = planned_by_brief(replace(INPUTS, starts_on=START, days=2))
+    assert dates is not None and dates.total_minor is None and dates.ends_on is not None
+    # A daily budget has no total without the number of days, and a start alone has no end.
+    partial = planned_by_brief(replace(INPUTS, starts_on=START, budget_minor=5, budget_kind="daily",
+                                   currency="PKR"))
+    assert partial is not None
+    assert (partial.ends_on, partial.total_minor) == (None, None)

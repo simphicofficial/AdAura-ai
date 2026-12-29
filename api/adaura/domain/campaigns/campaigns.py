@@ -7,6 +7,8 @@ Edit eligibility (FR-095), checked on the server before any write:
 - Draft and Review: every field. In Review a *material* change (objective, product or
   presentation mode) returns the campaign to Draft so the plan is made again (lifecycle
   "Review -> Draft for replanning"); a name change is not material.
+- The brief's wishes (audience, dates and budget) guide the next plan draft (D63). They are not
+  material: an approved plan has its own dates and budget, and keeps them.
 - Submitted to Paused: only the internal name. Live spend, targeting and content change
   through versioned operations (G4/G5), never by editing the record.
 - Completed: nothing.
@@ -16,7 +18,7 @@ import base64
 import binascii
 import json
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
@@ -40,12 +42,16 @@ class PresentationMode(StrEnum):
     PRODUCT_ONLY = "product_only"
 
 
+# What the brief asks of the plan (FR-025, FR-079). Every one is optional.
+WISH_FIELDS: tuple[str, ...] = ("audience", "starts_on", "days", "budget_minor", "budget_kind",
+                                "currency")
 EDITABLE_FIELDS: tuple[str, ...] = (
     "name",
     "objective",
     "product_name",
     "product_description",
     "presentation_mode",
+    *WISH_FIELDS,
 )
 MATERIAL_FIELDS = frozenset({"objective", "product_name", "product_description",
                              "presentation_mode"})
@@ -82,6 +88,46 @@ class CampaignInputs:
     product_name: str
     product_description: str | None
     presentation_mode: PresentationMode
+    audience: str | None = None
+    starts_on: date | None = None
+    days: int | None = None
+    # An amount in minor units with its kind and currency: all three, or none of them.
+    budget_minor: int | None = None
+    budget_kind: str | None = None
+    currency: str | None = None
+
+
+@dataclass(frozen=True)
+class Planned:
+    """A campaign's dates and total spend, as the list shows them (FR-092). ``source`` says
+    whether a plan says so or, before there is one, the brief."""
+
+    starts_on: date | None
+    ends_on: date | None
+    total_minor: int | None
+    currency: str | None
+    source: Literal["plan", "brief"]
+
+
+def total_spend(kind: str, amount_minor: int, days: int) -> int:
+    """What a budget comes to over a campaign: a daily amount is spent on each of its days."""
+    return amount_minor if kind == "lifetime" else amount_minor * days
+
+
+def planned_by_brief(inputs: CampaignInputs) -> Planned | None:
+    """What the brief alone says, or ``None`` when it says nothing. Nothing is guessed: a
+    start without a number of days has no end, and a daily budget without one has no total."""
+    ends_on = (inputs.starts_on + timedelta(days=inputs.days - 1)
+               if inputs.starts_on is not None and inputs.days is not None else None)
+    total = None
+    if inputs.budget_minor is not None and (inputs.budget_kind == "lifetime"
+                                            or inputs.days is not None):
+        total = total_spend(inputs.budget_kind or "lifetime", inputs.budget_minor,
+                            inputs.days or 1)
+    if inputs.starts_on is None and total is None:
+        return None
+    return Planned(inputs.starts_on, ends_on, total,
+                   inputs.currency if total is not None else None, "brief")
 
 
 @dataclass(frozen=True)
@@ -97,6 +143,16 @@ class Campaign:
     updated_by: UUID | None
     created_at: datetime
     updated_at: datetime
+    # When the brief's wishes last changed: a plan made later has newer dates and budget.
+    wishes_saved_at: datetime | None = None
+    # The newest plan's dates and spend, once the campaign is past drafting it.
+    plan: Planned | None = None
+    # The selected picture, or the main product photo before one is selected.
+    picture_asset_id: UUID | None = None
+
+    @property
+    def planned(self) -> Planned | None:
+        return self.plan or planned_by_brief(self.inputs)
 
 
 @dataclass(frozen=True)
@@ -119,14 +175,26 @@ def _clean(value: Any) -> Any:
     return value
 
 
+def _whole_budget(inputs: CampaignInputs) -> CampaignInputs:
+    """A budget is an amount with its kind and currency. Without an amount there is none."""
+    if inputs.budget_minor is None:
+        return replace(inputs, budget_kind=None, currency=None)
+    missing = tuple(name for name in ("budget_kind", "currency")
+                    if getattr(inputs, name) is None)
+    if missing:
+        raise CampaignRefused("required", missing)
+    return inputs
+
+
 def normalize_inputs(inputs: CampaignInputs) -> CampaignInputs:
-    """Trim text; a blank optional description becomes ``None``."""
-    return replace(
+    """Trim text; a blank optional text becomes ``None``."""
+    return _whole_budget(replace(
         inputs,
         name=inputs.name.strip(),
         product_name=inputs.product_name.strip(),
         product_description=_clean(inputs.product_description),
-    )
+        audience=_clean(inputs.audience),
+    ))
 
 
 def check_can_create(role: MemberRole, brand_complete: bool) -> None:
@@ -143,6 +211,11 @@ def editable_fields(status: CampaignStatus) -> frozenset[str]:
     if status in PRE_PUBLISH:
         return frozenset(EDITABLE_FIELDS)
     return LIVE_EDITABLE
+
+
+def _differences(before: CampaignInputs, after: CampaignInputs) -> tuple[str, ...]:
+    return tuple(name for name in EDITABLE_FIELDS
+                 if getattr(before, name) != getattr(after, name))
 
 
 def plan_edit(
@@ -171,13 +244,13 @@ def plan_edit(
                     if name in REQUIRED_FIELDS and name in proposed and proposed[name] is None)
     if cleared:
         raise CampaignRefused("required", cleared)
-    changed = tuple(
-        name for name in EDITABLE_FIELDS
-        if name in proposed and proposed[name] != getattr(current.inputs, name)
-    )
+    inputs = replace(current.inputs, **proposed)
+    changed = _differences(current.inputs, inputs)
     blocked = tuple(name for name in changed if name not in editable_fields(current.status))
     if blocked:
         raise CampaignRefused("not_editable", blocked, current.status)
+    inputs = _whole_budget(inputs)
+    changed = _differences(current.inputs, inputs)
 
     material = bool(MATERIAL_FIELDS.intersection(changed))
     if material and current.stage == DRAFTING_STAGE:
@@ -186,7 +259,6 @@ def plan_edit(
     if material and current.stage == GENERATING_STAGE:
         raise CampaignRefused("generation_in_progress",
                               tuple(n for n in changed if n in MATERIAL_FIELDS))
-    inputs = replace(current.inputs, **{name: proposed[name] for name in changed})
     status = current.status
     if status is CampaignStatus.REVIEW and material:
         status = CampaignStatus.DRAFT

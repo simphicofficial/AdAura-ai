@@ -4,18 +4,17 @@ A reference is planning context, never a prerequisite: a failed retrieval is a r
 outcome and campaigns proceed without it.
 """
 
-import ipaddress
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Literal
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urldefrag
 from uuid import UUID
 
 from adaura.domain.identity.roles import Capability, MemberRole, can
+from adaura.domain.web_address import InvalidWebAddress, public_web_address
 
 MAX_REFERENCES = 3
-MAX_URL_LENGTH = 2048
 # Less readable text than this tells the planner nothing: a country picker or an empty shell.
 # In the D57 trial such pages gave 149 and 206 characters, and useful ones 1,217 or more.
 MIN_TEXT = 300
@@ -61,68 +60,17 @@ class ReferenceRefused(Exception):
         self.index = index
 
 
-class InvalidReferenceUrl(ValueError):
-    """Raised by ``normalize_reference_url`` with a short reason."""
-
-
-_BLOCKED_NAMES = ("localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback")
-_BLOCKED_SUFFIXES = (".localhost", ".local", ".internal", ".lan", ".home.arpa")
-
-
-def is_public_address(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    """True only for globally routable unicast addresses."""
-    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
-        address = address.ipv4_mapped
-    return address.is_global and not address.is_multicast
+InvalidReferenceUrl = InvalidWebAddress
 
 
 def normalize_reference_url(raw: str) -> str:
-    """Canonical public http(s) URL, or ``InvalidReferenceUrl``.
+    """The canonical address of a competitor page, or ``InvalidReferenceUrl``. Its ``#part``
+    is dropped: it never reaches the server.
 
     This is the first of two checks: host names are resolved and checked again when the
     fetcher connects, which also covers DNS answers that change between save and fetch.
     """
-    text = raw.strip()
-    if not text or len(text) > MAX_URL_LENGTH:
-        raise InvalidReferenceUrl("Enter a website address up to 2,048 characters.")
-    if "://" not in text:
-        text = f"https://{text}"
-    try:
-        parts = urlsplit(text)
-        port = parts.port
-    except ValueError as error:
-        raise InvalidReferenceUrl("Enter a valid website address.") from error
-    if parts.scheme.lower() not in ("http", "https"):
-        raise InvalidReferenceUrl("Use an http or https website address.")
-    if parts.username or parts.password:
-        raise InvalidReferenceUrl("Remove the user name or password from the address.")
-    host = (parts.hostname or "").rstrip(".").lower()
-    if not host:
-        raise InvalidReferenceUrl("Enter a valid website address.")
-    if port not in (None, 80, 443):
-        raise InvalidReferenceUrl("Use a website on the standard port.")
-    try:
-        literal = ipaddress.ip_address(host)
-    except ValueError:
-        literal = None
-    if literal is not None:
-        if not is_public_address(literal):
-            raise InvalidReferenceUrl("Use a public website address.")
-    elif host in _BLOCKED_NAMES or host.endswith(_BLOCKED_SUFFIXES) or "." not in host:
-        raise InvalidReferenceUrl("Use a public website address.")
-    try:
-        host.encode("idna")
-    except UnicodeError as error:
-        raise InvalidReferenceUrl("Enter a valid website address.") from error
-
-    scheme = parts.scheme.lower()
-    default_port = {"http": 80, "https": 443}[scheme]
-    shown_host = f"[{host}]" if isinstance(literal, ipaddress.IPv6Address) else host
-    netloc = shown_host if port in (None, default_port) else f"{shown_host}:{port}"
-    normalized = urlunsplit((scheme, netloc, parts.path or "/", parts.query, ""))
-    if len(normalized) > MAX_URL_LENGTH:
-        raise InvalidReferenceUrl("Enter a website address up to 2,048 characters.")
-    return normalized
+    return urldefrag(public_web_address(raw)).url
 
 
 @dataclass(frozen=True)
