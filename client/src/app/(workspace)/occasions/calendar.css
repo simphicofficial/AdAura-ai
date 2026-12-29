@@ -2,7 +2,7 @@
 .mx-auto:has(> .ca) { max-width: calc(1142px + 2 * clamp(24px,3vw,44px)); padding-top:34px; }
 .ca { display:grid; grid-template-columns:minmax(0,1fr); gap:22px; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
 .ca * { min-width:0 }
-.ca h1 { font-size:clamp(32px,3vw,44px); letter-spacing:-.055em; line-height:1.15; font-weight:600; margin-top:6px }
+.ca h1 { font-size:clamp(29px,2.65vw,40px); letter-spacing:-.056em; line-height:1.15; font-weight:600; margin-top:6px }
 .ca em { font:italic 1.14em/1 var(--font-display); color:var(--rusty-spice); letter-spacing:-.025em }
 .ca h2 { font-size:20px; letter-spacing:-.04em; line-height:1.25; font-weight:600 }
 .ca small { font-size:11px; font-weight:650; letter-spacing:.1em; text-transform:uppercase; color:var(--rusty-spice) }
@@ -68,7 +68,6 @@
 .ca-e .ca-suggestions .ca-tip{display:flex;flex-direction:column;padding:17px}
 .ca-key{font-size:12px;gap:16px}
 .ca-key span:before{display:inline-block;content:"";width:8px;height:8px;border-radius:100%;background:var(--onyx);margin-right:6px}
-.ca-key .ca-ig:before{background:var(--crimson-carrot)}
 .ca-key .ca-hol:before{background:white;outline:1px solid var(--rusty-spice)}
 .ca-days,.ca-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--border);border-radius:15px;overflow:hidden;background:var(--border);gap:1px}
 .ca-days>p,.ca-week>p,.ca-week>small,.ca .ca-week>.ca-date{background:var(--bright-snow);padding:11px 2px;text-align:center;font-size:12px;font-weight:550;align-content:center}
@@ -82,7 +81,7 @@
 .ca .ca-chip span,.ca-choice span:last-child{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .ca .ca-chip span{font-weight:400}
 .ca .ca-chip.ca-FB,.ca-badge.ca-FB{background:var(--onyx);color:white}
-.ca .ca-chip.ca-IG,.ca-badge.ca-IG,.ca .ca-occasion{background:var(--seashell);color:var(--rusty-spice)}
+.ca .ca-occasion{background:var(--seashell);color:var(--rusty-spice)}
 .ca .ca-occasion{border:1px dashed var(--rusty-spice);background:white}
 .ca [draggable=true]{cursor:grab}
 .ca .ca-over{background:var(--seashell);box-shadow:inset 0 0 0 2px var(--crimson-carrot)}
@@ -145,7 +144,6 @@
  .ca-group{padding:10px}
  .ca .ca-group h2{font-size:16px}
  .ca .ca-group .ca-btn{min-height:32px}
- .ca .ca-days .ca-chip.ca-IG{background:var(--crimson-carrot)}
  .ca .cm-primary{font-size:13px;padding:11px 14px}
 }
 @container (max-width:675px){
@@ -163,7 +161,7 @@
 .ca .ca-nav a { display:grid; place-items:center }
 .ca header small::after { content:""; display:block; width:32px; height:3px; background:var(--crimson-carrot); margin-top:6px }
 .ca .ca-days [role=row] { display:contents }
-.ca-days [role=columnheader] { background:var(--bright-snow); padding:11px 2px; text-align:center; font-size:12px; font-weight:550 }
+.ca-days [role=columnheader] { background:var(--bright-snow); padding:11px 2px; text-align:center; font-size:12px; font-weight:550; color:var(--muted-foreground) }
 .ca .ca-details .ca-preview img { height:100% }
 .ca .ca-actions .cm-primary { width:100% }
 .ca .ca-details .ca-choice { text-align:left }
@@ -177,6 +175,4 @@
 .ca .ca-board .ca-chip { width:100% }
 .ca .ca-week .ca-chip { overflow:hidden }
 .ca .ca-event a { overflow-wrap:anywhere }
-.occasion-extra [data-slot=card] { border-radius:20px }
-.occasion-extra [data-slot=button] { border-radius:999px }
 @media(max-width:740px){.ca-days [role=columnheader]{font-size:10px}.ca header .cm-actions{width:100%}.ca .cm-primary{padding:11px 14px;font-size:13px}}

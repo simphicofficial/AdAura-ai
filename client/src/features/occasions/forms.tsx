@@ -2,14 +2,12 @@
 
 import { CalendarCheck, RotateCcw, Save, Trash2 } from "lucide-react";
 import { useActionState, useEffect } from "react";
-import { FormMessage, SectionTitle } from "@/components/app/page";
+import { FormMessage } from "@/components/app/page";
 import { FieldRow, FormField } from "@/components/app/form";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import type { BusinessSettingsOut, OccurrenceOut } from "@/features/shared/api-types";
-import { addOccasion, removeOccasion, saveBusinessSettings, setOverride } from "./actions";
+import type { OccurrenceOut } from "@/features/shared/api-types";
+import { addOccasion, removeOccasion, setOverride } from "./actions";
 import { regionNames } from "./month";
 
 function Message({ state, saved }: { state: { status: string; message?: string }; saved?: string }) {
@@ -29,7 +27,7 @@ function Message({ state, saved }: { state: { status: string; message?: string }
   );
 }
 
-/** A business-only planning date for an estimated occasion (FR-034). Sits on the dark timing panel. */
+/** A business-only planning date for an estimated occasion (FR-034). */
 export function OverrideForm({ occasion }: { occasion: OccurrenceOut }) {
   const [state, formAction, pending] = useActionState(setOverride, { status: "idle" });
   const error = state.fieldErrors?.date;
@@ -154,42 +152,5 @@ export function AddOccasionForm({ idempotencyKey, date, onSaved }: { idempotency
         </Button>
       </div>
     </form>
-  );
-}
-
-/** Region and timezone decide which occasions appear and what "today" is (Owner only). */
-export function SettingsForm({ settings }: { settings: BusinessSettingsOut }) {
-  const [state, formAction, pending] = useActionState(saveBusinessSettings, { status: "idle" });
-  const tzError = state.fieldErrors?.timezone;
-  return (
-    <Card role="region" aria-labelledby="settings-title">
-      <CardHeader>
-        <SectionTitle id="settings-title">Region and timezone</SectionTitle>
-      </CardHeader>
-      <CardContent>
-        <form action={formAction} className="grid gap-4">
-          <input type="hidden" name="expected_revision" value={settings.revision} />
-          <Message state={state} saved="Settings saved." />
-          <FormField label="Business region" htmlFor="settings-region">
-            <NativeSelect id="settings-region" name="region" defaultValue={state.values?.region ?? settings.region}>
-              {Object.entries(regionNames).map(([code, name]) => (
-                <NativeSelectOption key={code} value={code}>
-                  {name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </FormField>
-          <FormField label="Timezone" htmlFor="settings-timezone" error={tzError}>
-            <Input id="settings-timezone" name="timezone" type="text" defaultValue={state.values?.timezone ?? settings.timezone} />
-          </FormField>
-          <div>
-            <Button type="submit" variant="outline" size="sm" loading={pending} loadingText="Saving…">
-              <Save />
-              Save settings
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
   );
 }

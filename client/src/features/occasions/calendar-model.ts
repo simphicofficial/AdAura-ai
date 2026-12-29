@@ -1,16 +1,36 @@
+import type { OccurrenceOut } from "@/features/shared/api-types";
 import { monthCells } from "./month";
 
-export type EventDay = { id: string; name: string; date: string };
+/** An occasion on its date; the demo's have no timing plan behind them. */
+export type EventDay = { id: string; name: string; date: string; occasion?: OccurrenceOut };
 export type Post = {
   id: string;
   name: string;
   product: string;
-  image: string;
+  /** A campaign without a picture yet shows its first letter. */
+  image?: string;
   date: string;
-  platform: "Facebook" | "Instagram";
-  time: string;
-  status: "Posted" | "Scheduled";
+  /** Only the demo's posts have a time; a campaign is shown on the day it starts. */
+  time?: string;
+  status: string;
 };
+
+export const refOf = (o: OccurrenceOut) => `${o.occasion_id}|${o.occurrence}`;
+
+export function kindLabel(o: OccurrenceOut): string {
+  switch (o.source) {
+    case "custom":
+      return "Your custom occasion";
+    case "estimate":
+      return "Lunar occasion · estimated date";
+    case "override":
+      return "Lunar occasion · your planning date";
+    case "season":
+      return "Seasonal";
+    default:
+      return "Fixed date";
+  }
+}
 
 export function offset(date: string, days: number) {
   const d = new Date(date + "T12:00Z");
@@ -37,7 +57,7 @@ export function samplePosts(today: string): Post[] {
   ];
   return [-1, 1, 3, 5, 7, 9].flatMap((delta, index) => samples.map((item, i): Post => ({
     ...item, id: index + "-" + i, date: offset(today, delta),
-    platform: index % 2 ? "Instagram" : "Facebook", time: index % 2 ? "19:00" : "11:00",
+    time: index % 2 ? "19:00" : "11:00",
     status: delta < 0 ? "Posted" : "Scheduled",
   })));
 }
@@ -56,11 +76,10 @@ export function suggestions(posts: Post[], visible: Post[]) {
   const used = new Set<string>();
   const tips = [];
   for (const post of visible) {
-    const key = post.date + post.time + post.platform;
+    const key = post.date + post.time;
     if (post.status !== "Scheduled" || used.has(key)) continue;
-    const options = post.platform === "Instagram" ? ["20:00", "18:30", "12:30"] : ["13:00", "18:00", "10:00"];
-    const sameDay = posts.filter(p => p.date === post.date && p.platform === post.platform);
-    const time = options.find(t => !sameDay.some(p => p.time === t));
+    const sameDay = posts.filter(p => p.date === post.date);
+    const time = ["13:00", "18:00", "10:00"].find(t => !sameDay.some(p => p.time === t));
     if (time) {
       used.add(key);
       tips.push({ post, time, conflict: sameDay.filter(p => p.time === post.time).length > 1 });

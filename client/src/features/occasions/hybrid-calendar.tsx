@@ -3,10 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { daysLabel, formatDay } from "@/features/shared/format";
 import { Fragment, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { AddOccasionForm } from "./forms";
 import { monthCells, monthLabel, regionNames, shiftMonth } from "./month";
 import { holidays, nice, offset, samplePosts, suggestions, weekOf, type EventDay, type Post } from "./calendar-model";
+import { PlanCampaignLink } from "./plan-campaign-link";
+import { TimingPanel } from "./timing-panel";
 
 type CalendarProps = {
   initialRange?: string;
@@ -14,7 +17,11 @@ type CalendarProps = {
   today: string;
   demo?: boolean;
   events: EventDay[];
+  /** The business's own campaigns; they arrive after the calendar itself. */
+  campaigns?: Promise<Post[]>;
   selectedDate?: string;
+  /** The occasion a notice or email leads to: its timing plan opens at once. */
+  opened?: string;
   region: string;
   timezone: string;
   canEdit: boolean;
@@ -34,37 +41,47 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
   </dialog>;
 }
 
+const demoStatuses = ["All statuses", "Scheduled", "Posted", "Paused", "Planned"];
+const campaignStatuses = ["All statuses", "Planned", "Scheduled", "Active", "Paused", "Completed"];
+
+/** What a small label says: the demo's channel and time, or how far a campaign is. */
+const slot = (post: Post) => post.time ? "FB " + post.time : post.status;
+
 function Photo({ post }: { post: Post }) {
+  if (!post.image) return <div className="ca-placeholder"><strong>{post.name.slice(0, 1)}</strong></div>;
   return <Image src={post.image} className="ca-photo" alt="" width={320} height={400} draggable={false} unoptimized />;
 }
 
-const channel = (post: Post) => post.platform === "Instagram" ? "IG" : "FB";
 function Badge({ post }: { post: Post }) {
-  return <span className={"ca-badge ca-" + channel(post)}>{channel(post)} {post.time}</span>;
+  return <span className={post.time ? "ca-badge ca-FB" : "ca-badge"}>{slot(post)}</span>;
 }
 
-export function HybridCalendar({ initialRange = "Month", month, today, region, timezone, selectedDate, canEdit, idempotencyKey, events, demo = false }: CalendarProps) {
+export function HybridCalendar({ initialRange = "Month", month, today, region, timezone, selectedDate, opened, canEdit, idempotencyKey, events, campaigns, demo = false }: CalendarProps) {
   const router = useRouter();
   const [date, setDate] = useState(demo ? offset(today, 1) :
     [selectedDate, today].find(d => d?.startsWith(month)) ?? month + "-01");
   const [active, setActive] = useState("");
   const [range, setRange] = useState(initialRange);
-  const [platform, setPlatform] = useState("All platforms");
   const [status, setStatus] = useState("All statuses");
   const [market, setMarket] = useState(region);
   const [posts, setPosts] = useState(() => demo ? samplePosts(today) : []);
   const [custom, setCustom] = useState<(EventDay & { region: string })[]>([]);
-  const [modal, setModal] = useState<"day" | "add" | "move" | "campaign" | null>(null);
+  const [modal, setModal] = useState<"day" | "add" | "move" | "campaign" | "timing" | null>(opened ? "timing" : null);
+  const [timed, setTimed] = useState(opened);
   const [draft, setDraft] = useState<Post>();
   const [warning, setWarning] = useState("");
   const [over, setOver] = useState("");
+  useEffect(() => {
+    let shown = true;
+    void campaigns?.then(found => { if (shown) setPosts(found); });
+    return () => { shown = false; };
+  }, [campaigns]);
   const viewMonth = demo ? date.slice(0,7) : month;
   const cells = monthCells(viewMonth);
   const week = weekOf(date);
   const dates = range === "Week" ? week : cells.filter(cell => cell.inMonth).map(cell => cell.date);
   const visible = posts.filter(p => dates.includes(p.date) &&
-    (platform === "All platforms" || platform === p.platform) &&
-    (status === "All statuses" || status === p.status)).sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
+    (status === "All statuses" || status === p.status)).sort((a,b) => (a.date+(a.time ?? "")).localeCompare(b.date+(b.time ?? "")));
   const occasions = demo ? [...holidays(viewMonth, market), ...custom.filter(e => e.region === market)] : events;
   const on = (d: string) => visible.filter(p => p.date === d);
   const holiday = (d: string) => occasions.filter(e => e.date === d);
@@ -72,11 +89,15 @@ export function HybridCalendar({ initialRange = "Month", month, today, region, t
   const post = selected.find(p => p.id === active) ?? selected[0];
   const tips = suggestions(posts, visible);
   const heading = range === "Week" ? nice(week[0]) + " – " + nice(week[6]) : monthLabel(viewMonth);
-  const conflict = (p: Post) => posts.some(other => other.id !== p.id && other.date === p.date && other.time === p.time && other.platform === p.platform);
+  const timing = events.find(e => e.id === timed)?.occasion;
+  const next = [...occasions.map(e => ({ id: e.id, date: e.date, name: e.name })), ...visible]
+    .filter(e => e.date > date).sort((a,b) => a.date.localeCompare(b.date)).slice(0,3);
+  const count = selected.length + (demo ? " post" : " campaign") + (selected.length === 1 ? "" : "s");
+  const conflict = (p: Post) => Boolean(p.time) && posts.some(other => other.id !== p.id && other.date === p.date && other.time === p.time);
   const url = (d: string, r = market) => "/occasions?month=" + d.slice(0,7) + "&region=" + r + "&day=" + d + "&range=" + range;
-  const occasionLink = (e: EventDay) => url(e.date) + "&selected=" + encodeURIComponent(e.id) + "#timing";
 
   function open(d: string, id = "") {
+    if (!demo && !cells.some(cell => cell.date === d)) return router.push(url(d), { scroll: false });
     setDate(d);
     setActive(id);
     if (range === "Agenda" || window.innerWidth <= 1140) setModal("day");
@@ -104,15 +125,15 @@ export function HybridCalendar({ initialRange = "Month", month, today, region, t
   }
 
   function chip(p: Post, agenda = false) {
-    const label = [p.name, p.platform, p.time, p.status].join(" · ");
-    return <button key={p.id} className={agenda ? "ca-item" : "ca-chip ca-" + channel(p)}
+    const label = [p.name, p.time && "Facebook", p.time, p.status].filter(Boolean).join(" · ");
+    return <button key={p.id} className={agenda ? "ca-item" : p.time ? "ca-chip ca-FB" : "ca-chip"}
       title={label} aria-label={label} onClick={() => open(p.date, p.id)}
-      draggable={canEdit && p.status === "Scheduled"} onDragEnd={() => setOver("")}
+      draggable={demo && canEdit && p.status === "Scheduled"} onDragEnd={() => setOver("")}
       onDragStart={e => e.dataTransfer.setData("application/x-adaura-post", p.id)}>
       {range !== "Week" && <Photo post={p} />}
       {agenda ? <span className="ca-desc text-left"><span className="ca-row"><Badge post={p} />{p.status}</span>
         <strong>{p.name}</strong>{p.product}</span> :
-        <><strong>{conflict(p) && "! "}{channel(p)} {p.time}</strong><span>{p.name}</span></>}
+        <><strong>{conflict(p) && "! "}{slot(p)}</strong><span>{p.name}</span></>}
     </button>;
   }
 
@@ -132,37 +153,44 @@ export function HybridCalendar({ initialRange = "Month", month, today, region, t
 
   const add = canEdit && <button className="ca-btn" aria-label="Add occasion on selected date" onClick={() => setModal("add")}>＋ Add occasion</button>;
   const details = <section className="ca-panel ca-details">
-    <div className="ca-row"><h2>{nice(date)}</h2><small>{demo ? selected.length + (selected.length === 1 ? " post" : " posts") : "Day details"}</small></div>
+    <div className="ca-row"><h2>{nice(date)}</h2><small>{count}</small></div>
     {selected.length > 1 && <div className="ca-choices">{selected.map(p =>
       <button key={p.id} className="ca-choice" aria-pressed={post === p} onClick={() => setActive(p.id)}>
         <Badge post={p} /><span>{p.name}</span>
       </button>)}</div>}
     {post && <>
       <div className="ca-preview"><Photo post={post} /></div>
-      <div className="ca-row"><strong>{post.platform} · {post.time} PKT</strong><small>{post.status}</small></div>
+      <div className="ca-row"><strong>{post.time ? "Facebook · " + post.time + " PKT" : "Campaign"}</strong><small>{post.status}</small></div>
       <div className="ca-desc"><h2>{post.name}</h2><p>{post.product}</p></div>
-      {conflict(post) && <p className="ca-warning">Another {post.platform} post is scheduled at this time.</p>}
+      {conflict(post) && <p className="ca-warning">Another post is scheduled at this time.</p>}
       <div className="ca-actions">
-        {canEdit && post.status === "Scheduled" && <button className="cm-primary" onClick={() => move(post)}>Reschedule</button>}
-        <button className="cm-link" onClick={() => setModal("campaign")}>Open campaign →</button>
+        {demo && canEdit && post.status === "Scheduled" && <button className="cm-primary" onClick={() => move(post)}>Reschedule</button>}
+        {demo ? <button className="cm-link" onClick={() => setModal("campaign")}>Open campaign →</button> :
+          <Link className="cm-link" href={"/campaigns/" + post.id}>Open campaign →</Link>}
       </div>
     </>}
     {holiday(date).map(e => <div className="ca-event" key={e.id}>
       <strong>{e.name}</strong>
-      {!demo && <Link className="cm-link" href={occasionLink(e)} onClick={() => setModal(null)}>View timing plan →</Link>}
+      {e.occasion && <>
+        <p>{daysLabel(e.occasion.days_remaining)}{e.occasion.timing && " · Start " + formatDay(e.occasion.timing.suggested_start)}
+          {e.occasion.source === "estimate" && " · Estimated date"}</p>
+        {canEdit && e.occasion.timing && <PlanCampaignLink occasion={e.occasion} className="cm-link" />}
+        <button className="cm-link text-left" aria-label={"Timing plan for " + e.name}
+          onClick={() => { setTimed(e.id); setModal("timing"); }}>Timing plan →</button>
+      </>}
       {demo && canEdit && custom.some(c => c.id === e.id) &&
         <button className="cm-link" onClick={() => setCustom(custom.filter(c => c.id !== e.id))}>Remove sample</button>}
     </div>)}
-    {!post && !holiday(date).length && <p>{demo ? "No posts or occasions on this day." : "No occasions on this day."}</p>}
-    {!post && occasions.some(e => e.date > date) && <>
-      <small>Next in this period</small>
-      {occasions.filter(e => e.date > date).sort((a,b) => a.date.localeCompare(b.date)).slice(0,3).map(e =>
+    {!post && !holiday(date).length && <p>{demo ? "No posts or occasions on this day." : "No campaigns or occasions on this day."}</p>}
+    {!post && next.length > 0 && <>
+      <small>{next.every(e => e.date.startsWith(viewMonth)) ? "Next in this period" : "Coming up"}</small>
+      {next.map(e =>
         <button key={e.id} className="ca-choice" onClick={() => open(e.date)}><span className="ca-badge">{nice(e.date)}</span><span>{e.name}</span></button>)}
     </>}
     {add}
   </section>;
 
-  const times = [...new Set(["09:00", "11:00", "13:00", "16:00", "19:00", "21:00", ...visible.map(p => p.time)])].sort();
+  const times = [...new Set(["09:00", "11:00", "13:00", "16:00", "19:00", "21:00", ...visible.flatMap(p => p.time ?? [])])].sort();
   const agenda = dates.filter(d => on(d).length || holiday(d).length);
   return <div className="ca ca-e">
     <header>
@@ -179,14 +207,9 @@ export function HybridCalendar({ initialRange = "Month", month, today, region, t
         <h2>{heading}</h2>{nav(0, "Today", "Today")}
       </div>
       <div className="ca-filters">
-        {demo && <>
-          <select aria-label="Platform" value={platform} onChange={e => setPlatform(e.target.value)}>
-            {["All platforms","Facebook","Instagram"].map(p => <option key={p}>{p}</option>)}
-          </select>
-          <select aria-label="Post status" value={status} onChange={e => setStatus(e.target.value)}>
-            {["All statuses","Scheduled","Posted","Paused","Planned"].map(s => <option key={s}>{s}</option>)}
-          </select>
-        </>}
+        <select aria-label={demo ? "Post status" : "Campaign status"} value={status} onChange={e => setStatus(e.target.value)}>
+          {(demo ? demoStatuses : campaignStatuses).map(s => <option key={s}>{s}</option>)}
+        </select>
         <select aria-label="Show occasions for" value={market} onChange={e => {
           if (demo) setMarket(e.target.value);
           else router.push(url(date, e.target.value), { scroll: false });
@@ -202,7 +225,7 @@ export function HybridCalendar({ initialRange = "Month", month, today, region, t
       <div className={range === "Agenda" ? "" : "ca-split"}>
         <section className="ca-panel ca-board">
           <div className="ca-row">
-            <div className="ca-key">{demo && <><span>Facebook</span><span className="ca-ig">Instagram</span></>}<span className="ca-hol">Occasion</span></div>
+            <div className="ca-key"><span>{demo ? "Facebook" : "Campaign"}</span><span className="ca-hol">Occasion</span></div>
             <p>{timezone === "Asia/Karachi" ? "Pakistan time · PKT" : timezone}</p>
           </div>
           {range === "Month" && <div role="table" aria-label={heading} className="ca-days">
@@ -220,20 +243,20 @@ export function HybridCalendar({ initialRange = "Month", month, today, region, t
           </div>}
           {range === "Week" && <div className="ca-scroll"><div className="ca-week">
             <small>{demo ? "PKT" : "Time"}</small>{week.map(d => <button className="ca-date" key={d} onClick={() => open(d)}>{nice(d)}</button>)}
-            <p>All day</p>{week.map(d => <div className="ca-slot" key={d}>{holiday(d).map(occasion)}</div>)}
+            <p>All day</p>{week.map(d => <div className="ca-slot" key={d}>{holiday(d).map(occasion)}{on(d).filter(p => !p.time).map(p => chip(p))}</div>)}
             {times.map(t => <Fragment key={t}><p>{t}</p>{week.map(d =>
               <div key={d} className={"ca-slot" + (over === d+t ? " ca-over" : "")} {...target(d,t)}>
                 {on(d).filter(p => p.time === t).map(p => chip(p))}
               </div>)}</Fragment>)}
           </div></div>}
           {range === "Agenda" && <div className="ca-agenda">
-            {!agenda.length && <h2>{demo ? "No matching posts" : "No occasions this month"}</h2>}
+            {!agenda.length && <h2>{demo ? "No matching posts" : "No campaigns or occasions this month"}</h2>}
             {agenda.map(d => <section key={d} className="ca-group" {...target(d)}>
               <div className="ca-row"><h2>{nice(d)}</h2>{canEdit && <button className="ca-btn" aria-label={"Add occasion for " + d} onClick={() => { setDate(d); setModal("add"); }}>+</button>}</div>
               {holiday(d).map(occasion)}{on(d).map(p => chip(p,true))}
             </section>)}
           </div>}
-          <p>{demo && !canEdit ? "Select a post to preview it." : demo ? "Select a post to preview it or drag it to reschedule. “!” marks a time conflict." : "Select a date to see occasions and planning details."}</p>
+          <p>{demo && !canEdit ? "Select a post to preview it." : demo ? "Select a post to preview it or drag it to reschedule. “!” marks a time conflict." : "Select a campaign or occasion to see its details."}</p>
         </section>
         {range !== "Agenda" && details}
       </div>
@@ -242,13 +265,16 @@ export function HybridCalendar({ initialRange = "Month", month, today, region, t
         <p>Review suggested changes before saving. All times are in PKT.</p>
         {tips.map(t => <div className="ca-tip" key={t.post.id}>
           <small>{t.conflict ? "Timing conflict" : "Alternative slot"}</small><strong>{t.post.name}</strong>
-          <p>{nice(t.post.date)} · {t.post.platform}</p>
+          <p>{nice(t.post.date)} · Facebook</p>
           <div className="ca-row"><strong>{t.post.time} → {t.time}</strong>{canEdit && <button className="cm-link" onClick={() => move(t.post,t.post.date,t.time)}>Review</button>}</div>
         </div>)}
         {!tips.length && <p>No upcoming posts to adjust in this period.</p>}
       </section>}
     </div>
     {modal === "day" && <Modal title="Day details" close={() => setModal(null)}>{details}</Modal>}
+    {modal === "timing" && timing && <Modal title="Your timing plan" close={() => setModal(null)}>
+      <TimingPanel occasion={timing} region={region} canEdit={canEdit} />
+    </Modal>}
     {modal === "campaign" && post && <Modal title="Sample campaign" close={() => setModal(null)}>
       <h2>{post.name}</h2><p>{post.product}</p>
       {posts.filter(p => p.name === post.name).map(p => <div key={p.id} className="ca-row py-2"><strong>{nice(p.date)}</strong><Badge post={p}/>{p.status}</div>)}
@@ -272,13 +298,13 @@ export function HybridCalendar({ initialRange = "Month", month, today, region, t
       <form className="grid gap-4 mt-4" onSubmit={e => {
         e.preventDefault();
         if (draft.date + "T" + draft.time <= new Date(Date.now()+18000000).toISOString().slice(0,16)) return setWarning("Choose a future time.");
-        if (conflict(draft)) return setWarning("Choose another time for this platform.");
+        if (conflict(draft)) return setWarning("There is already a post at this time.");
         setPosts(posts.map(p => p.id === draft.id ? draft : p));
         setDate(draft.date);
         setActive(draft.id);
         setModal(null);
       }}>
-        <strong>{draft.name} · {draft.platform}</strong>
+        <strong>{draft.name} · Facebook</strong>
         <label>Date<input type="date" required min={today} value={draft.date} onChange={e => setDraft({...draft,date:e.target.value})} /></label>
         <label>Time (PKT)<input type="time" required value={draft.time} onChange={e => setDraft({...draft,time:e.target.value})} /></label>
         {warning && <p role="alert">{warning}</p>}
