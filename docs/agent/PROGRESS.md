@@ -146,6 +146,15 @@ The owner decided that AdAura-Prototype-Reference sets the design of every campa
 
 Everything that was left for later, in one place. **Update this list at every handoff:** add what a slice left open, and remove an item only when its evidence is in the log below. Last updated 28 December 2026 (Cloudflare pictures, calendar accuracy, Meta app steps).
 
+### Real AI on the live site (29 December 2026, D67)
+
+The backend and the new website are released (Deploy run 52439564447, `a01a6f1`; website `4ca0d52`). Real AI does not work there yet:
+
+- **Plans, ad texts and scores fail on the live site.** The servers are in Azure East Asia (Hong Kong), and the Gemini API answers "User location is not supported". Hong Kong is not on [Google's list](https://aistudio.google.com/docs/available-regions), and its terms allow use only from a listed region, so a relay is not an answer. Groq answers the same server with 403. Unblocked by a text model that may be used from there (Cloudflare lists several; their quality is untested), or by AI workers in a listed region. Until then `fixture` for plan, copy and review gives a working flow with sample texts.
+- **A Cloudflare account can stay blocked after the daily reset.** On 29 December the account of the live site was still refused (429, code 4006) more than four hours after 00:00 UTC, from two networks, while its dashboard showed 0 of 10,000 neurons. Cause unknown. Unblocked by Workers Paid on that account, or by Cloudflare support.
+- **Check a provider from the live servers before it is switched on there.** A key that works on a laptop proves nothing about the server's region.
+- **GitHub's website build had no `CLERK_SECRET_KEY`**, so `/` and `/select-business` were built as if sign-in were not configured, and 2 of 271 browser tests failed on `4ca0d52`. The workflow now passes it; not yet proven by a run.
+
 ### Faster cloud tests (29 December 2026)
 
 | Item | What is needed |

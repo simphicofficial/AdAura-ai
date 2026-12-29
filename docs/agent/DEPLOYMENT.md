@@ -348,6 +348,9 @@ Occasion emails are off until these steps are done, in this order. A worker that
 
 ## Real AI models on the MVP (D58, D67)
 
+**Gemini cannot be used from the current region.** Google refuses calls from East Asia (Hong Kong), seen on the live servers on 29 December 2026. Before a provider is switched on, call it once from a VM, not only from a laptop. [What is open](PROGRESS.md#real-ai-on-the-live-site-29-december-2026-d67).
+
+
 Until these steps are done the live site answers with made-up plans, texts, scores and pictures marked FIXTURE. A worker that names a model without its key refuses to start, so **the keys come before the setting**.
 
 1. **Secrets exist.** `terraform apply` once, with `ai_models` still empty. It adds `cloudflare-account-id` and `cloudflare-api-token`.
