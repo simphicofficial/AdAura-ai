@@ -3,6 +3,7 @@
 import { requireSession, apiError } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 import type { components } from "@/server/api-schema";
+import { planName } from "./plan-name";
 
 /** What a billing handoff returns to the screen: a Paddle transaction or a portal link. */
 export type Handoff =
@@ -66,7 +67,7 @@ export async function previewPlanChange(code: string): Promise<{ status: "previe
       const refused = apiError(error);
       return { status: "error", code: refused.code, message: refused.message || "The plan could not be checked." };
     }
-    return { status: "preview", change: data };
+    return { status: "preview", change: { ...data, plan_name: planName(data.plan_name) } };
   } catch {
     return UNAVAILABLE;
   }

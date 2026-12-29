@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageTitle } from "@/components/app/page";
 import { BillingScreen } from "@/features/billing/billing-screen";
+import { planName } from "@/features/billing/plan-name";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { getAuthorizedApiClient, getMe, toFailure } from "@/server/api";
@@ -40,5 +41,18 @@ export default async function BillingPage() {
     );
   }
 
-  return <BillingScreen plans={plans.data.plans} usage={usage.data} rates={rates.data.rates} canManage={me.data.role === "owner"} />;
+  const { plan, subscription } = usage.data;
+  const waiting = subscription?.waiting_plan ?? null;
+  return (
+    <BillingScreen
+      plans={plans.data.plans.map((p) => ({ ...p, name: planName(p.name) }))}
+      usage={{
+        ...usage.data,
+        plan: { ...plan, name: plan.name && planName(plan.name) },
+        subscription: subscription && { ...subscription, waiting_plan: waiting && { ...waiting, name: planName(waiting.name) } },
+      }}
+      rates={rates.data.rates}
+      canManage={me.data.role === "owner"}
+    />
+  );
 }

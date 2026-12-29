@@ -1,0 +1,49 @@
+/* The plan cards of the landing page and Billing, from the prototype's landing.css and billing.css (D73). */
+:is(.landing, .bl) .price-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,1.5vw,24px);text-align:left;max-width:1210px;margin:auto }
+:is(.landing, .bl) .price-grid article { --ink:var(--onyx);--copy:var(--muted-foreground);--line:var(--border);position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;padding:clamp(22px,2.4vw,36px);border:1px solid var(--line);border-radius:26px;background:white;box-shadow:0 10px 30px #16161a06,0 2px 4px #16161a04 }
+:is(.landing, .bl) .price-grid .featured { --ink:white;--copy:#e1dedd;--line:#ffffff29;background:radial-gradient(ellipse at 95% -10%,#9b3818,transparent 44%),var(--onyx);color:white;border-color:var(--onyx);box-shadow:0 16px 32px -14px #39180866 }
+:is(.landing, .bl) .price-grid svg { fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:18px;height:18px }
+:is(.landing, .bl) .price-grid .price-thread { position:absolute;top:0;right:0;width:57%;height:auto;stroke-width:.85;color:var(--crimson-carrot);opacity:.47;z-index:-1;mask-image:linear-gradient(120deg,transparent 18%,black 87%) }
+:is(.landing, .bl) .price-grid .featured .price-thread { opacity:1;color:#ff865a }
+:is(.landing, .bl) .price-grid h3 { display:flex;align-items:center;gap:12px;margin:0;font-size:clamp(24px,2vw,29px);letter-spacing:-.05em;font-weight:600 }
+:is(.landing, .bl) .price-grid small { display:inline-flex;align-items:center;gap:6px;background:var(--seashell);color:var(--rusty-spice);border-radius:20px;padding:6px 10px;font-size:11px;letter-spacing:0;text-transform:none;font-weight:600 }
+:is(.landing, .bl) .price-grid small:before { content:"";background:var(--crimson-carrot);width:6px;height:6px;border-radius:50% }
+:is(.landing, .bl) .price-grid p { font-size:14px;line-height:1.5;color:var(--copy,var(--muted-foreground));margin:8px 0 0 }
+:is(.landing, .bl) .price-rate { display:flex;align-items:baseline;gap:7px;margin:auto 0 24px;padding-top:30px;font-size:14px;color:var(--copy);white-space:nowrap }
+:is(.landing, .bl) .price-rate strong { font-size:clamp(36px,3.5vw,52px);font-weight:600;line-height:1;letter-spacing:-.06em;color:var(--ink) }
+:is(.landing, .bl) .price-rate span { font-weight:600;font-size:16px;color:var(--ink) }
+:is(.landing, .bl) .price-grid .btn { height:48px;font-size:14px;color:var(--onyx);background:white;border:1px solid #16161a42 }
+:is(.landing, .bl) .price-grid .btn:hover { background:var(--onyx);color:white }
+:is(.landing, .bl) .price-grid .featured .btn { background:var(--seashell);border-color:transparent }
+:is(.landing, .bl) .price-grid .featured .btn:hover { background:var(--rusty-spice) }
+:is(.landing, .bl) .price-grid ul { list-style:none;padding:24px 0 0;margin:26px 0 0;border-top:1px solid var(--line);display:grid;gap:18px }
+:is(.landing, .bl) .price-grid li { display:flex;align-items:center;gap:11px;color:var(--copy);font-size:14px }
+:is(.landing, .bl) .price-grid li svg { color:var(--rusty-spice) }
+:is(.landing, .bl) .price-grid .featured li svg { color:#ff865a }
+:is(.landing, .bl) .price-grid b { margin-left:auto;color:var(--ink);font-size:16px;font-weight:600;font-variant-numeric:tabular-nums }
+@media(prefers-reduced-motion:no-preference) {
+  :is(.landing, .bl) .price-grid .price-thread, :is(.landing, .bl) .price-grid .btn svg { transition:transform .5s ease;transform-origin:top right }
+  :is(.landing, .bl) .price-grid article:is(:hover,:focus-within) .price-thread { transform:scale(1.12) }
+  :is(.landing, .bl) .price-grid .btn:hover svg { transform:translateX(4px) }
+}
+@media(max-width:980px) {
+  :is(.landing, .bl) .price-grid { grid-template-columns:1fr;max-width:460px }
+  :is(.landing, .bl) .price-grid article { padding:clamp(22px,6vw,32px) }
+  :is(.landing, .bl) .price-grid .price-thread { max-width:200px }
+}
+
+/* Billing shows them smaller, in as many columns as its panel has room for. */
+.bl .price-grid{width:100%;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.bl .price-grid article{padding:clamp(18px,1.7vw,26px);border-radius:20px}
+.bl .price-grid h3{color:var(--ink);font-size:23px;line-height:1.3;flex-wrap:wrap;gap:8px}
+.bl .price-grid p{font-size:13px;color:var(--copy)}
+.bl .price-rate{padding-top:24px;margin-bottom:20px;font-size:13px;gap:6px}
+.bl .price-rate strong{font-size:clamp(32px,2.7vw,40px);color:var(--ink)}
+.bl .price-rate span{font-size:14px}
+.bl .price-grid .btn{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:30px;height:44px;font-weight:600;transition:background .2s,color .2s}
+.bl .price-grid .btn:disabled{background:var(--seashell);color:var(--onyx);opacity:1;cursor:default}
+.bl .price-grid ul{margin-top:22px;padding-top:20px;gap:15px}
+.bl .price-grid li{font-size:13px}
+.bl .price-grid b{font-size:15px;color:var(--ink)}
+.bl .bs-stack:has(>.price-grid){container-type:inline-size}
+@container (max-width:740px){.bl .price-grid{grid-template-columns:1fr;max-width:480px}}

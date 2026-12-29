@@ -311,35 +311,7 @@ html:has(.landing) { scroll-padding-top:84px }
 .landing #pricing .eyebrow { justify-content:center }
 .landing #pricing h2 { margin-bottom:clamp(32px,3.6vw,52px) }
 .landing #pricing .wrap>p a { color:var(--rusty-spice);text-decoration:underline;text-underline-offset:3px;white-space:nowrap }
-.landing .price-grid { display:grid;/* Preserve two card widths and one gap from the three-column reference. */
-  --plan-gap:clamp(14px,1.5vw,24px);grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--plan-gap);text-align:left;max-width:calc((min(100%, 1210px) * 2 - var(--plan-gap)) / 3);margin:auto }
-.landing .price-grid article { --ink:var(--onyx);--copy:var(--muted-foreground);--line:var(--border);position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;padding:clamp(22px,2.4vw,36px);border:1px solid var(--line);border-radius:26px;background:white;box-shadow:0 10px 30px #16161a06,0 2px 4px #16161a04 }
-.landing .price-grid .featured { --ink:white;--copy:#e1dedd;--line:#ffffff29;background:radial-gradient(ellipse at 95% -10%,#9b3818,transparent 44%),var(--onyx);color:white;border-color:var(--onyx);box-shadow:0 16px 32px -14px #39180866 }
-.landing .price-grid svg { fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:18px;height:18px }
-.landing .price-grid .price-thread { position:absolute;top:0;right:0;width:57%;height:auto;stroke-width:.85;color:var(--crimson-carrot);opacity:.47;z-index:-1;mask-image:linear-gradient(120deg,transparent 18%,black 87%) }
-.landing .price-grid .featured .price-thread { opacity:1;color:#ff865a }
-.landing .price-grid h3 { display:flex;align-items:center;gap:12px;margin:0;font-size:clamp(24px,2vw,29px);letter-spacing:-.05em;font-weight:600 }
-.landing .price-grid small { display:inline-flex;align-items:center;gap:6px;background:var(--seashell);color:var(--rusty-spice);border-radius:20px;padding:6px 10px;font-size:11px;letter-spacing:0;font-weight:600 }
-.landing .price-grid small:before { content:"";background:var(--crimson-carrot);width:6px;height:6px;border-radius:50% }
-.landing .price-grid p, .landing #pricing .wrap>p { font-size:14px;line-height:1.5;color:var(--copy,var(--muted-foreground));margin:8px 0 0 }
-.landing #pricing .wrap>p { margin-top:30px }
-.landing .price-rate { display:flex;align-items:baseline;gap:7px;margin:auto 0 24px;padding-top:30px;font-size:14px;color:var(--copy);white-space:nowrap }
-.landing .price-rate strong { font-size:clamp(36px,3.5vw,52px);font-weight:600;line-height:1;letter-spacing:-.06em;color:var(--ink) }
-.landing .price-rate span { font-weight:600;font-size:16px;color:var(--ink) }
-.landing .price-grid .btn { height:48px;font-size:14px;color:var(--onyx);background:white;border:1px solid #16161a42 }
-.landing .price-grid .btn:hover { background:var(--onyx);color:white }
-.landing .price-grid .featured .btn { background:var(--seashell);border-color:transparent }
-.landing .price-grid .featured .btn:hover { background:var(--rusty-spice) }
-.landing .price-grid ul { list-style:none;padding:24px 0 0;margin:26px 0 0;border-top:1px solid var(--line);display:grid;gap:18px }
-.landing .price-grid li { display:flex;align-items:center;gap:11px;color:var(--copy);font-size:14px }
-.landing .price-grid li svg { color:var(--rusty-spice) }
-.landing .price-grid .featured li svg { color:#ff865a }
-.landing .price-grid b { margin-left:auto;color:var(--ink);font-size:16px;font-weight:600;font-variant-numeric:tabular-nums }
-@media(prefers-reduced-motion:no-preference) {
-  .landing .price-grid .price-thread, .landing .price-grid .btn svg { transition:transform .5s ease;transform-origin:top right }
-  .landing .price-grid article:is(:hover,:focus-within) .price-thread { transform:scale(1.12) }
-  .landing .price-grid .btn:hover svg { transform:translateX(4px) }
-}
+.landing #pricing .wrap>p { font-size:14px;line-height:1.5;color:var(--muted-foreground);margin:30px 0 0 }
 .landing #studio { padding:clamp(64px,6vw,104px) 0 }
 .landing #studio .eyebrow { justify-content:center }
 .landing #studio h2 { text-align:center;font-size:clamp(38px,4.1vw,62px);line-height:1.08;text-wrap:balance;margin:17px 0 clamp(32px,3.5vw,54px) }
@@ -525,13 +497,10 @@ html:has(.landing) { scroll-padding-top:84px }
   .landing .canvas-rating small { font-size:9px }
   .landing .canvas-checks { font-size:10px }
 }
-/* Additions: two plans instead of three, and the shared logo component. */
+/* Additions: the shared logo component. The plans are in components/app/price-card.css. */
 .landing header .twin-link:is(:hover,:focus-visible) { color:inherit;text-decoration:none }
 .landing .twin-link svg { flex: none; }
 @media(max-width:980px) {
-  .landing .price-grid { grid-template-columns:1fr;max-width:460px }
-  .landing .price-grid article { padding:clamp(22px,6vw,32px) }
-  .landing .price-grid .price-thread { max-width:200px }
   .landing #pricing h2 em { display:block }
 }
 /* The workspace's global styles colour headings and tint the body; the landing page sets its own. */

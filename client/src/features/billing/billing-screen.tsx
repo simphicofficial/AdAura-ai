@@ -329,7 +329,7 @@ export function BillingScreen({ plans, usage, rates, canManage }: Props) {
             busy={busy}
             onSubscribe={(code) => buy("subscription", code)}
             onSwitch={chooseSwitch}
-            onContact={() => setNote("Scale is a preview. Plans beyond Growth are agreed directly with the AdAura team.")}
+            onContact={() => setNote("Scale is a custom plan. Its price and limits are agreed directly with the AdAura team.")}
           />
           </div>
         </details>

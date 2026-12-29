@@ -1,23 +1,14 @@
 "use client";
 
-import { ChooseIcon, PlanAccountsIcon, PlanCampaignsIcon, PlanCreditsIcon } from "@/components/icons";
+import { ChooseIcon } from "@/components/icons";
+import { customPlan, planWords, PriceCard, RECOMMENDED } from "@/components/app/price-card";
 import { formatDay } from "@/features/shared/format";
 import type { components } from "@/server/api-schema";
 
 export type CatalogPlan = components["schemas"]["CatalogPlanOut"];
 
-/** Words for the catalog codes AdAura knows; a new catalog version falls back to its numbers. */
-const copy: Record<string, { blurb: string; features: string[]; featured?: boolean }> = {
-  sandbox_starter: {
-    blurb: "A focused start for one brand testing paid Facebook ads.",
-    features: ["Campaign plans with approvals", "Fashion models, fittings and visuals", "Facebook Feed publishing", "Results, replacements and budget proposals"],
-  },
-  sandbox_growth: {
-    blurb: "Room for a steady calendar of campaigns across several Pages.",
-    features: ["Everything in Starter", "More monthly credits", "More campaigns running at once", "Several Meta ad accounts"],
-    featured: true,
-  },
-};
+/** Words for the plans AdAura knows; a new catalog version falls back to its numbers. */
+const descriptions: Record<string, string> = { sandbox_starter: planWords.starter, sandbox_growth: planWords.growth };
 
 export function price(plan: CatalogPlan): string {
   return money(plan.price_minor, plan.currency);
@@ -29,51 +20,10 @@ export function money(minor: number | null, currency: string | null): string {
   return new Intl.NumberFormat("en", { style: "currency", currency }).format(minor / 100);
 }
 
-type Card = {
-  code: string;
-  name: string;
-  blurb: string;
-  price: string;
-  priceNote: string;
-  credits: string;
-  slots: string;
-  accounts: string;
-  features: string[];
-  rank: number;
-  featured?: boolean;
-  custom?: boolean;
-};
-
-function cards(plans: CatalogPlan[]): Card[] {
-  const subscriptions = plans.filter((p) => p.kind === "subscription").sort((a, b) => (a.tier_rank ?? 0) - (b.tier_rank ?? 0));
-  return [
-    ...subscriptions.map((p) => ({
-      code: p.code,
-      name: p.name,
-      blurb: copy[p.code]?.blurb ?? "A monthly plan for your label.",
-      price: price(p),
-      priceNote: "monthly · Paddle sandbox, no real money",
-      credits: `${p.monthly_credits}`,
-      slots: `${p.campaign_slots ?? "—"}`,
-      accounts: `${p.connected_accounts ?? "—"}`,
-      features: copy[p.code]?.features ?? ["Everything AdAura does today"],
-      rank: p.tier_rank ?? 0,
-      featured: copy[p.code]?.featured,
-    })),
-    {
-      code: "scale",
-      name: "Scale",
-      blurb: "For fashion groups running many labels and ad accounts.",
-      price: "Custom",
-      priceNote: "agreed with you · not yet in the catalog",
-      credits: "Custom",
-      slots: "Custom",
-      accounts: "Custom",
-      rank: Infinity,
-      custom: true,
-      features: ["Everything in Growth", "Limits set for your group", "Help setting up each label", "A direct contact for support"],
-    },
-  ];
+/** The price as a plan card writes it: the currency apart from the amount, cents only where there are some. */
+function rate({ price_minor: minor, currency }: CatalogPlan) {
+  if (minor == null || !currency) return { amount: "Test price" };
+  return { currency, amount: (minor / 100).toLocaleString("en", { minimumFractionDigits: minor % 100 ? 2 : 0 }) };
 }
 
 type Props = {
@@ -91,26 +41,45 @@ type Props = {
   onContact: () => void;
 };
 
-/** The catalog as cards and a comparison (UI contract 15; FR-128, FR-139, D49). */
+/**
+ * The catalog on the landing page's price cards, then the custom plan (UI contract 15; FR-128, FR-139, D49, D73).
+ * The dark card is the business's own plan, or the recommended one while it has none.
+ */
 export function PlanCards({ plans, currentCode, waitingPlan, subscribed, canManage, canCheckout, busy, onSubscribe, onSwitch, onContact }: Props) {
-  const shown = cards(plans);
-  return <div className="bl-three">
-    {shown.map((p,i)=>{
-      const active = currentCode === p.code;
-      const pending = waitingPlan?.code === p.code;
-      const locked = busy!==null || !!pending || (active && !waitingPlan) || !(subscribed?canManage:canCheckout);
-      return <article aria-label={p.name+" plan"} key={p.code} className={"settings-plan"+(active?" chosen":"")}>
-        <svg viewBox="0 0 230 110" aria-hidden="true">
-          {Array.from({length:26},(_,n)=><path key={n} d={`M ${12+n*5} -6 C ${62+i*35} ${103-n*4} ${154+n*2} ${n*4-53} 236 ${24+n*3.1}`}/>)}
-        </svg>
-        <h3>{p.name} {active && <small>Current</small>}{p.custom && <small>Preview</small>}</h3>
-        <p>{p.blurb}</p><div className="bl-number">{p.price} {!p.custom && <span className="text-xs tracking-normal">/ month</span>}</div>
-        <button className="bs-btn" disabled={!p.custom && locked} onClick={()=>p.custom?onContact():subscribed?onSwitch(p.code):onSubscribe(p.code)}>
-          {p.custom?"Talk to us":pending ? waitingPlan?.starts_at ? "Starts "+formatDay(waitingPlan.starts_at) : "At renewal" :active ? waitingPlan?"Cancel change":"Current plan":!canManage?"Owner only":"Choose "+p.name}
-          {!locked && !p.custom && <ChooseIcon size={18}/>}
+  const catalog = plans.filter((p) => p.kind === "subscription").sort((a, b) => (a.tier_rank ?? 0) - (b.tier_rank ?? 0));
+  return (
+    <div className="price-grid">
+      {catalog.map((plan, tier) => {
+        const active = currentCode === plan.code;
+        const pending = waitingPlan?.code === plan.code;
+        const recommended = !currentCode && plan.name === RECOMMENDED;
+        const locked = busy !== null || pending || (active && !waitingPlan) || !(subscribed ? canManage : canCheckout);
+        let label = canManage ? `Choose ${plan.name}` : "Owner only";
+        if (active) label = waitingPlan ? "Cancel change" : "Current plan";
+        if (pending) label = waitingPlan.starts_at ? `Starts ${formatDay(waitingPlan.starts_at)}` : "At renewal";
+        return (
+          <PriceCard
+            key={plan.code}
+            tier={tier}
+            name={plan.name}
+            description={descriptions[plan.code] ?? "A monthly plan for your label."}
+            badge={active ? "Current" : recommended ? "Recommended" : undefined}
+            {...rate(plan)}
+            limits={[`${plan.monthly_credits}`, `${plan.campaign_slots ?? "—"}`, `${plan.connected_accounts ?? "—"}`]}
+            featured={active || recommended}
+          >
+            <button type="button" className="btn" disabled={locked} onClick={() => (subscribed ? onSwitch(plan.code) : onSubscribe(plan.code))}>
+              {label}
+              {!locked && <ChooseIcon size={18} />}
+            </button>
+          </PriceCard>
+        );
+      })}
+      <PriceCard tier={catalog.length} {...customPlan}>
+        <button type="button" className="btn" onClick={onContact}>
+          Talk to us
         </button>
-        <ul>{[PlanCreditsIcon,PlanCampaignsIcon,PlanAccountsIcon].map((Icon,n)=><li key={n}><Icon size={18}/>{["Monthly credits","Campaigns","Ad accounts"][n]}<strong>{[p.credits,p.slots,p.accounts][n]}</strong></li>)}</ul>
-      </article>;
-    })}
-  </div>;
+      </PriceCard>
+    </div>
+  );
 }
