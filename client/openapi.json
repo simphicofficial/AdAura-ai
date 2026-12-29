@@ -812,10 +812,10 @@
           },
           "currency": {
             "enum": [
+              "USD",
               "PKR",
               "INR",
-              "BDT",
-              "USD"
+              "BDT"
             ],
             "title": "Currency",
             "type": "string"
@@ -972,10 +972,10 @@
             "anyOf": [
               {
                 "enum": [
+                  "USD",
                   "PKR",
                   "INR",
-                  "BDT",
-                  "USD"
+                  "BDT"
                 ],
                 "type": "string"
               },
@@ -1122,10 +1122,10 @@
             "anyOf": [
               {
                 "enum": [
+                  "USD",
                   "PKR",
                   "INR",
-                  "BDT",
-                  "USD"
+                  "BDT"
                 ],
                 "type": "string"
               },
@@ -1349,10 +1349,10 @@
             "anyOf": [
               {
                 "enum": [
+                  "USD",
                   "PKR",
                   "INR",
-                  "BDT",
-                  "USD"
+                  "BDT"
                 ],
                 "type": "string"
               },
@@ -4221,6 +4221,17 @@
             "title": "Kind",
             "type": "string"
           },
+          "spot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spot"
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -4228,7 +4239,8 @@
         },
         "required": [
           "kind",
-          "text"
+          "text",
+          "spot"
         ],
         "title": "OverlayOut",
         "type": "object"
@@ -4255,6 +4267,18 @@
               }
             ],
             "title": "Percent"
+          },
+          "spot": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spot"
           },
           "text": {
             "anyOf": [
@@ -4763,10 +4787,10 @@
             "anyOf": [
               {
                 "enum": [
+                  "USD",
                   "PKR",
                   "INR",
-                  "BDT",
-                  "USD"
+                  "BDT"
                 ],
                 "type": "string"
               },
@@ -5479,6 +5503,18 @@
             "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
+          },
+          "guidance": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guidance"
           },
           "rate_version": {
             "anyOf": [

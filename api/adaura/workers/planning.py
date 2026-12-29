@@ -53,6 +53,7 @@ from adaura.adapters.tenancy import business_transaction
 from adaura.domain.billing.spend_guard import Caps
 from adaura.domain.campaigns.campaigns import Objective
 from adaura.domain.campaigns.jobs import FailureClass, JobFailure, should_retry
+from adaura.domain.planning.drafting import unmet_wishes
 from adaura.domain.planning.occasions import expand, local_today
 from adaura.domain.planning.plans import (
     PLACEMENT,
@@ -274,17 +275,28 @@ class PlanningRuntime:
 
     async def _draft(self, inputs: PlanningInput, business_id: UUID | None = None,
                      job_id: UUID | None = None) -> tuple[Brief, str, str]:
-        """One draft, and one corrected draft when the first breaks the plan rules."""
+        """One draft, and one corrected draft when the first breaks the plan rules or misses
+        what the member asked for. A usable first draft is kept if the correction is not valid."""
+        usable: tuple[Brief, str, str] | None = None
         result = await self._ask(inputs, business_id, job_id)
         try:
-            return self._coerce(result.document, inputs), result.model, result.prompt_version
+            brief = self._coerce(result.document, inputs)
+            usable = brief, result.model, result.prompt_version
+            unmet = unmet_wishes(brief, inputs)
+            if not unmet:
+                return usable
+            note = _plan_invalid(unmet)
         except PlanInvalid as invalid:
             note = _plan_invalid(invalid.issues)
         retry = replace(inputs, feedback="\n".join(filter(None, [inputs.feedback, note])))
-        result = await self._ask(retry, business_id, job_id)
         try:
+            result = await self._ask(retry, business_id, job_id)
             return self._coerce(result.document, inputs), result.model, result.prompt_version
-        except PlanInvalid as invalid:
+        except (PlanInvalid, PlannerError) as invalid:
+            if usable is not None:
+                return usable
+            if isinstance(invalid, PlannerError):
+                raise
             log.info("plan draft invalid twice: %s", sorted(invalid.issues))
             raise JobFailure(FailureClass.INVALID_INPUT, "plan_invalid", INVALID) from invalid
 

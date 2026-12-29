@@ -37,6 +37,8 @@ class CopyOut(BaseModel):
 class OverlayOut(BaseModel):
     kind: str
     text: str
+    # Where a message is placed: top_left, centre or bottom_left. Null for the other kinds.
+    spot: str | None
 
 
 class CropOut(BaseModel):
@@ -106,7 +108,8 @@ def version_out(version: Version) -> VersionOut:
         parent_version_id=version.parent_version_id, asset_id=version.asset_id,
         width=version.width, height=version.height, aspect=version.aspect,
         copy_text=CopyOut(**version.copy) if version.copy is not None else None,
-        overlays=[OverlayOut(kind=o.kind.value, text=o.text) for o in version.overlays],
+        overlays=[OverlayOut(kind=o.kind.value, text=o.text, spot=o.spot)
+                  for o in version.overlays],
         crop=CropOut(aspect=crop.aspect, focus_x=crop.x, focus_y=crop.y) if crop else None,
         derivative=is_derivative(version), overlay_coverage_high=high,
         format_check=check, created_by=version.created_by, created_at=version.created_at)
@@ -145,7 +148,7 @@ REFUSALS: dict[str, tuple[int, str]] = {
     "item_in_progress": (409, "This is still being worked on. Try again when it is done."),
     "stale_version": (409, "This changed since you loaded it. Reload and try again."),
     "too_many_versions": (409, "This item has reached its limit of 50 versions."),
-    "invalid_overlay": (422, "Check the overlay's kind, percentage and text."),
+    "invalid_overlay": (422, "Use plain words without links for the text on the picture."),
     "invalid_instruction": (422, "Write the change in 3 to 300 characters, without links."),
     "invalid_edit": (422, "The text does not fit Facebook Feed. Check the findings."),
     "nothing_to_change": (409, "That is what the item already shows."),

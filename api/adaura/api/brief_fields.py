@@ -8,7 +8,7 @@ from pydantic import Field
 
 from adaura.domain.planning.plans import MAX_BUDGET_MINOR, MAX_DAYS
 
-Currency = Literal["PKR", "INR", "BDT", "USD"]
+Currency = Literal["USD", "PKR", "INR", "BDT"]
 BudgetKind = Literal["daily", "lifetime"]
 Audience = Annotated[str, Field(max_length=500)]
 # Far dates are typing mistakes, and date arithmetic must never overflow.

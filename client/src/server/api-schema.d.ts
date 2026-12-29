@@ -1672,7 +1672,7 @@ export interface components {
              * Currency
              * @enum {string}
              */
-            currency: "PKR" | "INR" | "BDT" | "USD";
+            currency: "USD" | "PKR" | "INR" | "BDT";
             /**
              * Kind
              * @enum {string}
@@ -1721,7 +1721,7 @@ export interface components {
             /** Budget Minor */
             budget_minor?: number | null;
             /** Currency */
-            currency?: ("PKR" | "INR" | "BDT" | "USD") | null;
+            currency?: ("USD" | "PKR" | "INR" | "BDT") | null;
             /** Days */
             days?: number | null;
             /** Name */
@@ -1765,7 +1765,7 @@ export interface components {
              */
             created_by: string;
             /** Currency */
-            currency: ("PKR" | "INR" | "BDT" | "USD") | null;
+            currency: ("USD" | "PKR" | "INR" | "BDT") | null;
             /** Days */
             days: number | null;
             /** Editable Fields */
@@ -1818,7 +1818,7 @@ export interface components {
             /** Budget Minor */
             budget_minor?: number | null;
             /** Currency */
-            currency?: ("PKR" | "INR" | "BDT" | "USD") | null;
+            currency?: ("USD" | "PKR" | "INR" | "BDT") | null;
             /** Days */
             days?: number | null;
             /** Expected Revision */
@@ -2820,6 +2820,8 @@ export interface components {
         OverlayOut: {
             /** Kind */
             kind: string;
+            /** Spot */
+            spot: string | null;
             /** Text */
             text: string;
         };
@@ -2831,6 +2833,8 @@ export interface components {
             kind: string;
             /** Percent */
             percent?: number | null;
+            /** Spot */
+            spot?: string | null;
             /** Text */
             text?: string | null;
         };
@@ -3001,7 +3005,7 @@ export interface components {
             /** Budget Minor */
             budget_minor?: number | null;
             /** Currency */
-            currency?: ("PKR" | "INR" | "BDT" | "USD") | null;
+            currency?: ("USD" | "PKR" | "INR" | "BDT") | null;
             /** Days */
             days?: number | null;
             /** Notes */
@@ -3233,6 +3237,8 @@ export interface components {
         RegenerateRequest: {
             /** Expected Version */
             expected_version: number;
+            /** Guidance */
+            guidance?: string | null;
             /** Rate Version */
             rate_version?: number | null;
             /** Tone */

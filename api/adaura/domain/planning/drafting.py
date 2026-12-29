@@ -6,6 +6,7 @@ contain: dates, phases with cadence, an allocation that adds up, and a rationale
 to the supplied brand, product, objective and occasion (FR-025–028).
 """
 
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
@@ -22,7 +23,7 @@ from adaura.domain.planning.plans import (
 from adaura.domain.planning.timing import FINAL_WEEK, ads_per_week
 
 DEFAULT_DAYS = 14
-FALLBACK_TOTAL_MINOR = 1_500_000  # 15,000.00 in the business currency
+FALLBACK_TOTAL_MINOR = 14_000  # $140, or $10 a day, when the business gave no budget
 
 
 def _dates(inputs: PlanningInput) -> tuple[date, date]:
@@ -56,6 +57,67 @@ def _total(inputs: PlanningInput, days: int) -> tuple[int, str, int]:
             amount = FALLBACK_TOTAL_MINOR // (DEFAULT_DAYS if kind == "daily" else 1)
     amount = max(amount, 1)
     return amount, kind, amount if kind == "lifetime" else amount * days
+
+
+def money(minor: int, currency: str) -> str:
+    """An amount the way people write it: $40, or PKR 4,000 for a campaign saved in rupees."""
+    whole, rest = divmod(minor, 100)
+    sign = "$" if currency == "USD" else f"{currency} "
+    return f"{sign}{whole:,}" + (f".{rest:02}" if rest else "")
+
+
+def plan_currency(inputs: PlanningInput) -> str:
+    """The currency the member chose, or that of the plan being revised, or the default."""
+    previous = inputs.previous.budget.currency if inputs.previous else None
+    return default_currency(inputs.request.currency or previous)
+
+
+def _budget_words(inputs: PlanningInput) -> str:
+    amount = money(inputs.request.budget_minor or 0, plan_currency(inputs))
+    return f"{amount} {inputs.request.budget_kind or 'lifetime'}"
+
+
+def request_facts(inputs: PlanningInput) -> dict[str, Any]:
+    """The member's wishes for the planner: a start that is allowed, and money in words, so
+    that minor units never reach the plan's text."""
+    facts = inputs.request.to_payload()
+    if inputs.request.starts_on:
+        facts["starts_on"] = _dates(inputs)[0].isoformat()
+    if inputs.request.budget_minor:
+        for name in ("budget_minor", "budget_kind", "currency"):
+            facts.pop(name, None)
+        facts["budget"] = f"{_budget_words(inputs)} ({inputs.request.budget_minor} in minor units)"
+    return facts
+
+
+def unmet_wishes(brief: Brief, inputs: PlanningInput) -> dict[str, str]:
+    """What a valid draft still gets wrong, worth one correction: money written in minor units,
+    or dates and a budget other than the member chose. Feedback may change those on purpose."""
+    issues: dict[str, str] = {}
+    amounts = {brief.budget.amount_minor, brief.total_minor,
+               *(phase.allocation_minor for phase in brief.phases)}
+    real = {amount // 100 for amount in amounts}
+    texts = {"rationale": brief.rationale, "key_message": brief.key_message,
+             **{f"phases.{i}.focus": phase.focus for i, phase in enumerate(brief.phases)}}
+    for field, text in texts.items():
+        for amount in sorted(amounts - real):
+            if re.search(rf"(?<![\d,.])(?:{amount}|{amount:,})(?!,?\d)", text):
+                issues[field] = (f"Write {money(amount, brief.budget.currency)}, "
+                                 f"not {amount:,}.")
+    if brief.budget.currency != plan_currency(inputs):
+        issues["budget.currency"] = f"Use {plan_currency(inputs)}."
+    request = inputs.request
+    if inputs.feedback:
+        return issues
+    starts, ends = _dates(inputs)
+    if request.starts_on and brief.starts_on != starts:
+        issues["starts_on"] = f"The business asked for {starts.isoformat()}."
+    elif request.days and brief.days != (ends - starts).days + 1:
+        issues["ends_on"] = f"The business asked for {(ends - starts).days + 1} days."
+    if request.budget_minor and (brief.budget.amount_minor, brief.budget.kind) != (
+            request.budget_minor, request.budget_kind or "lifetime"):
+        issues["budget"] = f"The business asked for {_budget_words(inputs)}."
+    return issues
 
 
 def _phase_dates(starts: date, ends: date, with_day: bool) -> list[tuple[str, date, date, str]]:
@@ -96,7 +158,6 @@ def draft(inputs: PlanningInput) -> Brief:
     starts, ends = _dates(inputs)
     days = (ends - starts).days + 1
     amount, kind, total = _total(inputs, days)
-    currency = default_currency(inputs.region, inputs.request.currency)
     with_day = inputs.occasion is not None and inputs.occasion.date == ends
     spans = _phase_dates(starts, ends, with_day)
     if total < len(spans):  # too little to split; one phase keeps every allocation positive
@@ -134,7 +195,7 @@ def draft(inputs: PlanningInput) -> Brief:
         tone=str(tone)[:120],
         starts_on=starts,
         ends_on=ends,
-        budget=Budget(amount, currency, kind),  # type: ignore[arg-type]
+        budget=Budget(amount, plan_currency(inputs), kind),  # type: ignore[arg-type]
         phases=phases,
         hashtags=hashtags,
         occasion=inputs.occasion,

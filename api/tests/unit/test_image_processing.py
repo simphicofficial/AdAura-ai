@@ -32,7 +32,7 @@ from adaura.adapters.image_processing import (
 from adaura.domain.creative.assets import MAX_BYTES, PREVIEW_SIDE, ContentType, RejectionReason
 from adaura.domain.creative.format_rules import check_image
 from adaura.domain.creative.generation import MIN_DISTANCE, hamming
-from adaura.domain.creative.overlays import Overlay, OverlayKind, box
+from adaura.domain.creative.overlays import Overlay, OverlayKind, Spot, box
 from adaura.domain.creative.studio import MIN_CHANGE
 
 pytestmark = pytest.mark.anyio
@@ -364,7 +364,7 @@ def test_overlays_are_drawn_in_their_boxes_in_the_brand_colour() -> None:
     drawn = draw_overlays(base, (DISCOUNT, OFFER, CTA), "#B5179E")
     before, after = opened(base).convert("RGB"), opened(drawn.clean).convert("RGB")
     assert (drawn.width, drawn.height) == (1080, 1350) and drawn.content_type is ContentType.PNG
-    for kind in OverlayKind:
+    for kind in (OverlayKind.DISCOUNT, OverlayKind.LIMITED_OFFER, OverlayKind.CTA):
         left, top, right, bottom = box(kind, 1080, 1350)
         # Just inside the left edge, mid-height: the fill, clear of the centred letters.
         assert after.getpixel((left + 12, (top + bottom) // 2)) == (181, 23, 158)
@@ -374,6 +374,36 @@ def test_overlays_are_drawn_in_their_boxes_in_the_brand_colour() -> None:
     assert after.getpixel((540, 675)) == before.getpixel((540, 675))
     assert after.getpixel((5, 1340)) == before.getpixel((5, 1340))
     assert drawn.sha256 != hashlib.sha256(base).hexdigest()
+
+
+@pytest.mark.parametrize("spot", list(Spot))
+def test_a_message_is_drawn_at_its_place_as_wide_as_its_words(spot: Spot) -> None:
+    base = scene((1080, 1350)).clean
+    drawn = draw_overlays(base, (Overlay(OverlayKind.MESSAGE, "Winter", spot),), "#B5179E")
+    after = opened(drawn.clean).convert("RGB")
+    left, top, right, bottom = box(OverlayKind.MESSAGE, 1080, 1350, spot)
+    line = (bottom - top) // 4  # the middle of one line, of the two a message may take
+    middle = {Spot.TOP_LEFT: top + line, Spot.CENTRE: (top + bottom) // 2}.get(
+        spot, bottom - line)
+    filled = [x for x in range(1080) if after.getpixel((x, middle)) == (181, 23, 158)]
+    assert left <= filled[0] and filled[-1] <= right
+    assert filled[-1] - filled[0] < (right - left) * 0.6, "a short text has a short label"
+    if spot is Spot.CENTRE:
+        assert abs((filled[0] + filled[-1]) / 2 - 540) < 3
+    else:
+        assert filled[0] - left < 3
+
+
+def test_a_long_message_takes_two_lines_instead_of_being_refused() -> None:
+    base = scene((1080, 1350)).clean
+    long = "WINTER SALE ON EVERY EMBROIDERED SUIT IN OUR SHOP TODAY"
+    drawn = draw_overlays(base, (Overlay(OverlayKind.MESSAGE, long, Spot.TOP_LEFT),), "#B5179E")
+    after = opened(drawn.clean).convert("RGB")
+    left, top, _, bottom = box(OverlayKind.MESSAGE, 1080, 1350, Spot.TOP_LEFT)
+    for y in (top + (bottom - top) // 4, bottom - (bottom - top) // 4):
+        assert after.getpixel((left + 12, y)) == (181, 23, 158)
+    with pytest.raises(OverlayTooLong):
+        draw_overlays(base, (Overlay(OverlayKind.MESSAGE, "W" * 55, Spot.CENTRE),), None)
 
 
 def test_drawing_is_deterministic_and_leaves_the_source_alone() -> None:

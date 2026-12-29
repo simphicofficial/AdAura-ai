@@ -123,7 +123,7 @@ FAILURE_MESSAGES = {
     "attempts_exhausted": "This could not be finished. Try again.",
     "generation_unavailable": "New images and texts are not available right now. Try again later.",
     "urdu_not_supported": "Urdu text cannot be added to pictures right now.",
-    "overlay_too_long": "The overlay text is too long for the picture. Use fewer words.",
+    "overlay_too_long": "This text is too long for the picture. Use fewer words.",
     "stale_version": "The item changed before this finished. Try again.",
     "not_changed": "The edit made no visible change. Try a different instruction.",
     "version_unavailable": "That version's picture is no longer available.",

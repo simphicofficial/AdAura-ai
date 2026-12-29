@@ -19,7 +19,7 @@ from adaura.domain.creative.generation import (
     ItemStatus,
     SetStatus,
 )
-from adaura.domain.creative.overlays import Overlay, OverlayKind
+from adaura.domain.creative.overlays import Overlay, OverlayKind, Spot
 from adaura.domain.creative.studio import (
     ATTEMPTS,
     MAX_INSTRUCTION,
@@ -367,6 +367,19 @@ def test_a_new_text_may_carry_a_tone_and_a_visual_may_not() -> None:
         assert caught.value.fields == ("tone",)
 
 
+def test_a_new_text_may_carry_the_members_own_words() -> None:
+    text = context(V(copy=COPY.to_document(), width=None, height=None), kind=ItemKind.COPY)
+    words = "Sell a product.  Hand-finished zari " + "x" * 300
+    planned = plan_action(Action.REGENERATE, {"tone": "bold", "guidance": words}, text)
+    # Stored where a reviewer's suggestion is, so the worker handles both the same way.
+    assert planned.params == {"tone": "bold", "text": words.replace("  ", " ")}
+    for guidance, ctx in (("See https://shop.example.com", text), ("x" * 601, text), ("  ", text),
+                          ("Hand-finished zari", context(V()))):
+        with refusal("invalid_request") as caught:
+            plan_action(Action.REGENERATE, {"guidance": guidance}, ctx)
+        assert caught.value.fields == ("guidance",)
+
+
 def test_an_instruction_edit_stores_the_cleaned_instruction() -> None:
     planned = plan_action(Action.INSTRUCT, {"instruction": " darker  background "},
                           context(V(overlays=(DISCOUNT,))))
@@ -431,6 +444,19 @@ def test_an_overlay_is_built_with_the_objectives_call_to_action() -> None:
     with refusal("invalid_overlay") as caught:
         plan_action(Action.OVERLAY, {"kind": "discount", "percent": 0}, context(V()))
     assert caught.value.fields == ("percent",)
+
+
+def test_text_on_a_picture_is_placed_and_taken_off_again() -> None:
+    words = {"kind": "message", "text": "The winter edit", "spot": "centre"}
+    planned = plan_action(Action.OVERLAY, words, context(V()))
+    assert planned.params == {"overlay": words}
+    shown = V(overlays=(Overlay(OverlayKind.MESSAGE, "The winter edit", Spot.CENTRE),))
+    with refusal("nothing_to_change"):
+        plan_action(Action.OVERLAY, words, context(shown))
+    assert plan_action(Action.OVERLAY, {"kind": "none"}, context(shown)).params == {
+        "overlay": None}
+    with refusal("nothing_to_change"):
+        plan_action(Action.OVERLAY, {"kind": "none"}, context(V()))
 
 
 def test_a_restore_names_an_earlier_version_of_the_same_item() -> None:

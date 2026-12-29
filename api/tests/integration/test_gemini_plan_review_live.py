@@ -58,7 +58,7 @@ PLAN = PlanningInput(
     today=TODAY, region=Region.PK, campaign_name="Eid", objective=Objective.SALES,
     product_name="Emerald embroidered suit", product_description=PRODUCT,
     presentation_mode="on_model", brand=BRAND, occasion=EID, occasion_lead_days=14,
-    request=PlanRequest(budget_minor=5_000_000, budget_kind="lifetime", currency="PKR"))
+    request=PlanRequest(budget_minor=50_000, budget_kind="lifetime", currency="USD"))
 
 
 @pytest.fixture
@@ -80,7 +80,7 @@ async def planned(text: GeminiText, inputs: PlanningInput, name: str) -> Brief:
     worker = PlanningRuntime(None, Lineup(ModelPlanner(text)), None,  # type: ignore[arg-type]
                              InMemorySaver())
     brief, model, prompt_version = await patiently(lambda: worker._draft(inputs))
-    assert (model, prompt_version) == (text.model, "planner.v1")
+    assert (model, prompt_version) == (text.model, "planner.v2")
     assert brief.objective is inputs.objective and brief.occasion == inputs.occasion
     keep(f"plan {name}", model, budget=brief.budget, starts=brief.starts_on, ends=brief.ends_on,
          audience=brief.audience, message=brief.key_message, tone=brief.tone,

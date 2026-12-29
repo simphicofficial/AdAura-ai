@@ -30,7 +30,7 @@ MAX_PHASES = 6
 MAX_HASHTAGS = 10
 MAX_BUDGET_MINOR = 10**12
 CURRENCIES = frozenset({"PKR", "INR", "BDT", "USD"})
-REGION_CURRENCY = {Region.PK: "PKR", Region.IN: "INR", Region.BD: "BDT"}
+DEFAULT_CURRENCY = "USD"  # every new amount; the others are for campaigns saved before D72
 BudgetKind = Literal["daily", "lifetime"]
 
 
@@ -123,7 +123,7 @@ def validate(brief: Brief, today: date) -> Brief:
 
     budget = brief.budget
     if budget.currency not in CURRENCIES:
-        issues["budget.currency"] = "Use PKR, INR, BDT or USD."
+        issues["budget.currency"] = "Use USD, PKR, INR or BDT."
     if not 1 <= budget.amount_minor <= MAX_BUDGET_MINOR:
         issues["budget.amount_minor"] = "Enter a positive amount."
     if budget.kind not in ("daily", "lifetime"):
@@ -311,7 +311,7 @@ class PlanningInput:
     previous: Brief | None = None
 
 
-def default_currency(region: Region, requested: str | None) -> str:
+def default_currency(requested: str | None) -> str:
     if requested and re.fullmatch(r"[A-Z]{3}", requested):
         return requested
-    return REGION_CURRENCY[region]
+    return DEFAULT_CURRENCY

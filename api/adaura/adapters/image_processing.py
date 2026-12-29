@@ -45,6 +45,8 @@ from adaura.domain.creative.overlays import (
     FONT_SHARE,
     MIN_FONT_SHARE,
     Overlay,
+    OverlayKind,
+    Spot,
     box,
     colours,
     needs_shaping,
@@ -339,12 +341,34 @@ def _font(text: str, size: int) -> tuple[ImageFont.FreeTypeFont, dict[str, Any]]
     return font, {}
 
 
+def _label(spot: Spot | None, room: tuple[int, int, int, int], width: int,
+           height: int) -> tuple[int, int, int, int]:
+    """A message's own box, no larger than its words, held to its place in the room it has."""
+    left, top, right, bottom = room
+    width = min(right - left, width)
+    if spot is Spot.CENTRE:
+        left, top = (left + right - width) // 2, (top + bottom - height) // 2
+    elif spot is Spot.BOTTOM_LEFT:
+        top = bottom - height
+    return left, top, left + width, top + height
+
+
+def _halves(text: str) -> list[str]:
+    """The text in two lines, broken at the space nearest its middle."""
+    spaces = [at for at, letter in enumerate(text) if letter == " "]
+    if not spaces:
+        return [text]
+    middle = min(spaces, key=lambda at: abs(at - len(text) / 2))
+    return [text[:middle], text[middle + 1:]]
+
+
 def render(data: bytes, crop: tuple[int, int, int, int] | None,
            overlays: Sequence[Overlay], accent: str | None) -> Processed:
     """A picture drawn again from its source: cut to ``crop`` first (left, top, right,
     bottom; None keeps the whole picture), then each overlay in its fixed box with the brand
-    colour as the fill, black or white letters, the letters shrunk until the text fits. The
-    order matters: an overlay is placed on the picture a viewer will see, never cut through.
+    colour as the fill, black or white letters, the letters shrunk until the text fits. A
+    message takes two lines before it shrinks, and its box is as wide as its words. The order
+    matters: an overlay is placed on the picture a viewer will see, never cut through.
     Raises ``OverlayTooLong`` or ``ShapingUnavailable``; never draws broken text."""
     pixels = _flat(_open(data)).copy()
     if crop is not None:
@@ -354,19 +378,29 @@ def render(data: bytes, crop: tuple[int, int, int, int] | None,
     draw = ImageDraw.Draw(pixels)
     fill, ink = colours(accent)
     for overlay in overlays:
-        left, top, right, bottom = box(overlay.kind, pixels.width, pixels.height)
-        height, room = bottom - top, (right - left) * 0.88
-        size = round(height * FONT_SHARE)
+        left, top, right, bottom = box(overlay.kind, pixels.width, pixels.height, overlay.spot)
+        message = overlay.kind is OverlayKind.MESSAGE
+        height, room = (bottom - top) // (2 if message else 1), (right - left) * 0.88
+        size, lines = round(height * FONT_SHARE), [overlay.text]
         while True:
             font, options = _font(overlay.text, size)
-            if draw.textlength(overlay.text, font=font, **options) <= room:
+            widest = max(draw.textlength(line, font=font, **options) for line in lines)
+            if widest <= room:
                 break
+            if message and len(lines) == 1 and len(_halves(overlay.text)) == 2:
+                lines = _halves(overlay.text)
+                continue
             size -= 2
             if size < round(height * MIN_FONT_SHARE):
                 raise OverlayTooLong
+        if message:
+            left, top, right, bottom = _label(overlay.spot, (left, top, right, bottom),
+                                              round(widest + height * 0.8), height * len(lines))
         draw.rounded_rectangle((left, top, right, bottom), radius=height // 4, fill=fill)
-        draw.text(((left + right) / 2, (top + bottom) / 2), overlay.text, font=font, fill=ink,
-                  anchor="mm", **options)
+        for index, line in enumerate(lines):
+            middle = (top + bottom) / 2 + (index - (len(lines) - 1) / 2) * height * 0.8
+            draw.text(((left + right) / 2, middle), line, font=font, fill=ink, anchor="mm",
+                      **options)
     content_type = sniff(data[:16]) or ContentType.JPEG
     drawn = _finish(pixels, content_type, data)
     if drawn is None:

@@ -216,13 +216,13 @@ async def test_a_rewrite_keeps_the_text_its_siblings_and_the_guidance_in_data_se
                       siblings=("Another variant",), guidance=attack)
     prompt = build_prompt(request)
     head = prompt.split("<data", 1)[0]
-    assert request.prompt_version == REVISE_PROMPT_VERSION == "copy.revise.v2"
+    assert request.prompt_version == REVISE_PROMPT_VERSION == "copy.revise.v3"
     assert attack not in head and "Write 1 variants in English." in head
     for name in ("current_text", "other_variants", "guidance"):
         assert f'<data name="{name}">' in prompt
     assert prompt.count("<data name=") == prompt.count("</data>") == 5
     assert "This is a rewrite." in prompt and "Do not repeat them." in prompt
-    assert "only as a description of the improvement" in prompt
+    assert "only as a description of the text" in prompt
     bare = build_prompt(replace(REQUEST, variants=1, revise={"headline": "Old"}))
     assert "other_variants" not in bare and "guidance" not in bare
 
