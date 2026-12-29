@@ -30,7 +30,7 @@ from adaura.domain.billing.spend_guard import Spend
 from adaura.domain.campaigns.jobs import FailureClass, JobStatus
 from adaura.domain.creative.format_rules import Copy
 from adaura.domain.creative.generation import Item, ItemKind, ItemStatus, SetStatus
-from adaura.domain.creative.overlays import Overlay, OverlayKind
+from adaura.domain.creative.overlays import Overlay, OverlayKind, Spot
 from adaura.domain.creative.studio import Action, Crop, operation_key
 from adaura.workers import studio as worker
 from adaura.workers.studio_makers import EMPHASIS
@@ -94,7 +94,7 @@ async def test_an_overlay_is_a_new_version_of_the_same_item(studio: Studio) -> N
     before = s.shown(item)
     calls, charged, metered = len(s.image_model.calls), s.charged, len(s.usage)
     assert await studio.do(Action.OVERLAY, item, overlay()) == "succeeded"
-    assert s.message == "The overlay was added."
+    assert s.message == "The text on the picture was updated."
     version = s.shown(visual(studio))
     assert version.id != before.id and version.parent_version_id == before.id
     assert (version.origin, version.operation_key) == ("overlay", operation_key(s.job_id))
@@ -127,6 +127,17 @@ async def test_a_second_overlay_is_added_and_a_replaced_one_does_not_stay(
     replaced = s.shown(visual(studio))
     assert [o.text for o in replaced.overlays] == ["50% OFF", "Shop now"]
     assert replaced.parent_version_id == base.id
+
+
+async def test_a_message_replaces_the_badges_and_can_be_taken_off(studio: Studio) -> None:
+    s, words = studio.s, Overlay(OverlayKind.MESSAGE, "The winter edit", Spot.TOP_LEFT)
+    base = s.shown(visual(studio))
+    await studio.do(Action.OVERLAY, visual(studio), overlay())
+    await studio.do(Action.OVERLAY, visual(studio), overlay(words))
+    assert s.shown(visual(studio)).overlays == (words,)
+    assert await studio.do(Action.OVERLAY, visual(studio), {"overlay": None}) == "succeeded"
+    clean = s.shown(visual(studio))
+    assert clean.overlays == () and clean.parent_version_id == base.id
 
 
 async def test_a_crop_is_drawn_from_the_source_and_keeps_the_overlays(studio: Studio) -> None:
@@ -505,7 +516,7 @@ async def test_a_rewritten_text_differs_from_every_variant_and_costs_one(
     written = Copy.from_document(version.copy or {})
     assert written.text not in taken and written.tone == "bold"
     assert (version.origin, version.parent_version_id) == ("regenerated", before.id)
-    assert version.prompt_version == "copy.revise.v2" and version.asset_id is None
+    assert version.prompt_version == "copy.revise.v3" and version.asset_id is None
     assert s.charges[operation_key(job)] == 1
     row = s.usage[-1]
     assert (row.capability, row.operation_key) == ("copy", operation_key(job))

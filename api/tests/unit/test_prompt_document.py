@@ -69,7 +69,7 @@ def prompts() -> dict[str, str]:
         brand=BRAND, occasion=OccasionRef(UUID(int=1), False, "1448", "Eid-ul-Fitr",
                                           date(2027, 3, 10)),
         occasion_lead_days=14,
-        request=PlanRequest(budget_minor=5_000_000, budget_kind="lifetime", currency="PKR")))
+        request=PlanRequest(budget_minor=50_000, budget_kind="lifetime", currency="USD")))
     pose = POSE_TEXT[Pose.STANDING_FRONT]
     text = replace(REVIEW, kind=ItemKind.COPY, treatment=None, product_photo=None, fitting=None,
                    copy={"primary_text": "Celebrate Eid in emerald.", "headline": "Eid in emerald",

@@ -152,7 +152,7 @@ async def test_a_rewrite_follows_the_suggestion_and_keeps_the_language(
                      guidance="Mention the hand embroidery on the neckline.")
     result = await patiently(lambda: writer.write(wanted))
     keep("copy rewrite", result.model, texts=result.variants)
-    assert result.prompt_version == "copy.revise.v2" and len(result.variants) == 1
+    assert result.prompt_version == "copy.revise.v3" and len(result.variants) == 1
     new = str(result.variants[0]["primary_text"])
     assert new != now["primary_text"] and not ARABIC_SCRIPT.search(new)
     assert re.search("embroider|kadhai|karhai|neck|gala", new, re.IGNORECASE)

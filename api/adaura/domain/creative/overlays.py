@@ -1,8 +1,10 @@
-"""Text overlays on a visual: discount, limited offer and call to action (FR-050). Pure: no I/O.
+"""Text overlays on a visual (FR-050): discount, limited offer, call to action, or a message in the
+member's own words at a place they choose (D70). Pure: no I/O.
 
 The text is exact because our own code draws it, never the image model. A visual carries at
 most one overlay of each kind, at a fixed place, so text is never drawn over text. Adding a
-kind that is already there replaces it. The picture is always redrawn from the version
+kind that is already there replaces it. A message stands alone: it replaces the badges, and a
+badge replaces it. The picture is always redrawn from the version
 without overlays.
 """
 
@@ -15,6 +17,7 @@ from typing import Any
 from adaura.domain.creative.format_rules import CTA_LABELS, LINK, is_arabic, is_hidden
 
 MAX_TEXT = 40
+MAX_MESSAGE = 55
 MIN_PERCENT = 1
 MAX_PERCENT = 90
 # Above this share of the picture, the format check carries a warning (D33).
@@ -30,6 +33,15 @@ class OverlayKind(StrEnum):
     DISCOUNT = "discount"
     LIMITED_OFFER = "limited_offer"
     CTA = "cta"
+    MESSAGE = "message"
+
+
+class Spot(StrEnum):
+    """Where a message is placed."""
+
+    TOP_LEFT = "top_left"
+    CENTRE = "centre"
+    BOTTOM_LEFT = "bottom_left"
 
 
 class OverlayRefused(Exception):
@@ -42,25 +54,29 @@ class OverlayRefused(Exception):
 class Overlay:
     kind: OverlayKind
     text: str
+    spot: Spot | None = None
 
     def to_payload(self) -> dict[str, str]:
-        return {"kind": self.kind.value, "text": self.text}
+        place = {"spot": self.spot.value} if self.spot else {}
+        return {"kind": self.kind.value, "text": self.text, **place}
 
     @staticmethod
     def from_payload(payload: dict[str, Any]) -> "Overlay":
-        return Overlay(OverlayKind(payload["kind"]), str(payload["text"]))
+        spot = payload.get("spot")
+        return Overlay(OverlayKind(payload["kind"]), str(payload["text"]),
+                       Spot(spot) if spot else None)
 
 
-def _clean(text: str) -> str:
+def _clean(text: str, longest: int = MAX_TEXT) -> str:
     cleaned = unicodedata.normalize("NFC", " ".join(text.split()))
-    if (not cleaned or len(cleaned) > MAX_TEXT or LINK.search(cleaned)
+    if (not cleaned or len(cleaned) > longest or LINK.search(cleaned)
             or any(is_hidden(char) for char in cleaned)):
         raise OverlayRefused("text")
     return cleaned
 
 
 def build(kind: str, *, percent: int | None = None, text: str | None = None,
-          cta: str | None = None) -> Overlay:
+          cta: str | None = None, spot: str | None = None) -> Overlay:
     """The overlay a request asks for. A member's own text wins; otherwise a discount is
     written from its percentage, an offer uses the default wording and a call to action uses
     the label of the copy's own value."""
@@ -68,6 +84,11 @@ def build(kind: str, *, percent: int | None = None, text: str | None = None,
         chosen = OverlayKind(kind)
     except ValueError:
         raise OverlayRefused("kind") from None
+    if chosen is OverlayKind.MESSAGE:
+        words = _clean(text or "", MAX_MESSAGE)
+        if spot not in {place.value for place in Spot}:
+            raise OverlayRefused("spot")
+        return Overlay(chosen, words, Spot(spot))
     if text is not None and text.strip():
         return Overlay(chosen, _clean(text))
     if chosen is OverlayKind.DISCOUNT:
@@ -83,16 +104,26 @@ def build(kind: str, *, percent: int | None = None, text: str | None = None,
 
 
 def merge(existing: Sequence[Overlay], new: Overlay) -> tuple[Overlay, ...]:
-    """One overlay per kind, in a fixed order."""
-    by_kind = {overlay.kind: overlay for overlay in existing}
+    """One overlay per kind, in a fixed order. A message and the badges replace each other."""
+    alone = new.kind is OverlayKind.MESSAGE
+    by_kind: dict[OverlayKind, Overlay] = {
+        overlay.kind: overlay for overlay in existing
+        if not alone and overlay.kind is not OverlayKind.MESSAGE}
     by_kind[new.kind] = new
     return tuple(by_kind[kind] for kind in OverlayKind if kind in by_kind)
 
 
-def box(kind: OverlayKind, width: int, height: int) -> tuple[int, int, int, int]:
-    """Where a kind is drawn: the discount badge top right, the offer band across the top
-    left, the call to action centred near the bottom. The three never overlap."""
+def box(kind: OverlayKind, width: int, height: int,
+        spot: Spot | None = None) -> tuple[int, int, int, int]:
+    """Where a kind is drawn: the discount badge top right, the offer band across the top left,
+    the call to action centred near the bottom. The three never overlap. For a message, the
+    most room it may take at its place."""
     margin = round(width * 0.04)
+    if kind is OverlayKind.MESSAGE:
+        tall = round(height * 0.14)  # two lines
+        top = {Spot.TOP_LEFT: margin, Spot.CENTRE: (height - tall) // 2}.get(
+            spot or Spot.BOTTOM_LEFT, height - margin - tall)
+        return (margin, top, width - margin, top + tall)
     if kind is OverlayKind.DISCOUNT:
         return (round(width * 0.66), margin, width - margin, margin + round(height * 0.09))
     if kind is OverlayKind.LIMITED_OFFER:
@@ -107,7 +138,7 @@ def coverage(overlays: Sequence[Overlay], width: int, height: int) -> float:
         return 0.0
     covered = 0
     for overlay in overlays:
-        left, top, right, bottom = box(overlay.kind, width, height)
+        left, top, right, bottom = box(overlay.kind, width, height, overlay.spot)
         covered += (right - left) * (bottom - top)
     return covered / (width * height)
 

@@ -8,10 +8,12 @@ from adaura.domain.creative.overlays import (
     COVERAGE_WARNING,
     DEFAULT_FILL,
     DEFAULT_OFFER,
+    MAX_MESSAGE,
     MAX_TEXT,
     Overlay,
     OverlayKind,
     OverlayRefused,
+    Spot,
     box,
     build,
     colours,
@@ -21,6 +23,12 @@ from adaura.domain.creative.overlays import (
     needs_shaping,
     parse_colour,
 )
+
+BADGES = (OverlayKind.DISCOUNT, OverlayKind.LIMITED_OFFER, OverlayKind.CTA)
+
+
+def message(text: str = "The winter edit", spot: str = "centre") -> Overlay:
+    return build("message", text=text, spot=spot)
 
 
 def test_default_wording() -> None:
@@ -47,6 +55,10 @@ def test_a_members_own_text_wins() -> None:
     ("cta", {"text": "x" * (MAX_TEXT + 1)}, "text"),
     ("limited_offer", {"text": "see www.example.com"}, "text"),
     ("limited_offer", {"text": "now​here"}, "text"),
+    ("message", {"spot": "centre"}, "text"),
+    ("message", {"text": "x" * (MAX_MESSAGE + 1), "spot": "centre"}, "text"),
+    ("message", {"text": "The winter edit"}, "spot"),
+    ("message", {"text": "The winter edit", "spot": "left"}, "spot"),
 ])
 def test_refusals_name_the_field(kind: str, kwargs: dict[str, object], field: str) -> None:
     with pytest.raises(OverlayRefused) as refused:
@@ -70,9 +82,28 @@ def test_one_overlay_per_kind_in_a_fixed_order() -> None:
     assert Overlay.from_payload(new.to_payload()) == new
 
 
+def test_a_message_keeps_its_place_and_stands_alone() -> None:
+    placed = message()
+    assert placed == Overlay(OverlayKind.MESSAGE, "The winter edit", Spot.CENTRE)
+    assert Overlay.from_payload(placed.to_payload()) == placed
+    assert "spot" not in build("discount", percent=10).to_payload()
+    badge = build("discount", percent=10)
+    assert merge((badge,), placed) == (placed,), "text is never drawn over text"
+    assert merge((placed,), badge) == (badge,)
+    assert merge((placed,), message(spot="top_left"))[0].spot is Spot.TOP_LEFT
+
+
+@pytest.mark.parametrize("size", [(1080, 1080), (1080, 1350)])
+def test_a_message_fits_in_the_picture_in_every_place(size: tuple[int, int]) -> None:
+    for spot in Spot:
+        left, top, right, bottom = box(OverlayKind.MESSAGE, *size, spot)
+        assert 0 < left < right < size[0] and 0 < top < bottom < size[1]
+        assert 0 < coverage((message(spot=spot),), *size) < COVERAGE_WARNING
+
+
 @pytest.mark.parametrize("size", [(1080, 1080), (1080, 1350)])
 def test_boxes_stay_inside_the_picture_and_never_overlap(size: tuple[int, int]) -> None:
-    boxes = [box(kind, *size) for kind in OverlayKind]
+    boxes = [box(kind, *size) for kind in BADGES]
     for left, top, right, bottom in boxes:
         assert 0 <= left < right <= size[0] and 0 <= top < bottom <= size[1]
     for index, first in enumerate(boxes):
@@ -80,7 +111,7 @@ def test_boxes_stay_inside_the_picture_and_never_overlap(size: tuple[int, int]) 
             apart = (first[2] <= second[0] or second[2] <= first[0]
                      or first[3] <= second[1] or second[3] <= first[1])
             assert apart
-    everything = [Overlay(kind, "x") for kind in OverlayKind]
+    everything = [Overlay(kind, "x") for kind in BADGES]
     assert 0 < coverage(everything, *size) < COVERAGE_WARNING
     assert coverage(everything, 0, 0) == 0.0 and coverage((), *size) == 0.0
 

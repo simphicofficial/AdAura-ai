@@ -308,6 +308,14 @@ def test_a_tone_is_for_a_text_and_must_be_a_known_one(studio: Studio) -> None:
     assert studio.sets.operations[-1].params == {} and kept.status_code == 202
 
 
+def test_a_rewrite_takes_the_members_words(studio: Studio) -> None:
+    refused = studio.post("regenerate", TEXT, "link", guidance="As on https://shop.example.com")
+    assert (refused.status_code, refused.json()["fields"]) == (422, ["guidance"])
+    taken = studio.post("regenerate", TEXT, "words", guidance="Hand-finished zari")
+    assert taken.status_code == 202
+    assert studio.sets.operations[-1].params == {"text": "Hand-finished zari"}
+
+
 def test_a_crop_that_changes_nothing_or_cannot_be_cut_is_refused(studio: Studio) -> None:
     same = studio.post("crop", aspect="4:5")
     assert (same.status_code, same.json()["code"]) == (409, "nothing_to_change")
@@ -339,6 +347,7 @@ def test_default_and_custom_overlay_wording(studio: Studio) -> None:
     ({"kind": "discount", "percent": 95}, "percent"),
     ({"kind": "cta", "text": "x" * 41}, "text"),
     ({"kind": "cta", "text": "visit www.example.com"}, "text"),
+    ({"kind": "message", "text": "The winter edit"}, "spot"),
 ])
 def test_a_bad_overlay_names_its_field(studio: Studio, body: dict[str, Any],
                                        field: str) -> None:
@@ -347,14 +356,23 @@ def test_a_bad_overlay_names_its_field(studio: Studio, body: dict[str, Any],
     assert refused.json()["fields"] == [field] and studio.sets.operations == []
 
 
+def test_a_message_shows_its_place_and_can_be_removed(studio: Studio) -> None:
+    words = {"kind": "message", "text": "The winter edit", "spot": "bottom_left"}
+    studio.done(studio.post("overlays", **words))
+    assert studio.item(VISUAL)["version"]["overlays"] == [words]
+    studio.done(studio.post("overlays", name="off", kind="none", expected_version=2))
+    assert studio.item(VISUAL)["version"]["overlays"] == []
+
+
 def test_a_second_overlay_is_added_and_a_late_request_is_stale(studio: Studio) -> None:
     studio.done(studio.post("overlays", kind="discount", percent=20))
     late = studio.post("overlays", name="late", kind="cta")
     assert late.status_code == 409 and late.json()["code"] == "stale_version"
     studio.done(studio.post("overlays", name="next", kind="cta", expected_version=2))
     version = studio.item(VISUAL)["version"]
-    assert version["overlays"] == [{"kind": "discount", "text": "20% OFF"},
-                                   {"kind": "cta", "text": "Shop Now"}]
+    assert version["overlays"] == [
+        {"kind": "discount", "text": "20% OFF", "spot": None},
+        {"kind": "cta", "text": "Shop Now", "spot": None}]
     assert version["origin"] == "overlay" and "model" not in version
     # Both were drawn from the picture the model made, so nothing is drawn twice.
     assert version["parent_version_id"] == studio.history(VISUAL).json()["versions"][-1][

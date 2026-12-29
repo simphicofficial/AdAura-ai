@@ -176,8 +176,9 @@ class FakeStudio:
             crop = Crop.from_payload(params["crop"]) if params["crop"] else None
             fields |= {**drawn, "crop": crop, "aspect": crop.aspect if crop else source.aspect}
         elif work is Work.OVERLAY:
-            added = Overlay.from_payload(params["overlay"])
-            fields |= {**drawn, "overlays": merge(shown.overlays, added)}
+            wanted = params["overlay"]
+            kept = merge(shown.overlays, Overlay.from_payload(wanted)) if wanted else ()
+            fields |= {**drawn, "overlays": kept}
         elif work is Work.RESTORE:
             target = versions[UUID(params["version_id"])]
             fields |= {"parent_version_id": target.id, "copy": target.copy,

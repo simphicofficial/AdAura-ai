@@ -102,7 +102,7 @@ def test_a_campaign_goes_from_the_plan_to_the_approved_ad(
         calendar = await PostgresOccasionStore(api).calendar(owner, date.today(), date.today())
         eid = next(entry for entry in calendar.catalog if entry.key == "eid_ul_fitr")
         await finished("plan", await plans.start(owner, campaign, PlanRequest(
-            budget_minor=5_000_000, budget_kind="lifetime", currency="PKR",
+            budget_minor=50_000, budget_kind="lifetime", currency="USD",
             occasion_id=eid.id)))
         [plan] = await plans.versions(owner, campaign) or []
         keep("campaign plan", plan.model or "", brief=to_document(plan.brief))

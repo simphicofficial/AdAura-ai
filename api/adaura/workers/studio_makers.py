@@ -214,8 +214,10 @@ class Makers:
         the item shows now, one of them changed."""
         shown, params = job.shown, job.operation.params
         source = source_of(shown, job.versions)
-        overlays = (merge(shown.overlays, Overlay.from_payload(dict(params["overlay"])))
-                    if params.get("overlay") else shown.overlays)
+        overlays = tuple(shown.overlays)
+        if "overlay" in params:
+            wanted = params["overlay"]
+            overlays = merge(overlays, Overlay.from_payload(dict(wanted))) if wanted else ()
         crop = shown.crop
         if "crop" in params:
             crop = Crop.from_payload(params["crop"]) if params["crop"] else None
@@ -234,7 +236,7 @@ class Makers:
         if visual is None or visual.action != "none":
             raise stop("format_blocked")
         return Made(parent_version_id=source.id, image=drawn, phash=visual.phash,
-                    aspect=visual.aspect, overlays=tuple(overlays), crop=crop)
+                    aspect=visual.aspect, overlays=overlays, crop=crop)
 
     async def _restore(self, job: ItemJob, facts: Facts, attempt: int,
                        last: Miss | None) -> Made:

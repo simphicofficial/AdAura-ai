@@ -44,10 +44,11 @@ from adaura.domain.creative.generation import (
     ItemStatus,
     SetStatus,
 )
-from adaura.domain.creative.overlays import Overlay, OverlayRefused, build
+from adaura.domain.creative.overlays import Overlay, OverlayRefused, build, merge
 
 MIN_INSTRUCTION = 3
 MAX_INSTRUCTION = 300
+MAX_GUIDANCE = 600
 # A reviewer's suggestion is cut to this before it is stored or sent to a model.
 MAX_SUGGESTION = 200
 # Versions one item may hold. It bounds free actions, each of which costs AdAura a review.
@@ -107,7 +108,7 @@ WORKS: dict[Work, WorkSpec] = {
     Work.WRITE_COPY: WorkSpec("creative.copy_regenerate", "Rewrite a text",
                               "The new text is ready."),
     Work.CROP: WorkSpec(None, "Crop a visual", "The visual was cropped."),
-    Work.OVERLAY: WorkSpec(None, "Add an overlay", "The overlay was added."),
+    Work.OVERLAY: WorkSpec(None, "Add an overlay", "The text on the picture was updated."),
     Work.RESTORE: WorkSpec(None, "Restore a version", "The version was restored."),
     Work.EDIT_COPY: WorkSpec(None, "Apply a text edit", "The text was updated."),
 }
@@ -297,11 +298,18 @@ def _unsafe(text: str) -> bool:
     return LINK.search(text) is not None or any(is_hidden(char) for char in text)
 
 
-def check_instruction(text: Any) -> str:
-    """A member's instruction for the image model, as it will be stored and sent. It goes to
-    the model in a data section, never as part of the task."""
+def _member_words(text: Any, longest: int) -> str | None:
+    """What a member wrote for a model, as it will be stored and sent, or None when it cannot
+    be used. It goes to the model in a data section, never as part of the task."""
     cleaned = _tidy(text) if isinstance(text, str) else ""
-    if not MIN_INSTRUCTION <= len(cleaned) <= MAX_INSTRUCTION or _unsafe(cleaned):
+    usable = MIN_INSTRUCTION <= len(cleaned) <= longest and not _unsafe(cleaned)
+    return cleaned if usable else None
+
+
+def check_instruction(text: Any) -> str:
+    """A member's instruction for the image model."""
+    cleaned = _member_words(text, MAX_INSTRUCTION)
+    if cleaned is None:
         raise GenerationRefused("invalid_instruction")
     return cleaned
 
@@ -405,12 +413,20 @@ Args = Mapping[str, Any]
 
 
 def _regenerate(args: Args, context: Context[Any]) -> dict[str, Any]:
-    tone = args.get("tone")
-    if tone is None:
-        return {}
-    if context.kind is not ItemKind.COPY or tone not in TONES:
-        raise GenerationRefused("invalid_request", ("tone",))
-    return {"tone": tone}
+    """A text may get another tone and the member's own words; a visual takes neither."""
+    is_text = context.kind is ItemKind.COPY
+    params: dict[str, Any] = {}
+    if (tone := args.get("tone")) is not None:
+        if not is_text or tone not in TONES:
+            raise GenerationRefused("invalid_request", ("tone",))
+        params["tone"] = tone
+    if (guidance := args.get("guidance")) is not None:
+        words = _member_words(guidance, MAX_GUIDANCE)
+        if not is_text or words is None:
+            raise GenerationRefused("invalid_request", ("guidance",))
+        # Kept where a reviewer's suggestion is, so a rewrite reads both the same way.
+        params["text"] = words
+    return params
 
 
 def _instruct(args: Args, context: Context[Any]) -> dict[str, Any]:
@@ -434,11 +450,18 @@ def _crop(args: Args, context: Context[Any]) -> dict[str, Any]:
 
 
 def _overlay(args: Args, context: Context[Any]) -> dict[str, Any]:
+    if args.get("kind") == "none":  # takes every text off the picture
+        if not context.shown.overlays:
+            raise GenerationRefused("nothing_to_change")
+        return {"overlay": None}
     try:
         overlay = build(str(args.get("kind")), percent=args.get("percent"),
-                        text=args.get("text"), cta=CTAS[context.objective][0])
+                        text=args.get("text"), cta=CTAS[context.objective][0],
+                        spot=args.get("spot"))
     except OverlayRefused as refusal:
         raise GenerationRefused("invalid_overlay", (refusal.field,)) from refusal
+    if merge(context.shown.overlays, overlay) == tuple(context.shown.overlays):
+        raise GenerationRefused("nothing_to_change")
     return {"overlay": overlay.to_payload()}
 
 

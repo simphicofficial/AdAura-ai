@@ -137,16 +137,17 @@ def test_plan_requests_round_trip() -> None:
     assert PlanRequest().to_payload() == {}
 
 
-def test_default_currency_follows_the_region() -> None:
-    assert default_currency(Region.IN, None) == "INR"
-    assert default_currency(Region.BD, "usd") == "BDT"
-    assert default_currency(Region.PK, "USD") == "USD"
+def test_money_is_in_dollars_unless_a_campaign_already_has_a_currency() -> None:
+    assert default_currency(None) == default_currency("usd") == "USD"
+    assert default_currency("PKR") == "PKR", "a saved amount keeps the currency it was typed in"
+    small = draft(inputs(brand={}))
+    assert (small.budget.currency, small.total_minor) == ("USD", 14_000), "about $10 a day"
 
 
 def test_the_draft_without_an_occasion_is_valid() -> None:
     plan = validate(draft(inputs()), TODAY)
     assert plan.starts_on == START and plan.days == 14
-    assert plan.budget.currency == "PKR"
+    assert plan.budget.currency == "USD"
     assert [p.name for p in plan.phases] == ["Launch", "Sustain"]
     assert "Objective: sales." in plan.rationale
 

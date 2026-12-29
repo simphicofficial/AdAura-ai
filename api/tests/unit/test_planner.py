@@ -27,7 +27,13 @@ from adaura.domain.campaigns.campaigns import Objective
 from adaura.domain.campaigns.jobs import FailureClass, JobFailure
 from adaura.domain.planning.drafting import draft
 from adaura.domain.planning.occasions import Region
-from adaura.domain.planning.plans import OccasionRef, PlanningInput, to_document, validate
+from adaura.domain.planning.plans import (
+    OccasionRef,
+    PlanningInput,
+    PlanRequest,
+    to_document,
+    validate,
+)
 from adaura.workers.backups import Lineup
 from adaura.workers.planning import PlanningRuntime, _failure
 from tests.unit.text_model_fakes import TOKENS, ScriptedTextModel
@@ -151,6 +157,88 @@ async def test_two_rule_breaks_fail_the_job() -> None:
         await runtime(ScriptedPlanner(bad, bad))._draft(replace(INPUTS, feedback=None))
     assert failed.value.code == "plan_invalid"
     assert failed.value.failure is FailureClass.INVALID_INPUT
+
+
+ASKED = replace(INPUTS, occasion=None, feedback=None, request=PlanRequest(
+    starts_on=TODAY + timedelta(days=3), days=14, budget_minor=4_000, budget_kind="daily",
+    currency="USD"))
+
+
+def test_the_prompt_gives_money_as_people_write_it_and_a_start_that_is_allowed() -> None:
+    prompt = build_prompt(ASKED)
+    assert '"budget": "$40 daily (4000 in minor units)"' in prompt
+    assert '"starts_on": "2026-12-08"' in prompt
+    today = build_prompt(replace(ASKED, request=replace(ASKED.request, starts_on=TODAY)))
+    assert '"starts_on": "2026-12-06"' in today, "a campaign starts tomorrow at the earliest"
+
+
+async def corrected(**changes: Any) -> str | None:
+    """What the planner is told after a first draft with these changes; None if it was kept."""
+    good = to_document(draft(ASKED))
+    planner = ScriptedPlanner({**good, **changes}, good)
+    brief, _, _ = await runtime(planner)._draft(ASKED)
+    assert len(planner.seen) == 1 or to_document(brief) == {
+        **good, "hashtags": list(brief.hashtags)}
+    return planner.seen[1].feedback if len(planner.seen) > 1 else None
+
+
+async def test_money_in_minor_units_does_not_reach_the_plan_text() -> None:
+    wrong = await corrected(rationale="A daily budget of $4,000 over 14 days.")
+    assert wrong is not None and "rationale: Write $40, not 4,000." in wrong
+    assert await corrected(rationale="A daily budget of $40, $560 in all.") is None
+
+
+async def test_a_plan_is_in_dollars_and_a_saved_plan_keeps_its_currency() -> None:
+    free = replace(ASKED, request=PlanRequest())
+    assert "Money is in USD." in build_prompt(free)
+    good = to_document(draft(free))
+    rupees = {**good, "budget": {**good["budget"], "currency": "PKR"}}
+    planner = ScriptedPlanner(rupees, good)
+    brief, _, _ = await runtime(planner)._draft(free)
+    assert brief.budget.currency == "USD"
+    assert "budget.currency: Use USD." in (planner.seen[1].feedback or "")
+
+    old = draft(replace(ASKED, request=replace(ASKED.request, currency="PKR")))
+    revised = replace(free, previous=old, feedback="More urgency")
+    assert "Money is in PKR." in build_prompt(revised)
+    assert draft(revised).budget.currency == "PKR"
+
+
+async def test_the_dates_and_budget_the_member_chose_are_kept() -> None:
+    later = to_document(draft(replace(ASKED, request=replace(
+        ASKED.request, starts_on=TODAY + timedelta(days=9)))))
+    wrong = await corrected(**{k: later[k] for k in ("starts_on", "ends_on", "phases")})
+    assert wrong is not None and "starts_on: The business asked for 2026-12-08." in wrong
+    other = to_document(draft(replace(ASKED, request=replace(ASKED.request, budget_minor=10_000))))
+    wrong = await corrected(budget=other["budget"], phases=other["phases"])
+    assert wrong is not None and "budget: The business asked for $40 daily." in wrong
+
+
+async def test_a_usable_draft_is_kept_when_the_correction_is_worse() -> None:
+    first = {**to_document(draft(ASKED)), "rationale": "Spend 400000 a day."}
+    planner = ScriptedPlanner(first, {**first, "phases": []})
+    brief, _, _ = await runtime(planner)._draft(ASKED)
+    assert brief.rationale == "Spend 400000 a day."
+
+
+async def test_a_usable_draft_is_kept_when_the_correction_gets_no_answer() -> None:
+    class OneAnswer(ScriptedPlanner):
+        async def plan(self, inputs: PlanningInput) -> PlannerResult:
+            if not self.documents:
+                raise PlannerError(FailureClass.RATE_LIMITED, "model_quota_exhausted", "used")
+            return await super().plan(inputs)
+
+    first = {**to_document(draft(ASKED)), "rationale": "Spend 400000 a day."}
+    brief, _, _ = await runtime(OneAnswer(first))._draft(ASKED)
+    assert brief.rationale == "Spend 400000 a day."
+
+
+async def test_a_requested_change_may_move_the_dates_and_the_budget() -> None:
+    smaller = replace(ASKED.request, budget_minor=10_000)
+    changed = to_document(draft(replace(ASKED, request=smaller)))
+    planner = ScriptedPlanner(changed)
+    brief, _, _ = await runtime(planner)._draft(replace(ASKED, feedback="Spend less."))
+    assert brief.budget.amount_minor == 10_000
 
 
 def test_failures_are_classified_for_retry() -> None:

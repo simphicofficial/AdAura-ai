@@ -60,6 +60,9 @@ class PaidActionRequest(ActionRequest):
 class RegenerateRequest(PaidActionRequest):
     # A text only: one of the eight tones. Left out, the text keeps its tone.
     tone: Annotated[str | None, Field(max_length=40)] = None
+    # A text only: what the new one should say, in the member's words. 3 to 600 characters, no
+    # links.
+    guidance: Annotated[str | None, Field(max_length=2000)] = None
 
 
 class InstructRequest(PaidActionRequest):
@@ -76,12 +79,16 @@ class CropRequest(ActionRequest):
 
 
 class OverlayRequest(ActionRequest):
-    # discount, limited_offer or cta.
+    # discount, limited_offer, cta, message, or none to take the text off the picture. A message
+    # and the three others replace each other.
     kind: Annotated[str, Field(max_length=30)]
     # For a discount without its own text: 1 to 90.
     percent: int | None = None
-    # The member's own wording, up to 40 characters. It replaces the default.
+    # The member's own wording, up to 40 characters. It replaces the default. A message needs
+    # it, up to 55 characters.
     text: Annotated[str | None, Field(max_length=400)] = None
+    # Where a message is placed: top_left, centre or bottom_left.
+    spot: Annotated[str | None, Field(max_length=20)] = None
 
 
 class RestoreRequest(ActionRequest):

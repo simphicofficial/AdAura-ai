@@ -7,6 +7,22 @@ import type { paths } from "./api-schema";
 
 const baseUrl = process.env.ADAURA_API_ORIGIN ?? "http://127.0.0.1:8000";
 
+/** How long a busy API may ask a read to wait before its one repeat. */
+const LONGEST_WAIT_S = 2;
+
+/**
+ * One busy moment must not cost a whole page: a read that the API answers with 503 and `Retry-After`
+ * is asked once more. Commands are never repeated here; they carry their own keys.
+ */
+async function askAgainWhenBusy(request: Request): Promise<Response> {
+  const response = await fetch(request);
+  const wait = Number(response.headers.get("Retry-After") ?? NaN);
+  if (request.method !== "GET" || response.status !== 503 || !(wait <= LONGEST_WAIT_S)) return response;
+  await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+  // Next.js answers a repeated read in the same render from memory, unless it is a plain address with its own signal.
+  return fetch(request.url, { headers: request.headers, cache: "no-store", signal: new AbortController().signal });
+}
+
 /** Unauthenticated client for public endpoints such as /health. */
 export function getApiClient() {
   return createClient<paths>({ baseUrl, cache: "no-store" });
@@ -23,6 +39,7 @@ export const getAuthorizedApiClient = cache(async () => {
   return createClient<paths>({
     baseUrl,
     cache: "no-store",
+    fetch: askAgainWhenBusy,
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 });
