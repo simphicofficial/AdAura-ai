@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+import { clerkTestsEnabled, loadFixtures, openReady, setupClerkTestingToken, signInTo } from "./support/identity";
 
 // FR-016 to FR-019 screens against the stub API on port 3109, which keeps one brand profile in
 // memory and applies the API's save rules. The real API rules are covered by the API tests.
@@ -17,40 +17,95 @@ test.beforeEach(async ({ page, request }) => {
   await signInTo(page, owner.email, businessA.id, origin);
 });
 
-test("three-step setup restores a browser draft and multiple categories", async ({ page }) => {
-  await page.goto(`${origin}/onboarding`);
-  await expect(page.getByText("Step 1 of 3")).toBeVisible();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText("Choose at least one product category to continue.")).toBeVisible();
+const saved = async (request: APIRequestContext) => (await (await request.get(`${stubApi}/v1/brand`)).json()) as { fields: Record<string, string>; setup_state: string; is_complete: boolean };
+const next = (page: Page) => page.getByRole("button", { name: "Continue" }).click();
+
+/** Fills the first two steps, up to the ad style. */
+async function reachStyle(page: Page) {
+  await openReady(page, `${origin}/onboarding`);
   for (const name of ["Bags", "Footwear"]) await page.getByRole("checkbox", { name }).check();
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("What makes your products special?").fill("Hand-stitched leather, made in Lahore");
+  await next(page);
+  await page.getByLabel("Brand name").fill("Noor Threads");
+  await page.getByLabel("Who do you want to reach?").fill("Shoppers looking for everyday bags");
+  await page.getByLabel("Primary market").fill("Lahore, Pakistan");
+  await page.getByLabel("Monthly ad budget in USD").fill("150,000");
+  await next(page);
+  await expect(page.getByText("Step 3 of 3")).toBeVisible();
+}
+
+test("each setup step says what is missing before it goes on", async ({ page, request }) => {
+  await openReady(page, `${origin}/onboarding`);
+  await expect(page.getByText("Step 1 of 3")).toBeVisible();
+  await next(page);
+  await expect(page.getByText("Choose at least one product category to continue.")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Bags" }).check();
+  await next(page);
+  await expect(page.getByText("Describe what you sell to continue.")).toBeVisible();
+  await page.getByLabel("What makes your products special?").fill("Leather bags");
+  await next(page);
+  await page.getByLabel("Brand name").fill("Noor Threads");
+  await page.getByLabel("Who do you want to reach?").fill("Everyone");
+  await page.getByLabel("Primary market").fill("Lahore");
+  await page.getByLabel("Monthly ad budget in USD").fill("a lot");
+  await next(page);
+  await expect(page.getByText("Enter your monthly ad budget as a number to continue.")).toBeVisible();
+  expect((await saved(request)).fields.brand_name).toBeUndefined();
+});
+
+test("setup that is left is saved to the business and opens again where it was", async ({ page, request }) => {
+  await openReady(page, `${origin}/onboarding`);
+  for (const name of ["Bags", "Footwear"]) await page.getByRole("checkbox", { name }).check();
+  await page.getByLabel("What makes your products special?").fill("Hand-stitched leather");
+  await next(page);
   await page.getByLabel("Brand name").fill("Noor Threads");
   await page.getByRole("button", { name: "Save and finish later" }).click();
   await expect(page).toHaveURL(`${origin}/desk`);
-  await page.goto(`${origin}/onboarding`);
+  expect(await saved(request)).toMatchObject({ setup_state: "deferred", fields: { brand_name: "Noor Threads", fashion_category: "Footwear, Bags" } });
+
+  // The answers come from the business, so another browser has them too.
+  await page.evaluate(() => localStorage.clear());
+  await openReady(page, `${origin}/onboarding?resume=1`);
   await expect(page.getByText("Step 2 of 3")).toBeVisible();
   await expect(page.getByLabel("Brand name")).toHaveValue("Noor Threads");
   await page.getByRole("button", { name: "Back" }).click();
   for (const name of ["Bags", "Footwear"]) await expect(page.getByRole("checkbox", { name })).toBeChecked();
 });
 
-test("the sample caption updates and finishing leaves the server profile incomplete", async ({ page }) => {
-  await page.goto(`${origin}/onboarding`);
-  await page.getByRole("checkbox", { name: "Clothing" }).check();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText("Step 3 of 3")).toBeVisible();
+test("finishing the setup completes the brand profile", async ({ page, request }) => {
+  await reachStyle(page);
   await page.getByLabel("My own words").check();
+  await page.getByRole("button", { name: "Finish setup" }).click();
+  await expect(page.getByText("Write a line in your own style to continue.")).toBeVisible();
   await page.getByLabel("Your sample caption").fill("A quiet arrival");
   await expect(page.locator("output")).toHaveText("A quiet arrival");
+  await page.getByRole("radio", { name: "Promotional" }).check();
   await page.getByRole("button", { name: "Finish setup" }).click();
   await expect(page).toHaveURL(`${origin}/desk`, { timeout: 15000 });
-  await expect(page.getByRole("link", { name: "Brand identity" })).toBeVisible();
+  expect(await saved(request)).toMatchObject({
+    is_complete: true,
+    fields: { monthly_budget: "150000", copy_language: "english", brand_voice: "Write like: A quiet arrival", visual_treatment: "promotional" },
+  });
+  // A finished setup is changed on the Brand page.
+  await openReady(page, `${origin}/onboarding?resume=1`);
+  await expect(page).toHaveURL(`${origin}/brand`);
+  await expect(page.getByLabel("Brand name")).toHaveValue("Noor Threads");
+});
+
+test("a setup that could not be saved says so and keeps the answers", async ({ page, request }) => {
+  await reachStyle(page);
+  // A teammate saves the profile meanwhile.
+  const { revision } = (await (await request.get(`${stubApi}/v1/brand`)).json()) as { revision: number };
+  await request.put(`${stubApi}/v1/brand`, { data: { action: "save", expected_revision: revision, fields: { brand_name: "Changed" } } });
+  await page.getByRole("button", { name: "Finish setup" }).click();
+  await expect(page.getByText("The brand profile changed since you opened this page.")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(`${origin}/onboarding`);
 });
 
 test("a completed profile is edited on Brand profile and saves with confirmation", async ({ page, request }) => {
   await request.post(`${stubApi}/__stub/p2-reset`, { data: { brandComplete: true } });
-  await page.goto(`${origin}/desk`);
+  await openReady(page, `${origin}/desk`);
   await page.getByRole("link", { name: "Edit profile" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Brand profile." })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Sample advertisement" }).getByText("Noor Threads")).toBeVisible();
@@ -68,16 +123,14 @@ test("a completed profile is edited on Brand profile and saves with confirmation
   await expect(page.getByRole("radio", { name: /^Elegant and warm/ })).toBeChecked();
 });
 
-test("Product only and competitor names survive a reload locally", async ({ page, request }) => {
+test("the picture style is saved to the business, and competitor names stay in the browser", async ({ page, request }) => {
   await request.post(`${stubApi}/__stub/p2-reset`, { data: { brandComplete: true } });
-  await page.goto(`${origin}/brand?tab=creative`);
-  const product = page.getByRole("radio", { name: /Product only/ });
-  await product.check();
+  await openReady(page, `${origin}/brand?tab=creative`);
+  await page.getByRole("radio", { name: /Promotional/ }).check();
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText(/Product only on this browser/)).toBeVisible();
-  await page.reload();
-  await expect(product).toBeChecked();
-  await page.goto(`${origin}/brand?tab=planning`);
+  await expect(page.getByRole("status").filter({ hasText: "Brand profile saved" })).toBeVisible();
+  expect((await saved(request)).fields.visual_treatment).toBe("promotional");
+  await openReady(page, `${origin}/brand?tab=planning`);
   await page.getByRole("button", { name: "Add competitor" }).click();
   await page.getByLabel("Brand or website").fill("Local label");
   await page.getByRole("button", { name: "Add", exact: true }).click();

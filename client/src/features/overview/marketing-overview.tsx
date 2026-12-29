@@ -1,5 +1,6 @@
 "use client";
 
+import { RESUME_SETUP } from "@/features/brand/setup";
 import { ArrowIcon, OccasionIcon } from "@/components/icons";
 import Link from "next/link";
 import Image from "next/image";
@@ -11,7 +12,7 @@ import { categoryFor, categories } from "./categories";
 import { OverviewMonth } from "./summary";
 
 type Campaign = components["schemas"]["CampaignSummary"];
-type Brand = Partial<Record<"name" | "category" | "market" | "audience" | "products", string | null>>;
+type Brand = Partial<Record<"name" | "category" | "market" | "audience" | "products", string | null>> & { complete: boolean };
 type Props = {
   name: string;
   storageKey: string;
@@ -54,7 +55,7 @@ function localSetup(raw: string | null) {
     const text = (key: string) => typeof draft?.values?.[key] === "string" ? String(draft.values[key]).trim() : "";
     const products: string[] = Array.isArray(draft?.values?.products)
       ? draft.values.products.filter((v: unknown) => typeof v === "string") : [];
-    return { complete: draft?.complete === true, owner: text("owner"), goal: text("goal"), brand: text("brand"), market: text("market"), audience: text("audience"), products };
+    return { owner: text("owner"), goal: text("goal"), products };
   } catch {
     return null;
   }
@@ -119,8 +120,8 @@ export function MarketingOverview({ name, storageKey, canCreate, brand, campaign
   const productStage = campaigns.find(c => c.stage === "creative_input");
   const launch = campaigns.find(c => bucket(c) === 2) ?? campaigns[0];
   const tasks = [
-    ["Business details", Boolean(setup?.complete), canCreate ? "/onboarding" : null],
-    ["Brand identity", Boolean(brand?.name || setup?.brand), "/brand"],
+    ["Business details", Boolean(brand?.complete), canCreate ? RESUME_SETUP : null],
+    ["Brand identity", Boolean(brand?.name), "/brand"],
     ["Upload a product", published || campaigns.some(c => ["generating", "content_review", "content_approved"].includes(c.stage)), productStage ? nextStep(productStage).href : canCreate ? "/campaigns/new" : null],
     ["Connect an ad account", published, "/accounts"],
     ["Launch a campaign", published, launch ? nextStep(launch).href : canCreate ? "/campaigns/new" : null],
@@ -129,8 +130,8 @@ export function MarketingOverview({ name, storageKey, canCreate, brand, campaign
   const details = [
     ["Objective", setup?.goal || "Drive sales"],
     ["Products", brand?.products || setup?.products.join(", ") || brand?.category],
-    ["Market", brand?.market || setup?.market],
-    ["Audience", brand?.audience || setup?.audience],
+    ["Market", brand?.market],
+    ["Audience", brand?.audience],
   ];
   const pending = campaigns.filter(c => c.status === "draft" || c.status === "review")
     .sort((a, b) => Number(bucket(b) === 1) - Number(bucket(a) === 1)).slice(0, 3);

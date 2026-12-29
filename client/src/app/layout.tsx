@@ -56,7 +56,8 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         {clerkConfigured() ? (
           <ClerkProvider
             appearance={appearance}
-            taskUrls={{ "choose-organization": "/select-business" }}
+            // Clerk opens this page before and after a business is chosen or created; the setup must stay open then (D75).
+            taskUrls={{ "choose-organization": "/onboarding" }}
             localization={clerkWording}
             // Without it Clerk goes to `/`, which is the landing page.
             afterSignOutUrl="/sign-in"

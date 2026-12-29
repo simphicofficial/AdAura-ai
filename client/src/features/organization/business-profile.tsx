@@ -8,7 +8,7 @@ import { remember, useLocalValue } from "../brand/brand-local";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { FormMessage } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { saveBusinessSettings } from "@/features/occasions/actions";
 import { regionNames } from "@/features/occasions/month";
 import type { components } from "@/server/api-schema";
+import { DEFAULT_CURRENCY } from "@/features/shared/format";
 import { useBusinessChange } from "./use-business-change";
 import { whileOnline } from "./while-online";
 
@@ -28,7 +29,7 @@ const timezones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedV
  * The business's own details. Name and logo belong to Clerk's organization; region and time zone to
  * /v1/business. One "Save changes" covers the fields that were edited.
  */
-export function BusinessProfile({ settings, canManage, owners, teammates, actions }: { teammates: string[]; actions: HTMLDivElement | null; settings: BusinessSettings | null; canManage: boolean; owners: string[] }) {
+export function BusinessProfile({ settings, canManage, owners, teammates, actions, emailChoices }: { emailChoices: ReactNode; teammates: string[]; actions: HTMLDivElement | null; settings: BusinessSettings | null; canManage: boolean; owners: string[] }) {
   const { organization, membership, isLoaded } = useOrganization();
   const { user } = useUser();
   const router = useRouter();
@@ -39,7 +40,7 @@ export function BusinessProfile({ settings, canManage, owners, teammates, action
   const [timezoneError, setTimezoneError] = useState<string>();
   const key = "adaura-settings:" + user?.id + ":" + organization?.id;
   const raw = useLocalValue(key);
-  const defaults = { email:"", phone:"", website:"", country:"", currency:"PKR", week:"Monday", approvals:true, performance:true, billing:false };
+  const defaults = { email:"", phone:"", website:"", country:"", currency:DEFAULT_CURRENCY, week:"Monday" };
   let saved = defaults;
   try { saved = { ...defaults, ...JSON.parse(raw || "{}") }; } catch { /* Keep defaults. */ }
   const [patch, setPatch] = useState<Partial<typeof defaults>>({});
@@ -172,15 +173,14 @@ export function BusinessProfile({ settings, canManage, owners, teammates, action
               const code=e.target.value, supported=Object.hasOwn(regionNames,code);
               setPatch({...patch,country:supported?"":code});setDraft({...draft,region:supported?code:null});
             }}>{Object.entries(countries).map(([code,label])=><option value={code} key={code}>{label}</option>)}</select></label>
-            <label className="bs-field">Currency<select value={local.currency} disabled={disabled} onChange={e=>setPatch({...patch,currency:e.target.value})}>{["PKR","INR","BDT","AED","GBP","USD","EUR"].map(v=><option key={v}>{v}</option>)}</select></label>
+            <label className="bs-field">Currency<select value={local.currency} disabled={disabled} onChange={e=>setPatch({...patch,currency:e.target.value})}>{["USD","PKR","INR","BDT","AED","GBP","EUR"].map(v=><option key={v}>{v}</option>)}</select></label>
             <label className="bs-field">Time zone<select disabled={disabled || !settings} value={timezone} onChange={e=>setDraft({...draft,timezone:e.target.value})}>{Array.from(new Set([settings?.timezone ?? "", "Asia/Karachi","Asia/Kolkata","Asia/Dhaka","Asia/Dubai","Europe/London","America/New_York","UTC",...timezones])).map(v=><option key={v}>{v}</option>)}</select>{timezoneError}</label>
             <label className="bs-field">Week starts on<select value={local.week} disabled={disabled} onChange={e=>setPatch({...patch,week:e.target.value})}>{["Monday","Sunday","Saturday"].map(v=><option key={v}>{v}</option>)}</select></label>
           </div><p>These preferences don’t change campaign budgets or posting times.</p>
         </section>
       </div>
-      <section className="bs-card">{heading(AlertsIcon,"Email notifications")}
-        <div>{([["approvals","Approvals","Plans, creative reviews and publishing requests"],["performance","Performance","Campaign results and drops in clicks"],["billing","Accounts and billing","Expired connections and payment updates"]] as const).map(([id,title,info])=>
-          <label className="bs-pref" key={id}><span className="bs-copy"><strong>{title}</strong><span className="text-[13px] text-muted-foreground">{info}</span></span><input type="checkbox" role="switch" aria-label={title} checked={local[id]} disabled={disabled} onChange={e=>setPatch({...patch,[id]:e.target.checked})}/></label>)}</div>
+      <section className="bs-card scroll-mt-20" id="emails">{heading(AlertsIcon,"Email notifications")}
+        {emailChoices}
       </section>
       <section className="bs-card">{heading(AccessIcon,"Workspace access")}
         <div className="bs-row"><div className="bs-copy"><strong>{owners.join(", ") || "Unavailable"}</strong><p>Business owner</p></div>
@@ -190,7 +190,7 @@ export function BusinessProfile({ settings, canManage, owners, teammates, action
           </div>
         </div>
       </section>
-      <footer className="bs-footer"><p>Contact, currency, week start, extra countries and email preferences stay in this browser. No emails are sent.</p>{canManage && submit}</footer>
+      <footer className="bs-footer"><p>Contact details, currency, week start and extra countries stay in this browser.</p>{canManage && submit}</footer>
       <Dialog open={transfer} onOpenChange={setTransfer}><DialogContent><DialogHeader><DialogTitle>Transfer ownership</DialogTitle><DialogDescription>{teammates.length ? "Preview only. Choose a teammate to see the proposed owner. Access will stay unchanged." : "Invite a teammate before transferring ownership."}</DialogDescription></DialogHeader>
         {!!teammates.length && <label className="bs-field">New owner<select>{teammates.map((v,i)=><option key={i}>{v}</option>)}</select></label>}
         <DialogFooter><Button type="button" onClick={()=>setTransfer(false)}>Close</Button></DialogFooter>

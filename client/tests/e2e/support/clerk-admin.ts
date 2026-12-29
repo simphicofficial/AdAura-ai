@@ -112,6 +112,26 @@ export async function ensureIdentityFixtures(): Promise<IdentityFixtures> {
   };
 }
 
+/** Somebody who has just signed up: no name, no business. */
+export function createUser(email: string): Promise<ClerkUser> {
+  return clerkApi<ClerkUser>("/users", { method: "POST", body: JSON.stringify({ email_address: [email], skip_password_requirement: true }) });
+}
+
+export async function invite(organizationId: string, email: string, inviterId: string) {
+  await clerkApi(`/organizations/${organizationId}/invitations`, {
+    method: "POST",
+    body: JSON.stringify({ email_address: email, inviter_user_id: inviterId, role: "org:viewer" }),
+  });
+}
+
+/** Deletes the businesses that a test's own user created, never the shared fixtures. */
+export async function removeBusinessesOf(userId: string) {
+  const { data } = await clerkApi<{ data: { organization: ClerkOrganization & { created_by?: string } }[] }>(`/users/${userId}/organization_memberships?limit=100`);
+  for (const { organization } of data) {
+    if (organization.created_by === userId) await clerkApi(`/organizations/${organization.id}`, { method: "DELETE" });
+  }
+}
+
 export async function deleteUser(userId: string) {
   await clerkApi(`/users/${userId}`, { method: "DELETE" });
 }

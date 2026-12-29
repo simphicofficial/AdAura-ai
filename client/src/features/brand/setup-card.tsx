@@ -1,3 +1,4 @@
+import { RESUME_SETUP } from "@/features/brand/setup";
 import Link from "next/link";
 import { FormMessage } from "@/components/app/page";
 import { ArrowIcon, CheckIcon, SparkleIcon } from "@/components/icons";
@@ -30,7 +31,6 @@ export function BrandChip({ brand }: { brand: Brand }) {
 
 /** The desk's brand setup strip, shown only while the profile is incomplete (FR-016). */
 export function SetupCard({ brand }: { brand: Brand }) {
-  const resumeStep = brand.return_step ?? 1;
   const done = requiredCount - brand.missing_fields.length;
   const started = brand.setup_state !== "not_started";
 
@@ -60,7 +60,7 @@ export function SetupCard({ brand }: { brand: Brand }) {
       </div>
       {brand.can_edit && (
         <Button asChild>
-          <Link href={`/onboarding?step=${resumeStep}`}>
+          <Link href={RESUME_SETUP}>
             {started ? "Resume brand setup" : "Start brand setup"}
             <ArrowIcon />
           </Link>

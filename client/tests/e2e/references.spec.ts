@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
+import { clerkTestsEnabled, loadFixtures, openReady, setupClerkTestingToken, signInTo } from "./support/identity";
 
 // FR-021 to FR-023 screens against the stub API on port 3109.
 test.skip(!clerkTestsEnabled(), "Clerk e2e skipped: secrets not configured");
@@ -25,7 +25,7 @@ async function add(page: import("@playwright/test").Page, value: string) {
 }
 
 test("saves zero and three references and shows each status", async ({ page }) => {
-  await page.goto(`${origin}/brand?tab=competitors`);
+  await openReady(page, `${origin}/brand?tab=competitors`);
   const panel = page.getByRole("region", { name: "Competitor references" });
   await expect(panel.getByRole("button", { name: "Remove" })).toHaveCount(0);
   for (const url of ["https://a.example", "https://b.example", "https://c.example"]) {
@@ -38,7 +38,7 @@ test("saves zero and three references and shows each status", async ({ page }) =
 });
 
 test("a failed reference shows its reason, offers retry and does not block planning", async ({ page }) => {
-  await page.goto(`${origin}/brand?tab=competitors`);
+  await openReady(page, `${origin}/brand?tab=competitors`);
   const panel = page.getByRole("region", { name: "Competitor references" });
   await add(page, "https://unreachable.example");
   await expect(panel.getByText("Could not read")).toBeVisible();
@@ -49,7 +49,7 @@ test("a failed reference shows its reason, offers retry and does not block plann
 });
 
 test("an invalid address shows the field error under that input", async ({ page }) => {
-  await page.goto(`${origin}/brand?tab=competitors`);
+  await openReady(page, `${origin}/brand?tab=competitors`);
   const panel = page.getByRole("region", { name: "Competitor references" });
   await add(page, "http://localhost");
   await expect(panel.getByLabel("Brand or website")).toHaveAttribute("aria-invalid", "true");
@@ -58,13 +58,13 @@ test("an invalid address shows the field error under that input", async ({ page 
 
 test("incomplete businesses can manage references in Brand settings", async ({ page, request }) => {
   await request.post(`${stubApi}/__stub/p2-reset`, { data: { brandComplete: false } });
-  await page.goto(`${origin}/brand?tab=competitors`);
+  await openReady(page, `${origin}/brand?tab=competitors`);
   await expect(page.getByRole("region", { name: "Competitor references" })).toBeVisible();
 });
 
 test("a Viewer sees the references without inputs", async ({ page, request }) => {
   await request.post(`${stubApi}/__stub/p2-reset`, { data: { role: "viewer" } });
-  await page.goto(`${origin}/brand?tab=competitors`);
+  await openReady(page, `${origin}/brand?tab=competitors`);
   const panel = page.getByRole("region", { name: "Competitor references" });
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("button", { name: "Add competitor" })).toHaveCount(0);

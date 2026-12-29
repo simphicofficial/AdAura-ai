@@ -206,15 +206,12 @@ test("keyboard: a row opens its details and Escape returns to the row", async ({
 test("browser preferences persist without changing the business identity", async ({page}) => {
   await page.getByRole("tab", {name:"Business"}).click();
   const email = page.getByLabel("Business email");
-  const approvals = page.getByRole("switch", {name:"Approvals"});
   await email.fill("store@example.com");
-  await approvals.uncheck();
   await page.getByLabel("Currency").selectOption("EUR");
   await page.getByRole("button", {name:"Save changes"}).first().click();
   await expect(page.getByText("Business settings saved.")).toBeVisible();
   await page.reload();
   await expect(email).toHaveValue("store@example.com");
-  await expect(approvals).not.toBeChecked();
   await expect(page.getByLabel("Currency")).toHaveValue("EUR");
   await email.fill("other@example.com");
   await page.getByRole("button", {name:"Discard"}).click();

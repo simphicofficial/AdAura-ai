@@ -99,6 +99,7 @@ async function Overview(props: { name: string; canCreate: boolean; storageKey: s
       {...props}
       key={props.storageKey}
       brand={fields ? {
+        complete: brand.data?.setup_state === "complete",
         name: fields.brand_name, category: fields.fashion_category, market: fields.primary_market,
         audience: fields.target_audience, products: fields.product_description,
       } : null}

@@ -1,6 +1,5 @@
 "use client";
 
-import { useOrganizationList } from "@clerk/nextjs";
 import { Building2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -9,24 +8,23 @@ import { FormMessage } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { whileOnline } from "./while-online";
+import { useCreateBusiness } from "./use-create-business";
 
 /** Create a business (a Clerk organization) and switch to it. */
 export function CreateBusinessDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const router = useRouter();
-  const { createOrganization, setActive } = useOrganizationList();
+  const createBusiness = useCreateBusiness();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!createOrganization || !setActive || name.trim().length < 2) return;
+    if (name.trim().length < 2) return;
     setBusy(true);
     setError(null);
     try {
-      const org = await whileOnline(() => createOrganization({ name: name.trim() }));
-      await setActive({ organization: org.id });
+      await createBusiness(name.trim());
       onOpenChange(false);
       setName("");
       router.push("/onboarding");

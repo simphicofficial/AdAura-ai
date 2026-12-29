@@ -21,6 +21,17 @@ test.beforeEach(async ({ page, request }) => {
   await signInTo(page, owner.email, businessA.id, origin);
 });
 
+test("a long business name stays inside the sidebar", async ({ page }) => {
+  await page.goto(`${origin}/desk`);
+  const switcher = page.getByRole("button", { name: "Open business switcher" });
+  await expect(switcher).toBeVisible();
+  const { box, sidebar } = await switcher.evaluate((button) => {
+    button.querySelector(".truncate")!.textContent = "Faizan's Embroidery and Formal Wear Organization";
+    return { box: button.getBoundingClientRect().right, sidebar: button.closest('[data-slot="sidebar-header"]')!.getBoundingClientRect().right };
+  });
+  expect(box).toBeLessThanOrEqual(sidebar);
+});
+
 test("the overview leaves the campaign list to the Campaigns page", async ({ page }) => {
   await page.goto(`${origin}/desk`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome back");

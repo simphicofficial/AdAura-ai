@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import "./settings.css";
 import Link from "next/link";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { FormMessage } from "@/components/app/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { RoleName } from "@/features/identity/role-badge";
@@ -28,6 +28,7 @@ export function OrganizationSettings({
   settings,
   members,
   invitations,
+  emailChoices,
 }: {
   businessId: string;
   userId: string;
@@ -36,6 +37,7 @@ export function OrganizationSettings({
   /** null when the list could not be read. */
   members: Member[] | null;
   invitations: Invitation[] | null;
+  emailChoices: ReactNode;
 }) {
   const params = useSearchParams();
   const router = useRouter();
@@ -85,6 +87,7 @@ export function OrganizationSettings({
           key={businessId + userId}
           settings={settings}
           canManage={canManage}
+          emailChoices={emailChoices}
           teammates={(members ?? []).filter(m => m.state === "active" && m.role !== "owner").map(m => m.display_name ?? m.email ?? "Member")}
           owners={(members ?? []).filter((m) => m.state === "active" && m.role === "owner").map((m) => m.display_name ?? m.email ?? "Owner")}
         />

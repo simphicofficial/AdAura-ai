@@ -10,7 +10,7 @@ export const voices = [
   ["Confident & expressive", "Confident", "Bold and energetic"],
   ["Minimal & understated", "Minimal", "Few words, quiet luxury"],
 ];
-export const styles = [["lifestyle", "Lifestyle"], ["studio", "Studio"], ["product_only", "Product only"]];
+export const styles = [["lifestyle", "Lifestyle"], ["studio", "Studio"], ["promotional", "Promotional"]];
 const captions = [
     ['Apne andaaz ko ek naya rang dein.','Apna andaaz, apni pehchaan.','Naya collection. Aap ke liye.'],
     ['A little something new for your everyday style.','Make the new collection yours.','New arrivals. Everyday essentials.'],
@@ -21,7 +21,7 @@ export function Picture({ category, treatment }: { category: string; treatment: 
   const product = category === "Footwear" ? "sneakers" : category === "Bags" ? "satchel" : category === "Menswear" ? "midnight" : "";
   const suffix = treatment === "lifestyle" ? "" : "-flat";
   const src = product ? (product === "midnight" ? "/sample/midnight" + suffix + ".png" : "/landing/" + product + suffix + ".webp")
-    : "/sample/" + (treatment === "studio" ? "studio" : treatment === "product_only" ? "flatlay" : "editorial") + ".webp";
+    : "/sample/" + (treatment === "studio" ? "studio" : treatment === "promotional" ? "flatlay" : "editorial") + ".webp";
   return <Image src={src} alt="" width={560} height={680} unoptimized style={{
     objectPosition: product ? "85% center" : "center top", filter: product && treatment === "studio" ? "grayscale(1)" : undefined,
   }} />;

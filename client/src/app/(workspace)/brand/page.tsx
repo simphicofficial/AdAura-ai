@@ -45,7 +45,6 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
   return (
     <BrandEditor
       key={scope}
-      scope={scope}
       values={profile.fields}
       revision={profile.revision}
       canEdit={profile.can_edit}

@@ -1,17 +1,21 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { apiError, requireSession } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
-import { brandFieldNames, brandSteps, stepOfFirstMissing } from "./fields";
+import { type BrandFieldName, brandFieldNames } from "./fields";
 
-export type BrandActionState = {
-  status: "idle" | "error" | "saved";
+type Failure = {
+  status: "error";
   code?: string;
   message?: string;
   fieldErrors?: Record<string, string>;
 };
+export type BrandActionState = Failure | { status: "idle" | "saved"; code?: undefined; message?: undefined; fieldErrors?: undefined };
+export type SetupResult = Failure | { status: "saved"; revision: number; message?: undefined; fieldErrors?: undefined };
+
+type Action = "save" | "skip" | "finish";
+type Fields = Partial<Record<BrandFieldName, string | null>>;
 
 const messages: Record<string, string> = {
   forbidden: "Only an Owner or Editor can change the brand profile.",
@@ -20,93 +24,65 @@ const messages: Record<string, string> = {
   read_only: "This business is read-only until billing is recovered.",
   invalid_input: "Check the highlighted fields and try again.",
   brand_unavailable: "The brand profile is not available right now. Try again.",
-  api_unavailable: "The campaign API is unavailable. Try again.",
+  api_unavailable: "AdAura could not be reached. Try again.",
+  membership_pending: "Your business is almost ready. Try again in a few seconds.",
 };
 
 const required = brandFieldNames.filter((name) => name !== "accent_color");
-type Intent = "save" | "continue" | "back" | "skip" | "finish";
-const intents = new Set<string>(["save", "continue", "back", "skip", "finish"]);
 
-/** The API reports brand field errors as `fields.<name>`; the form uses the bare name. */
-function errorBody(body: unknown): { code: string; fieldErrors: Record<string, string> } {
+/** The API reports brand field errors as `fields.<name>`; the forms use the bare name. */
+function failureOf(body: unknown): Failure {
   const { code, fieldErrors } = apiError(body);
   return {
+    status: "error",
     code,
+    message: messages[code] ?? "The brand profile could not be saved.",
     fieldErrors: Object.fromEntries(Object.entries(fieldErrors).map(([key, value]) => [key.replace(/^fields\./, ""), value])),
   };
 }
 
 /**
- * One server action for the onboarding steps and the Brand profile editor. The API decides
- * who may edit, whether the revision is current and whether the profile is complete.
+ * The one way to save the brand profile. The API decides who may edit, whether the revision is current
+ * and whether the profile is complete.
  */
-export async function saveBrand(_previous: BrandActionState, form: FormData): Promise<BrandActionState> {
-  await requireSession();
-
-  const intent = String(form.get("intent") ?? "save");
-  const mode = form.get("mode") === "wizard" ? "wizard" : "editor";
-  const stepNumber = Number(form.get("step"));
-  const step = Number.isInteger(stepNumber) && stepNumber >= 1 && stepNumber <= 4 ? stepNumber : 1;
-  const expectedRevision = Number(form.get("expected_revision"));
-  if (!intents.has(intent) || !Number.isInteger(expectedRevision) || expectedRevision < 0) {
-    return { status: "error", code: "invalid_input", message: messages.invalid_input };
-  }
-
-  // Only the fields this form rendered are sent, so a step never clears another step's values.
-  const fields: Record<string, string | null> = {};
-  for (const name of brandFieldNames) {
-    if (!form.has(name)) continue;
-    fields[name] = String(form.get(name) ?? "").trim() || null;
-  }
-
-  let action: "save" | "skip" | "finish" = intent === "skip" ? "skip" : intent === "finish" ? "finish" : "save";
-  if (mode === "editor" && intent === "save") {
-    // Saving the whole profile with every required field filled completes the setup.
-    action = required.every((name) => fields[name]) ? "finish" : "save";
-  }
-
-  let failure: BrandActionState | null = null;
-  let missing: string[] = [];
+async function putBrand(fields: Fields, action: Action, expectedRevision: number, returnStep: number | null): Promise<SetupResult> {
+  if (!Number.isInteger(expectedRevision) || expectedRevision < 0) return { status: "error", code: "invalid_input", message: messages.invalid_input };
   try {
     const client = await getAuthorizedApiClient();
-    const { error, response } = await client.PUT("/v1/brand", {
-      body: {
-        fields: fields as never,
-        action,
-        expected_revision: expectedRevision,
-        return_step: action === "skip" ? step : null,
-      },
+    const { data, error } = await client.PUT("/v1/brand", {
+      body: { fields: fields as never, action, expected_revision: expectedRevision, return_step: returnStep },
     });
-    if (error || !response.ok) {
-      const { code, fieldErrors } = errorBody(error);
-      missing = Object.keys(fieldErrors);
-      failure = {
-        status: "error",
-        code,
-        message: messages[code] ?? "The brand profile could not be saved.",
-        fieldErrors,
-      };
-    }
+    if (!data) return failureOf(error);
+    return { status: "saved", revision: data.revision };
   } catch {
-    failure = { status: "error", code: "api_unavailable", message: messages.api_unavailable };
+    return { status: "error", code: "api_unavailable", message: messages.api_unavailable };
   }
+}
 
-  if (failure) {
-    // Finishing with gaps sends the member to the first step that still needs an answer.
-    if (mode === "wizard" && action === "finish" && failure.code === "incomplete") {
-      const target = stepOfFirstMissing(missing) ?? 1;
-      redirect(`/onboarding?step=${target}&check=1`);
-    }
-    return failure;
-  }
+const tidy = (value: unknown) => String(value ?? "").trim() || null;
 
-  // The page re-renders with the new revision, so the next save is not reported as stale.
+/** The Brand profile page. Only the fields it sent are saved, so a hidden field is never cleared. */
+export async function saveBrand(_previous: BrandActionState, form: FormData): Promise<BrandActionState> {
+  await requireSession();
+  const fields: Fields = {};
+  for (const name of brandFieldNames) if (form.has(name)) fields[name] = tidy(form.get(name));
+  // Saving the whole profile with every required field filled completes the setup.
+  const action = required.every((name) => fields[name]) ? "finish" : "save";
+  const result = await putBrand(fields, action, Number(form.get("expected_revision")), null);
+  if (result.status !== "saved") return result;
+  // The pages re-render with the new revision, so the next save is not reported as stale.
   revalidatePath("/brand");
   revalidatePath("/desk");
-  if (mode === "editor") return { status: "saved" };
-  if (action === "skip") redirect("/desk?brand=deferred");
-  if (action === "finish") redirect("/desk?brand=complete");
-  const last = brandSteps.length;
-  const next = (intent as Intent) === "back" ? Math.max(1, step - 1) : Math.min(last, step + 1);
-  redirect(`/onboarding?step=${next}`);
+  return { status: "saved" };
+}
+
+/**
+ * One step of the setup. `step` counts from 0; a setup that is left opens there again. Nothing is revalidated
+ * here: that would re-render the setup page itself, which sends a finished setup to the Brand page.
+ */
+export async function saveSetup(answers: { action: Action; step: number; expectedRevision: number; fields: Fields }): Promise<SetupResult> {
+  await requireSession();
+  const fields: Fields = {};
+  for (const name of brandFieldNames) if (Object.hasOwn(answers.fields, name)) fields[name] = tidy(answers.fields[name]);
+  return putBrand(fields, answers.action, answers.expectedRevision, answers.action === "skip" ? answers.step + 1 : null);
 }

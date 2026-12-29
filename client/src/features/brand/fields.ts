@@ -27,6 +27,7 @@ export const brandFieldNames = [
   "monthly_budget",
 ] as const;
 export type BrandFieldName = (typeof brandFieldNames)[number];
+export type BrandValues = Partial<Record<BrandFieldName, string | null>>;
 
 const categories = ["Luxury prêt & unstitched", "Ready-to-wear", "Bridal & formal", "Modest wear", "Menswear", "Kidswear", "Accessories", "Footwear"];
 const voices = [
@@ -132,8 +133,8 @@ export const brandSteps: BrandStep[] = [
         name: "monthly_budget",
         label: "Approximate monthly advertising budget",
         kind: "budget",
-        placeholder: "e.g. 150000",
-        hint: "Drag to a common amount or type an exact one. The currency comes from your ad account when you launch a campaign.",
+        placeholder: "e.g. 500",
+        hint: "Drag to a common amount or type an exact one. The amount is in US dollars.",
       },
     ],
   },
@@ -148,17 +149,4 @@ export function labelOf(name: string): string {
     if (found) return found.label.replace(" (optional)", "");
   }
   return name;
-}
-
-/** The first onboarding step that holds a still-missing required field. */
-export function stepOfFirstMissing(missing: string[]): BrandStep["id"] | null {
-  for (const step of brandSteps) {
-    if (step.fields.some((field) => missing.includes(field.name))) return step.id;
-  }
-  return null;
-}
-
-export function clampStep(raw: string | undefined): BrandStep["id"] {
-  const value = Number(raw);
-  return (Number.isInteger(value) && value >= 1 && value <= 4 ? value : 1) as BrandStep["id"];
 }

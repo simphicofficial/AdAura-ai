@@ -10,11 +10,10 @@ export default function SignUpPage() {
   return (
     <AccountShell
       title="Create your account"
-      lead="Use your work email. Next you will name your business, then add your brand profile."
-      step="account"
+      lead="Use your work email. Next you will set up your business in three short steps."
       romanUrdu={{
         title: "Apna account banayein",
-        lead: "Apna kaam ka email dein. Phir business ka naam aur brand profile shamil karein.",
+        lead: "Apna kaam ka email dein. Phir teen chhote steps mein apna business set up karein.",
         after: (
           <p className="account-after">
             Pehle se account hai? <Link href="/sign-in">Sign in karein</Link>

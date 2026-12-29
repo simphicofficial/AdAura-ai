@@ -4,6 +4,7 @@ import { PageTitle } from "@/components/app/page";
 import { CardSkeleton } from "@/components/app/skeletons";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
+import { EmailChoices } from "@/features/notifications/email-choices";
 import { OrganizationSettings } from "@/features/organization/organization-settings";
 import { getAuthorizedApiClient, getMe, toFailure } from "@/server/api";
 
@@ -42,6 +43,11 @@ export default async function OrganizationPage() {
         settings={settings.data ?? null}
         members={team.data?.members ?? null}
         invitations={invitations?.data?.invitations ?? null}
+        emailChoices={
+          <Suspense fallback={<p>Loading your email choice…</p>}>
+            <EmailChoices />
+          </Suspense>
+        }
       />
     </Suspense>
   );

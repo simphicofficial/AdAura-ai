@@ -3,7 +3,6 @@
 import { useState, type ReactNode } from "react";
 import { TwinLogo } from "@/components/brand/twin-logo";
 import { CampaignShowcase } from "./campaign-showcase";
-import { OnboardingProgress, type OnboardingStep } from "./onboarding-progress";
 import "./account.css";
 
 /** Full-page account screen: the campaign showcase beside one Clerk form. */
@@ -11,16 +10,15 @@ type Copy = { title: string; lead: string; after?: ReactNode };
 
 export type AccountFrameProps = Copy & {
   romanUrdu?: Copy;
-  step?: OnboardingStep;
   aside?: ReactNode;
   children: ReactNode;
 };
 
-export function AccountFrame({ step, aside, children, romanUrdu, ...english }: AccountFrameProps) {
+export function AccountFrame({ aside, children, romanUrdu, ...english }: AccountFrameProps) {
   const [urdu, setUrdu] = useState(false);
   const { title, lead, after } = urdu && romanUrdu ? romanUrdu : english;
   return (
-    <main className="account" lang={urdu ? "ur-Latn" : "en"} data-step={step}>
+    <main className="account" lang={urdu ? "ur-Latn" : "en"}>
       {aside ?? <CampaignShowcase urdu={urdu} />}
       <section>
         <header>
@@ -33,7 +31,6 @@ export function AccountFrame({ step, aside, children, romanUrdu, ...english }: A
           )}
         </header>
         <div className="account-content">
-          {step && <OnboardingProgress current={step} urdu={urdu} />}
           <h1>{title}</h1>
           <p>{lead}</p>
           <div className="auth-form" lang="en">{children}</div>

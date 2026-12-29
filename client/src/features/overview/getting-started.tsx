@@ -1,3 +1,4 @@
+import { RESUME_SETUP } from "@/features/brand/setup";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CheckIcon } from "@/components/icons";
@@ -26,7 +27,7 @@ export function GettingStarted({ brandComplete, campaigns, canCreate }: { brandC
   const reached = (stages: string[]) => campaigns.some((c) => stages.includes(c.stage) || stageFamily(c.stage) === "live");
   const newest = campaigns[0] ? `/campaigns/${campaigns[0].id}` : "/campaigns/new";
   const tasks = [
-    { name: "Set up your brand", done: brandComplete, href: brandComplete ? "/brand" : "/onboarding" },
+    { name: "Set up your brand", done: brandComplete, href: brandComplete ? "/brand" : RESUME_SETUP },
     { name: "Create a campaign", done: campaigns.length > 0, href: "/campaigns/new" },
     { name: "Approve a campaign plan", done: reached(afterPlan), href: newest },
     { name: "Add product photos", done: reached(afterImages), href: newest },
@@ -34,7 +35,7 @@ export function GettingStarted({ brandComplete, campaigns, canCreate }: { brandC
   ];
   const done = tasks.filter((task) => task.done).length;
   // A Viewer follows the progress; only places that already exist are links.
-  const open = (href: string) => canCreate || (href !== "/campaigns/new" && href !== "/onboarding");
+  const open = (href: string) => canCreate || (href !== "/campaigns/new" && href !== RESUME_SETUP);
   return (
     <section aria-labelledby="started-title" className="rounded-[22px] border border-border bg-card p-5 shadow-card">
       <div className="flex items-center justify-between gap-3">

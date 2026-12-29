@@ -35,17 +35,3 @@ export function remember(key: string, value: string | null) {
     return false;
   }
 }
-
-export function setupDefaults(raw: string | null) {
-  try {
-    const values = JSON.parse(raw || "null")?.values;
-    const text = (key: string) => typeof values?.[key] === "string" ? String(values[key]) : "";
-    const products: string[] = Array.isArray(values?.products) ? values.products.filter((v: unknown) => typeof v === "string") : [];
-    return {
-      brand_name: text("brand"), product_description: products.join(", "),
-      fashion_category: products[0] === "Clothing" ? "Ready-to-wear" : products[0],
-      target_audience: text("audience"), primary_market: text("market"),
-      copy_language: text("language"), brand_voice: text("voice"), visual_treatment: text("style"),
-    };
-  } catch { return {}; }
-}

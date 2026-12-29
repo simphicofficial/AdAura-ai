@@ -1,20 +1,28 @@
-import { SetupPreview } from "./setup-preview";
+import { Setup } from "./setup-form";
 import { auth } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { toSetupValues } from "@/features/brand/setup";
 import { clerkConfigured } from "@/features/identity/clerk-config";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
 import { getAuthorizedApiClient, toFailure } from "@/server/api";
+import { isNewcomer } from "@/server/newcomer";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Set up your workspace" };
 
-export default async function OnboardingPage() {
+type Search = Promise<{ resume?: string }>;
+
+export default async function OnboardingPage({ searchParams }: { searchParams: Search }) {
   if (!clerkConfigured()) redirect("/sign-in");
   const { userId, orgId, redirectToSignIn } = await auth({ treatPendingAsSignedOut: false });
   if (!userId) return redirectToSignIn();
-  if (!orgId) redirect("/select-business");
+  // Somebody new has no business yet: the setup creates it.
+  if (!orgId) {
+    if (!(await isNewcomer(userId))) redirect("/select-business");
+    return <Setup userId={userId} business={null} values={{}} revision={0} startAt={0} />;
+  }
 
   let brand;
   try {
@@ -33,7 +41,19 @@ export default async function OnboardingPage() {
 
   if (!brand.data.can_edit) redirect("/desk");
 
-  // The API still has the four-step brand contract. Never submit preview fields to it.
-  const scope = [userId, orgId].join(":");
-  return <SetupPreview key={scope} storageKey={`adaura-setup-v1:${scope}`} />;
+  const { resume } = await searchParams;
+  // A finished profile is changed on its own page.
+  if (resume && brand.data.setup_state === "complete") redirect("/brand");
+
+  return (
+    <Setup
+      userId={userId}
+      business={orgId}
+      // Signing in leads here too: a business that has started its setup opens on the dashboard, unless its setup was asked for.
+      toDashboard={brand.data.setup_state !== "not_started" && !resume}
+      values={toSetupValues(brand.data.fields)}
+      revision={brand.data.revision}
+      startAt={Math.min(Math.max((brand.data.return_step ?? 1) - 1, 0), 2)}
+    />
+  );
 }
