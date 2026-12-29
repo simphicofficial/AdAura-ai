@@ -16,3 +16,14 @@ clerk_authorized_parties = ["http://localhost:3000"]
 budget_start = "2026-12-01T00:00:00Z"
 # After the first image is pushed (DEPLOYMENT.md, first setup):
 # api_image = "<registry>.azurecr.io/adaura-api@sha256:<digest>"
+
+# Real AI models (D58, D67). Store the keys first: DEPLOYMENT.md, "Real AI models on the MVP".
+# ai_models = {
+#   plan          = "gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite"
+#   copy          = "gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite"
+#   review        = "gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite"
+#   fashion_model = "cloudflare:flux-2-klein-4b,cloudflare:flux-1-schnell"
+#   fitting       = "cloudflare:flux-2-klein-4b"
+#   visual        = "cloudflare:flux-2-klein-4b"
+#   edit          = "cloudflare:flux-2-klein-4b"
+# }

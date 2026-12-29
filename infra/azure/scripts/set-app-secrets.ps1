@@ -1,12 +1,13 @@
 <#
 .SYNOPSIS
-  Store the secrets only the owner can copy from a provider dashboard, Clerk, Paddle and Resend, in
-  Key Vault without showing them (D45, D52, D56).
+  Store the secrets only the owner can copy from a provider dashboard, Clerk, Paddle, Resend, Gemini
+  and Cloudflare, in Key Vault without showing them (D45, D52, D56).
 .DESCRIPTION
   Asks, with hidden input, for the Clerk secret key (API keys, sk_test_...) and the webhook
   signing secret (Webhooks, whsec_...) of the development instance, and for the Paddle SANDBOX
   API key (pdl_sdbx_apikey_...) and the Paddle webhook destination's secret key, and for the
-  Resend API key (Sending access, re_...) and its webhook's signing secret. Press Enter to
+  Resend API key (Sending access, re_...) and its webhook's signing secret, and for the Gemini
+  key and the Cloudflare account ID and token (D58). Press Enter to
   skip one and keep what Key Vault has; until set, the API runs without that feature (503).
   -LocalEnv also writes the Paddle key to api/.env for local tests, replacing an earlier line.
   Nothing is printed or logged. Supabase secrets come from set-supabase-secrets.ps1, and the
@@ -26,6 +27,9 @@ $values = [ordered]@{
   "paddle-webhook-secret" = "Paddle webhook destination secret key (Enter to skip)"
   "resend-api-key"        = "Resend API key with Sending access (re_..., Enter to skip)"
   "resend-webhook-secret" = "Resend webhook signing secret (whsec_..., Enter to skip)"
+  "gemini-api-key"        = "Gemini API key (Enter to skip)"
+  "cloudflare-account-id" = "Cloudflare account ID (32 letters and digits, Enter to skip)"
+  "cloudflare-api-token"  = "Cloudflare API token for Workers AI (Enter to skip)"
 }
 $prefixes = @{
   "paddle-api-key"        = "pdl_sdbx_apikey_"

@@ -418,6 +418,11 @@ Evidence, read on 26 December 2026: in [LinkedIn's one-week test](https://www.li
 - **For P4:** a Failed or Rejected campaign counts as live here, because something may exist at Meta. When publishing is built, decide whether one with nothing at Meta can be deleted.
 - **For P7:** data purge must decide when the hidden rows and their files are removed.
 
+**D67 · Real AI models on the MVP test site · Owner decision, 29 December 2026 · amends D58.** The live site runs real models instead of fixtures: Gemini 3.5 Flash-Lite (3.1 as backup) for plans, ad text and scores, and Cloudflare FLUX.2 Klein 4B for pictures (FLUX.1 Schnell as backup for fashion models only).
+- **Why.** Fixture pictures are coloured blocks marked FIXTURE, which cannot be shown to anyone.
+- **What it is not.** These are free plans, so this is for the test site with made-up brands and photos. The launch models and a paid plan are still to be chosen, and `production` still refuses both.
+- **Where.** The keys are in Key Vault, the choice is in `ai_models` and `infra/azure/scripts/set-ai-models.sh`; steps in [DEPLOYMENT](DEPLOYMENT.md#real-ai-models-on-the-mvp-d58-d67).
+
 **D68 · The studio's drafts are rewritten by the text model · Owner decision, 29 December 2026 · FR-057, FR-060, FR-063.** The owner asked for real AI everywhere, so "Regenerate draft" on Photos & ads no longer builds sentences in the browser.
 - **What it does.** The member's goal, product difference, competitor and their message become one `guidance` text on the existing `regenerate` action. The model gets it in the same data section as a reviewer's suggestion (`copy.revise.v3`), never as an instruction.
 - **One text, one credit.** FR-063 regenerates a chosen item. The two other drafts stay as they are, the price is on the button, and nothing is charged when no usable text comes back.

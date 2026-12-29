@@ -17,7 +17,7 @@ locals {
       services = ["scheduler", "batch"]
       # A running VM keeps the list it was built with (custom_data is ignored after creation);
       # DEPLOYMENT.md says how to add a secret to it.
-      secrets = ["worker-database-url", "redis-url", "supabase-secret-key", "gemini-api-key", "redis-password", "backup-database-url", "paddle-api-key", "resend-api-key"]
+      secrets = ["worker-database-url", "redis-url", "supabase-secret-key", "gemini-api-key", "redis-password", "backup-database-url", "paddle-api-key", "resend-api-key", "cloudflare-account-id", "cloudflare-api-token"]
       # Only the scheduler and the batch worker write and send emails (D56).
       config = {
         ADAURA_EMAIL_PROVIDER       = var.email_provider
@@ -30,7 +30,7 @@ locals {
       size     = var.media_vm_size
       ip       = local.media_ip
       services = ["interactive"]
-      secrets  = ["worker-database-url", "redis-url", "supabase-secret-key", "gemini-api-key"]
+      secrets  = ["worker-database-url", "redis-url", "supabase-secret-key", "gemini-api-key", "cloudflare-account-id", "cloudflare-api-token"]
       config   = {}
     }
   }
