@@ -148,3 +148,22 @@ async def tenant_transaction(
     """A transaction whose RLS context is ``member``'s business and user, and nothing else."""
     async with _transaction(pool, _member_context(member)) as conn:
         yield conn
+
+
+@asynccontextmanager
+async def tenant_read(
+    pool: AsyncConnectionPool, member: Member
+) -> AsyncIterator[AsyncConnection]:
+    """``tenant_transaction`` for a request that only reads: two network trips when nothing in
+    the block waits for an earlier answer, one more for each step that does.
+
+    Statements are sent without waiting, so read each result after sending every statement
+    that does not depend on it, or give the loaders to ``together``. The database refuses a
+    write here: its count and its errors would arrive too late to act on.
+    """
+    context = _member_context(member)
+    async with pool.connection() as conn, conn.pipeline():
+        await conn.execute("begin read only")
+        await conn.execute(context.sql, context.params)
+        yield conn
+        await conn.execute("commit")

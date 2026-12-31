@@ -346,11 +346,11 @@ async def get_campaign_prefill(request: Request, member: CurrentMember) -> Prefi
 async def get_campaign(request: Request, campaign_id: UUID,
                        member: CurrentMember) -> CampaignDetail:
     """Full campaign detail with its brand snapshot and status history (FR-093)."""
-    store = _store(request)
-    found = await store.get(member, campaign_id)
+    found = await _store(request).detail(member, campaign_id)
     if found is None:
         raise _not_found()
-    return _detail(found, member, await store.history(member, campaign_id))
+    campaign, history = found
+    return _detail(campaign, member, history)
 
 
 @router.patch("/campaigns/{campaign_id}", response_model=CampaignDetail,

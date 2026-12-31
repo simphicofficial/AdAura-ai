@@ -5,10 +5,12 @@ from enum import Enum
 from typing import Any, Protocol
 from uuid import UUID
 
+from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.postgres import fetch_one, together
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 from adaura.domain.brand.profile import (
     FIELD_NAMES,
     BrandFields,
@@ -65,31 +67,32 @@ def _plain(value: Any) -> Any:
     return value
 
 
+async def load_brand(conn: AsyncConnection, business_id: UUID) -> BrandState:
+    profile, business = await together(
+        conn,
+        fetch_one(conn, f"select {_READ} from adaura.brand_profiles where business_id = %s",  # noqa: S608 -- constant column list, values bound
+                  (business_id,)),
+        fetch_one(conn, "select name from adaura.businesses where id = %s", (business_id,)),
+    )
+    if profile is not None:
+        return _state(profile)
+    # Nothing saved yet: offer the business name as a starting point.
+    return BrandState(
+        fields=BrandFields(brand_name=business[0] if business else None),
+        setup_state=SetupState.NOT_STARTED,
+        return_step=None,
+        revision=0,
+        version=0,
+    )
+
+
 class PostgresBrandStore:
     def __init__(self, pool: AsyncConnectionPool) -> None:
         self._pool = pool
 
     async def get(self, member: Member) -> BrandState:
-        async with tenant_transaction(self._pool, member) as conn:
-            cursor = await conn.execute(
-                f"select {_READ} from adaura.brand_profiles where business_id = %s",  # noqa: S608 -- constant column list, values bound
-                (member.business_id,),
-            )
-            row = await cursor.fetchone()
-            if row is not None:
-                return _state(row)
-            # Nothing saved yet: offer the business name as a starting point.
-            cursor = await conn.execute(
-                "select name from adaura.businesses where id = %s", (member.business_id,)
-            )
-            business = await cursor.fetchone()
-        return BrandState(
-            fields=BrandFields(brand_name=business[0] if business else None),
-            setup_state=SetupState.NOT_STARTED,
-            return_step=None,
-            revision=0,
-            version=0,
-        )
+        async with tenant_read(self._pool, member) as conn:
+            return await load_brand(conn, member.business_id)
 
     async def save(self, member: Member, plan: SavePlan, expected_revision: int) -> BrandState:
         values = [_param(getattr(plan.fields, name)) for name in FIELD_NAMES]

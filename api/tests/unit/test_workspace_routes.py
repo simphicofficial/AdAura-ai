@@ -5,10 +5,11 @@ from uuid import UUID, uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from test_identity_routes import FakeTeam, team_member
+from test_identity_routes import team_member
 
 from adaura.adapters.notifications import Notification
 from adaura.adapters.tenancy import Member
+from adaura.adapters.workspace import WorkspaceSummary
 from adaura.api.dependencies.auth import current_member
 from adaura.api.errors import install_error_handlers
 from adaura.api.routes.billing import router as billing_router
@@ -51,13 +52,10 @@ class Notifications:
         self.rows[notification_id] = (member.user_id, updated)
         return updated
 
-    async def unread_count(self, member: Member) -> int:
-        return sum(1 for n in self._mine(member) if n.read_at is None)
 
-
-class Events:
-    async def last_sequence(self, member: Member) -> int:
-        return 42
+class Workspace:
+    async def summary(self, member: Member) -> WorkspaceSummary:
+        return WorkspaceSummary("Business", Usage(PLAN, 1, 0, 90, 50, 250), 1, 42)
 
 
 def build(role: MemberRole = MemberRole.VIEWER) -> tuple[TestClient, Member, Notifications]:
@@ -68,10 +66,9 @@ def build(role: MemberRole = MemberRole.VIEWER) -> tuple[TestClient, Member, Not
     app.include_router(router)
     app.include_router(billing_router)
     notes = Notifications(me.user_id)
-    app.state.team = FakeTeam([row])
     app.state.entitlements = Entitlements()
     app.state.notifications = notes
-    app.state.events = Events()
+    app.state.workspace = Workspace()
     app.dependency_overrides[current_member] = lambda: me
     return TestClient(app), me, notes
 

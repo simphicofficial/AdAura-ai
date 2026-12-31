@@ -60,6 +60,11 @@ class FakeCampaigns:
     async def get(self, member: Member, campaign_id: UUID) -> Campaign | None:
         return self.rows.get(campaign_id) if member.business_id == BUSINESS else None
 
+    async def detail(self, member: Member,
+                     campaign_id: UUID) -> tuple[Campaign, list[StatusChange]] | None:
+        found = await self.get(member, campaign_id)
+        return (found, await self.history(member, campaign_id)) if found else None
+
     async def history(self, member: Member, campaign_id: UUID) -> list[StatusChange]:
         found = self.rows[campaign_id]
         return [StatusChange(None, CampaignStatus.DRAFT, found.created_by, found.created_at)]

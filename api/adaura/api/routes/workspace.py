@@ -8,11 +8,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
-from adaura.adapters.entitlements import EntitlementStore
-from adaura.adapters.events import EventStore
 from adaura.adapters.notifications import Notification, NotificationStore
-from adaura.adapters.team import TeamStore
 from adaura.adapters.tenancy import Member
+from adaura.adapters.workspace import WorkspaceStore
 from adaura.api.dependencies.auth import current_member
 from adaura.api.dependencies.guards import READS, WRITES
 from adaura.api.errors import ApiError
@@ -100,20 +98,17 @@ def _notification_out(n: Notification) -> NotificationOut:
 
 @router.get("/workspace", response_model=WorkspaceResponse, dependencies=READS)
 async def get_workspace(request: Request, member: CurrentMember) -> WorkspaceResponse:
-    team: TeamStore = _state(request, "team")
-    entitlements: EntitlementStore = _state(request, "entitlements")
-    notifications: NotificationStore = _state(request, "notifications")
-    events: EventStore = _state(request, "events")
-    profile = await team.profile(member)
+    store: WorkspaceStore = _state(request, "workspace")
+    summary = await store.summary(member)
     return WorkspaceResponse(
         business_id=member.business_id,
-        business_name=profile.business_name,
+        business_name=summary.business_name,
         user_id=member.user_id,
         role=member.role.value,
         capabilities=sorted(c.value for c in capabilities(member.role)),
-        usage=usage_out(await entitlements.usage(member)),
-        unread_notifications=await notifications.unread_count(member),
-        last_event_id=await events.last_sequence(member),
+        usage=usage_out(summary.usage),
+        unread_notifications=summary.unread_notifications,
+        last_event_id=summary.last_event_id,
     )
 
 

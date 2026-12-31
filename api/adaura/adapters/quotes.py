@@ -11,7 +11,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from psycopg import AsyncConnection
@@ -19,7 +19,8 @@ from psycopg_pool import AsyncConnectionPool
 
 from adaura.adapters.ai_usage import spend_today
 from adaura.adapters.credits import Reservation, reserve_credits
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.postgres import together
+from adaura.adapters.tenancy import Member, tenant_read
 from adaura.domain.billing.credits import InsufficientCredits, UnpricedOperation
 from adaura.domain.billing.spend_guard import Caps, check
 from adaura.domain.creative.generation import (
@@ -138,23 +139,31 @@ class PaidRefused(Exception):
         self.retry_after = retry_after
 
 
-async def read_quote(conn: AsyncConnection, business_id: UUID, operation: str) -> Quote:
-    """The active rate, chosen exactly as ``reserve_credits`` chooses it, and the balance."""
+async def _rate(conn: AsyncConnection, operation: str) -> tuple[Any, ...] | None:
     cursor = await conn.execute(
         "select version, credits from adaura.operation_rates"  # noqa: S608 -- constant rule
         f" where operation = %s and {_IN_FORCE} order by version desc limit 1",
         (operation,),
     )
-    rate = await cursor.fetchone()
-    if rate is None:
-        raise UnpricedOperation
+    return await cursor.fetchone()
+
+
+async def _available(conn: AsyncConnection, business_id: UUID) -> int:
     cursor = await conn.execute(
         "select monthly_available + top_up_available from adaura.credit_balances"
         " where business_id = %s",
         (business_id,),
     )
     balance = await cursor.fetchone()
-    return Quote(operation, int(rate[1]), int(rate[0]), max(int(balance[0]), 0) if balance else 0)
+    return max(int(balance[0]), 0) if balance else 0
+
+
+async def read_quote(conn: AsyncConnection, business_id: UUID, operation: str) -> Quote:
+    """The active rate, chosen exactly as ``reserve_credits`` chooses it, and the balance."""
+    rate, available = await together(conn, _rate(conn, operation), _available(conn, business_id))
+    if rate is None:
+        raise UnpricedOperation
+    return Quote(operation, int(rate[1]), int(rate[0]), available)
 
 
 async def read_rates(conn: AsyncConnection) -> list[Rate]:
@@ -206,16 +215,16 @@ async def quote_set(conn: AsyncConnection, business_id: UUID, visuals: int, *,
     """Price ``visuals`` visual slots and, with ``copy``, the copy set. For a new set the
     affordable target is looked for among the allowed set sizes; for a retry, among 1 to the
     number of missing visuals."""
+    visual, text = await together(conn, read_quote(conn, business_id, VISUAL_OPERATION),
+                                  read_quote(conn, business_id, COPY_OPERATION))
+    available = visual.available
     lines: list[QuoteLine] = []
-    available = 0
     visual_rate = copy_cost = 0
     if visuals > 0 or new:
-        visual = await read_quote(conn, business_id, VISUAL_OPERATION)
-        visual_rate, available = visual.credits, visual.available
+        visual_rate = visual.credits
         lines.append(QuoteLine(VISUAL_OPERATION, visuals, visual.credits, visual.rate_version))
     if copy:
-        text = await read_quote(conn, business_id, COPY_OPERATION)
-        copy_cost, available = text.credits, text.available
+        copy_cost = text.credits
         lines.append(QuoteLine(COPY_OPERATION, 1, text.credits, text.rate_version))
     sizes = range(MAX_VISUALS, MIN_VISUALS - 1, -1) if new else range(visuals, 0, -1)
     affordable = next((size for size in sizes
@@ -259,9 +268,9 @@ class QuoteStore:
         self._pool = pool
 
     async def quote(self, member: Member, operation: str) -> Quote:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             return await read_quote(conn, member.business_id, operation)
 
     async def rates(self, member: Member) -> list[Rate]:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             return await read_rates(conn)

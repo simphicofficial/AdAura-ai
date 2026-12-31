@@ -29,8 +29,9 @@ from psycopg_pool import AsyncConnectionPool
 from adaura.adapters.content_state import invalidate_content
 from adaura.adapters.fittings import supersede_stale
 from adaura.adapters.jobs import enqueue_job
+from adaura.adapters.postgres import fetch_all, fetch_one, together
 from adaura.adapters.storage import ObjectStore
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 from adaura.domain.campaigns.jobs import QueuePool, RetryPolicy
 from adaura.domain.creative.assets import (
     UPLOAD_KINDS,
@@ -139,20 +140,18 @@ async def _audit(conn: AsyncConnection, member: Member, action: str, target_type
 
 async def _creative_input(conn: AsyncConnection, business_id: UUID,
                           campaign_id: UUID) -> CreativeInput:
-    cursor = await conn.execute(
-        "select revision, updated_at from adaura.campaign_creative_inputs"
-        " where business_id = %s and campaign_id = %s",
-        (business_id, campaign_id),
+    head, chosen = await together(
+        conn,
+        fetch_one(conn, "select revision, updated_at from adaura.campaign_creative_inputs"
+                  " where business_id = %s and campaign_id = %s", (business_id, campaign_id)),
+        fetch_all(conn, "select asset_id, position, is_primary"
+                  " from adaura.campaign_creative_input_images"
+                  " where business_id = %s and campaign_id = %s order by position",
+                  (business_id, campaign_id)),
     )
-    head = await cursor.fetchone()
     if head is None:
         return CreativeInput(campaign_id, 0, (), None)
-    cursor = await conn.execute(
-        "select asset_id, position, is_primary from adaura.campaign_creative_input_images"
-        " where business_id = %s and campaign_id = %s order by position",
-        (business_id, campaign_id),
-    )
-    images = tuple(InputImage(r[0], r[1], r[2]) for r in await cursor.fetchall())
+    images = tuple(InputImage(r[0], r[1], r[2]) for r in chosen)
     return CreativeInput(campaign_id, head[0], images, head[1])
 
 
@@ -238,7 +237,7 @@ class PostgresAssetStore:
         # Without a kind the list is the member's own uploads; generated images are asked for
         # by name.
         kinds = [kind.value] if kind else sorted(k.value for k in UPLOAD_KINDS)
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             cursor = await conn.execute(
                 f"select {_COLUMNS} from adaura.assets where business_id = %s"  # noqa: S608 -- constant column list, values bound
                 " and kind = any(%s) and (%s::text is null or status = %s)"
@@ -249,14 +248,14 @@ class PostgresAssetStore:
             return [asset_of(row) for row in await cursor.fetchall()]
 
     async def get(self, member: Member, asset_id: UUID) -> Asset | None:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             return await _asset(conn, member.business_id, asset_id)
 
     async def view(self, member: Member, asset_id: UUID, rendition: Rendition) -> ViewLink:
         if rendition not in VIEWABLE:
             raise AssetRefused("not_found")
         column = "clean_key" if rendition is Rendition.CLEAN else "preview_key"
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             cursor = await conn.execute(
                 f"select status, {column}, removed_at from adaura.assets"  # noqa: S608 -- one of two constant column names
                 " where business_id = %s and id = %s",
@@ -275,14 +274,16 @@ class PostgresAssetStore:
         return ViewLink(url, VIEW_TTL_SECONDS)
 
     async def creative_input(self, member: Member, campaign_id: UUID) -> CreativeInput:
-        async with tenant_transaction(self._pool, member) as conn:
-            cursor = await conn.execute(
-                "select 1 from adaura.campaigns where business_id = %s and id = %s",
-                (member.business_id, campaign_id),
+        async with tenant_read(self._pool, member) as conn:
+            campaign, found = await together(
+                conn,
+                fetch_one(conn, "select 1 from adaura.campaigns where business_id = %s and id = %s",
+                          (member.business_id, campaign_id)),
+                _creative_input(conn, member.business_id, campaign_id),
             )
-            if await cursor.fetchone() is None:
-                raise AssetRefused("not_found")
-            return await _creative_input(conn, member.business_id, campaign_id)
+        if campaign is None:
+            raise AssetRefused("not_found")
+        return found
 
     async def save_creative_input(self, member: Member, campaign_id: UUID,
                                   asset_ids: list[UUID], primary: UUID,

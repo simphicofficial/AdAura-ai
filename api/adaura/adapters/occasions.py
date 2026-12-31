@@ -4,6 +4,7 @@ The loaders take a connection so the API (``tenant_transaction``) and the worker
 (``business_transaction``) read through the same row-level security.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Protocol
@@ -14,7 +15,9 @@ from psycopg import errors as pg_errors
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.brand import load_brand
+from adaura.adapters.postgres import together
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 from adaura.domain.planning.occasions import (
     DEFAULT_SETTINGS,
     CatalogOccasion,
@@ -29,6 +32,7 @@ from adaura.domain.planning.occasions import (
 )
 
 MAX_CUSTOM_OCCASIONS = 200
+Window = tuple[date, date]
 
 
 async def load_settings(conn: AsyncConnection) -> Settings:
@@ -89,8 +93,17 @@ class Calendar:
 
 
 async def load_calendar(conn: AsyncConnection, start: date, end: date) -> Calendar:
-    return Calendar(await load_settings(conn), await load_catalog(conn),
-                    await load_customs(conn, start, end), await load_overrides(conn))
+    return Calendar(*await together(conn, load_settings(conn), load_catalog(conn),
+                                    load_customs(conn, start, end), load_overrides(conn)))
+
+
+@dataclass(frozen=True)
+class CalendarPage:
+    """What the occasions screen shows: the calendar of one window, and the name hashtags use."""
+
+    calendar: Calendar
+    window: Window
+    brand_name: str | None
 
 
 async def _audit(conn: AsyncConnection, member: Member, action: str, target_type: str,
@@ -110,7 +123,8 @@ class OccasionStore(Protocol):
     async def save_settings(self, member: Member, region: Region, timezone: str,
                             expected_revision: int) -> Settings: ...
 
-    async def calendar(self, member: Member, start: date, end: date) -> Calendar: ...
+    async def page(self, member: Member,
+                   window: Callable[[Settings], Window]) -> CalendarPage: ...
 
     async def catalog_occasion(self, member: Member,
                                occasion_id: UUID) -> CatalogOccasion | None: ...
@@ -130,7 +144,7 @@ class PostgresOccasionStore:
         self._pool = pool
 
     async def settings(self, member: Member) -> Settings:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             return await load_settings(conn)
 
     async def save_settings(self, member: Member, region: Region, timezone: str,
@@ -166,13 +180,17 @@ class PostgresOccasionStore:
         except pg_errors.InvalidParameterValue as error:
             raise OccasionRefused("invalid_timezone", ("timezone",)) from error
 
-    async def calendar(self, member: Member, start: date, end: date) -> Calendar:
-        async with tenant_transaction(self._pool, member) as conn:
-            return await load_calendar(conn, start, end)
+    async def page(self, member: Member, window: Callable[[Settings], Window]) -> CalendarPage:
+        """``window`` chooses the first and last day from the business's own settings."""
+        async with tenant_read(self._pool, member) as conn:
+            chosen = window(await load_settings(conn))
+            calendar, brand = await together(conn, load_calendar(conn, *chosen),
+                                             load_brand(conn, member.business_id))
+        return CalendarPage(calendar, chosen, brand.fields.brand_name)
 
     async def catalog_occasion(self, member: Member,
                                occasion_id: UUID) -> CatalogOccasion | None:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             cursor = await conn.execute(f"{_CATALOG} where id = %s",  # noqa: S608 -- constant query, values bound
                                         (occasion_id,))
             row = await cursor.fetchone()

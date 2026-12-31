@@ -75,7 +75,7 @@ async def member_of(pool: AsyncConnectionPool, t: Tenants, business: str, person
 
 
 async def shown(store: PostgresOccasionStore, member: Member, key: str):  # type: ignore[no-untyped-def]
-    calendar = await store.calendar(member, *MARCH)
+    calendar = (await store.page(member, lambda _: MARCH)).calendar
     found = expand(calendar.catalog, calendar.customs, calendar.overrides,
                    calendar.settings.region, MARCH, date(2026, 3, 6))
     return [o for o in found if o.key == key or (key == "custom" and o.custom)]
@@ -87,7 +87,7 @@ def test_an_override_changes_one_business_and_keeps_the_estimate(
     async def scenario(api: AsyncConnectionPool, _: AsyncConnectionPool, t: Tenants) -> None:
         owner_a, owner_b = await member_of(api, t, "a", "u1"), await member_of(api, t, "b", "u4")
         store = PostgresOccasionStore(api)
-        calendar = await store.calendar(owner_a, *MARCH)
+        calendar = (await store.page(owner_a, lambda _: MARCH)).calendar
         eid = next(o for o in calendar.catalog if o.key == "eid_ul_fitr")
         assert len(calendar.catalog) == 18
 

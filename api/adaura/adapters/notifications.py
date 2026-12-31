@@ -8,7 +8,7 @@ from uuid import UUID
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 from adaura.domain.campaigns.notifications import outcome_notice
 
 
@@ -46,12 +46,18 @@ async def notify_job_outcome(conn: AsyncConnection, job_id: UUID) -> None:
     )
 
 
+async def count_unread(conn: AsyncConnection) -> int:
+    """The signed-in member's own unread notifications: RLS shows no one else's."""
+    cursor = await conn.execute(
+        "select count(*) from adaura.notifications where read_at is null")
+    row = await cursor.fetchone()
+    return int(row[0]) if row else 0
+
+
 class NotificationStore(Protocol):
     async def list(self, member: Member, unread_only: bool, limit: int) -> list[Notification]: ...
 
     async def mark_read(self, member: Member, notification_id: UUID) -> Notification | None: ...
-
-    async def unread_count(self, member: Member) -> int: ...
 
 
 _COLUMNS = "id, kind, title, body, link, job_id, created_at, read_at"
@@ -66,7 +72,7 @@ class PostgresNotificationStore:
         self._pool = pool
 
     async def list(self, member: Member, unread_only: bool, limit: int) -> list[Notification]:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             cursor = await conn.execute(
                 f"select {_COLUMNS} from adaura.notifications"  # noqa: S608 -- constant columns
                 " where (not %s or read_at is null) order by created_at desc limit %s",
@@ -83,11 +89,3 @@ class PostgresNotificationStore:
             )
             row = await cursor.fetchone()
         return _row(row) if row else None
-
-    async def unread_count(self, member: Member) -> int:
-        async with tenant_transaction(self._pool, member) as conn:
-            cursor = await conn.execute(
-                "select count(*) from adaura.notifications where read_at is null"
-            )
-            row = await cursor.fetchone()
-        return int(row[0]) if row else 0

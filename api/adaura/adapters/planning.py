@@ -28,7 +28,8 @@ from psycopg_pool import AsyncConnectionPool
 from adaura.adapters.credits import reserve_credits
 from adaura.adapters.jobs import enqueue_job
 from adaura.adapters.occasions import load_settings
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.postgres import fetch_all, fetch_one, together
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 from adaura.domain.campaigns.jobs import QueuePool, RetryPolicy
 from adaura.domain.planning.occasions import local_today
 from adaura.domain.planning.plans import (
@@ -280,20 +281,18 @@ class PostgresPlanStore:
         return job_id
 
     async def versions(self, member: Member, campaign_id: UUID) -> list[PlanVersion] | None:
-        async with tenant_transaction(self._pool, member) as conn:
-            cursor = await conn.execute(
-                "select 1 from adaura.campaigns where id = %s", (campaign_id,))
-            if await cursor.fetchone() is None:
-                return None
-            cursor = await conn.execute(
-                f"{_VERSION} where campaign_id = %s order by version desc limit 50",  # noqa: S608 -- constant query, values bound
-                (campaign_id,),
+        async with tenant_read(self._pool, member) as conn:
+            campaign, versions = await together(
+                conn,
+                fetch_one(conn, "select 1 from adaura.campaigns where id = %s", (campaign_id,)),
+                fetch_all(conn, f"{_VERSION} where campaign_id = %s order by version desc limit 50",  # noqa: S608 -- constant query, values bound
+                          (campaign_id,)),
             )
-            return [_version(r) for r in await cursor.fetchall()]
+        return [_version(r) for r in versions] if campaign is not None else None
 
     async def version(self, member: Member, campaign_id: UUID,
                       version: int) -> PlanVersion | None:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             cursor = await conn.execute(
                 f"{_VERSION} where campaign_id = %s and version = %s",  # noqa: S608 -- constant query, values bound
                 (campaign_id, version),
@@ -302,7 +301,7 @@ class PostgresPlanStore:
         return _version(row) if row else None
 
     async def approvals(self, member: Member, campaign_id: UUID) -> list[Approval]:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             return await gate_decisions(conn, member.business_id, campaign_id, "g1")
 
     async def edit(self, member: Member, campaign_id: UUID, version: int,

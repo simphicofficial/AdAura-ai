@@ -15,7 +15,7 @@ from uuid import UUID
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
-from adaura.adapters.tenancy import Member, business_transaction, tenant_transaction
+from adaura.adapters.tenancy import Member, business_transaction, tenant_read
 from adaura.domain.billing.ai_prices import PRICE_TABLE_VERSION, estimate_usd_micros
 from adaura.domain.billing.spend_guard import Spend
 
@@ -138,5 +138,5 @@ class PostgresSpendReader:
         self._pool = pool
 
     async def today(self, member: Member) -> Spend:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             return await spend_today(conn)

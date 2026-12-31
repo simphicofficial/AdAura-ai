@@ -13,7 +13,7 @@ from uuid import UUID
 from psycopg import errors
 from psycopg_pool import AsyncConnectionPool
 
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 
 Kind = Literal["subscription", "top_up"]
 
@@ -104,7 +104,7 @@ class PostgresBillingStore:
         return [CatalogItem(*row) for row in rows]
 
     async def subscription(self, member: Member) -> SubscriptionSummary | None:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             row = await (await conn.execute(
                 "select s.paddle_subscription_id, s.paddle_customer_id, p.code, s.status::text,"
                 " s.current_period_end, s.next_billed_at, s.scheduled_change,"
@@ -119,7 +119,7 @@ class PostgresBillingStore:
 
     async def upgrade_credits(self, member: Member, plan: CatalogItem) -> int:
         """The credits an upgrade to ``plan`` would add now, by the formula the grant uses."""
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             row = await (await conn.execute(
                 "select adaura.upgrade_credits(adaura.effective_plan(s.id), %s,"
                 " s.current_period_start, s.current_period_end, now())"
@@ -130,7 +130,7 @@ class PostgresBillingStore:
         return int(row[0]) if row else 0
 
     async def reusable_session(self, member: Member, plan: CatalogItem) -> Session | None:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             row = await (await conn.execute(
                 "select id, paddle_transaction_id from adaura.checkout_sessions"
                 " where business_id = %s and plan_id = %s and status = 'open'"
@@ -178,7 +178,7 @@ class PostgresBillingStore:
             )
 
     async def customer(self, member: Member) -> str | None:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             row = await (await conn.execute(
                 "select paddle_customer_id from adaura.paddle_customers where business_id = %s",
                 (member.business_id,),

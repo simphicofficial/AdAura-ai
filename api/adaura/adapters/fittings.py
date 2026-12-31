@@ -24,8 +24,9 @@ from psycopg_pool import AsyncConnectionPool
 from adaura.adapters.content_state import invalidate_content, is_generating
 from adaura.adapters.jobs import enqueue_job
 from adaura.adapters.models import CREATIVE_POLICY, load_model
+from adaura.adapters.postgres import fetch_one, together
 from adaura.adapters.quotes import FITTING_OPERATION, PaidGate, admit, hold
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 from adaura.domain.campaigns.jobs import QueuePool
 from adaura.domain.creative.fitting import (
     ON_MODEL,
@@ -114,18 +115,16 @@ class Overview:
 
 async def load_inputs(conn: AsyncConnection, business_id: UUID, campaign_id: UUID,
                       lock: bool = False) -> FittingInputs | None:
-    cursor = await conn.execute(_CAMPAIGN_LOCKED if lock else _CAMPAIGN,
-                                (business_id, campaign_id))
-    row = await cursor.fetchone()
+    row, primary = await together(
+        conn,
+        fetch_one(conn, _CAMPAIGN_LOCKED if lock else _CAMPAIGN, (business_id, campaign_id)),
+        fetch_one(conn, "select asset_id from adaura.campaign_creative_input_images"
+                  " where business_id = %s and campaign_id = %s and is_primary",
+                  (business_id, campaign_id)),
+    )
     if row is None:
         return None
     model = await load_model(conn, business_id, row[3]) if row[3] else None
-    cursor = await conn.execute(
-        "select asset_id from adaura.campaign_creative_input_images"
-        " where business_id = %s and campaign_id = %s and is_primary",
-        (business_id, campaign_id),
-    )
-    primary = await cursor.fetchone()
     return FittingInputs(row[0], row[1] in EDITABLE_STATUSES, int(row[2]), model,
                          primary[0] if primary else None)
 
@@ -141,6 +140,13 @@ async def load_fittings(conn: AsyncConnection, business_id: UUID,
         (business_id, campaign_id, MAX_FITTINGS),
     )
     return tuple(fitting_of(row) for row in await cursor.fetchall())
+
+
+async def load_overview(conn: AsyncConnection, business_id: UUID,
+                        campaign_id: UUID) -> Overview | None:
+    inputs, fittings = await together(conn, load_inputs(conn, business_id, campaign_id),
+                                      load_fittings(conn, business_id, campaign_id))
+    return Overview(campaign_id, inputs, fittings) if inputs is not None else None
 
 
 async def load_fitting(conn: AsyncConnection, business_id: UUID, fitting_id: UUID,
@@ -206,10 +212,9 @@ class PostgresFittingStore:
 
     async def _overview(self, conn: AsyncConnection, member: Member,
                         campaign_id: UUID) -> Overview:
-        inputs = await load_inputs(conn, member.business_id, campaign_id)
-        assert inputs is not None
-        return Overview(campaign_id, inputs,
-                        await load_fittings(conn, member.business_id, campaign_id))
+        found = await load_overview(conn, member.business_id, campaign_id)
+        assert found is not None
+        return found
 
     async def select_model(self, member: Member, campaign_id: UUID, model_id: UUID | None,
                            expected_revision: int) -> Overview:
@@ -284,12 +289,8 @@ class PostgresFittingStore:
         return fitting, job_id
 
     async def overview(self, member: Member, campaign_id: UUID) -> Overview | None:
-        async with tenant_transaction(self._pool, member) as conn:
-            inputs = await load_inputs(conn, member.business_id, campaign_id)
-            if inputs is None:
-                return None
-            return Overview(campaign_id, inputs,
-                            await load_fittings(conn, member.business_id, campaign_id))
+        async with tenant_read(self._pool, member) as conn:
+            return await load_overview(conn, member.business_id, campaign_id)
 
     async def decide(self, member: Member, campaign_id: UUID, fitting_id: UUID,
                      decision: Decision, expected_revision: int) -> Fitting:

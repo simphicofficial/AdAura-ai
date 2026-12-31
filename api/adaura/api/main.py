@@ -40,6 +40,7 @@ from adaura.adapters.studio import PostgresStudioStore
 from adaura.adapters.team import PostgresTeamStore
 from adaura.adapters.telemetry import configure_telemetry, instrument_app
 from adaura.adapters.tenancy import PostgresMemberStore
+from adaura.adapters.workspace import PostgresWorkspaceStore
 from adaura.api.dependencies.auth import identity_config
 from adaura.api.errors import install_error_handlers
 from adaura.api.routes.assets import router as assets_router
@@ -73,6 +74,7 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
         app.state.members = None
         app.state.clerk_inbox = None
         app.state.team = None
+        app.state.workspace = None
         app.state.brand = None
         app.state.campaigns = None
         app.state.occasions = None
@@ -108,6 +110,7 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
             app.state.members = PostgresMemberStore(app.state.postgres)
             app.state.clerk_inbox = PostgresClerkInbox(app.state.postgres)
             app.state.team = PostgresTeamStore(app.state.postgres)
+            app.state.workspace = PostgresWorkspaceStore(app.state.postgres)
             app.state.brand = PostgresBrandStore(app.state.postgres)
             app.state.campaigns = PostgresCampaignStore(app.state.postgres)
             app.state.occasions = PostgresOccasionStore(app.state.postgres)

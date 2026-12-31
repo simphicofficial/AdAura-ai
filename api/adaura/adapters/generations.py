@@ -42,8 +42,9 @@ from adaura.adapters.content_state import (
 from adaura.adapters.credits import held_for_job, settle_credits
 from adaura.adapters.item_operations import Operation, latest_operations, running_operations
 from adaura.adapters.jobs import enqueue_job
+from adaura.adapters.postgres import together
 from adaura.adapters.quotes import SetGate, SetQuote, admit_set, hold_set, quote_set
-from adaura.adapters.tenancy import Member, business_transaction, tenant_transaction
+from adaura.adapters.tenancy import Member, business_transaction, tenant_read, tenant_transaction
 from adaura.domain.campaigns.campaigns import Objective
 from adaura.domain.campaigns.jobs import QueuePool, RetryPolicy
 from adaura.domain.creative.format_rules import PROFILE, Finding
@@ -328,37 +329,84 @@ async def open_set(conn: AsyncConnection, member: Member, campaign_id: UUID,
     return snapshot, found
 
 
+async def _recent_sets(conn: AsyncConnection, business_id: UUID,
+                       campaign_id: UUID) -> list[GenerationSet]:
+    cursor = await conn.execute(
+        f"select {_SET_COLUMNS} from adaura.generation_sets"  # noqa: S608 -- constant column list, values bound
+        " where business_id = %s and campaign_id = %s"
+        " order by created_at desc, id desc limit %s",
+        (business_id, campaign_id, MAX_SETS),
+    )
+    return [set_of(row) for row in await cursor.fetchall()]
+
+
+async def _ready_counts(conn: AsyncConnection, business_id: UUID,
+                        campaign_id: UUID) -> dict[tuple[UUID, str], int]:
+    """How many items of each kind are ready, for every set of the campaign."""
+    cursor = await conn.execute(
+        "select i.set_id, i.kind, count(*) from adaura.creative_items i"
+        " join adaura.generation_sets s on s.business_id = i.business_id and s.id = i.set_id"
+        " where i.business_id = %s and s.campaign_id = %s and i.status = 'ready'"
+        " group by i.set_id, i.kind",
+        (business_id, campaign_id),
+    )
+    return {(row[0], row[1]): int(row[2]) for row in await cursor.fetchall()}
+
+
+async def _retry_quote(conn: AsyncConnection, business_id: UUID, absent: Missing,
+                       offered: bool) -> SetQuote | None:
+    """What "retry missing" would cost, when it can be asked for."""
+    if not offered or absent.nothing:
+        return None
+    return await quote_set(conn, business_id, len(absent.visuals), copy=bool(absent.copy),
+                           new=False)
+
+
+async def load_detail(conn: AsyncConnection, business_id: UUID, campaign_id: UUID,
+                      set_id: UUID) -> SetDetail | None:
+    """A set of the campaign as it stands now. None when there is no such set in it."""
+    snapshot, found, items, marks = await together(
+        conn,
+        load_snapshot(conn, business_id, campaign_id),
+        load_set(conn, business_id, set_id),
+        load_items(conn, business_id, set_id),
+        item_marks(conn, business_id, campaign_id, set_id),
+    )
+    if snapshot is None or found is None or found.campaign_id != campaign_id:
+        return None
+    current, editable = _is_current(found, snapshot), snapshot.state.editable
+    absent = missing(items)
+    versions, operations, quote = await together(
+        conn,
+        load_versions(conn, business_id,
+                      [item.current_version_id for item in items if item.current_version_id]),
+        latest_operations(conn, business_id, [item.id for item in items]),
+        _retry_quote(conn, business_id, absent,
+                     offered=current and editable and found.status is not SetStatus.RUNNING),
+    )
+    return SetDetail(found, items, versions, current, editable, absent, quote, operations, marks)
+
+
 class PostgresGenerationStore:
     def __init__(self, pool: AsyncConnectionPool,
                  clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
         self._pool = pool
         self._clock = clock
 
-    async def _detail(self, conn: AsyncConnection, member: Member, found: GenerationSet,
-                      snapshot: Snapshot) -> SetDetail:
-        items = await load_items(conn, member.business_id, found.id)
-        versions = await load_versions(
-            conn, member.business_id,
-            [item.current_version_id for item in items if item.current_version_id])
-        operations = await latest_operations(conn, member.business_id,
-                                             [item.id for item in items])
-        current = _is_current(found, snapshot)
-        absent = missing(items)
-        quote: SetQuote | None = None
-        if (current and not absent.nothing and snapshot.state.editable
-                and found.status is not SetStatus.RUNNING):
-            quote = await quote_set(conn, member.business_id, len(absent.visuals),
-                                    copy=bool(absent.copy), new=False)
-        marks = await item_marks(conn, member.business_id, found.campaign_id, found.id)
-        return SetDetail(found, items, versions, current, snapshot.state.editable, absent,
-                         quote, operations, marks)
+    async def _started(self, conn: AsyncConnection, member: Member, campaign_id: UUID,
+                       set_id: UUID) -> SetDetail:
+        """The set this transaction just started or started again."""
+        detail = await load_detail(conn, member.business_id, campaign_id, set_id)
+        assert detail is not None
+        return detail
 
     async def quote(self, member: Member, campaign_id: UUID,
                     target_visuals: int) -> SetQuote | None:
-        async with tenant_transaction(self._pool, member) as conn:
-            if await load_snapshot(conn, member.business_id, campaign_id) is None:
-                return None
-            return await quote_set(conn, member.business_id, target_visuals)
+        async with tenant_read(self._pool, member) as conn:
+            snapshot, quote = await together(
+                conn, load_snapshot(conn, member.business_id, campaign_id),
+                quote_set(conn, member.business_id, target_visuals))
+        return quote if snapshot is not None else None
 
     async def request(self, member: Member, campaign_id: UUID, wanted: SetRequest,
                       expected_revision: int, gate: SetGate) -> tuple[SetDetail, UUID]:
@@ -420,43 +468,24 @@ class PostgresGenerationStore:
                         {"set_id": str(set_id), "job_id": str(job_id),
                          "target_visuals": wanted.target_visuals, "credits": quote.credits,
                          "quote_token": quote.token})
-            created = await load_set(conn, business_id, set_id)
-            assert created is not None
-            after = await load_snapshot(conn, business_id, campaign_id)
-            assert after is not None
-            return await self._detail(conn, member, created, after), job_id
+            return await self._started(conn, member, campaign_id, set_id), job_id
 
     async def recent(self, member: Member, campaign_id: UUID) -> list[SetSummary] | None:
-        async with tenant_transaction(self._pool, member) as conn:
-            snapshot = await load_snapshot(conn, member.business_id, campaign_id)
-            if snapshot is None:
-                return None
-            cursor = await conn.execute(
-                f"select {_SET_COLUMNS} from adaura.generation_sets"  # noqa: S608 -- constant column list, values bound
-                " where business_id = %s and campaign_id = %s"
-                " order by created_at desc, id desc limit %s",
-                (member.business_id, campaign_id, MAX_SETS),
-            )
-            sets = [set_of(row) for row in await cursor.fetchall()]
-            cursor = await conn.execute(
-                "select set_id, kind, count(*) from adaura.creative_items"
-                " where business_id = %s and set_id = any(%s) and status = 'ready'"
-                " group by set_id, kind",
-                (member.business_id, [found.id for found in sets]),
-            )
-            ready = {(row[0], row[1]): int(row[2]) for row in await cursor.fetchall()}
+        async with tenant_read(self._pool, member) as conn:
+            snapshot, sets, ready = await together(
+                conn, load_snapshot(conn, member.business_id, campaign_id),
+                _recent_sets(conn, member.business_id, campaign_id),
+                _ready_counts(conn, member.business_id, campaign_id))
+        if snapshot is None:
+            return None
         return [SetSummary(found, ready.get((found.id, "visual"), 0),
                            ready.get((found.id, "copy"), 0), _is_current(found, snapshot))
                 for found in sets]
 
     async def get(self, member: Member, campaign_id: UUID,
                   set_id: UUID) -> SetDetail | None:
-        async with tenant_transaction(self._pool, member) as conn:
-            snapshot = await load_snapshot(conn, member.business_id, campaign_id)
-            found = await load_set(conn, member.business_id, set_id)
-            if snapshot is None or found is None or found.campaign_id != campaign_id:
-                return None
-            return await self._detail(conn, member, found, snapshot)
+        async with tenant_read(self._pool, member) as conn:
+            return await load_detail(conn, member.business_id, campaign_id, set_id)
 
     async def retry_missing(self, member: Member, campaign_id: UUID, set_id: UUID,
                             expected_revision: int, gate: SetGate) -> tuple[SetDetail, UUID]:
@@ -495,9 +524,7 @@ class PostgresGenerationStore:
                         {"set_id": str(set_id), "job_id": str(job_id), "visual_slots": slots,
                          "copy": bool(absent.copy), "credits": quote.credits,
                          "quote_token": quote.token})
-            reopened = await load_set(conn, business_id, set_id)
-            assert reopened is not None
-            return await self._detail(conn, member, reopened, snapshot), job_id
+            return await self._started(conn, member, campaign_id, set_id), job_id
 
 
 # Worker side: inside business_transaction, with no acting user. --------------------------------

@@ -24,6 +24,7 @@ from uuid import UUID
 
 from psycopg import AsyncConnection
 
+from adaura.adapters.postgres import fetch_all, fetch_one, together
 from adaura.domain.creative.generation import (
     STAGE_APPROVED,
     STAGE_GENERATING,
@@ -39,6 +40,18 @@ _CAMPAIGN = ("select c.status::text, c.stage, c.presentation_mode::text, c.revis
              "   on v.business_id = c.business_id and v.id = c.brand_version_id"
              " where c.business_id = %s and c.id = %s")
 _CAMPAIGN_LOCKED = _CAMPAIGN + " for update of c"
+_INPUT_IMAGES = ("select asset_id, is_primary from adaura.campaign_creative_input_images"
+                 " where business_id = %s and campaign_id = %s order by position")
+_ACCEPTED_FITTING = ("select id from adaura.campaign_fittings"
+                     " where business_id = %s and campaign_id = %s and status = 'accepted'")
+# The latest plan version, when its G1 approval stands.
+_APPROVED_PLAN = (
+    "select p.id from (select id, business_id, campaign_id from adaura.plan_versions"
+    "   where business_id = %s and campaign_id = %s order by version desc limit 1) p"
+    " where exists (select 1 from adaura.approvals a"
+    "   where a.business_id = p.business_id and a.campaign_id = p.campaign_id"
+    "   and a.gate = 'g1' and a.target_id = p.id and a.decision = 'approved'"
+    "   and a.superseded_at is null)")
 
 
 @dataclass(frozen=True)
@@ -48,58 +61,28 @@ class Snapshot:
     objective: str
 
 
-async def _approved_plan(conn: AsyncConnection, business_id: UUID,
-                         campaign_id: UUID) -> UUID | None:
-    """The latest plan version, when its G1 approval stands."""
-    cursor = await conn.execute(
-        "select p.id from adaura.plan_versions p"
-        " where p.business_id = %s and p.campaign_id = %s"
-        " order by p.version desc limit 1",
-        (business_id, campaign_id),
-    )
-    latest = await cursor.fetchone()
-    if latest is None:
-        return None
-    cursor = await conn.execute(
-        "select 1 from adaura.approvals a"
-        " where a.business_id = %s and a.campaign_id = %s and a.gate = 'g1'"
-        " and a.target_id = %s and a.decision = 'approved' and a.superseded_at is null",
-        (business_id, campaign_id, latest[0]),
-    )
-    return latest[0] if await cursor.fetchone() is not None else None
-
-
 async def load_snapshot(conn: AsyncConnection, business_id: UUID, campaign_id: UUID,
                         lock: bool = False) -> Snapshot | None:
-    cursor = await conn.execute(_CAMPAIGN_LOCKED if lock else _CAMPAIGN,
-                                (business_id, campaign_id))
-    row = await cursor.fetchone()
+    campaign = (business_id, campaign_id)
+    # The campaign row first: with ``lock``, the rest is read once the lock is held.
+    row, images, fitting, plan = await together(
+        conn,
+        fetch_one(conn, _CAMPAIGN_LOCKED if lock else _CAMPAIGN, campaign),
+        fetch_all(conn, _INPUT_IMAGES, campaign),
+        fetch_one(conn, _ACCEPTED_FITTING, campaign),
+        fetch_one(conn, _APPROVED_PLAN, campaign),
+    )
     if row is None:
         return None
     mode = str(row[2])
-    cursor = await conn.execute(
-        "select asset_id, is_primary from adaura.campaign_creative_input_images"
-        " where business_id = %s and campaign_id = %s order by position",
-        (business_id, campaign_id),
-    )
-    images = await cursor.fetchall()
-    fitting_id: UUID | None = None
-    if mode == "on_model":
-        cursor = await conn.execute(
-            "select id from adaura.campaign_fittings"
-            " where business_id = %s and campaign_id = %s and status = 'accepted'",
-            (business_id, campaign_id),
-        )
-        fitting = await cursor.fetchone()
-        fitting_id = fitting[0] if fitting else None
     state = CampaignState(
         editable=row[0] in EDITABLE_STATUSES,
         stage=str(row[1]),
         mode=mode,
-        plan_version_id=await _approved_plan(conn, business_id, campaign_id),
+        plan_version_id=plan[0] if plan else None,
         images=tuple(image[0] for image in images),
         primary_image=next((image[0] for image in images if image[1]), None),
-        fitting_id=fitting_id,
+        fitting_id=fitting[0] if fitting and mode == "on_model" else None,
         brand_version=int(row[5]),
     )
     return Snapshot(state, int(row[3]), str(row[4]))

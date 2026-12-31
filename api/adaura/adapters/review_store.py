@@ -38,7 +38,7 @@ from adaura.adapters.reviews import (
     queue_review,
     review_of,
 )
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 from adaura.domain.creative.generation import GenerationRefused, Item, ItemKind, ItemStatus
 from adaura.domain.creative.review import prioritized
 
@@ -161,7 +161,7 @@ class PostgresReviewStore:
     async def shown(self, member: Member, campaign_id: UUID) -> ReviewList | None:
         """The latest review of every version shown by a current, delivered set, with exactly
         one marked ``prioritized``. Readable by every member, in any campaign state."""
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             snapshot = await load_snapshot(conn, member.business_id, campaign_id)
             if snapshot is None:
                 return None

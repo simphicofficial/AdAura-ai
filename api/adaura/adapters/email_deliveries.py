@@ -17,7 +17,8 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
 from adaura.adapters.entitlements import current_entitlement
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.postgres import fetch_one, together
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 from adaura.domain.email_addresses import address_hash, can_receive
 
 SEND_TASK = "email.send"
@@ -220,7 +221,7 @@ class PostgresEmailStore:
         return Unsubscribed(row[0], row[1]) if row else None
 
     async def preferences(self, member: Member) -> Preferences:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             return await _preferences(conn, member)
 
     async def choose(self, member: Member, kind: Kind, enabled: bool) -> Preferences:
@@ -234,12 +235,13 @@ class PostgresEmailStore:
 
 
 async def _preferences(conn: AsyncConnection, member: Member) -> Preferences:
-    chosen = await (await conn.execute(
-        "select enabled from adaura.email_preferences where kind = %s", (OCCASIONS,))).fetchone()
-    person = await (await conn.execute(
-        "select email from adaura.users where id = %s", (member.user_id,))).fetchone()
+    chosen, person = await together(
+        conn,
+        fetch_one(conn, "select enabled from adaura.email_preferences where kind = %s",
+                  (OCCASIONS,)),
+        fetch_one(conn, "select email from adaura.users where id = %s", (member.user_id,)))
     blocked = None
     if person and person[0]:
-        blocked = await (await conn.execute(
-            "select adaura.email_blocked(%s)", (address_hash(person[0]),))).fetchone()
+        blocked = await fetch_one(conn, "select adaura.email_blocked(%s)",
+                                  (address_hash(person[0]),))
     return Preferences(chosen[0] if chosen else True, bool(blocked and blocked[0]))

@@ -15,7 +15,7 @@ from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.tenancy import Member, tenant_read
 from adaura.domain.campaigns.jobs import (
     GAVE_UP_MESSAGE,
     NO_RETRY,
@@ -265,7 +265,7 @@ class PostgresJobStore:
         self._pool = pool
 
     async def get(self, member: Member, job_id: UUID) -> Job | None:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             cursor = await conn.execute(
                 "select id, kind, status::text, attempt, description, user_message,"
                 " created_at, finished_at from adaura.jobs where id = %s and business_id = %s",

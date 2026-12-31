@@ -25,7 +25,8 @@ from psycopg_pool import AsyncConnectionPool
 from adaura.adapters.content_state import invalidate_content
 from adaura.adapters.credits import allocate_slot
 from adaura.adapters.fittings import supersede_stale
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.postgres import together
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 from adaura.domain.billing.entitlements import SlotKind
 from adaura.domain.campaigns.campaigns import (
     EDITABLE_FIELDS,
@@ -76,6 +77,9 @@ class CampaignStore(Protocol):
     async def get(self, member: Member, campaign_id: UUID) -> Campaign | None: ...
 
     async def history(self, member: Member, campaign_id: UUID) -> list[StatusChange]: ...
+
+    async def detail(self, member: Member,
+                     campaign_id: UUID) -> tuple[Campaign, list[StatusChange]] | None: ...
 
     async def list(self, member: Member, status: CampaignStatus | None, after: Cursor | None,
                    limit: int) -> Page: ...
@@ -198,6 +202,20 @@ def _list_query(by_status: bool, after: bool) -> str:
 
 _LIST_QUERIES = {(s, a): _list_query(s, a) for s in (False, True) for a in (False, True)}
 
+async def _history(conn: AsyncConnection, business_id: UUID,
+                   campaign_id: UUID) -> list[StatusChange]:
+    cursor = await conn.execute(
+        "select from_status::text, to_status::text, changed_by, changed_at"
+        " from adaura.campaign_status_history"
+        " where business_id = %s and campaign_id = %s order by id",
+        (business_id, campaign_id),
+    )
+    return [
+        StatusChange(CampaignStatus(r[0]) if r[0] else None, CampaignStatus(r[1]), r[2], r[3])
+        for r in await cursor.fetchall()
+    ]
+
+
 class PostgresCampaignStore:
     def __init__(self, pool: AsyncConnectionPool) -> None:
         self._pool = pool
@@ -232,22 +250,20 @@ class PostgresCampaignStore:
         return campaign
 
     async def get(self, member: Member, campaign_id: UUID) -> Campaign | None:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             return await _fetch(conn, campaign_id)
 
     async def history(self, member: Member, campaign_id: UUID) -> list[StatusChange]:
-        async with tenant_transaction(self._pool, member) as conn:
-            cursor = await conn.execute(
-                "select from_status::text, to_status::text, changed_by, changed_at"
-                " from adaura.campaign_status_history"
-                " where business_id = %s and campaign_id = %s order by id",
-                (member.business_id, campaign_id),
-            )
-            rows = await cursor.fetchall()
-        return [
-            StatusChange(CampaignStatus(r[0]) if r[0] else None, CampaignStatus(r[1]), r[2], r[3])
-            for r in rows
-        ]
+        async with tenant_read(self._pool, member) as conn:
+            return await _history(conn, member.business_id, campaign_id)
+
+    async def detail(self, member: Member,
+                     campaign_id: UUID) -> tuple[Campaign, list[StatusChange]] | None:
+        async with tenant_read(self._pool, member) as conn:
+            campaign, history = await together(
+                conn, _fetch(conn, campaign_id),
+                _history(conn, member.business_id, campaign_id))
+        return (campaign, history) if campaign is not None else None
 
     async def list(self, member: Member, status: CampaignStatus | None, after: Cursor | None,
                    limit: int) -> Page:
@@ -258,7 +274,7 @@ class PostgresCampaignStore:
         if after is not None:
             params.extend([after.updated_at, after.id])
         query = _LIST_QUERIES[(status is not None, after is not None)]
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             cursor = await conn.execute(query, (*params, limit + 1))
             rows = await cursor.fetchall()
         campaigns = [_campaign(r) for r in rows[:limit]]
@@ -267,7 +283,7 @@ class PostgresCampaignStore:
         return Page(campaigns, Cursor(last.updated_at, last.id) if more and last else None)
 
     async def latest(self, member: Member) -> Campaign | None:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             cursor = await conn.execute(
                 f"{_SELECT} where c.business_id = %s order by c.created_at desc, c.id desc"  # noqa: S608 -- constant query text, values bound
                 " limit 1",
@@ -317,7 +333,7 @@ class PostgresCampaignStore:
         return campaign
 
     async def deletion(self, member: Member, campaign_id: UUID) -> Deletion | None:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             cursor = await conn.execute(
                 "select blocked_by, counts_until, revision from adaura.campaign_deletion(%s)",
                 (campaign_id,))

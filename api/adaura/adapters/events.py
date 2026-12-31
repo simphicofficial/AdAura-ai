@@ -11,11 +11,12 @@ from datetime import datetime
 from typing import Any, Protocol
 from uuid import UUID
 
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 from redis.asyncio import Redis
 from redis.asyncio.client import PubSub
 
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.tenancy import Member, tenant_read
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +37,15 @@ class ProgressEvent:
     created_at: datetime
 
 
+async def load_last_sequence(conn: AsyncConnection, business_id: UUID) -> int:
+    cursor = await conn.execute(
+        "select coalesce(max(sequence), 0) from adaura.progress_events where business_id = %s",
+        (business_id,),
+    )
+    row = await cursor.fetchone()
+    return int(row[0]) if row else 0
+
+
 class EventStore(Protocol):
     async def after(self, member: Member, sequence: int, limit: int) -> list[ProgressEvent]: ...
 
@@ -47,7 +57,7 @@ class PostgresEventStore:
         self._pool = pool
 
     async def after(self, member: Member, sequence: int, limit: int) -> list[ProgressEvent]:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             cursor = await conn.execute(
                 "select sequence, event_type, job_id, step, outcome, message, data, created_at"
                 " from adaura.progress_events where business_id = %s and sequence > %s"
@@ -58,14 +68,8 @@ class PostgresEventStore:
         return [ProgressEvent(r[0], r[1], r[2], r[3], r[4], r[5], dict(r[6]), r[7]) for r in rows]
 
     async def last_sequence(self, member: Member) -> int:
-        async with tenant_transaction(self._pool, member) as conn:
-            cursor = await conn.execute(
-                "select coalesce(max(sequence), 0) from adaura.progress_events"
-                " where business_id = %s",
-                (member.business_id,),
-            )
-            row = await cursor.fetchone()
-        return int(row[0]) if row else 0
+        async with tenant_read(self._pool, member) as conn:
+            return await load_last_sequence(conn, member.business_id)
 
 
 class Wakeups:

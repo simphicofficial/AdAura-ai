@@ -22,7 +22,7 @@ from psycopg_pool import AsyncConnectionPool
 from adaura.adapters.content_state import invalidate_content
 from adaura.adapters.jobs import enqueue_job
 from adaura.adapters.quotes import MODEL_OPERATION, PaidGate, admit, hold
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 from adaura.domain.campaigns.jobs import QueuePool, RetryPolicy
 from adaura.domain.creative.assets import AssetKind, AssetStatus
 from adaura.domain.creative.models import (
@@ -186,7 +186,7 @@ class PostgresModelStore:
         return model, job_id
 
     async def list(self, member: Member, include_archived: bool) -> list[FashionModel]:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             cursor = await conn.execute(
                 f"select {_COLUMNS} from adaura.fashion_models where business_id = %s"  # noqa: S608 -- constant column list, values bound
                 " and (%s or archived_at is null)"
@@ -196,7 +196,7 @@ class PostgresModelStore:
             return [model_of(row) for row in await cursor.fetchall()]
 
     async def get(self, member: Member, model_id: UUID) -> FashionModel | None:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             return await load_model(conn, member.business_id, model_id)
 
     async def archive(self, member: Member, model_id: UUID,

@@ -99,8 +99,9 @@ def test_a_campaign_goes_from_the_plan_to_the_approved_ad(
         desk.campaign = campaign
 
         # The plan for the next Eid, and the owner's approval of it (G1).
-        calendar = await PostgresOccasionStore(api).calendar(owner, date.today(), date.today())
-        eid = next(entry for entry in calendar.catalog if entry.key == "eid_ul_fitr")
+        page = await PostgresOccasionStore(api).page(
+            owner, lambda _: (date.today(), date.today()))
+        eid = next(entry for entry in page.calendar.catalog if entry.key == "eid_ul_fitr")
         await finished("plan", await plans.start(owner, campaign, PlanRequest(
             budget_minor=50_000, budget_kind="lifetime", currency="USD",
             occasion_id=eid.id)))

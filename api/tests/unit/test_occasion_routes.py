@@ -1,12 +1,13 @@
+from collections.abc import Callable
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from adaura.adapters.occasions import Calendar
+from adaura.adapters.occasions import Calendar, CalendarPage, Window
 from adaura.adapters.tenancy import Member
 from adaura.api.dependencies.auth import current_member
 from adaura.api.errors import install_error_handlers
@@ -59,12 +60,14 @@ class FakeOccasions:
         self.saved[member.business_id] = Settings(region, timezone, current.revision + 1)
         return self.saved[member.business_id]
 
-    async def calendar(self, member: Member, start: date, end: date) -> Calendar:
-        return Calendar(
-            await self.settings(member), [EID, NEW_YEAR, DIWALI],
+    async def page(self, member: Member,
+                   window: Callable[[Settings], Window]) -> CalendarPage:
+        settings = await self.settings(member)
+        return CalendarPage(Calendar(
+            settings, [EID, NEW_YEAR, DIWALI],
             [c for b, c in self.customs.values() if b == member.business_id],
             [o for (b, _, _), o in self.overrides.items() if b == member.business_id],
-        )
+        ), window(settings), "Noor Threads")
 
     async def catalog_occasion(self, member: Member,
                                occasion_id: UUID) -> CatalogOccasion | None:

@@ -5,7 +5,7 @@ from uuid import UUID
 
 from psycopg_pool import AsyncConnectionPool
 
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 from adaura.domain.identity.invitations import Invitation
 from adaura.domain.identity.roles import MemberRole
 
@@ -35,7 +35,7 @@ class PostgresInvitationStore:
         self._pool = pool
 
     async def list(self, member: Member) -> list[Invitation]:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             cursor = await conn.execute(
                 f"select {_COLUMNS} from adaura.invitations"  # noqa: S608 -- constant columns
                 " where business_id = %s order by created_at desc limit 200",
@@ -44,7 +44,7 @@ class PostgresInvitationStore:
             return [_row(r) for r in await cursor.fetchall()]
 
     async def get(self, member: Member, invitation_id: UUID) -> Invitation | None:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             cursor = await conn.execute(
                 f"select {_COLUMNS} from adaura.invitations"  # noqa: S608 -- constant columns
                 " where business_id = %s and id = %s",

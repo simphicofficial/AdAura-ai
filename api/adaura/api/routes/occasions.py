@@ -250,21 +250,26 @@ async def list_occasions(
     region: Region | None = None,
 ) -> OccasionPage:
     """Occurrences in the window, earliest first (FR-033–037)."""
-    store = _store(request)
-    settings = await store.settings(member)
-    today = local_today(utc_now(), settings.timezone)
-    default_start, default_end = default_window(today)
-    window = (start or default_start, end or (start or today) + (default_end - default_start))
+    now = utc_now()
+
+    def window(settings: Settings) -> tuple[Day, Day]:
+        today = local_today(now, settings.timezone)
+        default_start, default_end = default_window(today)
+        chosen = (start or default_start, end or (start or today) + (default_end - default_start))
+        check_window(*chosen)
+        return chosen
+
     try:
-        check_window(*window)
+        page = await _store(request).page(member, window)
     except OccasionRefused as refusal:
         raise _refused(refusal) from refusal
-    calendar = await store.calendar(member, *window)
+    calendar, settings = page.calendar, page.calendar.settings
+    today = local_today(now, settings.timezone)
     chosen = region or settings.region
-    found = expand(calendar.catalog, calendar.customs, calendar.overrides, chosen, window,
-                   today, await _brand_name(request, member))
+    found = expand(calendar.catalog, calendar.customs, calendar.overrides, chosen, page.window,
+                   today, page.brand_name)
     return OccasionPage(region=chosen, timezone=settings.timezone, today=today,
-                        window_start=window[0], window_end=window[1],
+                        window_start=page.window[0], window_end=page.window[1],
                         occasions=[_occurrence_out(o) for o in found])
 
 

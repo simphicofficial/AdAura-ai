@@ -10,7 +10,7 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
 from adaura.adapters.jobs import enqueue_job
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 from adaura.domain.brand.references import (
     FailureReason,
     ReferenceSite,
@@ -110,7 +110,7 @@ class PostgresReferenceStore:
         self._pool = pool
 
     async def current(self, member: Member) -> list[ReferenceSite]:
-        async with tenant_transaction(self._pool, member) as conn:
+        async with tenant_read(self._pool, member) as conn:
             return await _current(conn, member.business_id)
 
     async def replace(self, member: Member, urls: list[str]) -> list[ReferenceSite]:

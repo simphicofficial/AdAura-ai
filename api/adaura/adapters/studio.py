@@ -49,6 +49,7 @@ from adaura.adapters.item_operations import (
     operation_for_job,
 )
 from adaura.adapters.jobs import enqueue_job
+from adaura.adapters.postgres import fetch_all, together
 from adaura.adapters.quotes import PaidGate, admit, hold
 from adaura.adapters.review_store import (
     open_recommendation,
@@ -56,7 +57,7 @@ from adaura.adapters.review_store import (
     record_decision,
 )
 from adaura.adapters.reviews import load_review
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 from adaura.domain.campaigns.campaigns import Cursor, Objective
 from adaura.domain.campaigns.jobs import QueuePool, RetryPolicy
 from adaura.domain.creative.format_rules import PROFILE, Copy
@@ -264,15 +265,13 @@ class PostgresStudioStore:
                       item_id: UUID) -> list[HistoryEntry] | None:
         """Every version of one item, newest first. None when the item is not in that set of
         that campaign."""
-        async with tenant_transaction(self._pool, member) as conn:
-            snapshot = await load_snapshot(conn, member.business_id, campaign_id)
-            if snapshot is None:
-                return None
-            cursor = await conn.execute(
-                _HISTORY + " and i.set_id = %s and v.item_id = %s" + _NEWEST_FIRST,
-                (PROFILE, member.business_id, campaign_id, set_id, item_id))
-            rows = await cursor.fetchall()
-        if not rows:
+        async with tenant_read(self._pool, member) as conn:
+            snapshot, rows = await together(
+                conn, load_snapshot(conn, member.business_id, campaign_id),
+                fetch_all(conn,
+                          _HISTORY + " and i.set_id = %s and v.item_id = %s" + _NEWEST_FIRST,
+                          (PROFILE, member.business_id, campaign_id, set_id, item_id)))
+        if snapshot is None or not rows:
             return None  # a delivered item always has a version; an empty slot has no history
         return [_entry(row, snapshot.state.fingerprint) for row in rows]
 
@@ -281,17 +280,18 @@ class PostgresStudioStore:
         """Every version the campaign ever held, across all its sets, newest first, one page
         at a time. Works in any campaign state and for stale sets (FR-065, FR-094)."""
         size = min(max(limit, 1), MAX_HISTORY_PAGE)
-        async with tenant_transaction(self._pool, member) as conn:
-            snapshot = await load_snapshot(conn, member.business_id, campaign_id)
-            if snapshot is None:
-                return None
-            cursor = await conn.execute(
-                _HISTORY + " and (%s::timestamptz is null or (v.created_at, v.id) < (%s, %s))"
-                + _NEWEST_FIRST + " limit %s",
-                (PROFILE, member.business_id, campaign_id,
-                 after.updated_at if after else None, after.updated_at if after else None,
-                 after.id if after else None, size + 1))
-            rows = await cursor.fetchall()
+        async with tenant_read(self._pool, member) as conn:
+            snapshot, rows = await together(
+                conn, load_snapshot(conn, member.business_id, campaign_id),
+                fetch_all(
+                    conn,
+                    _HISTORY + " and (%s::timestamptz is null or (v.created_at, v.id) < (%s, %s))"
+                    + _NEWEST_FIRST + " limit %s",
+                    (PROFILE, member.business_id, campaign_id,
+                     after.updated_at if after else None, after.updated_at if after else None,
+                     after.id if after else None, size + 1)))
+        if snapshot is None:
+            return None
         entries = tuple(_entry(row, snapshot.state.fingerprint) for row in rows[:size])
         last = entries[-1].version if len(rows) > size else None
         return HistoryPage(entries, Cursor(last.created_at, last.id) if last else None)

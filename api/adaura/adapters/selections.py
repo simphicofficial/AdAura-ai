@@ -41,8 +41,9 @@ from adaura.adapters.content_state import Snapshot, load_snapshot
 from adaura.adapters.generations import Version, audit, load_item, load_set, load_versions
 from adaura.adapters.item_operations import item_running
 from adaura.adapters.planning import Approval, Decision, gate_decisions, load_approval
+from adaura.adapters.postgres import together
 from adaura.adapters.reviews import StoredReview, latest_reviews, queue_missing_reviews
-from adaura.adapters.tenancy import Member, tenant_transaction
+from adaura.adapters.tenancy import Member, tenant_read, tenant_transaction
 from adaura.domain.creative.generation import (
     STAGE_APPROVED,
     STAGE_GENERATING,
@@ -144,50 +145,81 @@ async def decisions(conn: AsyncConnection, business_id: UUID,
     return tuple(await gate_decisions(conn, business_id, campaign_id, "g2"))
 
 
-async def _generating(conn: AsyncConnection, business_id: UUID, campaign_id: UUID,
-                      snapshot: Snapshot) -> bool:
-    if snapshot.state.stage == STAGE_GENERATING:
-        return True
+async def _set_running(conn: AsyncConnection, business_id: UUID, campaign_id: UUID) -> bool:
     cursor = await conn.execute(
         "select 1 from adaura.generation_sets where business_id = %s and campaign_id = %s"
         " and status = 'running' limit 1", (business_id, campaign_id))
     return await cursor.fetchone() is not None
 
 
+@dataclass(frozen=True)
+class _Stored:
+    """What the database holds about a campaign's selection."""
+
+    selection_id: UUID | None
+    choice: Selection
+    set_running: bool
+    decisions: tuple[Approval, ...]
+
+
+async def _load_stored(conn: AsyncConnection, business_id: UUID, campaign_id: UUID,
+                       lock: bool = False) -> _Stored:
+    selection, set_running, decided = await together(
+        conn, load_selection(conn, business_id, campaign_id, lock=lock),
+        _set_running(conn, business_id, campaign_id), decisions(conn, business_id, campaign_id))
+    selection_id, choice = selection if selection else (None, Selection())
+    return _Stored(selection_id, choice, set_running, decided)
+
+
 async def load_state(conn: AsyncConnection, business_id: UUID, campaign_id: UUID,
                      snapshot: Snapshot, lock: bool = False) -> SelectionState:
     """The selection as G2 sees it now. ``lock`` takes the selection row, after the campaign
     row its caller already holds."""
-    stored = await load_selection(conn, business_id, campaign_id, lock=lock)
-    selection_id, choice = stored if stored else (None, Selection())
-    reviews = await latest_reviews(conn, business_id, [
-        version for version in (choice.visual_version_id, choice.copy_version_id) if version])
+    stored = await _load_stored(conn, business_id, campaign_id, lock=lock)
+    return await _state(conn, business_id, campaign_id, snapshot, stored)
 
-    async def side(item_id: UUID | None, version_id: UUID | None) -> Side:
+
+async def _running(conn: AsyncConnection, business_id: UUID, item_id: UUID | None) -> bool:
+    return item_id is not None and await item_running(conn, business_id, item_id)
+
+
+async def _state(conn: AsyncConnection, business_id: UUID, campaign_id: UUID,
+                 snapshot: Snapshot, stored: _Stored) -> SelectionState:
+    choice = stored.choice
+    reviews, visual_running, copy_running = await together(
+        conn,
+        latest_reviews(conn, business_id, [
+            version for version in (choice.visual_version_id, choice.copy_version_id)
+            if version]),
+        _running(conn, business_id, choice.visual_item_id),
+        _running(conn, business_id, choice.copy_item_id),
+    )
+
+    def side(item_id: UUID | None, version_id: UUID | None, running: bool) -> Side:
         if item_id is None or version_id is None:
             return Side()
         review = reviews.get(version_id)
-        return Side(version_id, review.status if review else None,
-                    await item_running(conn, business_id, item_id))
+        return Side(version_id, review.status if review else None, running)
 
     def finished(version_id: UUID | None) -> UUID | None:
         review = reviews.get(version_id) if version_id else None
         return review.id if review and review.done else None
 
     facts = GateFacts(
-        await side(choice.visual_item_id, choice.visual_version_id),
-        await side(choice.copy_item_id, choice.copy_version_id),
+        side(choice.visual_item_id, choice.visual_version_id, visual_running),
+        side(choice.copy_item_id, choice.copy_version_id, copy_running),
         plan_approved=snapshot.state.plan_version_id is not None,
-        generating=await _generating(conn, business_id, campaign_id, snapshot))
+        generating=stored.set_running or snapshot.state.stage == STAGE_GENERATING)
     fingerprint = selection_fingerprint(
         campaign_id, choice.visual_version_id, choice.copy_version_id,
         finished(choice.visual_version_id), finished(choice.copy_version_id),
         snapshot.state.plan_version_id, choice.destination_url)
     return SelectionState(
-        campaign_id, selection_id, choice, snapshot.state.stage, fingerprint, blockers(facts),
+        campaign_id, stored.selection_id, choice, snapshot.state.stage, fingerprint,
+        blockers(facts),
         reviews.get(choice.visual_version_id) if choice.visual_version_id else None,
         reviews.get(choice.copy_version_id) if choice.copy_version_id else None,
-        await decisions(conn, business_id, campaign_id))
+        stored.decisions)
 
 
 async def approved_content(conn: AsyncConnection, business_id: UUID,
@@ -244,11 +276,13 @@ class PostgresSelectionStore:
 
     async def get(self, member: Member, campaign_id: UUID) -> SelectionState | None:
         """Readable by every member, in any campaign state (FR-093)."""
-        async with tenant_transaction(self._pool, member) as conn:
-            snapshot = await load_snapshot(conn, member.business_id, campaign_id)
+        async with tenant_read(self._pool, member) as conn:
+            snapshot, stored = await together(
+                conn, load_snapshot(conn, member.business_id, campaign_id),
+                _load_stored(conn, member.business_id, campaign_id))
             if snapshot is None:
                 return None
-            return await load_state(conn, member.business_id, campaign_id, snapshot)
+            return await _state(conn, member.business_id, campaign_id, snapshot, stored)
 
     async def _choose(self, conn: AsyncConnection, member: Member, campaign_id: UUID,
                       wanted: ItemKind, version_id: UUID, snapshot: Snapshot,
@@ -284,7 +318,8 @@ class PostgresSelectionStore:
                 raise SelectionRefused("not_found")
             if not snapshot.state.editable:
                 raise SelectionRefused("content_locked")
-            if await _generating(conn, business_id, campaign_id, snapshot):
+            if (snapshot.state.stage == STAGE_GENERATING
+                    or await _set_running(conn, business_id, campaign_id)):
                 raise SelectionRefused("generation_in_progress")
             before = await load_state(conn, business_id, campaign_id, snapshot, lock=True)
             if expected_revision != before.choice.revision:
