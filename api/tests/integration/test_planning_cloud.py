@@ -43,6 +43,7 @@ from adaura.domain.planning.plans import PlanRequest
 from adaura.settings import ApiSettings, WorkerSettings
 from adaura.workers.backups import Lineup
 from adaura.workers.planning import PlanningRuntime
+from tests.fixtures.pools import cloud_pool
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
 
 pytestmark = pytest.mark.integration
@@ -95,8 +96,8 @@ Scenario = Callable[[AsyncConnectionPool, AsyncConnectionPool, Tenants], Awaitab
 def run(urls: tuple[str, str, str], scenario: Scenario, t: Tenants) -> None:
     async def go() -> None:
         async with (
-            AsyncConnectionPool(urls[0], min_size=1, max_size=4, open=False, timeout=30) as api,
-            AsyncConnectionPool(urls[1], min_size=1, max_size=4, open=False, timeout=30) as wk,
+            cloud_pool(urls[0]) as api,
+            cloud_pool(urls[1]) as wk,
         ):
             await scenario(api, wk, t)
 

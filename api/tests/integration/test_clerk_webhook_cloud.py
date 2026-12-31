@@ -15,6 +15,7 @@ from adaura.adapters.team import PostgresTeamStore
 from adaura.adapters.tenancy import resolve_member
 from adaura.domain.identity.clerk_events import to_projection
 from adaura.settings import ApiSettings
+from tests.fixtures.pools import cloud_pool
 
 pytestmark = pytest.mark.integration
 
@@ -75,7 +76,7 @@ def test_webhook_delivery_converges(api_url: str) -> None:
         )
 
     async def scenario() -> None:
-        async with AsyncConnectionPool(api_url, min_size=1, max_size=2, open=False) as pool:
+        async with cloud_pool(api_url, 2) as pool:
             # Membership first, then a duplicate, then an older user event: still one Editor.
             await deliver(pool, f"msg_{suffix}_1", created)
             await deliver(pool, f"msg_{suffix}_1", created)
@@ -127,7 +128,7 @@ def test_removal_before_creation_does_not_revive(api_url: str) -> None:
     removed = membership_event(suffix, "organizationMembership.deleted", ms(5))
 
     async def scenario() -> None:
-        async with AsyncConnectionPool(api_url, min_size=1, max_size=2, open=False) as pool:
+        async with cloud_pool(api_url, 2) as pool:
             await _deliver(pool, f"msg_{suffix}_del", removed)
             await _deliver(pool, f"msg_{suffix}_new", created)  # Svix retry of a failed .created
             async with pool.connection() as conn:
@@ -156,7 +157,7 @@ def test_stale_organization_update_after_delete_is_ignored(api_url: str) -> None
     }
 
     async def scenario() -> None:
-        async with AsyncConnectionPool(api_url, min_size=1, max_size=2, open=False) as pool:
+        async with cloud_pool(api_url, 2) as pool:
             await _deliver(pool, f"msg_{suffix}_1", created)
             await _deliver(pool, f"msg_{suffix}_2", deleted)
             await _deliver(pool, f"msg_{suffix}_3", stale)
@@ -183,7 +184,7 @@ def test_membership_before_user_keeps_newer_email(api_url: str) -> None:
     }
 
     async def scenario() -> None:
-        async with AsyncConnectionPool(api_url, min_size=1, max_size=2, open=False) as pool:
+        async with cloud_pool(api_url, 2) as pool:
             await _deliver(pool, f"msg_{suffix}_1", created)
             await _deliver(pool, f"msg_{suffix}_2", older_user)
             async with pool.connection() as conn:
@@ -210,7 +211,7 @@ def test_deleted_user_is_not_counted_as_owner(api_url: str) -> None:
     }
 
     async def scenario() -> None:
-        async with AsyncConnectionPool(api_url, min_size=1, max_size=2, open=False) as pool:
+        async with cloud_pool(api_url, 2) as pool:
             await _deliver(pool, f"msg_{suffix}_1", first)
             await _deliver(pool, f"msg_{suffix}_2", second)
             await _deliver(pool, f"msg_{suffix}_3", gone)

@@ -82,6 +82,7 @@ from adaura.workers.assets import validate_upload
 from adaura.workers.backups import Lineup
 from adaura.workers.creative import CreativeRuntime, reconcile_reservations
 from adaura.workers.runtime import TaskContext, run_durable
+from tests.fixtures.pools import cloud_pool
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
 from tests.integration.processes import own_queue, succeeded
 
@@ -149,10 +150,8 @@ def run(urls: tuple[str, str, str], scenario: Scenario, t: Tenants) -> None:
         assert storage is not None
         try:
             async with (
-                AsyncConnectionPool(urls[0], min_size=1, max_size=4, open=False,
-                                    timeout=30) as api,
-                AsyncConnectionPool(urls[1], min_size=1, max_size=4, open=False,
-                                    timeout=30) as worker,
+                cloud_pool(urls[0]) as api,
+                cloud_pool(urls[1]) as worker,
             ):
                 try:
                     await scenario(api, worker, storage, t)
@@ -786,8 +785,7 @@ def test_the_reconciler_fails_orphaned_rows_and_never_touches_a_live_hold(
         released = 0
         if os.getenv("ADAURA_RUN_SLOW_CLOUD_TESTS") == "1":
             await asyncio.sleep(310)
-            async with AsyncConnectionPool(urls[1], min_size=1, max_size=2, open=False,
-                                           timeout=30) as fresh:
+            async with cloud_pool(urls[1], 2) as fresh:
                 assert [row[0] for row in await orphaned_reservations(fresh, 500)
                         if row[0] == business] == [business]
                 await reconcile_reservations(fresh)
@@ -799,8 +797,7 @@ def test_the_reconciler_fails_orphaned_rows_and_never_touches_a_live_hold(
                 await reconcile_reservations(fresh)
                 assert await balance(fresh, business) == released
         # The queued job still runs and is charged; nothing is left waiting behind the test.
-        async with AsyncConnectionPool(urls[1], min_size=1, max_size=2, open=False,
-                                       timeout=30) as later:
+        async with cloud_pool(urls[1], 2) as later:
             runtime = creative(later, storage)
             assert await runtime.generate_model(business, live_job, live.id) == "succeeded"
             assert await balance(later, business) == released

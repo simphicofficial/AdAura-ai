@@ -45,6 +45,7 @@ from adaura.domain.creative.assets import (
 )
 from adaura.settings import ApiSettings, WorkerSettings
 from adaura.workers.assets import validate_upload
+from tests.fixtures.pools import cloud_pool
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
 from tests.integration.processes import own_queue, succeeded
 
@@ -102,10 +103,8 @@ def run(urls: tuple[str, str], scenario: Scenario, t: Tenants) -> None:
         assert storage is not None
         try:
             async with (
-                AsyncConnectionPool(urls[0], min_size=1, max_size=4, open=False,
-                                    timeout=30) as api,
-                AsyncConnectionPool(urls[1], min_size=1, max_size=4, open=False,
-                                    timeout=30) as worker,
+                cloud_pool(urls[0]) as api,
+                cloud_pool(urls[1]) as worker,
             ):
                 try:
                     await scenario(api, worker, storage, t)

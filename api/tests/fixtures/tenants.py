@@ -64,14 +64,16 @@ def build_tenants(address: str = "{name}@example.test") -> Tenants:
 
 
 async def seed(url: str, tenants: Tenants) -> None:
-    async with await psycopg.AsyncConnection.connect(url) as conn, conn.transaction():
+    async with (await psycopg.AsyncConnection.connect(url) as conn, conn.transaction(),
+                conn.pipeline()):
         for membership in tenants.memberships.values():
             await project_membership(conn, membership)
 
 
 async def tombstone(url: str, tenants: Tenants) -> None:
     removed = datetime.now(UTC)
-    async with await psycopg.AsyncConnection.connect(url) as conn, conn.transaction():
+    async with (await psycopg.AsyncConnection.connect(url) as conn, conn.transaction(),
+                conn.pipeline()):
         for business in SEATS:
             await conn.execute(
                 "select adaura.project_clerk_organization(%s, %s, %s, true)",

@@ -21,6 +21,7 @@ from adaura.domain.brand.references import FailureReason, ReferenceRefused, Refe
 from adaura.domain.campaigns.jobs import JobStatus
 from adaura.settings import ApiSettings, WorkerSettings
 from adaura.workers.retrieval import retrieve_reference
+from tests.fixtures.pools import cloud_pool
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
 from tests.integration.processes import own_queue, succeeded
 
@@ -53,8 +54,8 @@ def tenants(urls: tuple[str, str]) -> Iterator[Tenants]:
 def run(urls: tuple[str, str], scenario: Scenario, t: Tenants) -> None:
     async def go() -> None:
         async with (
-            AsyncConnectionPool(urls[0], min_size=1, max_size=4, open=False, timeout=10) as api,
-            AsyncConnectionPool(urls[1], min_size=1, max_size=4, open=False, timeout=10) as worker,
+            cloud_pool(urls[0], timeout=10) as api,
+            cloud_pool(urls[1], timeout=10) as worker,
         ):
             await scenario(api, worker, t)
 

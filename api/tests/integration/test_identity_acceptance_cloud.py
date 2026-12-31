@@ -15,7 +15,6 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from psycopg_pool import AsyncConnectionPool
 
 from adaura.adapters.clerk_directory import ClerkMembership
 from adaura.adapters.team import PostgresTeamStore
@@ -25,6 +24,7 @@ from adaura.api.errors import install_error_handlers
 from adaura.api.routes.identity import router as identity_router
 from adaura.settings import ApiSettings
 from tests.conftest import TEST_ISSUER, TEST_ORIGIN, ClerkTestKeys, MakeToken
+from tests.fixtures.pools import cloud_pool
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
 
 pytestmark = pytest.mark.integration
@@ -69,7 +69,7 @@ def run_api(url: str, tenants: Tenants, keys: ClerkTestKeys, call: Call) -> Seed
     directory = SeededDirectory(tenants)
 
     async def go() -> None:
-        async with AsyncConnectionPool(url, min_size=1, max_size=4, open=False) as pool:
+        async with cloud_pool(url) as pool:
             app = FastAPI()
             install_error_handlers(app)
             app.include_router(identity_router)

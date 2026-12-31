@@ -40,6 +40,7 @@ from adaura.domain.campaigns.jobs import GAVE_UP_MESSAGE, JobStatus
 from adaura.domain.idempotency import Decision
 from adaura.settings import ApiSettings, WorkerSettings
 from adaura.workers.scheduler import recover_job
+from tests.fixtures.pools import cloud_pool
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
 
 pytestmark = pytest.mark.integration
@@ -73,10 +74,8 @@ def tenants(urls: tuple[str, str]) -> Iterator[Tenants]:
 def run(urls: tuple[str, str], scenario: Scenario, t: Tenants | None = None) -> None:
     async def go() -> None:
         async with (
-            AsyncConnectionPool(urls[0], min_size=1, max_size=RACERS + 2, open=False,
-                                timeout=20) as api,
-            AsyncConnectionPool(urls[1], min_size=1, max_size=RACERS + 2, open=False,
-                                timeout=20) as worker,
+            cloud_pool(urls[0], RACERS + 2, timeout=20) as api,
+            cloud_pool(urls[1], RACERS + 2, timeout=20) as worker,
         ):
             await scenario(api, worker, t)  # type: ignore[arg-type]
 

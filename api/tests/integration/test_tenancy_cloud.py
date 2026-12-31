@@ -8,11 +8,11 @@ from uuid import uuid4
 
 import psycopg
 import pytest
-from psycopg_pool import AsyncConnectionPool
 
 from adaura.adapters.clerk_directory import ClerkMembership
 from adaura.adapters.tenancy import Member, project_membership, resolve_member, tenant_transaction
 from adaura.settings import ApiSettings, WorkerSettings
+from tests.fixtures.pools import cloud_pool
 
 pytestmark = pytest.mark.integration
 
@@ -80,7 +80,7 @@ def test_tenant_transaction_scopes_rls(two_members: tuple[str, Member, Member]) 
     assert member_a.role.value == "owner" and member_b.role.value == "viewer"
 
     async def check() -> None:
-        async with AsyncConnectionPool(url, min_size=1, max_size=2, open=False) as pool:
+        async with cloud_pool(url, 2) as pool:
             async with tenant_transaction(pool, member_a) as conn:
                 cursor = await conn.execute("select business_id from adaura.memberships")
                 assert {row[0] for row in await cursor.fetchall()} == {member_a.business_id}

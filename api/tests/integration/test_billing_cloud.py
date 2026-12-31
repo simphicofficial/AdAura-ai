@@ -32,6 +32,7 @@ from adaura.domain.billing.entitlements import Entitlement, WriteMode
 from adaura.settings import ApiSettings, WorkerSettings
 from adaura.workers.billing import process_event
 from tests.fixtures import paddle_payloads as p
+from tests.fixtures.pools import cloud_pool
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
 from tests.unit.billing_fakes import FakePaddle
 
@@ -215,8 +216,8 @@ async def billing(
     urls: tuple[str, str], t: Tenants, business: str, person: str
 ) -> AsyncIterator[Billing]:
     async with (
-        AsyncConnectionPool(urls[0], min_size=1, max_size=3, open=False) as api,
-        AsyncConnectionPool(urls[1], min_size=1, max_size=3, open=False) as worker,
+        cloud_pool(urls[0], 3) as api,
+        cloud_pool(urls[1], 3) as worker,
     ):
         member = await owner(api, t, business, person)
         inbox, events, paddle = (

@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Protocol
+from typing import LiteralString, Protocol
 from uuid import UUID
 
 from psycopg import AsyncConnection
@@ -96,15 +96,48 @@ class PostgresMemberStore:
             await project_membership(conn, membership)
 
 
+@dataclass(frozen=True)
+class _Context:
+    """The settings the RLS policies read, for one transaction only."""
+
+    sql: LiteralString
+    params: tuple[str, ...]
+
+
+def _business_context(business_id: UUID) -> _Context:
+    return _Context("select set_config('adaura.business_id', %s, true)", (str(business_id),))
+
+
+def _member_context(member: Member) -> _Context:
+    return _Context(
+        "select set_config('adaura.business_id', %s, true),"
+        " set_config('adaura.user_id', %s, true)",
+        (str(member.business_id), str(member.user_id)),
+    )
+
+
+@asynccontextmanager
+async def _transaction(pool: AsyncConnectionPool,
+                       context: _Context) -> AsyncIterator[AsyncConnection]:
+    """A transaction that starts with its context, both sent in one network trip.
+
+    ``pool.connection()`` ends it: commit when the block succeeds, rollback when it raises.
+    The explicit ``begin`` is what lets the two travel together. ``conn.transaction()`` waits
+    for the server before the first statement, so inside this block it is a savepoint.
+    """
+    async with pool.connection() as conn:
+        async with conn.pipeline():
+            await conn.execute("begin")
+            await conn.execute(context.sql, context.params)
+        yield conn
+
+
 @asynccontextmanager
 async def business_transaction(
     pool: AsyncConnectionPool, business_id: UUID
 ) -> AsyncIterator[AsyncConnection]:
     """A worker transaction scoped to one business. No user: workers act for the business."""
-    async with pool.connection() as conn, conn.transaction():
-        await conn.execute(
-            "select set_config('adaura.business_id', %s, true)", (str(business_id),)
-        )
+    async with _transaction(pool, _business_context(business_id)) as conn:
         yield conn
 
 
@@ -113,10 +146,5 @@ async def tenant_transaction(
     pool: AsyncConnectionPool, member: Member
 ) -> AsyncIterator[AsyncConnection]:
     """A transaction whose RLS context is ``member``'s business and user, and nothing else."""
-    async with pool.connection() as conn, conn.transaction():
-        await conn.execute(
-            "select set_config('adaura.business_id', %s, true),"
-            " set_config('adaura.user_id', %s, true)",
-            (str(member.business_id), str(member.user_id)),
-        )
+    async with _transaction(pool, _member_context(member)) as conn:
         yield conn

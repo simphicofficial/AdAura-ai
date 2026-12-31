@@ -37,6 +37,7 @@ from adaura.domain.campaigns.campaigns import (
 )
 from adaura.domain.campaigns.lifecycle import CampaignStatus
 from adaura.settings import ApiSettings
+from tests.fixtures.pools import cloud_pool
 from tests.fixtures.tenants import Tenants, build_tenants, seed, tombstone
 
 pytestmark = pytest.mark.integration
@@ -88,8 +89,7 @@ Scenario = Callable[[AsyncConnectionPool, Tenants], Awaitable[None]]
 
 def run(urls: tuple[str, str], scenario: Scenario, t: Tenants) -> None:
     async def go() -> None:
-        async with AsyncConnectionPool(urls[0], min_size=1, max_size=RACERS + 2, open=False,
-                                       timeout=30) as pool:
+        async with cloud_pool(urls[0], RACERS + 2) as pool:
             await scenario(pool, t)
 
     asyncio.run(go(), loop_factory=asyncio.SelectorEventLoop)

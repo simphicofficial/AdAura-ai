@@ -11,8 +11,6 @@ import asyncio
 import sys
 from uuid import UUID
 
-from psycopg_pool import AsyncConnectionPool
-
 from adaura.adapters.ai.copy import FixtureCopyWriter
 from adaura.adapters.ai.image import FixtureImageModel, ImageRequest, ImageResult
 from adaura.adapters.ai_usage import PostgresUsageMeter
@@ -25,6 +23,7 @@ from adaura.settings import WorkerSettings
 from adaura.workers.backups import Lineup
 from adaura.workers.creative_calls import Calls
 from adaura.workers.generation import GenerationRuntime
+from tests.fixtures.pools import cloud_pool
 
 OPEN = Caps(calls_per_business=100_000, usd_micros_per_business=10**12,
             usd_micros_global=10**12)
@@ -52,8 +51,7 @@ async def main(business: UUID, job: UUID, set_id: UUID, slots: tuple[int, ...]) 
                            settings.storage_bucket)
     assert storage is not None
     checkpoints = checkpoint_pool(url.get_secret_value())
-    async with AsyncConnectionPool(url.get_secret_value(), min_size=1, max_size=4, open=False,
-                                   timeout=30) as worker:
+    async with cloud_pool(url.get_secret_value()) as worker:
         await checkpoints.open()
         # Every slot starts at once, so the slots that answer finish beside the stuck ones,
         # and a stuck call outlives the test.
