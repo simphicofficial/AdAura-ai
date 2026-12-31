@@ -9,7 +9,9 @@ one for every statement.
 import asyncio
 from collections.abc import Awaitable, Sequence
 from contextlib import nullcontext
+from time import monotonic
 from typing import Any, LiteralString, overload
+from weakref import WeakKeyDictionary
 
 from psycopg import AsyncConnection, AsyncCursor
 from psycopg_pool import AsyncConnectionPool
@@ -97,22 +99,50 @@ async def together(conn: AsyncConnection, /, *loaders: Awaitable[Any]) -> tuple[
     return tuple(results)
 
 
-def database_pool(url: str, max_size: int = 2) -> AsyncConnectionPool:
+# A connection used this recently is handed out as it is. After a longer pause it is tested
+# first, because a network device on the way may have dropped it without telling either end.
+UNTESTED_SECONDS = 30.0
+
+
+class _Freshness:
+    """Knows when each connection was last used, so only one that rested costs a test trip."""
+
+    def __init__(self) -> None:
+        self._used_at: WeakKeyDictionary[AsyncConnection[Any], float] = WeakKeyDictionary()
+
+    async def used(self, conn: AsyncConnection[Any]) -> None:
+        self._used_at[conn] = monotonic()
+
+    async def check(self, conn: AsyncConnection[Any]) -> None:
+        if monotonic() - self._used_at[conn] > UNTESTED_SECONDS:
+            await AsyncConnectionPool.check_connection(conn)
+
+
+def database_pool(url: str, max_size: int = 2, *, keep_open: int = 1) -> AsyncConnectionPool:
     """Open inside the event loop that owns this process and close at shutdown.
 
     A new TLS connection through the Supabase pooler can take about 2 s from a distant client,
-    so waiting for a connection allows 10 s and each connect attempt 5 s. ``max_size`` comes
-    from settings: every process's share of the connection budget is set there.
+    so ``keep_open`` of them stay open between requests, waiting for a connection allows 10 s
+    and each connect attempt 5 s. ``max_size`` comes from settings: every process's share of
+    the connection budget is set there, and counts the connections that are kept open.
     """
+    freshness = _Freshness()
     return AsyncConnectionPool(
         url,
-        min_size=0,
+        min_size=keep_open,
         max_size=max_size,
         open=False,
         timeout=10,
+        configure=freshness.used,
+        reset=freshness.used,
+        check=freshness.check,
         kwargs={
             **CONNECTION_MODE,
             "connect_timeout": 5,
             "options": "-c statement_timeout=3000",
+            # Cloud networks forget a quiet connection after about four minutes.
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 3,
         },
     )

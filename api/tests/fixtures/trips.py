@@ -15,6 +15,7 @@ from urllib.parse import urlsplit, urlunsplit
 class Trips:
     def __init__(self) -> None:
         self._count = 0
+        self._lines: set[asyncio.StreamWriter] = set()
 
     def add(self) -> None:
         self._count += 1
@@ -23,6 +24,15 @@ class Trips:
         """Trips since the last call."""
         count, self._count = self._count, 0
         return count
+
+    def opened(self, line: asyncio.StreamWriter) -> None:
+        self._lines.add(line)
+
+    def cut(self) -> None:
+        """Every connection ends without a word, as when a network device drops it."""
+        for line in self._lines:
+            line.transport.abort()
+        self._lines.clear()
 
 
 async def _relay(client: tuple[asyncio.StreamReader, asyncio.StreamWriter],
@@ -56,6 +66,7 @@ async def counted(url: str) -> AsyncIterator[tuple[str, Trips]]:
 
     async def accept(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         upstream = await asyncio.open_connection(parts.hostname, parts.port or 5432)
+        trips.opened(writer)
         await _relay((reader, writer), upstream, trips)
 
     server = await asyncio.start_server(accept, "127.0.0.1", 0)

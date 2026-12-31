@@ -53,8 +53,10 @@ def test_pool_sizes_come_from_settings() -> None:
     assert worker.pool_size("publish") == 2 and worker.pool_size("scheduler") == 2
     assert database_pool(DATABASE, 5).max_size == 5 and database_pool(DATABASE).max_size == 2
     assert checkpoint_pool(DATABASE).max_size == 1 and checkpoint_pool(DATABASE, 2).max_size == 2
-    for pool in (database_pool(DATABASE), checkpoint_pool(DATABASE)):
-        assert pool.min_size == 0  # idle connections are returned to the pooler
+    # A new connection costs seconds, so one stays open, or as many as the caller asks for.
+    assert database_pool(DATABASE, 5).min_size == 1
+    assert database_pool(DATABASE, 5, keep_open=5).min_size == 5
+    assert checkpoint_pool(DATABASE).min_size == 0  # used by one kind of work, now and then
     with pytest.raises(ValidationError):
         WorkerSettings(_env_file=None, batch_pool_size=0)  # type: ignore[call-arg]
 

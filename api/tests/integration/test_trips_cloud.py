@@ -11,9 +11,10 @@ import psycopg
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
+from adaura.adapters import postgres
 from adaura.adapters.entitlements import PostgresEntitlementStore
 from adaura.adapters.occasions import PostgresOccasionStore
-from adaura.adapters.postgres import database_pool, together
+from adaura.adapters.postgres import UNTESTED_SECONDS, database_pool, together
 from adaura.adapters.tenancy import (
     Member,
     PostgresMemberStore,
@@ -58,6 +59,32 @@ def test_the_sign_in_lookup_is_one_trip(urls: tuple[str, str], tenants: Tenants)
         assert trips.take() == 1
 
     run(urls, tenants, scenario)
+
+
+def test_a_connection_stays_open_and_is_tested_only_after_a_pause(
+    urls: tuple[str, str], tenants: Tenants, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        now = 1_000.0
+        monkeypatch.setattr(postgres, "monotonic", lambda: now)
+        async with counted(urls[0]) as (url, trips), database_pool(url, 1) as pool:
+            async def resolve() -> int:
+                trips.take()
+                assert await PostgresMemberStore(pool).resolve(
+                    tenants.user("u1"), tenants.org("a")) is not None
+                while not pool.get_stats()["pool_available"]:  # noqa: ASYNC110 -- the pool has no event for it
+                    await asyncio.sleep(0.01)  # the pool takes it back in the background
+                return trips.take()
+
+            await resolve()
+            assert await resolve() == 1  # used a moment ago: trusted
+            now += UNTESTED_SECONDS + 1
+            assert await resolve() == 2  # idle for a while: tested first
+            trips.cut()
+            now += UNTESTED_SECONDS + 1
+            assert await resolve() > 2  # the dropped connection was replaced, not used
+
+    asyncio.run(scenario(), loop_factory=asyncio.SelectorEventLoop)
 
 
 def test_a_tenant_transaction_adds_two_trips_and_leaves_no_context(

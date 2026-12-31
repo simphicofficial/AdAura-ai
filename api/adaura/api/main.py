@@ -104,8 +104,8 @@ async def lifespan(app: FastAPI, configured: ApiSettings | None = None) -> Async
         app.state.ai_caps = settings.ai_caps
         app.state.ai_jobs_on = settings.ai_jobs_on
         if settings.database_url:
-            pool = database_pool(settings.database_url.get_secret_value(),
-                                 settings.database_pool_size)
+            size = settings.database_pool_size
+            pool = database_pool(settings.database_url.get_secret_value(), size, keep_open=size)
             app.state.postgres = await resources.enter_async_context(pool)
             app.state.members = PostgresMemberStore(app.state.postgres)
             app.state.clerk_inbox = PostgresClerkInbox(app.state.postgres)
