@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { FreshLink } from "@/components/app/fresh-link";
 import { Facts, FormMessage, PageTitle } from "@/components/app/page";
 import { planningOf, storedBrief } from "@/features/campaigns/brief";
 import { BriefForm } from "@/features/campaigns/brief-form";
@@ -132,7 +133,7 @@ export default async function CampaignBriefPage({ params, searchParams }: { para
         )}
         {planUnread && (
           <FormMessage tone="error" role="alert">
-            Your plan could not be loaded. The rest of the brief is up to date. <Link href={`/campaigns/${c.id}`}>Reload</Link> to try again.
+            Your plan could not be loaded. The rest of the brief is up to date. <FreshLink href={`/campaigns/${c.id}`}>Reload</FreshLink> to try again.
           </FormMessage>
         )}
       </div>

@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { FreshLink } from "@/components/app/fresh-link";
 import { FormMessage } from "@/components/app/page";
 import { BillingHint } from "@/features/campaigns/billing-hint";
 import type { ActionState } from "@/server/actions";
@@ -15,7 +15,7 @@ export function PlanRefusal({ state, campaignId, children }: { state: ActionStat
         <FormMessage tone="error" role="alert">
           <p>
             {state.message}{" "}
-            {OUTDATED.has(state.code ?? "") && <Link href={`/campaigns/${campaignId}/plan`}>Load the latest plan</Link>}
+            {OUTDATED.has(state.code ?? "") && <FreshLink href={`/campaigns/${campaignId}/plan`}>Load the latest plan</FreshLink>}
           </p>
           {children}
           <BillingHint code={state.code} />

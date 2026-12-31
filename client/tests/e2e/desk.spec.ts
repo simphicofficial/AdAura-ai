@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator } from "@playwright/test";
 import { clerkTestsEnabled, loadFixtures, setupClerkTestingToken, signInTo } from "./support/identity";
 
 // FR-095 and the FR-038 reminder card on the overview, against the stub API. The list is in campaigns.spec.
@@ -30,6 +30,25 @@ test("a long business name stays inside the sidebar", async ({ page }) => {
     return { box: button.getBoundingClientRect().right, sidebar: button.closest('[data-slot="sidebar-header"]')!.getBoundingClientRect().right };
   });
   expect(box).toBeLessThanOrEqual(sidebar);
+});
+
+test("a tab visited a moment ago opens without asking the server again", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const headers = request.headers();
+    const early = headers["next-router-prefetch"] ?? headers["next-router-segment-prefetch"];
+    if (headers.rsc && !early) asked.push(new URL(request.url()).pathname);
+  });
+  const open = async (tab: string, shown: Locator) => {
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: tab }).click();
+    await expect(shown).toBeVisible();
+  };
+  const campaigns = page.getByRole("heading", { level: 1, name: "Your campaigns." });
+  await page.goto(`${origin}/desk`);
+  await open("Campaigns", campaigns);
+  await open("Overview", page.getByRole("heading", { level: 1, name: /Welcome back/ }));
+  await open("Campaigns", campaigns);
+  expect(asked).toEqual(["/campaigns"]);
 });
 
 test("the overview leaves the campaign list to the Campaigns page", async ({ page }) => {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { FreshLink } from "@/components/app/fresh-link";
 import { FormMessage, PageTitle } from "@/components/app/page";
 import { HangerIllustration } from "@/components/app/sunny";
 import { Button } from "@/components/ui/button";
@@ -102,11 +103,11 @@ export default async function PlanPage({ params, searchParams }: { params: Param
       {!shown ? (
         plan ? (
           unknownVersion ? (
-            <PlanMissing title="Version not found" action={<Link href={home}>See the latest plan</Link>}>
+            <PlanMissing title="Version not found" action={<FreshLink href={home}>See the latest plan</FreshLink>}>
               This campaign has no version {asked} of its plan.
             </PlanMissing>
           ) : (
-            <PlanMissing title="The plan could not be loaded" action={<Link href={rawVersion ? `${home}?version=${asked}` : home}>Try again</Link>}>
+            <PlanMissing title="The plan could not be loaded" action={<FreshLink href={rawVersion ? `${home}?version=${asked}` : home}>Try again</FreshLink>}>
               Nothing has changed in your campaign.
             </PlanMissing>
           )
@@ -121,7 +122,7 @@ export default async function PlanPage({ params, searchParams }: { params: Param
         <div className="grid min-w-0 gap-5 [overflow-wrap:anywhere]">
           {shown.version !== newest && (
             <FormMessage tone="info" role="note">
-              This is an earlier version. <Link href={`/campaigns/${c.id}/plan`}>See the latest plan</Link>.
+              This is an earlier version. <FreshLink href={`/campaigns/${c.id}/plan`}>See the latest plan</FreshLink>.
             </FormMessage>
           )}
           <PlanView key={`${shown.version}-${c.stage}`} campaign={c} plan={shown} brand={{ name: profile?.brand_name ?? "", market: profile?.primary_market ?? "", language: languageLabel(profile?.copy_language) }}>
