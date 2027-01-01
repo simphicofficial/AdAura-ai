@@ -481,6 +481,16 @@ Evidence, read on 26 December 2026: in [LinkedIn's one-week test](https://www.li
 - Clerk still creates the business, its Owner and its isolation; the API records it on the first request, as before.
 - The three-part tracker on sign-up (D14) is removed: the design has none.
 
+**D76 · Few trips to the database, and visited tabs shown at once · Owner decision, 1 January 2027 · FR-003, FR-120, amends D32 and D49.** The owner found the app slow. The cause was distance, not slow queries: every statement waited for its own answer, about 34 ms on the live system and about 290 ms from a laptop in Pakistan, and one screen needed up to 20 of them.
+
+- **Statements that do not need each other's answers travel together** (psycopg pipeline mode). A read costs two trips to the database plus one for each step that needs an earlier answer. The rules for writing one are in [Data and API](DATA-AND-API.md#trips-to-the-database).
+- **Changes keep waiting for each statement**, except for their start and the reads inside them. A change must see a refused or missing row before it goes on.
+- **Reads run in a read-only transaction.** The database itself refuses a write there.
+- **Connections stay open:** all of the API's, one in each worker process. A new one takes about 2 seconds from far away. The budget of D32 does not change, because it always counted the largest size.
+- **A tab opened again within 30 seconds is shown as it was**, without a request (`staleTimes` in `client/next.config.ts`). This was tried on 12 December and removed, because "Load the latest plan" showed the older plan. Links that promise the latest data now use `FreshLink`, which lets go of the kept pages first. A person's own change still shows everywhere at once, because actions call `revalidatePath`. A colleague's change can show up to 30 seconds later.
+- **Not chosen:** showing the old page and refreshing it behind the scenes. Next.js can only refresh by letting go of all kept pages, so the other tabs would be slow again.
+- **Still open, owner's choice:** keeping the live API always on (it sleeps when unused and then needs 30 to 40 seconds to start) and a test project nearer to Pakistan.
+
 **D26 · Test-operations role · Working default, 5 December 2026 · test environments only.** `adaura_test_ops` may only execute `adaura.grant_test_entitlement`. It cannot read tenant tables, has no `bypassrls`, and is limited to 5 connections. The migration creates it without login. Login is enabled by an operator only on the designated test project, so cloud tests can give fresh businesses campaign slots without connecting as `postgres`. Production keeps it `nologin`.
 
 These are changeable product or engineering defaults. Version policies used by existing runs, snapshots and approvals. Production commercial terms require a priced catalog from the owner.

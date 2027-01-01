@@ -339,7 +339,23 @@ A bad file ends as `rejected` with one reason, and its original is deleted: `uns
 
 **Sweep (`sweep_uploads`, scheduler, every 15 minutes).** It deletes the stored original and forgets the asset of an upload left pending for 24 hours. It deletes the original of a rejected upload once more 3 hours after the decision, after the signed upload link can no longer be used. A row changes only after storage confirms the delete.
 
-**Connection budget.** The session pooler's pool size on the test project is 26. One stack uses at most 13 (`STACK_CONNECTION_LIMIT`): API 3, interactive 3 plus 1 for checkpoints, publish 2, batch 2, scheduler 2. A unit test fails when the configured sizes pass that total.
+**Connection budget.** The session pooler's pool size on the test project is 26. One stack uses at most 13 (`STACK_CONNECTION_LIMIT`): API 3, interactive 3 plus 1 for checkpoints, publish 2, batch 2, scheduler 2. A unit test fails when the configured sizes pass that total. The API keeps all of its connections open and each worker process keeps one, so a request does not wait for a new connection. A connection that rested for more than 30 seconds is tested before it is used.
+
+## Trips to the database
+
+Every wait for the database costs one network trip, and the database can be far away (D76). `adapters/postgres.py` and `adapters/tenancy.py` keep the number small. Follow these rules in a new store:
+
+| Work | Use | Trips |
+| --- | --- | --- |
+| A request that only reads | `tenant_read(pool, member)` | 2, plus 1 for each step that needs an earlier answer |
+| A request that changes something | `tenant_transaction(pool, member)` | 2, plus 1 for each statement |
+| Several reads that do not need each other's answers, in either of them | `together(conn, first(...), second(...))` | 1 for all of them |
+
+- **A loader sends one statement, then reads its answer** (`fetch_one`, `fetch_all`). A loader that needs two statements at once uses `together` itself, else its second statement misses the trip.
+- **Order matters only for locks.** Statements arrive in the order given, so a loader that locks a row goes first.
+- **Never write in `tenant_read`.** Its transaction is read only and the database refuses the write.
+- **One read per screen.** What a screen's frame or page needs is one store method (`PostgresWorkspaceStore.summary`, `PostgresOccasionStore.page`), not one call per part.
+- `tests/integration/test_trips_cloud.py` counts the trips through a small relay (`tests/fixtures/trips.py`), so a change that adds one fails there and not in the customer's browser.
 
 ## Models and fittings (P3.2 · FR-042 · D2, D35, D37, D40)
 
