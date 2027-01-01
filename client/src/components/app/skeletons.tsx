@@ -128,7 +128,6 @@ function LongWait() {
       <StatePanel
         kind="loading"
         title={<>Getting AdAura <em>ready.</em></>}
-        description="This can take up to a minute when nobody has used AdAura for a while. Your page opens by itself."
         className="rounded-[20px] border border-border bg-card shadow-elevation"
       />
     </div>

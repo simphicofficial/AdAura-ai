@@ -35,7 +35,6 @@ test("a dashboard opened while the service starts says so, and then opens by its
   await page.goto(`${origin}/desk`, { waitUntil: "commit" });
   await expect(page.getByText("Loading your workspace…")).toBeAttached();
   await expect(notice(page)).toBeVisible({ timeout: 9_000 });
-  await expect(page.getByText("Your page opens by itself.")).toBeVisible();
   await expect(welcome(page)).toBeVisible();
   await expect(notice(page)).toHaveCount(0);
 });
