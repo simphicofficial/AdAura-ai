@@ -224,6 +224,9 @@ function refusesSession(request, path) {
   return next >= 0;
 }
 
+// POST /__stub/strict {on}: refuse a read without a session token, as the API does. Off by default: the tests read this stub themselves.
+let strict = false;
+
 async function handleP2(request, response, url) {
   const method = request.method ?? "GET";
   const body = method === "GET" || method === "DELETE" ? {} : await readJson(request);
@@ -257,6 +260,8 @@ async function handleP2(request, response, url) {
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://stub");
   const path = url.pathname;
+  if (path === "/__stub/strict") return readJson(request).then((body) => send(response, 200, { on: (strict = Boolean(body.on)) }));
+  if (strict && path.startsWith("/v1/") && !request.headers.authorization) return send(response, 401, { code: "session_required", message: "Sign in to continue.", request_id: "stub" });
   if (serveStorage(request, response, path)) return;
   if (path === "/__stub/busy") return readJson(request).then((body) => send(response, 200, { left: (busy = body.paths ?? busy) }));
   const refused = request.method === "GET" ? busy.findIndex((each) => path.endsWith(each)) : -1;
