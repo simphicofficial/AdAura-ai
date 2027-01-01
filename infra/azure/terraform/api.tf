@@ -123,10 +123,16 @@ resource "azurerm_container_app" "api" {
         port      = 8080
         path      = "/health"
       }
+      # One success lets visitors in. The default asks for three, 10 s apart, which held every
+      # visitor about 20 s longer after the API had started (D79). It still takes 30 s of
+      # failures to take the API out.
       readiness_probe {
-        transport = "HTTP"
-        port      = 8080
-        path      = "/health"
+        transport               = "HTTP"
+        port                    = 8080
+        path                    = "/health"
+        interval_seconds        = 5
+        success_count_threshold = 1
+        failure_count_threshold = 6
       }
     }
   }
