@@ -57,3 +57,10 @@ test("a tab opened while the service starts says so, but not during a usual wait
   await expect(page.getByRole("list", { name: "Campaigns" }).getByRole("listitem")).toHaveCount(3);
   await expect(notice(page)).toHaveCount(0);
 });
+
+test("opening sign-in wakes the service, and the form does not wait for it", async ({ page, request }) => {
+  await asleep(request, 20_000);
+  await page.goto(`${origin}/sign-in`);
+  await expect(page.getByLabel("Email address")).toBeVisible();
+  await expect.poll(async () => (await (await request.get(`${stubApi}/__stub/asleep`)).json()).asked).toEqual(["/health"]);
+});
