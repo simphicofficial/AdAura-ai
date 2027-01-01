@@ -2,18 +2,18 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { type ActionState, refused, requireSession, unavailable } from "@/server/actions";
+import { type ActionState, refused, sessionMissing, signedIn, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 import type { components } from "@/server/api-schema";
 
 export type ManageResult = { id: string } | { problem: string };
 
-const failed = (state: ActionState): ManageResult => ({ problem: state.message ?? "Try again." });
+const failed = (state: ActionState): { problem: string } => ({ problem: state.message ?? "Try again." });
 const path = (id: string) => ({ params: { path: { campaign_id: id } } });
 
 /** Renames a campaign at its present revision (FR-095). A name is not material, so an approval stays. */
 export async function renameCampaign(id: string, name: string): Promise<ManageResult> {
-  await requireSession();
+  if (!(await signedIn())) return failed(sessionMissing);
   try {
     const client = await getAuthorizedApiClient();
     const now = await client.GET("/v1/campaigns/{campaign_id}", path(id));
@@ -31,7 +31,7 @@ export async function renameCampaign(id: string, name: string): Promise<ManageRe
 
 /** A new draft with another campaign's brief, without its start date. It starts without a plan, an approval or posts. */
 export async function duplicateCampaign(id: string, name: string, key: string): Promise<ManageResult> {
-  await requireSession();
+  if (!(await signedIn())) return failed(sessionMissing);
   try {
     const client = await getAuthorizedApiClient();
     const { data: from, error } = await client.GET("/v1/campaigns/{campaign_id}", path(id));
@@ -54,13 +54,13 @@ export type DeletionRead = components["schemas"]["DeletionOut"] | { problem: str
 
 /** What deleting the campaign would do now, to show before the member decides (D66). */
 export async function readDeletion(id: string): Promise<DeletionRead> {
-  await requireSession();
+  if (!(await signedIn())) return failed(sessionMissing);
   try {
     const client = await getAuthorizedApiClient();
     const { data, error } = await client.GET("/v1/campaigns/{campaign_id}/deletion", path(id));
-    return data ?? { problem: refused(error, "The campaign could not be read.").message ?? "Try again." };
+    return data ?? failed(refused(error, "The campaign could not be read."));
   } catch {
-    return { problem: unavailable.message ?? "Try again." };
+    return failed(unavailable);
   }
 }
 
@@ -70,7 +70,7 @@ export async function readDeletion(id: string): Promise<DeletionRead> {
  * once more, which no longer exists. The dialog opens the list with `openFresh` instead.
  */
 export async function deleteCampaign(id: string, revision: number): Promise<ManageResult> {
-  await requireSession();
+  if (!(await signedIn())) return failed(sessionMissing);
   try {
     const client = await getAuthorizedApiClient();
     const { response, error } = await client.DELETE("/v1/campaigns/{campaign_id}", { params: { path: { campaign_id: id }, query: { expected_revision: revision } } });

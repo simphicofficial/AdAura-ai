@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { type ActionState, idempotencyKeyFrom, refused, requireSession, unavailable } from "@/server/actions";
+import { type ActionState, idempotencyKeyFrom, refused, sessionMissing, signedIn, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -22,7 +22,9 @@ function done(): ActionState {
 
 /** Adds an occasion owned by this business (FR-035). */
 export async function addOccasion(_previous: ActionState, form: FormData): Promise<ActionState> {
-  await requireSession();
+  const nextKey = idempotencyKeyFrom(form);
+  const kept = { values: values(form), nextKey };
+  if (!(await signedIn())) return { ...sessionMissing, ...kept };
   const endsOn = String(form.get("ends_on") ?? "");
   const region = String(form.get("region") ?? "");
   const hashtags = String(form.get("hashtags") ?? "")
@@ -33,7 +35,7 @@ export async function addOccasion(_previous: ActionState, form: FormData): Promi
   try {
     const client = await getAuthorizedApiClient();
     const { error, response } = await client.POST("/v1/occasions", {
-      headers: { "Idempotency-Key": idempotencyKeyFrom(form) },
+      headers: { "Idempotency-Key": nextKey },
       body: {
         name: String(form.get("name") ?? "").trim(),
         starts_on: String(form.get("starts_on") ?? ""),
@@ -44,16 +46,16 @@ export async function addOccasion(_previous: ActionState, form: FormData): Promi
         note: String(form.get("note") ?? "").trim() || null,
       },
     });
-    if (error || !response.ok) return { ...refused(error, "The occasion could not be added."), values: values(form) };
+    if (error || !response.ok) return { ...refused(error, "The occasion could not be added."), values: kept.values };
   } catch {
-    return { ...unavailable, values: values(form) };
+    return { ...unavailable, ...kept };
   }
   return done();
 }
 
 /** Removes a custom occasion. Catalog occasions cannot be removed. */
 export async function removeOccasion(_previous: ActionState, form: FormData): Promise<ActionState> {
-  await requireSession();
+  if (!(await signedIn())) return sessionMissing;
   try {
     const client = await getAuthorizedApiClient();
     const { error, response } = await client.DELETE("/v1/occasions/{occasion_id}", {
@@ -68,7 +70,7 @@ export async function removeOccasion(_previous: ActionState, form: FormData): Pr
 
 /** Moves an estimated date for this business only, within the API's limit (FR-034, FR-035). */
 export async function setOverride(_previous: ActionState, form: FormData): Promise<ActionState> {
-  await requireSession();
+  if (!(await signedIn())) return { ...sessionMissing, values: values(form) };
   const occasionId = String(form.get("occasion_id") ?? "");
   const occurrence = String(form.get("occurrence") ?? "");
   const clear = form.get("intent") === "clear";
@@ -90,7 +92,7 @@ export async function setOverride(_previous: ActionState, form: FormData): Promi
 
 /** The business's calendar region and timezone (Owner only). */
 export async function saveBusinessSettings(_previous: ActionState, form: FormData): Promise<ActionState> {
-  await requireSession();
+  if (!(await signedIn())) return { ...sessionMissing, values: values(form) };
   const region = String(form.get("region") ?? "");
   try {
     const client = await getAuthorizedApiClient();

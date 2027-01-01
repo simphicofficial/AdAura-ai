@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { apiError, requireSession } from "@/server/actions";
+import { type ActionState, apiError, sessionMissing, signedIn, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 
 /**
@@ -20,12 +20,13 @@ const KEY = /^[0-9a-f-]{36}$/i;
 
 /** Checks the session, sends one command with its key, and marks the campaign's pages to be read again. */
 export async function command(campaignId: string | null, key: string, fallback: string, send: (client: Client, headers: { "Idempotency-Key": string }) => Promise<Answer>): Promise<CommandResult> {
-  await requireSession();
+  const unsent = ({ code = "", message = "" }: ActionState): CommandResult => ({ ok: false, code, message, repeat: true, fields: {}, findings: [] });
+  if (!(await signedIn())) return unsent(sessionMissing);
   let answer: Answer;
   try {
     answer = await send(await getAuthorizedApiClient(), { "Idempotency-Key": KEY.test(key) ? key : randomUUID() });
   } catch {
-    return { ok: false, code: "api_unavailable", message: "AdAura could not be reached. Try again.", repeat: true, fields: {}, findings: [] };
+    return unsent(unavailable);
   }
   // A refusal often means the page is out of date, so it is read again either way.
   if (campaignId) revalidatePath(`/campaigns/${campaignId}`, "layout");

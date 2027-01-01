@@ -1,6 +1,6 @@
 "use server";
 
-import { requireSession, apiError } from "@/server/actions";
+import { apiError, sessionMissing, signedIn } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 import type { components } from "@/server/api-schema";
 import { planName } from "./plan-name";
@@ -23,7 +23,7 @@ const UNAVAILABLE: Refused = { status: "error", code: "api_unavailable", message
  * checkout.
  */
 export async function startCheckout(kind: "subscription" | "top_up", code: string, key: string): Promise<Handoff> {
-  await requireSession();
+  if (!(await signedIn())) return sessionMissing;
   try {
     const client = await getAuthorizedApiClient();
     const headers = { "Idempotency-Key": key };
@@ -43,7 +43,7 @@ export async function startCheckout(kind: "subscription" | "top_up", code: strin
 
 /** A short-lived link to Paddle's portal for invoices, payment method and cancellation (FR-139). */
 export async function openPortal(): Promise<Handoff> {
-  await requireSession();
+  if (!(await signedIn())) return sessionMissing;
   try {
     const client = await getAuthorizedApiClient();
     const { data, error } = await client.POST("/v1/billing/portal");
@@ -59,7 +59,7 @@ export async function openPortal(): Promise<Handoff> {
 
 /** What switching to a plan costs and when it starts (FR-139). Changes nothing. */
 export async function previewPlanChange(code: string): Promise<{ status: "preview"; change: PlanChange } | Refused> {
-  await requireSession();
+  if (!(await signedIn())) return sessionMissing;
   try {
     const client = await getAuthorizedApiClient();
     const { data, error } = await client.GET("/v1/billing/plan-change", { params: { query: { plan_code: code } } });
@@ -78,7 +78,7 @@ export async function previewPlanChange(code: string): Promise<{ status: "previe
  * if it became another one, so a free change never turns into a charge.
  */
 export async function changePlan(code: string, kind: PlanChange["kind"], key: string): Promise<{ status: "changed" } | Refused> {
-  await requireSession();
+  if (!(await signedIn())) return sessionMissing;
   try {
     const client = await getAuthorizedApiClient();
     const { data, error } = await client.POST("/v1/billing/plan-change", { headers: { "Idempotency-Key": key }, body: { plan_code: code, kind } });

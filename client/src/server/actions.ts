@@ -2,7 +2,6 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { auth } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
 import { clerkConfigured } from "@/features/identity/clerk-config";
 
 /** What a form's server action reports back to the form. */
@@ -23,13 +22,14 @@ export type ActionState = {
 export const idle: ActionState = { status: "idle" };
 
 /**
- * Server Functions are reachable by POST from anywhere, so every action checks the session
- * itself before it calls the API.
+ * Server Functions are reachable by POST from anywhere, so every action checks the session itself before it
+ * calls the API. Without one it answers `sessionMissing`, or nothing for a read, and never redirects: the
+ * session can be missing only for a moment, and leaving the page would lose what was typed there (D80).
  */
-export async function requireSession(): Promise<void> {
-  if (!clerkConfigured()) redirect("/sign-in");
+export async function signedIn(): Promise<boolean> {
+  if (!clerkConfigured()) return false;
   const { userId, orgId } = await auth();
-  if (!userId || !orgId) redirect("/sign-in");
+  return Boolean(userId && orgId);
 }
 
 /** Reads the API error envelope. Field error keys are kept as the API sent them. */
@@ -52,6 +52,13 @@ export function refused(body: unknown, fallback: string): ActionState {
   const { code, message, fieldErrors } = apiError(body);
   return { status: "error", code, message: message || fallback, fieldErrors, nextKey: randomUUID() };
 }
+
+/** Nothing was sent, so the next try keeps its Idempotency-Key. */
+export const sessionMissing = {
+  status: "error",
+  code: "session_missing",
+  message: "Your sign-in was being renewed, so this did not go through. Try again in a moment.",
+} as const satisfies ActionState;
 
 export const unavailable: ActionState = {
   status: "error",

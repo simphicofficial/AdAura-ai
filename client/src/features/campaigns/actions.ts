@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { briefWishes, planHints, planningWords } from "@/features/planning/hints";
 import { isUuid } from "@/lib/uuid";
-import { type ActionState, idempotencyKeyFrom, nextKeyAfter, refused, requireSession, unavailable } from "@/server/actions";
+import { type ActionState, idempotencyKeyFrom, nextKeyAfter, refused, sessionMissing, signedIn, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 import type { CampaignDetail, PlanOut } from "@/features/shared/api-types";
 import { campaignFields, storedBrief, wishFields, type CampaignField, type StoredBrief } from "./brief";
@@ -81,11 +81,11 @@ async function redraftPlan(campaignId: string, form: FormData, key: string): Pro
  * carries the keys for the next try, so a repeat after a lost answer cannot save or charge twice.
  */
 export async function createCampaign(_previous: CreateState, form: FormData): Promise<CreateState> {
-  await requireSession();
   const values = typed(form);
   const keys = { nextKey: idempotencyKeyFrom(form), nextPlanKey: idempotencyKeyFrom(form, "plan_idempotency_key") };
   const carried = String(form.get("campaign_id") ?? "");
   let id = isUuid(carried) ? carried : null;
+  if (!(await signedIn())) return { ...sessionMissing, campaignId: id ?? undefined, ...keys };
   let jobId: string | null = null;
   if (!id) {
     const problem = missing(values);
@@ -144,9 +144,9 @@ export type BriefState = ActionState & {
  * earlier save whose answer was lost, there is nothing to overwrite and it counts as saved. A refused plan keeps the saved details, and `nextKey` makes a repeat safe.
  */
 export async function saveBrief(_previous: BriefState, form: FormData): Promise<BriefState> {
-  await requireSession();
   const campaignId = String(form.get("campaign_id") ?? "");
   const nextKey = idempotencyKeyFrom(form);
+  if (!(await signedIn())) return { ...sessionMissing, nextKey };
   const values = typed(form);
   // A field that cannot change now is disabled, and so is not in the form.
   const changed = campaignFields.filter((name) => form.has(name) && values[name] !== String(form.get(`original_${name}`) ?? "").trim());
@@ -210,7 +210,7 @@ export type CampaignDetails =
 
 /** A campaign and its newest plan, for the list's details panel (FR-093). A failed read is not "not found". */
 export async function readCampaignDetails(id: string): Promise<CampaignDetails> {
-  await requireSession();
+  if (!(await signedIn())) return { state: "failed" };
   // The id comes from the address.
   if (!isUuid(id)) return { state: "not_found" };
   try {

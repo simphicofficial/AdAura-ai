@@ -2,7 +2,7 @@
 
 import type { AdTextOut } from "@/features/shared/api-types";
 import type { WorkStatus } from "@/features/shared/job-actions";
-import { requireSession } from "@/server/actions";
+import { signedIn } from "@/server/actions";
 import { choiceMark, setMark } from "./ad-words";
 import { command, type CommandResult } from "./command";
 import { pictureLinks, read } from "./load-creative";
@@ -59,7 +59,7 @@ export async function reviewAgain(key: string, campaignId: string, versionId: st
 
 /** Where the work on a set stands: "done" once it has something the screen does not show yet. */
 export async function readAds(campaignId: string, setId: string, mark: string): Promise<WorkStatus | null> {
-  await requireSession();
+  if (!(await signedIn())) return null;
   const { data, failure } = await read((client) => client.GET("/v1/campaigns/{campaign_id}/generations/{set_id}", { params: { path: { campaign_id: campaignId, set_id: setId } } }));
   if (failure) return failure.status < 500 && failure.status !== 429 ? "done" : null;
   return setMark(data) === mark ? "running" : "done";
@@ -136,7 +136,7 @@ const origins: Record<string, string> = {
 
 /** Every version of one picture or text, newest first, read when the member opens the history. */
 export async function readHistory(item: Omit<Item, "version">): Promise<HistoryVersion[] | null> {
-  await requireSession();
+  if (!(await signedIn())) return null;
   const { data } = await read((client) => client.GET("/v1/campaigns/{campaign_id}/generations/{set_id}/items/{item_id}/history", { params: itemPath({ ...item, version: 0 }) }));
   if (!data) return null;
   const links = await pictureLinks(data.versions.map((entry) => entry.version.asset_id));
@@ -178,7 +178,7 @@ export async function decideAd(key: string, campaignId: string, seen: { decision
 
 /** "done" once the chosen ad stands differently from what the review screen shows. */
 export async function readChoice(campaignId: string, mark: string): Promise<WorkStatus | null> {
-  await requireSession();
+  if (!(await signedIn())) return null;
   const { data, failure } = await read((client) => client.GET("/v1/campaigns/{campaign_id}/selection", { params: { path: { campaign_id: campaignId } } }));
   if (failure) return failure.status < 500 && failure.status !== 429 ? "done" : null;
   return choiceMark(data) === mark ? "running" : "done";

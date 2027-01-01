@@ -1,7 +1,7 @@
 "use server";
 
 import { getAuthorizedApiClient } from "@/server/api";
-import { requireSession } from "@/server/actions";
+import { signedIn } from "@/server/actions";
 
 /** Where work in the background stands. "done" means the page has something new to show, good or bad. */
 export type WorkStatus = "queued" | "running" | "retrying" | "done";
@@ -13,7 +13,7 @@ const GONE = new Set([403, 404, 409]);
 
 /** The status of one durable job. Null when it cannot be read now. */
 export async function readJob(jobId: string): Promise<WorkStatus | null> {
-  await requireSession();
+  if (!(await signedIn())) return null;
   if (!UUID.test(jobId)) return null;
   try {
     const client = await getAuthorizedApiClient();
@@ -37,7 +37,7 @@ export async function readJobs(ids: string[]): Promise<WorkStatus | null> {
  * the address may be missing or belong to an earlier draft; the job only adds detail while it is active.
  */
 export async function readDraft(campaignId: string, jobId?: string): Promise<WorkStatus | null> {
-  await requireSession();
+  if (!(await signedIn())) return null;
   if (!UUID.test(campaignId)) return null;
   // Read before the campaign: a draft that ends between the two reads then shows in the campaign, not one check later.
   const job = jobId ? await readJob(jobId) : null;

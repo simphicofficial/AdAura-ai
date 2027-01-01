@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { apiError, requireSession } from "@/server/actions";
+import { apiError, sessionMissing, signedIn } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 import { type BrandFieldName, brandFieldNames } from "./fields";
 
@@ -63,7 +63,7 @@ const tidy = (value: unknown) => String(value ?? "").trim() || null;
 
 /** The Brand profile page. Only the fields it sent are saved, so a hidden field is never cleared. */
 export async function saveBrand(_previous: BrandActionState, form: FormData): Promise<BrandActionState> {
-  await requireSession();
+  if (!(await signedIn())) return sessionMissing;
   const fields: Fields = {};
   for (const name of brandFieldNames) if (form.has(name)) fields[name] = tidy(form.get(name));
   // Saving the whole profile with every required field filled completes the setup.
@@ -82,7 +82,7 @@ export async function saveBrand(_previous: BrandActionState, form: FormData): Pr
  * opens the overview with `openFresh` instead.
  */
 export async function saveSetup(answers: { action: Action; step: number; expectedRevision: number; fields: Fields }): Promise<SetupResult> {
-  await requireSession();
+  if (!(await signedIn())) return sessionMissing;
   const fields: Fields = {};
   for (const name of brandFieldNames) if (Object.hasOwn(answers.fields, name)) fields[name] = tidy(answers.fields[name]);
   return putBrand(fields, answers.action, answers.expectedRevision, answers.action === "skip" ? answers.step + 1 : null);

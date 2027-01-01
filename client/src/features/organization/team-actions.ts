@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { type ActionState, refused, requireSession, unavailable } from "@/server/actions";
+import { type ActionState, refused, sessionMissing, signedIn, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 import type { RoleName } from "@/features/identity/role-badge";
 
@@ -11,7 +11,7 @@ import type { RoleName } from "@/features/identity/role-badge";
 type ApiClient = Awaited<ReturnType<typeof getAuthorizedApiClient>>;
 
 async function change(run: (client: ApiClient) => Promise<{ error?: unknown }>): Promise<ActionState> {
-  await requireSession();
+  if (!(await signedIn())) return sessionMissing;
   try {
     const { error } = await run(await getAuthorizedApiClient());
     // Re-read after a refusal too: a stale change means the list on screen is out of date.

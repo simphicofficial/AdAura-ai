@@ -51,7 +51,8 @@ export function useCommand() {
       start(() => {
         if (result.ok) done?.();
         else setError(errorOf(command, result));
-        router.refresh();
+        // Without a session the page would load again in full and lose what was typed in it (D80).
+        if (result.ok || result.code !== "session_missing") router.refresh();
       });
     });
   }

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import type { PlanOut } from "@/features/shared/api-types";
 import { DEFAULT_CURRENCY, toMinor } from "@/features/shared/format";
 import { formValues } from "@/features/shared/sending";
-import { type ActionState, idempotencyKeyFrom, nextKeyAfter, refused, requireSession, unavailable } from "@/server/actions";
+import { type ActionState, idempotencyKeyFrom, nextKeyAfter, refused, sessionMissing, signedIn, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 import { formDay } from "./hints";
 
@@ -31,7 +31,7 @@ function holds(brief: PlanOut["brief"], edit: Record<string, unknown> & { hashta
  * plan already holds this edit, for example after a save whose answer was lost, it counts as saved.
  */
 export async function editPlan(_previous: ActionState, form: FormData): Promise<ActionState> {
-  await requireSession();
+  if (!(await signedIn())) return sessionMissing;
   const campaignId = String(form.get("campaign_id") ?? "");
   const version = Number(form.get("version"));
   const currency = String(form.get("currency") ?? DEFAULT_CURRENCY);
@@ -94,12 +94,12 @@ const DECISION_WORDS: Record<string, string> = {
  * key for the next try, so that a repeat after a lost answer cannot decide or charge twice.
  */
 export async function decidePlan(_previous: ActionState, form: FormData): Promise<ActionState> {
-  await requireSession();
   const campaignId = String(form.get("campaign_id") ?? "");
   const decision = form.get("decision") === "approved" ? "approved" : "rejected";
   const feedback = String(form.get("feedback") ?? "").trim();
   const key = idempotencyKeyFrom(form);
   const values = formValues(form);
+  if (!(await signedIn())) return { ...sessionMissing, values, nextKey: key };
   // G1 always queues a job; the shared decision route answers null only for G2.
   let jobId: string | null;
   try {

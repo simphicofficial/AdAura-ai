@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { type ActionState, newIdempotencyKey, refused, requireSession, unavailable } from "@/server/actions";
+import { type ActionState, newIdempotencyKey, refused, sessionMissing, signedIn, unavailable } from "@/server/actions";
 import { getAuthorizedApiClient } from "@/server/api";
 
 /** Where the browser sends the file. The link works once, for ten minutes. */
@@ -15,7 +15,7 @@ const reason = (state: ActionState): Refusal => ({ error: state.message ?? NOT_S
 
 /** Asks for an upload link (FR-040). The file itself never passes through this server. */
 export async function startUpload(contentType: string, byteSize: number, kind: UploadKind = "product"): Promise<UploadTicket | Refusal> {
-  await requireSession();
+  if (!(await signedIn())) return reason(sessionMissing);
   try {
     const client = await getAuthorizedApiClient();
     const { data, error } = await client.POST("/v1/assets/upload-intents", {
@@ -31,7 +31,7 @@ export async function startUpload(contentType: string, byteSize: number, kind: U
 
 /** Says the file was sent, which queues its background check. */
 export async function finishUpload(assetId: string): Promise<Refusal | null> {
-  await requireSession();
+  if (!(await signedIn())) return reason(sessionMissing);
   try {
     const client = await getAuthorizedApiClient();
     const { data, error } = await client.POST("/v1/assets/{asset_id}/complete", {
@@ -46,7 +46,7 @@ export async function finishUpload(assetId: string): Promise<Refusal | null> {
 
 /** The newest uploads' checks, in one request however many are waiting. Null when unreadable. */
 export async function readImageChecks(kind: UploadKind = "product"): Promise<ImageCheck[] | null> {
-  await requireSession();
+  if (!(await signedIn())) return null;
   try {
     const client = await getAuthorizedApiClient();
     const { data } = await client.GET("/v1/assets", { params: { query: { kind: kind === "model_photo" ? kind : "product", limit: 50 } } });
@@ -61,7 +61,7 @@ export async function saveProductImages(
   campaignId: string,
   input: { assetIds: string[]; mainId: string; revision: number },
 ): Promise<ActionState> {
-  await requireSession();
+  if (!(await signedIn())) return sessionMissing;
   try {
     const client = await getAuthorizedApiClient();
     const { data, error } = await client.PUT("/v1/campaigns/{campaign_id}/creative-input", {

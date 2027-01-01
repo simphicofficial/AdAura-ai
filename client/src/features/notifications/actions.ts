@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { type ActionState, refused, requireSession, unavailable } from "@/server/actions";
+import { type ActionState, refused, sessionMissing, signedIn, unavailable } from "@/server/actions";
 import { isUuid } from "@/lib/uuid";
 import { getAuthorizedApiClient } from "@/server/api";
 import { INBOX_SIZE } from "./notices";
@@ -11,7 +11,7 @@ const MARKED_TOGETHER = 5;
 
 /** Marks the member's own notifications as read. The API takes one at a time. */
 export async function markRead(ids: string[]): Promise<ActionState> {
-  await requireSession();
+  if (!(await signedIn())) return sessionMissing;
   const wanted = (Array.isArray(ids) ? ids : []).filter((id) => typeof id === "string" && isUuid(id)).slice(0, INBOX_SIZE);
   let problem: ActionState | null = null;
   try {
@@ -35,7 +35,7 @@ export async function markRead(ids: string[]): Promise<ActionState> {
 
 /** Saves whether this member gets occasion emails for the open business (D56). */
 export async function saveOccasionEmails(occasions: boolean): Promise<ActionState> {
-  await requireSession();
+  if (!(await signedIn())) return sessionMissing;
   try {
     const client = await getAuthorizedApiClient();
     const { error, response } = await client.PUT("/v1/email-preferences", { body: { occasions: occasions === true } });
