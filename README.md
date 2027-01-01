@@ -19,6 +19,7 @@ AdAura is a campaign workspace for small and medium-sized fashion businesses in 
 - Opening a tab while the sign-in is missing for a moment no longer shows an error or jumps between the tab and sign-in: the page loads again, and Clerk repairs the sign-in (D78).
 - The live API sleeps when nobody uses it. Opening the sign-in page now wakes it, and a page that waits longer than 6 seconds says that AdAura is starting (D79).
 - Saving while the sign-in is missing for a moment keeps the page and everything typed in it, and asks to try again (D80).
+- On small screens, "Sign out" and "Manage account" in the sidebar drawer can be used.
 - Billing read-only mode.
 - Credit and slot functions on the sandbox test catalog.
 - Invitations and member removal.

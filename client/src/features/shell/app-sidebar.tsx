@@ -1,9 +1,9 @@
 "use client";
 
-import { UserButton, useOrganization, useUser } from "@clerk/nextjs";
+import { UNSAFE_PortalProvider, UserButton, useOrganization, useUser } from "@clerk/nextjs";
 import { Inbox, Megaphone, Settings2 } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { NavLabel, NavLink, UserRow } from "@/components/app/nav";
 import { TwinLogo } from "@/components/brand/twin-logo";
 import { type AppIcon, ChartIcon, MenuIcon, OccasionIcon, OverviewIcon, SwatchIcon } from "@/components/icons";
@@ -34,6 +34,21 @@ export function MenuButton() {
     <Button variant="ghost" size="icon" className="size-10 !rounded-xl border border-border bg-card" onClick={toggleSidebar} aria-label="Toggle navigation">
       <MenuIcon className="size-[21px] ![stroke-width:1.8]" />
     </Button>
+  );
+}
+
+/**
+ * Clerk's account button. On phones the sidebar is a modal drawer and nothing outside it can be used, so Clerk's
+ * menu opens inside the drawer there, and in the page elsewhere.
+ */
+function AccountButton() {
+  const place = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={place}>
+      <UNSAFE_PortalProvider getContainer={() => place.current?.closest<HTMLElement>("[data-mobile=true]") ?? document.body}>
+        <UserButton />
+      </UNSAFE_PortalProvider>
+    </div>
   );
 }
 
@@ -74,7 +89,7 @@ export function AppSidebar({ credits, unread }: { credits: ReactNode; unread: Re
         <UserRow
           name={user?.fullName || user?.primaryEmailAddress?.emailAddress || "Your account"}
           role={roleName(membership?.role)}
-          menu={<UserButton />}
+          menu={<AccountButton />}
         />
       </SidebarFooter>
     </Sidebar>
