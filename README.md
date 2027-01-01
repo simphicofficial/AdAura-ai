@@ -16,6 +16,7 @@ AdAura is a campaign workspace for small and medium-sized fashion businesses in 
 - Rate limits.
 - Few trips to the database: reads that belong together are sent together, connections stay open, and a tab opened again within 30 seconds is shown at once (D76). [How to write a store](docs/agent/DATA-AND-API.md#trips-to-the-database).
 - The first page after the API was asleep is no longer refused: a sign-in that ran out while waiting is renewed once (D77).
+- Opening a tab while the sign-in is missing for a moment no longer shows an error or jumps between the tab and sign-in: the page loads again, and Clerk repairs the sign-in (D78).
 - Billing read-only mode.
 - Credit and slot functions on the sandbox test catalog.
 - Invitations and member removal.
