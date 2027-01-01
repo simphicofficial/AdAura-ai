@@ -78,7 +78,8 @@ export async function saveBrand(_previous: BrandActionState, form: FormData): Pr
 
 /**
  * One step of the setup. `step` counts from 0; a setup that is left opens there again. Nothing is revalidated
- * here: that would re-render the setup page itself, which sends a finished setup to the Brand page.
+ * here: that would re-render the setup page itself, which sends a finished setup to the Brand page. The form
+ * opens the overview with `openFresh` instead.
  */
 export async function saveSetup(answers: { action: Action; step: number; expectedRevision: number; fields: Fields }): Promise<SetupResult> {
   await requireSession();

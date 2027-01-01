@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { AskDialog } from "@/components/app/ask-dialog";
+import { openFresh } from "@/components/app/fresh-link";
 import { toast } from "@/components/app/toast";
 import { formatDay } from "@/features/shared/format";
 import { useCampaignLocal } from "./campaign-local";
@@ -43,7 +44,7 @@ export function DeleteDialog({ id, name, onClose }: { id: string; name: string; 
       change(null);
       onClose();
       toast("Campaign deleted.", "success");
-      router.push("/campaigns");
+      openFresh(router, "/campaigns");
     });
   }
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { openFresh } from "@/components/app/fresh-link";
 import { TwinLoader } from "@/components/brand/twin-loader";
 import { TwinLogo } from "@/components/brand/twin-logo";
 import { saveSetup } from "@/features/brand/actions";
@@ -88,11 +89,7 @@ function PreparingWorkspace({ saved }: { saved: boolean }) {
     };
   }, []);
   useEffect(() => {
-    // Fetched once the answers are saved, so the overview never opens with the ones before them.
-    if (saved) router.prefetch("/desk");
-  }, [saved, router]);
-  useEffect(() => {
-    if (saved && played) router.replace("/desk");
+    if (saved && played) openFresh(router, "/desk", "replace");
   }, [saved, played, router]);
 
   return (
@@ -254,7 +251,7 @@ function SetupForm({ userId, business, values, revision, startAt, onCreated }: P
 
   /** Keeps the answers so far and opens the dashboard; the setup opens again at this step. */
   async function leave() {
-    if (await save("skip")) router.push("/desk");
+    if (await save("skip")) openFresh(router, "/desk");
   }
 
   async function advance(event: FormEvent<HTMLFormElement>) {
@@ -278,7 +275,7 @@ function SetupForm({ userId, business, values, revision, startAt, onCreated }: P
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!still) setPreparing(true);
     if (!(await save("finish"))) setPreparing(false);
-    else if (still) router.replace("/desk");
+    else if (still) openFresh(router, "/desk", "replace");
     else setSaved(true);
   }
 
@@ -329,8 +326,9 @@ function SetupForm({ userId, business, values, revision, startAt, onCreated }: P
       </main>
       <footer>
         <Link href="/desk" onClick={(event) => {
-          // The dashboard needs a business, so somebody new gets one first.
-          if (open.current) return;
+          // The dashboard is read again, since the earlier steps are saved. It needs a business, so somebody
+          // new gets one first.
+          if (open.current) return router.refresh();
           event.preventDefault();
           void leave();
         }}>Skip setup</Link>

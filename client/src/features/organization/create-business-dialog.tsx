@@ -4,6 +4,7 @@ import { Building2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormField } from "@/components/app/form";
+import { openFresh } from "@/components/app/fresh-link";
 import { FormMessage } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -27,8 +28,7 @@ export function CreateBusinessDialog({ open, onOpenChange }: { open: boolean; on
       await createBusiness(name.trim());
       onOpenChange(false);
       setName("");
-      router.push("/onboarding");
-      router.refresh();
+      openFresh(router, "/onboarding");
     } catch {
       setError("The business could not be created. Try again in a moment.");
     } finally {

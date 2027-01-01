@@ -67,7 +67,7 @@ export async function readDeletion(id: string): Promise<DeletionRead> {
 /**
  * Deletes a campaign for the whole business. A campaign that is gone already counts as deleted: an earlier
  * answer may have been lost. Nothing is revalidated here, because that would render this campaign's own page
- * once more, which no longer exists; the list reads again when it opens.
+ * once more, which no longer exists. The dialog opens the list with `openFresh` instead.
  */
 export async function deleteCampaign(id: string, revision: number): Promise<ManageResult> {
   await requireSession();

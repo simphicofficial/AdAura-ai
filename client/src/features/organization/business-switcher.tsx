@@ -5,6 +5,7 @@ import { Check, Plus, Settings } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { openFresh } from "@/components/app/fresh-link";
 import { SwitcherButton } from "@/components/app/nav";
 import {
   DropdownMenu,
@@ -71,8 +72,7 @@ export function BusinessSwitcher() {
                     setSwitching(m.organization.id);
                     await setActive({ organization: m.organization.id });
                     setSwitching(null);
-                    router.push("/desk");
-                    router.refresh();
+                    openFresh(router, "/desk");
                   }}
                 >
                   <BusinessMark name={m.organization.name} imageUrl={m.organization.imageUrl} />
