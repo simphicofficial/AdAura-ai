@@ -215,21 +215,20 @@ async def quote_set(conn: AsyncConnection, business_id: UUID, visuals: int, *,
     """Price ``visuals`` visual slots and, with ``copy``, the copy set. For a new set the
     affordable target is looked for among the allowed set sizes; for a retry, among 1 to the
     number of missing visuals."""
-    visual, text = await together(conn, read_quote(conn, business_id, VISUAL_OPERATION),
-                                  read_quote(conn, business_id, COPY_OPERATION))
-    available = visual.available
-    lines: list[QuoteLine] = []
-    visual_rate = copy_cost = 0
-    if visuals > 0 or new:
-        visual_rate = visual.credits
-        lines.append(QuoteLine(VISUAL_OPERATION, visuals, visual.credits, visual.rate_version))
+    wanted = [(VISUAL_OPERATION, visuals)] if visuals > 0 or new else []
     if copy:
-        copy_cost = text.credits
-        lines.append(QuoteLine(COPY_OPERATION, 1, text.credits, text.rate_version))
+        wanted.append((COPY_OPERATION, 1))
+    quotes = await together(conn, *(read_quote(conn, business_id, operation)
+                                    for operation, _ in wanted))
+    lines = tuple(QuoteLine(quote.operation, units, quote.credits, quote.rate_version)
+                  for quote, (_, units) in zip(quotes, wanted, strict=True))
+    credits = {quote.operation: quote.credits for quote in quotes}
+    visual_rate, copy_cost = credits.get(VISUAL_OPERATION, 0), credits.get(COPY_OPERATION, 0)
+    available = quotes[0].available if quotes else 0
     sizes = range(MAX_VISUALS, MIN_VISUALS - 1, -1) if new else range(visuals, 0, -1)
     affordable = next((size for size in sizes
                        if size * visual_rate + copy_cost <= available), 0)
-    return SetQuote(visuals, tuple(lines), available, affordable)
+    return SetQuote(visuals, lines, available, affordable)
 
 
 async def admit_set(conn: AsyncConnection, business_id: UUID, visuals: int, gate: SetGate,
