@@ -1,5 +1,4 @@
 import "./brand.css";
-import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -9,15 +8,15 @@ import { BrandEditor } from "@/features/brand/brand-editor";
 import { ReferencesPanel } from "@/features/brand/references-panel";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
+import { SessionMissing } from "@/features/identity/session-missing";
 import { getAuthorizedApiClient, toFailure } from "@/server/api";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Brand profile" };
 
 export default async function BrandPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { userId, orgId, redirectToSignIn } = await auth({ treatPendingAsSignedOut: false });
-  if (!userId) return redirectToSignIn();
-  if (!orgId) redirect("/select-business");
+  const { userId, orgId } = await auth({ treatPendingAsSignedOut: false });
+  if (!userId || !orgId) return <SessionMissing />;
   const scope = userId + ":" + orgId;
   const { tab } = await searchParams;
   let brand;

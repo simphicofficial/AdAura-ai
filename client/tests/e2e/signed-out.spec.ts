@@ -25,10 +25,16 @@ async function missSessionOnce(page: Page, path: RegExp) {
   return seen;
 }
 
-/** Every address the page has shown since, to tell one visit to sign-in from going around in a circle. */
+/**
+ * Every page shown since, to tell one visit to sign-in from going around in a circle. Clerk tidies its own address
+ * after it opens, which is still the same visit.
+ */
 function watchAddresses(page: Page) {
   const paths: string[] = [];
-  page.on("framenavigated", (frame) => frame === page.mainFrame() && paths.push(new URL(frame.url()).pathname));
+  page.on("framenavigated", (frame) => {
+    const path = new URL(frame.url()).pathname;
+    if (frame === page.mainFrame() && path !== paths.at(-1)) paths.push(path);
+  });
   return paths;
 }
 
@@ -73,6 +79,8 @@ test("a session missing for a moment does not cost the Campaigns tab or a campai
   await openTab(page, "Campaigns");
   await expect(campaigns(page)).toHaveCount(3);
   expect(list.missed).toBe(1);
+  // The page has loaded again: a click before its code runs would be another full load.
+  await page.waitForFunction(() => window.Clerk?.loaded);
 
   const one = await missSessionOnce(page, /^\/campaigns\/[0-9a-f-]{36}/);
   await campaigns(page).filter({ hasText: "Everyday elegance" }).getByRole("link").first().click();
@@ -94,9 +102,23 @@ test("a session missing for a moment does not cost the setup", async ({ page, re
   await expect(page.getByText("Step 1 of 3")).toBeVisible();
 });
 
+test("a session missing for a moment does not cost the way from the setup to the workspace", async ({ page, request }) => {
+  await request.post(`${stubApi}/__stub/p2-reset`, { data: { brandComplete: false } });
+  await openReady(page, `${origin}/onboarding?resume=1`);
+  await expect(page.getByText("Step 1 of 3")).toBeVisible();
+  const seen = await missSessionOnce(page, /^\/desk$/);
+  const paths = watchAddresses(page);
+  await page.evaluate(() => void window.Clerk!.navigate("/desk"));
+  await expect.poll(() => seen.missed).toBe(1);
+  await expectSettled(page, paths, `${origin}/desk`);
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+});
+
 test("a session that has ended leads to sign-in from the next tab, and back to it", async ({ page }) => {
   await openReady(page, `${origin}/desk`);
   const paths = watchAddresses(page);
+  // The open page still believes in its session, and Clerk's script would write the cookies back.
+  await page.evaluate(() => Object.defineProperty(document, "cookie", { get: () => "", set: () => undefined }));
   await page.context().clearCookies();
   await openTab(page, "Campaigns");
   await expectSettled(page, paths, `${origin}/sign-in?redirect_url=${encodeURIComponent(`${origin}/campaigns`)}`);

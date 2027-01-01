@@ -6,6 +6,7 @@ import { toSetupValues } from "@/features/brand/setup";
 import { clerkConfigured } from "@/features/identity/clerk-config";
 import { WorkspaceProblem } from "@/features/identity/membership-pending";
 import { routeFailure } from "@/features/identity/route-failure";
+import { SessionMissing } from "@/features/identity/session-missing";
 import { getAuthorizedApiClient, toFailure } from "@/server/api";
 import { isNewcomer } from "@/server/newcomer";
 
@@ -16,8 +17,8 @@ type Search = Promise<{ resume?: string }>;
 
 export default async function OnboardingPage({ searchParams }: { searchParams: Search }) {
   if (!clerkConfigured()) redirect("/sign-in");
-  const { userId, orgId, redirectToSignIn } = await auth({ treatPendingAsSignedOut: false });
-  if (!userId) return redirectToSignIn();
+  const { userId, orgId } = await auth({ treatPendingAsSignedOut: false });
+  if (!userId) return <SessionMissing />;
   // Somebody new has no business yet: the setup creates it.
   if (!orgId) {
     if (!(await isNewcomer(userId))) redirect("/select-business");

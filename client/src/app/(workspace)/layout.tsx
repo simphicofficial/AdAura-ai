@@ -5,6 +5,7 @@ import { TwinLogo } from "@/components/brand/twin-logo";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { ReadOnlyBanner } from "@/features/billing/read-only-banner";
 import { clerkConfigured } from "@/features/identity/clerk-config";
+import { SessionMissing } from "@/features/identity/session-missing";
 import { AppSidebar, MenuButton } from "@/features/shell/app-sidebar";
 import { SidebarCredits } from "@/features/shell/sidebar-credits";
 import { UnreadCount } from "@/features/shell/unread-count";
@@ -13,13 +14,10 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
   if (!clerkConfigured()) {
     redirect("/sign-in");
   }
-  // Checked here as well as in the proxy: each protected resource verifies the session itself.
-  const { userId, orgId, redirectToSignIn } = await auth({ treatPendingAsSignedOut: false });
-  if (!userId) {
-    return redirectToSignIn();
-  }
-  if (!orgId) {
-    redirect("/select-business");
+  // The proxy only attaches the session, and a change of tabs keeps this layout: each page verifies the session too.
+  const { userId, orgId } = await auth({ treatPendingAsSignedOut: false });
+  if (!userId || !orgId) {
+    return <SessionMissing />;
   }
   return (
     <SidebarProvider
