@@ -10,7 +10,7 @@ const origin = "http://localhost:3109";
 
 type Read = { path: string; session: string; business: string; issued: number; refused: boolean };
 /** With `paths`, the next read of each is refused; without, only what happened so far. */
-const refuse = async (request: APIRequestContext, data: { paths?: string[]; code?: string } = {}) =>
+const refuse = async (request: APIRequestContext, data: { paths?: string[]; code?: string; business?: string } = {}) =>
   (await (await request.post(`${stubApi}/__stub/refused-session`, { data })).json()) as { left: string[]; reads: Read[] };
 
 const campaigns = (page: Page) => page.getByRole("list", { name: "Campaigns" }).getByRole("listitem");
@@ -68,14 +68,13 @@ test("a fresh session for another business is not used", async ({ page, request,
     await page.goto("about:blank");
     await other.goto(`${origin}/desk`);
     await switchTo(other, businessB.id);
-    // It loads its page again for that business, and would take the refusal meant for the first window.
-    await other.goto("about:blank");
-    await refuse(request, { paths: ["/v1/campaigns"] });
+    // The second window reads its own campaigns meanwhile, so only the first business is refused.
+    await refuse(request, { paths: ["/v1/campaigns"], business: businessA.id });
     // Only the server's answer: in a window, Clerk would move this page on to the other business as well.
     const answer = await page.request.get(`${origin}/campaigns`);
     expect(await answer.text()).toContain("Something went wrong");
     const { reads } = await refuse(request);
-    expect(reads.map((read) => read.business)).toEqual([businessA.id]);
+    expect(reads.filter((read) => read.business === businessA.id).map((read) => read.refused)).toEqual([true]);
   } finally {
     await second.close();
   }

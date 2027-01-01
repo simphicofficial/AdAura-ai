@@ -203,12 +203,12 @@ function readJson(request) {
 // POST /__stub/busy {paths}: the next read of each path ending so is refused once, like an API without a free connection.
 let busy = [];
 
-// POST /__stub/refused-session {paths, code}: the next read of each path is answered 401, like an API that checks a
+// POST /__stub/refused-session {paths, code, business}: the next read (of that business only, when given) of each path is answered 401, like an API that checks a
 // session token after its 60 seconds. `reads` says whose token each read of those paths carried, and never the token itself.
 let refusedSession = { paths: [], code: "session_expired", watched: [], reads: [] };
 
-function setRefusedSession({ paths, code = "session_expired" }) {
-  if (paths) refusedSession = { paths: [...paths], code, watched: paths, reads: [] };
+function setRefusedSession({ paths, code = "session_expired", business }) {
+  if (paths) refusedSession = { paths: [...paths], code, business, watched: paths, reads: [] };
   return { left: refusedSession.paths, reads: refusedSession.reads };
 }
 
@@ -217,7 +217,8 @@ function refusesSession(request, path) {
   if (request.method !== "GET" || !refusedSession.watched.includes(path)) return false;
   const token = (request.headers.authorization ?? "").replace("Bearer ", "");
   const { sid, o, iat } = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString() || "{}");
-  const next = refusedSession.paths.indexOf(path);
+  const meant = !refusedSession.business || refusedSession.business === o?.id;
+  const next = meant ? refusedSession.paths.indexOf(path) : -1;
   if (next >= 0) refusedSession.paths.splice(next, 1);
   refusedSession.reads.push({ path, session: sid, business: o?.id, issued: iat, refused: next >= 0 });
   return next >= 0;
