@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { cache } from "react";
 import createClient from "openapi-fetch";
 import type { paths } from "./api-schema";
+import { renewedToken } from "./renewed-token";
 
 const baseUrl = process.env.ADAURA_API_ORIGIN ?? "http://127.0.0.1:8000";
 
@@ -23,6 +24,21 @@ async function askAgainWhenBusy(request: Request): Promise<Response> {
   return fetch(request.url, { headers: request.headers, cache: "no-store", signal: new AbortController().signal });
 }
 
+/**
+ * A session token lives 60 seconds and can run out while a read waits for the API to wake. Such a read is asked
+ * once more with a fresh token. Any other refusal stands, and a command is never repeated.
+ */
+async function askAgainWhenExpired(request: Request, renew: () => Promise<string | null>): Promise<Response> {
+  const response = await askAgainWhenBusy(request);
+  if (request.method !== "GET" || response.status !== 401) return response;
+  const refusal = toFailure(401, await response.clone().json().catch(() => null));
+  const token = refusal.code === "session_expired" ? await renew() : null;
+  if (!token) return response;
+  const headers = new Headers(request.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  return fetch(request.url, { headers, cache: "no-store", signal: request.signal });
+}
+
 /** Unauthenticated client for public endpoints such as /health. */
 export function getApiClient() {
   return createClient<paths>({ baseUrl, cache: "no-store" });
@@ -34,12 +50,15 @@ export function getApiClient() {
  * One client per server request: every component and loader in that render shares it.
  */
 export const getAuthorizedApiClient = cache(async () => {
-  const { getToken } = await auth();
-  const token = await getToken();
+  const session = await auth();
+  const token = await session.getToken();
+  // Reads that are refused together share one fresh token.
+  let renewal: Promise<string | null> | undefined;
+  const renew = () => (renewal ??= renewedToken(session));
   return createClient<paths>({
     baseUrl,
     cache: "no-store",
-    fetch: askAgainWhenBusy,
+    fetch: (request) => askAgainWhenExpired(request, renew),
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 });

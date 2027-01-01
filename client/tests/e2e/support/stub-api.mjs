@@ -203,6 +203,26 @@ function readJson(request) {
 // POST /__stub/busy {paths}: the next read of each path ending so is refused once, like an API without a free connection.
 let busy = [];
 
+// POST /__stub/refused-session {paths, code}: the next read of each path is answered 401, like an API that checks a
+// session token after its 60 seconds. `reads` says whose token each read of those paths carried, and never the token itself.
+let refusedSession = { paths: [], code: "session_expired", watched: [], reads: [] };
+
+function setRefusedSession({ paths, code = "session_expired" }) {
+  if (paths) refusedSession = { paths: [...paths], code, watched: paths, reads: [] };
+  return { left: refusedSession.paths, reads: refusedSession.reads };
+}
+
+/** True when this read must be refused. */
+function refusesSession(request, path) {
+  if (request.method !== "GET" || !refusedSession.watched.includes(path)) return false;
+  const token = (request.headers.authorization ?? "").replace("Bearer ", "");
+  const { sid, o, iat } = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString() || "{}");
+  const next = refusedSession.paths.indexOf(path);
+  if (next >= 0) refusedSession.paths.splice(next, 1);
+  refusedSession.reads.push({ path, session: sid, business: o?.id, issued: iat, refused: next >= 0 });
+  return next >= 0;
+}
+
 async function handleP2(request, response, url) {
   const method = request.method ?? "GET";
   const body = method === "GET" || method === "DELETE" ? {} : await readJson(request);
@@ -244,6 +264,8 @@ const server = createServer((request, response) => {
     response.setHeader("Retry-After", "1");
     return send(response, 503, { code: "temporarily_unavailable", message: "AdAura is busy right now. Try again in a moment.", request_id: "stub" });
   }
+  if (path === "/__stub/refused-session") return readJson(request).then((body) => send(response, 200, setRefusedSession(body)));
+  if (refusesSession(request, path)) return send(response, 401, { code: refusedSession.code, message: "Sign in again.", request_id: "stub" });
   if (path === "/health") return send(response, 200, { status: "ok", service: "adaura-api" });
   if (request.method === "POST" && path === "/__stub/pending") {
     pending = true;
