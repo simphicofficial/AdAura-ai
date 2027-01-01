@@ -257,9 +257,28 @@ async function handleP2(request, response, url) {
   return send(response, result.status, result.body);
 }
 
+// POST /__stub/asleep {ms}: every answer waits that long, like the live API after a quiet time. GET tells what has asked since.
+let awakeAt = 0;
+let askedAsleep = [];
+
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://stub");
   const path = url.pathname;
+  if (path === "/__stub/asleep") {
+    if (request.method !== "POST") return send(response, 200, { asked: askedAsleep });
+    return readJson(request).then(({ ms }) => {
+      awakeAt = Date.now() + ms;
+      askedAsleep = [];
+      send(response, 200, { ms });
+    });
+  }
+  const left = path.startsWith("/__stub/") ? 0 : awakeAt - Date.now();
+  if (left <= 0) return answer(request, response, url, path);
+  askedAsleep.push(path);
+  setTimeout(() => answer(request, response, url, path), left);
+});
+
+function answer(request, response, url, path) {
   if (path === "/__stub/strict") return readJson(request).then((body) => send(response, 200, { on: (strict = Boolean(body.on)) }));
   if (strict && path.startsWith("/v1/") && !request.headers.authorization) return send(response, 401, { code: "session_required", message: "Sign in to continue.", request_id: "stub" });
   if (serveStorage(request, response, path)) return;
@@ -353,7 +372,7 @@ const server = createServer((request, response) => {
     return;
   }
   return handleP2(request, response, url);
-});
+}
 // Node closes idle connections after 5 seconds, which cuts off a test that reuses one at that moment.
 server.keepAliveTimeout = 600_000;
 server.listen(port, "127.0.0.1");

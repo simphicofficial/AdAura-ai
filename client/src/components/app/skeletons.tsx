@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { StatePanel } from "@/components/app/state-panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -117,6 +118,23 @@ export function ChartSkeleton({ className }: { className?: string }) {
   );
 }
 
+/**
+ * Explains a wait that is longer than usual: the live API sleeps after a quiet time (D79). It comes in after
+ * 6 seconds by CSS alone, because a page opened in full runs none of its code until it is complete.
+ */
+function LongWait() {
+  return (
+    <div className="absolute inset-x-0 top-12 z-10 grid justify-items-center px-4 animate-[appear_0.4s_ease-out_6s_both]">
+      <StatePanel
+        kind="loading"
+        title={<>Getting AdAura <em>ready.</em></>}
+        description="This can take up to a minute when nobody has used AdAura for a while. Your page opens by itself."
+        className="rounded-[20px] border border-border bg-card shadow-elevation"
+      />
+    </div>
+  );
+}
+
 /** The generic page placeholder used by route-level loading.tsx files. */
 export function PageSkeleton({
   label,
@@ -128,7 +146,8 @@ export function PageSkeleton({
   layout?: "cards" | "table" | "split" | "chart" | "form";
 }) {
   return (
-    <LoadingRegion label={label}>
+    <LoadingRegion label={label} className="relative">
+      <LongWait />
       <HeaderSkeleton />
       {stats > 0 && <StatSkeletons count={stats} />}
       {layout === "table" && <TableSkeleton rows={6} />}

@@ -308,6 +308,11 @@
   100% { transform: translateX(100%); }
 }
 
+/* For something that comes in late: hidden, also from screen readers, until its delay has passed. */
+@keyframes appear {
+  from { opacity: 0; visibility: hidden; }
+}
+
 /* Dark panels, the hero and the italic serif accent. */
 @layer utilities {
   .bg-panel { background-image: var(--panel-gradient); }
