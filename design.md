@@ -81,7 +81,7 @@ Buttons on workspace pages are pills, as in the prototype; dialogs and account f
 | --- | --- | --- |
 | Nothing else to show: loading, success, empty, warning, error, offline, permission, session, read-only, credits | `StatePanel` (`kind`, a title with `<em>` accent, one sentence, actions). Pass `live` when it replaces content after load | `components/app/state-panel.tsx` |
 | A small outcome beside a form | `FormMessage` (`success`, `info`, `warning`, `error`) | `components/app/page.tsx` |
-| Content still loading | The shaped skeletons inside `LoadingRegion` | `components/app/skeletons.tsx` |
+| Content still loading | The shaped skeletons inside `LoadingRegion`. After 6 seconds `PageSkeleton` shows the loading `StatePanel` on a card above them (D79) | `components/app/skeletons.tsx` |
 | Work that carries on after a click | `TaskProgress`: queued, running, slow, retrying, waiting, partial, completed, failed. A bar with a length only from real counts | `components/app/task-progress.tsx` |
 | Connection lost | `OfflineNotice`, shown only while the browser is offline | `components/app/offline-notice.tsx` |
 
